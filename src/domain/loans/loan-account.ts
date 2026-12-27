@@ -15,6 +15,18 @@ export function countedCategoryFor(
 }
 
 /**
+ * The Category of a payment row, posted or waiting: with interest the Loan's interest Category,
+ * else the one `chosen` with the payment; without, the counted one.
+ */
+export function paymentCategoryFor(
+  loan: Pick<Loan, 'startMode' | 'countedCategoryId' | 'interestCategoryId'>,
+  interest: number | null,
+  chosen: CategoryId | null = null,
+): CategoryId | null {
+  return interest === null ? countedCategoryFor(loan) : (loan.interestCategoryId ?? chosen);
+}
+
+/**
  * The Account checks of 02 §4.4 for a Loan's Account: present, known, in the Loan's currency, open
  * unless it is the one already stored (`storedAccountId`).
  */

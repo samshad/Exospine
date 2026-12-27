@@ -4,6 +4,7 @@ import { nextStamp } from '../recently-deleted/restore-stamp';
 import type { InstallmentChange } from './installment-changes';
 import { trimmedInstallments } from './installment-excess';
 import type { Loan } from './loan';
+import { paymentCategoryFor } from './loan-account';
 
 /** What a written Loan action needs to be taken back: its rows, the stamps it wrote, the old rows. */
 export interface LoanUndo {
@@ -98,27 +99,35 @@ export function undoWithinPlan(
 ): UndoWithinPlan {
   const made = new Set<string>(undo.created.map(({ id }) => id));
   const removed = new Set<string>(undo.removed);
-  const was = new Map<string, Entry['amount']>(undo.before.map((row) => [row.id, row.amount]));
+  const was = new Map<string, Entry>(undo.before.map((row) => [row.id, row]));
   // Of two Installments due on one day, the later written one is trimmed first.
   const inOrder = (rows: readonly Entry[]) => [...rows].sort((a, b) => a.createdAt - b.createdAt);
   const after = [
     ...stored
       .filter(({ id }) => !made.has(id))
-      .map((row) => ({ ...row, amount: was.get(row.id) ?? row.amount })),
+      .map((row) => {
+        const { amount, loanInterestAmount, categoryId, subcategoryId } = was.get(row.id) ?? row;
+        return { ...row, amount, loanInterestAmount, categoryId, subcategoryId };
+      }),
     ...undo.before.filter(({ id }) => removed.has(id)),
   ];
   const changes = trimmedInstallments(loan, inOrder(stored), inOrder(after));
-  const amounts = new Map<string, Entry['amount'] | null>(
-    changes.map(({ id, amount }) => [id, amount]),
-  );
-  const stays = ({ id }: { id: EntryId }) => amounts.get(id) !== null;
+  const byId = new Map<string, InstallmentChange>(changes.map((change) => [change.id, change]));
+  const stays = ({ id }: { id: EntryId }) => byId.get(id)?.amount !== null;
+  /** A row the Undo writes back, smaller when it was trimmed on its way. */
+  const fitted = (row: Entry): Entry => {
+    const change = byId.get(row.id);
+    if (change === undefined || change.amount === null) return row;
+    const { amount, interest } = change;
+    const categoryId = paymentCategoryFor(loan, interest);
+    const subcategoryId = categoryId === row.categoryId ? row.subcategoryId : null;
+    return { ...row, amount, loanInterestAmount: interest, categoryId, subcategoryId };
+  };
   const back: LoanUndo = {
     created: undo.created,
     changed: undo.changed.filter(stays),
-    before: undo.before
-      .filter(stays)
-      .map((row) => ({ ...row, amount: amounts.get(row.id) ?? row.amount })),
-    removed: undo.removed.filter((id) => amounts.get(id) !== null),
+    before: undo.before.filter(stays).map(fitted),
+    removed: undo.removed.filter((id) => stays({ id })),
   };
   const written = new Set<string>([...back.changed.map(({ id }) => id), ...undo.removed]);
   return { back, trims: changes.filter(({ id }) => !written.has(id)) };

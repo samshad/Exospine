@@ -1,15 +1,17 @@
 import { compareCivilDates, type CivilDate } from '../dates/civil-date';
 import type { Account, AccountId } from '../accounts/account';
+import type { CategoryId } from '../categories/category';
 import type { EntryId } from '../entries/entry';
 import { MAX_MINOR_UNITS } from '../money/money';
 import { clampedMinorUnits, isTooLarge, type TotalAmount } from '../money/total-amount';
 import { err, ok, type Result } from '../result';
 import type { Loan } from './loan';
-import { countedCategoryFor, paymentAccountRefused } from './loan-account';
+import { paymentAccountRefused, paymentCategoryFor } from './loan-account';
 import { isSettled } from './loan-amounts';
 import { beforeLoanStart } from './loan-edit-rules';
 import { loanRowDraft, type LoanRowDraft } from './loan-actions';
 import { paymentDirection } from './loan-fit';
+import { extraPaid, loanPartOf, moneyOf } from './loan-part';
 import {
   removeAllInstallments,
   shiftLastInstallment,
@@ -26,16 +28,20 @@ export const LOAN_SETTLED_TEXT = 'This loan is already settled.';
  * `too-large`: Remaining is too large to count. `above-remaining`: more than is left (story 83).
  * `category-required`: a No-account Loan has no counted Category to give its payment.
  * `account`: the chosen Account is unknown, closed or in another currency.
+ * `interest`: not whole, below zero, above the amount, or on a No-account Loan.
+ * `interest-category-required`: interest with no Category to give it.
  * `before-start`: the paid date is before the Loan's Start date (02 §4.8.11).
  */
 export type PaymentRefusal =
   | 'settled'
   | 'archived'
   | 'amount'
+  | 'interest'
   | 'future-date'
   | 'too-large'
   | 'above-remaining'
   | 'category-required'
+  | 'interest-category-required'
   | 'account'
   | 'before-start';
 
@@ -51,10 +57,12 @@ export const LOAN_WRITE_REFUSALS: Readonly<Record<LoanWriteRefusal, true>> = {
   settled: true,
   archived: true,
   amount: true,
+  interest: true,
   'future-date': true,
   'too-large': true,
   'above-remaining': true,
   'category-required': true,
+  'interest-category-required': true,
   account: true,
   'before-start': true,
 };
@@ -67,6 +75,10 @@ export interface PaymentInput {
   readonly loan: Loan;
   readonly remaining: TotalAmount;
   readonly amount: number;
+  /** The interest and fees inside the amount; left out or zero: none. */
+  readonly interest?: number | undefined;
+  /** The interest Category chosen with this payment; the Loan's own wins. */
+  readonly interestCategoryId?: CategoryId | null | undefined;
   readonly date: CivilDate;
   /** The device's today: the paid date may not be after it. */
   readonly today: CivilDate;
@@ -112,7 +124,7 @@ export const removingPaid = (
   paying === null ? changes : [...changes, { id: paying, amount: null }];
 
 /**
- * The payment rule (02 §4.8.7, stories 82 to 84). Refuses a settled Loan, an amount that is not
+ * The payment rule (02 §4.8.7, stories 82 to 84): the Loan part is what pays back the Loan. Refuses a settled Loan, an amount that is not
  * above zero, a paid date after today, and more than Remaining. Paying an Installment for less than planned adds the
  * shortfall to the last other waiting Installment (none: it stays owed); paying more, or paying
  * none, trims the last waiting Installments; settling removes them all.
@@ -122,30 +134,47 @@ export function planPayment(input: PaymentInput): Result<PaymentPlan, PaymentRef
   if (loan.isArchived) return err('archived');
   if (isSettled(remaining)) return err('settled');
   if (!Number.isInteger(amount) || amount < 1 || amount > MAX_MINOR_UNITS) return err('amount');
+  const interest = input.interest ?? 0;
+  const misplaced = interest > amount || (interest > 0 && loan.startMode === 'none');
+  if (!Number.isInteger(interest) || interest < 0 || misplaced) return err('interest');
   if (compareCivilDates(input.date, input.today) > 0) return err('future-date');
   if (beforeLoanStart(input.date, input.startDate)) return err('before-start');
   if (isTooLarge(remaining)) return err('too-large');
-  if (amount > remaining) return err('above-remaining');
+  const money = {
+    amount: clampedMinorUnits(BigInt(amount)),
+    loanInterestAmount: interest === 0 ? null : clampedMinorUnits(BigInt(interest)),
+  };
+  const loanPart = loanPartOf(money);
+  if (loanPart > remaining) return err('above-remaining');
   const { accountId, accounts } = input;
   if (paymentAccountRefused(loan, accountId, accounts)) return err('account');
-  const categoryId = countedCategoryFor(loan);
+  const categoryId = paymentCategoryFor(loan, money.loanInterestAmount, input.interestCategoryId);
   if (loan.startMode === 'none' && categoryId === null) return err('category-required');
+  if (interest > 0 && categoryId === null) return err('interest-category-required');
   const paid = waiting.find((row) => row.id === input.paying);
   const others = waiting.filter((row) => row !== paid);
-  const settles = amount === remaining;
+  const planned = paid === undefined ? null : moneyOf(paid);
+  const settles = loanPart === remaining;
   return ok({
-    row: loanRowDraft(loan, {
-      kind: 'loan-payment',
-      direction: paymentDirection(loan),
-      amount: clampedMinorUnits(BigInt(amount)),
-      date: input.date,
-      accountId: input.accountId,
-      categoryId,
-    }),
+    row: {
+      ...loanRowDraft(loan, {
+        kind: 'loan-payment',
+        direction: paymentDirection(loan),
+        amount: money.amount,
+        date: input.date,
+        accountId: input.accountId,
+        categoryId,
+      }),
+      loanInterestAmount: money.loanInterestAmount,
+    },
     settles,
-    remainingAfter: remaining - amount,
+    remainingAfter: remaining - loanPart,
     changes: settles
       ? removeAllInstallments(others)
-      : shiftLastInstallment(others, (paid?.amount ?? 0) - amount),
+      : shiftLastInstallment(others, {
+          delta: (planned === null ? 0 : loanPartOf(planned)) - loanPart,
+          extra: extraPaid(money, planned),
+          payEach: loan.installmentPaymentAmount,
+        }),
   });
 }
