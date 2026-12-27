@@ -142,6 +142,10 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           package-manager-cache: ${{ runner.environment == 'github-hosted' }}
 
+      # No condition: a docs-only change can bring in such a file too.
+      - name: App files only
+        run: node scripts/check-app-only.mjs
+
       - name: Install dependencies
         run: npm ci
 
