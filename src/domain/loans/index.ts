@@ -15,6 +15,7 @@ export * from './loan-edit-plan';
 export * from './loan-edit-rules';
 export * from './loan-faults';
 export * from './loan-fit';
+export * from './loan-part';
 export * from './loan-row-validation';
 export * from './loan-totals';
 export * from './loan-write-request';

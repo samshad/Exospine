@@ -29,7 +29,12 @@ const plan = async (app: LoanApp) =>
 
 /** The stored waiting rows, as the edit form is handed them. */
 const handed = async (app: LoanApp) =>
-  (await waitingRows(app)).map(({ id, dueOn, amount }) => ({ id, dueOn: on(dueOn ?? ''), amount }));
+  (await waitingRows(app)).map(({ id, dueOn, amount }) => ({
+    id,
+    dueOn: on(dueOn ?? ''),
+    amount,
+    interest: null,
+  }));
 
 /** The rows the edit form shows for the stored Loan; null when none waits. */
 async function formPlan(app: LoanApp) {

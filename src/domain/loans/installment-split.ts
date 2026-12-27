@@ -6,11 +6,14 @@ import type { MinorUnits } from '../money/money';
 import type { RepeatUnit } from '../entries/entry';
 import { civilDateParts, type CivilDate } from '../dates/civil-date';
 import { periodOf } from '../dates/period';
+import { loanPartOf, moneyOf } from './loan-part';
 
 /** One waiting Installment to write. */
 export interface Installment {
   readonly dueOn: CivilDate;
+  /** The full amount, interest included. */
   readonly amount: MinorUnits;
+  readonly interest: MinorUnits | null;
 }
 
 /**
@@ -59,14 +62,15 @@ export function installmentShares(
   return share < 1n || last < 1n ? null : { share, last };
 }
 
-/** The rows are one even split of their own sum: equal shares, the last one taking the rounding. */
+/** The Loan parts are one even split of their sum: equal shares, the last one taking the rounding. */
 export function isEvenSplit(rows: readonly Installment[]): boolean {
   if (rows.length === 0) return false;
-  const sum = rows.reduce((total, row) => total + BigInt(row.amount), 0n);
+  const parts = rows.map((row) => BigInt(loanPartOf(moneyOf(row))));
+  const sum = parts.reduce((total, part) => total + part, 0n);
   const even = installmentShares(sum, rows.length);
   return (
     even !== null &&
-    rows.every((row, i) => BigInt(row.amount) === (i < rows.length - 1 ? even.share : even.last))
+    parts.every((part, i) => part === (i < rows.length - 1 ? even.share : even.last))
   );
 }
 
@@ -116,7 +120,8 @@ export function splitInstallments(input: SplitInput): Result<Installment[], Spli
     const { firstOn, every, unit, dayOfMonth } = input;
     const dueOn = installmentDueOn(firstOn, every, unit, step, dayOfMonth);
     if (dueOn === null) return err('schedule');
-    installments.push({ dueOn, amount: clampedMinorUnits(step === count - 1 ? last : share) });
+    const amount = clampedMinorUnits(step === count - 1 ? last : share);
+    installments.push({ dueOn, amount, interest: null });
   }
   return ok(installments);
 }

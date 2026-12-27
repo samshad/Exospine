@@ -31,12 +31,17 @@ it('writes the 9 still to pay from April 5, the rows the edit form then shows', 
     id,
     dueOn: (dueOn ?? '') as CivilDate,
     amount,
+    interest: null,
   }));
   const shown = editedInstallments(stored, stored.loan, handed);
-  const rows = (await waitingRows(app)).map(({ dueOn, amount }) => ({ dueOn, amount }));
+  const rows = (await waitingRows(app)).map((row) => ({
+    dueOn: row.dueOn,
+    amount: row.amount,
+    interest: null,
+  }));
   expect(rows).toHaveLength(9);
-  expect(rows[0]).toEqual({ dueOn: '2026-04-05', amount: 10000 });
-  expect(rows.at(-1)).toEqual({ dueOn: '2026-12-05', amount: 10000 });
+  expect(rows[0]).toEqual({ dueOn: '2026-04-05', amount: 10000, interest: null });
+  expect(rows.at(-1)).toEqual({ dueOn: '2026-12-05', amount: 10000, interest: null });
   expect(rows).toEqual(shown);
 });
 

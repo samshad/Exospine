@@ -71,7 +71,7 @@ export const entryId = (id: string) => must(parseEntryId(id));
 
 /** A waiting Installment of Loan `l1`. */
 export function waiting(id: string, due: string, amount: number): WaitingInstallment {
-  return { id: entryId(id), dueOn: day(due), amount: m(amount) };
+  return { id: entryId(id), dueOn: day(due), amount: m(amount), interest: null };
 }
 
 /** What a plan changes, as `id:amount` (`id:x` for removed), for short assertions. */

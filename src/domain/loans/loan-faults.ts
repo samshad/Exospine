@@ -22,6 +22,7 @@ import {
 } from './loan-amounts';
 import { loanInterval } from './loan-edit-plan';
 import { type MoneySide, paymentSide, sameMoneySide } from './loan-fit';
+import { loanPartOf } from './loan-part';
 
 /** Waiting Installments with one `createdAt`: they were written as one payment plan. */
 export interface InstallmentSet {
@@ -36,7 +37,7 @@ export interface InstallmentSet {
 /** More waits on the Loan than is left, in more than one set. */
 export interface DoubledLoan {
   readonly kind: 'doubled';
-  /** The sum of every waiting Installment. */
+  /** The Loan parts of every waiting Installment. */
   readonly waiting: TotalAmount;
   readonly left: TotalAmount;
   readonly made: number;
@@ -62,8 +63,9 @@ type LoanSide = Pick<Loan, 'currency' | 'direction'>;
 const matchesLoan = (loan: LoanSide, row: MoneySide): boolean =>
   sameMoneySide(row, paymentSide(loan));
 
+/** The sum of the Loan parts. */
 const totalOf = (rows: readonly Entry[]): TotalAmount =>
-  totalFromSum(rows.reduce<RunningSum>((sum, row) => addToSum(sum, row.amount), 0n));
+  totalFromSum(rows.reduce<RunningSum>((sum, row) => addToSum(sum, loanPartOf(row)), 0n));
 
 /** As the app writes every Installment of a plan: Upcoming, with no repeat field set. */
 const isPlainInstallment = (row: Entry): boolean =>

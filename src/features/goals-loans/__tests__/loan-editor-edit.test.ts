@@ -144,6 +144,7 @@ describe('the filled-in payment of a saved plan whose count was not changed (#69
     id: `w${String(i)}` as EntryId,
     dueOn: dueOn as CivilDate,
     amount: 30000 as MinorUnits,
+    interest: null,
   }));
 
   it('is the share of the three that wait, not of the two the count leaves', () => {

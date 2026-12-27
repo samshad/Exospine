@@ -9,12 +9,19 @@ import { dueDateOf } from '../schedule/waiting-window';
 export interface WaitingInstallment {
   readonly id: EntryId;
   readonly dueOn: CivilDate;
+  /** The full amount, interest included. */
   readonly amount: MinorUnits;
+  readonly interest: MinorUnits | null;
 }
 
 /** The waiting Installments as the plans see them. */
 export const waitingOf = (rows: readonly Entry[]): WaitingInstallment[] =>
-  rows.map((row) => ({ id: row.id, dueOn: dueDateOf(row), amount: row.amount }));
+  rows.map((row) => ({
+    id: row.id,
+    dueOn: dueDateOf(row),
+    amount: row.amount,
+    interest: row.loanInterestAmount,
+  }));
 
 /** A Scheduled loan payment: an Installment that has not been paid yet. */
 export function isWaitingInstallment(entry: Pick<Entry, 'kind' | 'status'>): boolean {
