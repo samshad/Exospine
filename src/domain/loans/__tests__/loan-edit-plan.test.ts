@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { CategoryId } from '../../categories/category';
 import type { CivilDate } from '../../dates/civil-date';
 import { standardEntry } from '../../__tests__/standard-entry-fixtures';
 import { utcMillis } from '../../dates/instant';
@@ -16,6 +17,7 @@ import {
 import { loan, m } from './loan-fixtures';
 
 const d = (s: string) => s as CivilDate;
+const categoryId = 'c1' as CategoryId;
 const row = (id: string, dueOn: string, amount: number): WaitingInstallment => ({
   id: id as EntryId,
   dueOn: d(dueOn),
@@ -31,6 +33,12 @@ const plan = loan({
 });
 
 describe('loanInterval and loanSplitInput', () => {
+  it('hands the stored amount paid each time to the split (#796)', () => {
+    const stored = { ...plan, installmentPaymentAmount: m(880) };
+    const input = loanSplitInput(stored, m(100), d('2027-01-10'));
+    expect(input.ok && input.value.payEach).toBe(880);
+  });
+
   it('reads a missing interval as every month', () => {
     expect(loanInterval(plan)).toEqual({ every: 1, unit: 'monthly' });
   });
@@ -132,6 +140,37 @@ describe('planLoanEdit', () => {
     expect(planLoanEdit(sums, monthly, waiting, null)).toBeNull();
     const made = planLoanEdit(sums, monthly, withInterest, null);
     expect(made?.map((r) => r.amount)).toEqual([10000, 10000, 10000]);
+  });
+
+  const paying = (payEach: number | null) => ({
+    ...sums.loan,
+    installmentPaymentAmount: payEach === null ? null : m(payEach),
+  });
+  const rowsAt = (amount: number, interest: number | null) =>
+    waiting.map((one) => ({
+      ...one,
+      amount: m(amount),
+      interest: interest === null ? null : m(interest),
+    }));
+
+  it.each([
+    ['setting', null, rowsAt(10000, null), 11000, [11000, 1000]],
+    ['changing', 11000, rowsAt(11000, 1000), 12000, [12000, 2000]],
+    ['clearing', 11000, rowsAt(11000, 1000), null, [10000, null]],
+  ])(
+    'makes a new set on %s the amount paid each time (story 58)',
+    (_, stored, rows, next, made) => {
+      const current = { ...sums, loan: paying(stored) };
+      const result = planLoanEdit(current, paying(next), rows, null);
+      expect(result?.map((r) => [r.amount, r.interest])).toEqual([made, made, made]);
+    },
+  );
+
+  it('makes no new set for a new name or another interest Category (#796)', () => {
+    const current = { ...sums, loan: paying(11000) };
+    const renamed = { ...paying(11000), name: 'Renamed', interestCategoryId: categoryId };
+    // Rows a new set would replace, so that keeping them shows none was made.
+    expect(planLoanEdit(current, renamed, rowsAt(9000, null), null)).toBeNull();
   });
 
   it('shows the interest of the rows that stay (#795)', () => {

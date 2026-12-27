@@ -58,7 +58,12 @@ export function restoreAsksForPlan(loan: Pick<Loan, 'archivedInstallmentCount'>)
 /** The Loan fields a restore writes. */
 export type RestorePatch = Pick<
   Loan,
-  'isArchived' | 'isPinned' | 'planKind' | 'installmentCount' | 'archivedInstallmentCount'
+  | 'isArchived'
+  | 'isPinned'
+  | 'planKind'
+  | 'installmentCount'
+  | 'archivedInstallmentCount'
+  | 'installmentPaymentAmount'
 > & {
   /** Set only when no payment was made, so a later fix respreads from the new first date. */
   readonly firstDueDate?: CivilDate;
@@ -75,12 +80,18 @@ export interface RestorePlan {
  * stored count, what is left is spread over that count from `firstOn` on the Loan's interval;
  * when that cannot be done (nothing left, too many for the amount, a bad schedule) or the plan is
  * left off, the Loan becomes Flexible. With no payment made `firstOn` becomes the First due date,
- * so it may not be before `startOn` (null: no Principal row, nothing to compare).
+ * so it may not be before `startOn` (null: no Principal row, nothing to compare). The stored
+ * amount paid each time is used and kept with the plan, and cleared on a Flexible Loan.
  */
 export function planRestore(
   loan: Pick<
     Loan,
-    'isArchived' | 'archivedInstallmentCount' | 'intervalCount' | 'intervalUnit' | 'firstDueDate'
+    | 'isArchived'
+    | 'archivedInstallmentCount'
+    | 'intervalCount'
+    | 'intervalUnit'
+    | 'firstDueDate'
+    | 'installmentPaymentAmount'
   >,
   input: {
     remaining: TotalAmount;
@@ -104,10 +115,12 @@ export function planRestore(
           ...interval,
           firstOn: input.firstOn,
           dayOfMonth,
+          payEach: loan.installmentPaymentAmount,
         })
       : null;
   if (!split?.ok) {
-    return ok({ patch: { ...base, planKind: 'flexible', installmentCount: null }, created: [] });
+    const flexible = { planKind: 'flexible', installmentCount: null } as const;
+    return ok({ patch: { ...base, ...flexible, installmentPaymentAmount: null }, created: [] });
   }
   // A plan turned back on is a Flexible Loan turned Installments, to the rule of the Start date.
   const early =
@@ -129,6 +142,7 @@ export function planRestore(
     patch: {
       ...base,
       planKind: 'installments',
+      installmentPaymentAmount: loan.installmentPaymentAmount,
       // The stored count means total payments (FXC-b), so payments already made count again.
       installmentCount: input.paymentsMade + split.value.length,
       ...(input.paymentsMade === 0 ? { firstDueDate: input.firstOn } : {}),

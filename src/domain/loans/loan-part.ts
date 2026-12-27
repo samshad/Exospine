@@ -12,3 +12,7 @@ export const moneyOf = (row: {
   readonly amount: MinorUnits;
   readonly interest: MinorUnits | null;
 }): LoanMoney => ({ amount: row.amount, loanInterestAmount: row.interest });
+
+/** The interest that leaves `remaining` as the Loan part of `amount`; null when none is above it. */
+export const interestToFit = (amount: number, remaining: number): number | null =>
+  amount > remaining ? amount - remaining : null;
