@@ -233,4 +233,4 @@ The rules are section 3. Everything new that a caller can leave out reads as "no
 
 ## 7. C3: Loan writes
 
-**Not written yet.** Nothing in C3 may start before it is.
+**Not written yet.** Nothing in C3 may start before it is. Settled so far, because Budgets use it too: the SQL twin of `loanPartOf` is `LOAN_PART_SQL` in `src/db/repositories/loan-part-sql.ts` (new), the text `(e.amount - COALESCE(e.loan_interest_amount, 0))` over `entries e`.
