@@ -25,7 +25,7 @@ File counts come from the listed paths. "After" names tickets; a later pull requ
 | F1 | Payment dialog | Insight | 10 | C3b, C7 | 1 to 16, 19 to 21, 29 to 33, 45, 97 to 100 |
 | F2a | Loan editor: interest Category | Insight | 10 | C3c, C4, C7 | 17, 18, 24, 27, 28, 57 |
 | F2b | Loan editor: "You pay each time" | Insight | 18 | F2a | 28, 34 to 36, 38 to 42, 57, 97 |
-| F3 | Loan page and Loans list | Insight | 7 | C3a, C7 | 63 to 67 |
+| F3 | Loan page and Loans list | Insight | 9 | C3a, C7 | 63 to 67 |
 | F4 | Loan section of the Entry editor | Ledger | 17 | C3c, C6, C7, F1 to F3 | 23, 27, 77, 78, 81 to 86, 97 to 99 |
 
 **Three branches and pull requests**, in this order:
@@ -200,7 +200,7 @@ The rules are section 3. The order is C2a1, C2a2, C2b, C2c. The new fields of `I
 - `waitingOf` copies the interest of the row. `splitInstallments` writes null until C2a2.
 - `isEvenSplit` compares Loan parts. In `loan-edit-plan.ts`, `editedInstallments` hands on the interest of the waiting rows and `samePlan` compares it.
 - `loanFault` and `doubledChoice` as section 3.4 says.
-- `readLoanRows` reads the saved column, never a fixed null. In its `SELECT`, `loan_interest_amount` comes after `occurred_on`: `LoanPaymentReads.test.tsx` and `LoanFaultNotice.test.tsx` find this read by its text up to there, and so stay as they are.
+- `readLoanRows` reads the saved column, never a fixed null. In its `SELECT`, `loan_interest_amount` comes after `occurred_on`: `LoanPaymentReads.test.tsx` and `LoanFaultNotice.test.tsx` find this read by its text up to there, and so stay as they are. A stored zero or an interest that cannot be read is none, as `rowToEntry` has it: the row never leaves the plan for it.
 
 **C2a2, new sets and Paid (17 files).** In `src/domain/loans/`: `loan-part.ts` (`interestToFit`), `installment-split.ts` (`payEach`, `largestShare`), `installment-count.ts`, `loan-actions.ts` (`planRespread`, `LoanRowDraft.loanInterestAmount`), `loan-archive.ts`, `loan-edit-plan.ts`, `loan-amounts.ts`. Also `src/features/goals-loans/model/installment-form.ts`. Tests in `src/domain/loans/__tests__/`: `loan-part.test.ts`, `installment-split.test.ts`, `installment-split-properties.test.ts`, `loan-amounts.test.ts`, `loan-edit-plan.test.ts`, `loan-archive.test.ts`, and for the new fields `loan-actions.test.ts`, `loan-fixtures.ts`. In `src/db/__tests__/`, for the new field: `loan-totals-parity.test.ts`.
 
@@ -765,21 +765,23 @@ No money is written here, and nothing calls the new parts before F1.
 
 **Walk** (desktop, 360 and 320 px, keyboard): new Borrowed Loan of the example; too small, then right; clear the Category; change to Lent and to Flexible; the last text wraps at 320 px.
 
-## 15. F3: Loan page and Loans list (7 files)
+## 15. F3: Loan page and Loans list (9 files)
 
 - **Figures.** Paid or Collected, Balance Left, the percentage and the banner come from `LoanWithAmounts`, which counts Loan parts since C3a. No sum is made here.
 - **"Interest and fees"** is a fourth box of the figure row, after "Original Loan", only when `interestPaid` is above zero (or too large to count). It counts posted payments only. With three boxes the row stays as it is; with four it is `grid-cols-2 sm:grid-cols-4`, so at 320 px there are two rows of two.
+- **The notice on a Loan stored wrong.** `useFaultNotice` in `use-loan-page.ts` sums the full amounts of what waits, and `currencyBackText` compares that with what is left. It must sum `loanPartOf(moneyOf(row))`, else a Loan with a payment in another currency is told to press Respread for no reason.
 - **Rows.** A payment or waiting Installment with interest gets the small line "includes $46.67 interest or fees" where a start row has its tax line. The amount stays $880.00. The line is text of the row, so a screen reader reads it with the row.
 - **States.** While the Loan is read, the page is as today; the box and the lines come with the same read as the figures beside them, so none shows alone. Nothing is typed or saved here.
 - **Loans list and totals.** No code: "To pay", "You owe" and "You're owed" read the same Loan part.
 
-**Paths:** `src/features/goals-loans/model/loan-detail.ts` (`LoanDetailInput.interestPaid`, metric key `interest`), `src/features/goals-loans/model/loan-text.ts` (`INTEREST_AND_FEES_TEXT`), `src/features/goals-loans/components/DetailHero.tsx` (columns), `src/features/goals-loans/components/LinkedEntries.tsx` (`StartTaxLine` becomes one line part for both texts), and three tests.
+**Paths:** `src/features/goals-loans/model/loan-detail.ts` (`LoanDetailInput.interestPaid`, metric key `interest`), `src/features/goals-loans/model/loan-text.ts` (`INTEREST_AND_FEES_TEXT`), `src/features/goals-loans/components/DetailHero.tsx` (columns), `src/features/goals-loans/components/LinkedEntries.tsx` (`StartTaxLine` becomes one line part for both texts), `src/features/goals-loans/hooks/use-loan-page.ts` (the notice), and four tests.
 
 | Test | Checks | Turns red when |
 | --- | --- | --- |
 | `src/features/goals-loans/__tests__/loan-detail.test.ts` (new) | With $46.67 the fourth figure is there; with zero there are three (64, 65) | The figure is always added |
 | `src/app/__tests__/LoanDetail.test.tsx` | After one payment: Paid $833.33, Left $9,166.67, 8%, "Interest and fees" $46.67; with $9,166.67 forgiven, Paid plus Left plus forgiven is $10,000.00 (63). The row shows $880.00 and the line; a row without interest has no line (66). Lent says "Collected" | Paid sums full amounts; the line is tied to the kind only |
 | `src/app/__tests__/LoansTotals.test.tsx` | "You owe $9,166.67" with 11 Installments of $880.00 waiting (67) | What is left sums the waiting amounts |
+| `src/app/__tests__/LoanFaultNotice.test.tsx` | A Loan with a payment in another currency whose waiting Installments have interest and whose Loan parts add up to what is left: the notice does not name Respread | The notice sums the full amounts |
 
 **Walk:** the page with three and with four figures, at desktop, 360 and 320 px, with an amount of nine digits.
 
