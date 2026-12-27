@@ -98,6 +98,16 @@ describe('import-state', () => {
     expect(attempted.error).toBeTruthy();
   });
 
+  it('drops the duplicate choices with another file and after the columns (#748)', () => {
+    const chosen = { duplicateChoices: { '2:cash': 'skip' } } as const;
+    const mapped = parseAndDetectFile(createInitialImportState(), 'bank.csv', BANK_SINGLE_CSV);
+    const checked = updateImportOverrides(advanceFromMap(mapped), chosen);
+    expect(checked.overrides).toMatchObject(chosen);
+
+    expect(advanceFromMap(backToMap(checked)).overrides).toEqual({});
+    expect(parseAndDetectFile(checked, 'next.csv', V1_CSV).overrides).toEqual({});
+  });
+
   it('stores overrides, transitions to done, and resets cleanly', () => {
     const v1State = parseAndDetectFile(createInitialImportState(), 'export.csv', V1_CSV);
     const withOverrides = updateImportOverrides(v1State, {

@@ -68,6 +68,7 @@ export * from './csv/csv-amount';
 export * from './csv/csv-columns';
 export * from './csv/csv-date';
 export * from './csv/csv-detect';
+export * from './csv/csv-duplicates';
 export * from './csv/csv-encode';
 export * from './csv/csv-import-plan';
 export * from './csv/csv-pair';

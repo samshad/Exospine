@@ -8,6 +8,7 @@ import type { CategoryKind } from '../entries/entry-facts';
 import type { CurrencyCode } from '../money/currency-code';
 import type { CurrencyRegistry } from '../money/currency-registry';
 import type { BankColumnMap, CsvFormat } from './csv-detect';
+import type { DuplicateChoice, PossibleDuplicate, SavedEntryFact } from './csv-duplicates';
 import type { AccountTargetDraft } from './csv-import-match';
 import type { TransferPairingResult } from './csv-pair';
 import type { ParsedImportRow } from './csv-parse-row';
@@ -33,12 +34,16 @@ export interface ImportCounts {
   readonly archivedBooks: number;
   readonly oneSidedTransfers: number;
   readonly rowsSkipped: number;
+  /** Possible duplicates the person chose to skip. */
+  readonly duplicatesSkipped: number;
 }
 
 export interface ImportOverrides {
   readonly accountMappings?: Readonly<Record<string, AccountId | 'new'>>;
   /** By the `nameKey` of a new main Category: its id is new in every plan. */
   readonly categoryKinds?: Readonly<Record<string, CategoryKind>>;
+  /** By `duplicateKey`. */
+  readonly duplicateChoices?: Readonly<Record<string, DuplicateChoice>>;
 }
 
 export interface ImportBudget {
@@ -74,6 +79,8 @@ export interface SavedSide {
 export interface BuildImportPlanInput {
   /** The saved Transfer halves, from the same Entries as `existingEntryIds`. */
   readonly existingTransferHalves?: readonly SavedHalf[];
+  /** The saved Posted and Scheduled Entries with an Account, read with `existingEntryIds`. */
+  readonly existingEntryFacts?: readonly SavedEntryFact[];
   readonly table: ParsedCsvTable;
   readonly format: CsvFormat;
   readonly bankMap?: BankColumnMap;
@@ -99,8 +106,10 @@ export interface PlanBase {
   /** Rows with a null amount, read again with their Account's currency. */
   readonly waitingRows: ReadonlyMap<number, ParsedCsvRow>;
   readonly existingAccounts: readonly Account[];
+  readonly existingCategories: readonly Category[];
   readonly existingBudgets: readonly ImportBudget[];
   readonly existingGoals: readonly ImportGoal[];
+  readonly savedEntries: readonly SavedEntryFact[];
   readonly now: UtcMillis;
   readonly rows: readonly ParsedImportRow[];
   readonly rowEntryIds: ReadonlyMap<number, EntryId>;
@@ -132,6 +141,7 @@ export interface ImportPlan {
   readonly notes: readonly string[];
   readonly skippedRows: readonly string[];
   readonly counts: ImportCounts;
+  readonly possibleDuplicates: readonly PossibleDuplicate[];
   readonly overrides: ImportOverrides;
   readonly _base: PlanBase;
 }

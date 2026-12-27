@@ -3,6 +3,7 @@ import { type Entry, NO_TAX_FIELDS } from '../entries/entry';
 import { type EntryKind, TAXED_ENTRY_KINDS } from '../entries/entry-facts';
 import type { CurrencyCode } from '../money/currency-code';
 import type { CsvFormat } from './csv-detect';
+import { duplicateMatcher } from './csv-duplicates';
 import { keptBudgetLinks, withDroppedLinksNote } from './csv-import-budget-links';
 import { withCategoryKinds, withUncategorizedNote } from './csv-import-kinds';
 import {
@@ -133,6 +134,7 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
   }
 
   const skippedRows = [...base.parseSkipped];
+  const duplicates = duplicateMatcher(base, overrides.duplicateChoices ?? {});
   const entryByRow = new Map<number, Entry>();
   let archivedCategories = 0;
   const archivedBookIds = new Set<string>();
@@ -170,10 +172,12 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
       skippedRows.push(`Row ${String(row.rowNumber)}: Unable to parse amount`);
       continue;
     }
-
     const isTransfer =
       row.kind === 'transfer' || base.pairing.promotedTransferRows.has(row.rowNumber);
     const kind = isTransfer ? 'transfer' : row.kind;
+    // Before anything counts the row: a skipped one is as if the file did not have it.
+    if (row.id === null && duplicates.skips({ ...money, amount, kind }, account)) continue;
+
     const catPair = kind === 'standard' ? base.categoryByRow.get(row.rowNumber) : undefined;
 
     if (catPair && (catPair.category.isArchived || catPair.subcategory?.isArchived)) {
@@ -259,7 +263,9 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
       archivedBooks: entriesToSave.filter((e) => archivedBookIds.has(e.bookId)).length,
       oneSidedTransfers: transfers.oneSidedTransfers,
       rowsSkipped: skippedRows.length,
+      duplicatesSkipped: duplicates.found.filter((d) => d.choice === 'skip').length,
     },
+    possibleDuplicates: duplicates.found,
     overrides,
     _base: base,
   };
