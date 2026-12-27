@@ -22,9 +22,9 @@ export function OverviewComposed({ scope }: { scope: BookScope }) {
         </Suspense>
       </>
     ),
-    main: (hideWhenEmpty) => (
+    main: () => (
       <Suspense fallback={null}>
-        <RecurringBurnCard scope={scope} hideWhenEmpty={hideWhenEmpty} />
+        <RecurringBurnCard scope={scope} />
       </Suspense>
     ),
     side: (hideWhenEmpty) => (

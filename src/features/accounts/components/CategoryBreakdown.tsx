@@ -26,7 +26,7 @@ export function CategoryBreakdown({ data }: { data: AccountDetailsData }) {
           </TabsList>
         </Tabs>
       </div>
-      {rows !== null && rows.length === 0 && (
+      {rows?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {side === 'expense' ? 'No spending in this period' : 'No income in this period'}
         </p>

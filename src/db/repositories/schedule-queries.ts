@@ -44,7 +44,7 @@ export async function listWaitingEntries(
   client: ReadClient,
   query: WaitingQuery,
 ): Promise<Entry[]> {
-  if (query.kinds !== null && query.kinds.length === 0) return [];
+  if (query.kinds?.length === 0) return [];
   const matched = await readEntries(client, [
     SCHEDULED,
     scopeFragment(query.scope),
