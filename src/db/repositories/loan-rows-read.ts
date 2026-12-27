@@ -1,0 +1,99 @@
+import {
+  type CivilDate,
+  type Entry,
+  type LoanId,
+  minorUnits,
+  type StartTax,
+  type MinorUnits,
+  parseCivilDate,
+  parseEntryId,
+  utcMillis,
+  type UtcMillis,
+  type WaitingInstallment,
+} from '@/domain';
+
+import type { ReadClient } from '../client/db-client';
+import { FIRST_PRINCIPAL_OF_LOAN, WAITING_OF_LOAN } from './loan-statements';
+import { TAX_SET_SQL } from './report-narrowing-sql';
+import { DUE_DATE } from './sql-fragment';
+
+/** The first Principal row and the waiting Installments of a Loan, as stored. */
+export interface LoanRows {
+  readonly first: {
+    readonly id: string;
+    readonly amount: MinorUnits;
+    readonly occurredOn: CivilDate;
+    readonly createdAt: UtcMillis;
+    readonly hasTax: boolean;
+    readonly tax?: StartTax;
+  } | null;
+  /** See `StoredPlan.moreOn`. */
+  readonly moreOn: CivilDate | null;
+  /** With their stored times: the same `createdAt` is the same payment plan. */
+  readonly waiting: readonly (WaitingInstallment & Pick<Entry, 'createdAt' | 'updatedAt'>)[];
+}
+
+interface RowsRow extends Record<string, string | number | null> {
+  created_at: number;
+  updated_at: number;
+  id: string;
+  kind: string;
+  amount: number;
+  occurred_on: string;
+  /** The date the row is due, read by `DUE_DATE`. */
+  due_on: string;
+  first_id: string | null;
+  /** 1 when the row has a tax rate or amount. */
+  taxed: number;
+}
+
+/**
+ * Reads what a save, archive or restore changes: the first Principal row (earliest date), the date
+ * of the one after it, and the waiting Installments.
+ */
+export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<LoanRows> {
+  const rows = await client.query<RowsRow>(
+    `SELECT id, kind, amount, occurred_on, ${DUE_DATE} AS due_on, created_at, updated_at,
+       ${TAX_SET_SQL} AS taxed,
+       (${FIRST_PRINCIPAL_OF_LOAN}) AS first_id
+     FROM entries e
+     WHERE id = (${FIRST_PRINCIPAL_OF_LOAN}) OR id = (${FIRST_PRINCIPAL_OF_LOAN} OFFSET 1)
+       OR (${WAITING_OF_LOAN})
+     ORDER BY occurred_on, created_at, id`,
+    [loanId, loanId, loanId, loanId],
+  );
+  let first: LoanRows['first'] = null;
+  let moreOn: CivilDate | null = null;
+  const waiting: LoanRows['waiting'][number][] = [];
+  for (const row of rows) {
+    const id = parseEntryId(row.id);
+    const amount = minorUnits(row.amount);
+    const occurredOn = parseCivilDate(row.occurred_on);
+    if (!id.ok || !amount.ok || !occurredOn.ok) continue;
+    if (row.kind === 'loan-principal') {
+      if (row.id === row.first_id) {
+        first = {
+          id: id.value,
+          amount: amount.value,
+          occurredOn: occurredOn.value,
+          createdAt: utcMillis(row.created_at),
+          hasTax: row.taxed === 1,
+        };
+      } else {
+        moreOn = occurredOn.value;
+      }
+    } else {
+      const dueOn = parseCivilDate(row.due_on);
+      if (!dueOn.ok) continue;
+      waiting.push({
+        id: id.value,
+        dueOn: dueOn.value,
+        amount: amount.value,
+        createdAt: utcMillis(row.created_at),
+        updatedAt: utcMillis(row.updated_at),
+      });
+    }
+  }
+  // Without a start row that can be read, no date is judged.
+  return { first, moreOn: first === null ? null : moreOn, waiting };
+}

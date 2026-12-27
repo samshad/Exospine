@@ -1,0 +1,60 @@
+import {
+  BabyIcon,
+  BriefcaseIcon,
+  CarIcon,
+  CoffeeIcon,
+  FilmIcon,
+  FuelIcon,
+  GiftIcon,
+  GraduationCapIcon,
+  HeartPulseIcon,
+  HouseIcon,
+  LandmarkIcon,
+  type LucideIcon,
+  PawPrintIcon,
+  PiggyBankIcon,
+  PlaneIcon,
+  ReceiptIcon,
+  ShirtIcon,
+  ShoppingBagIcon,
+  ShoppingCartIcon,
+  SmartphoneIcon,
+  TagIcon,
+  UtensilsIcon,
+  WalletIcon,
+  WrenchIcon,
+  ZapIcon,
+} from 'lucide-react';
+
+const ICONS: Readonly<Record<string, LucideIcon>> = {
+  ShoppingCart: ShoppingCartIcon,
+  Utensils: UtensilsIcon,
+  Coffee: CoffeeIcon,
+  Car: CarIcon,
+  Fuel: FuelIcon,
+  House: HouseIcon,
+  Zap: ZapIcon,
+  Smartphone: SmartphoneIcon,
+  HeartPulse: HeartPulseIcon,
+  ShoppingBag: ShoppingBagIcon,
+  Shirt: ShirtIcon,
+  Film: FilmIcon,
+  Plane: PlaneIcon,
+  GraduationCap: GraduationCapIcon,
+  Gift: GiftIcon,
+  PawPrint: PawPrintIcon,
+  Baby: BabyIcon,
+  Wrench: WrenchIcon,
+  Receipt: ReceiptIcon,
+  Landmark: LandmarkIcon,
+  PiggyBank: PiggyBankIcon,
+  Wallet: WalletIcon,
+  Briefcase: BriefcaseIcon,
+  Tag: TagIcon,
+};
+
+/** A Category's lucide icon by its stored name; a generic tag when none is stored or it is unknown. */
+export function CategoryIcon({ name, className }: { name: string | null; className?: string }) {
+  const Icon = name === null ? undefined : ICONS[name];
+  return Icon ? <Icon className={className} /> : <TagIcon className={className} />;
+}

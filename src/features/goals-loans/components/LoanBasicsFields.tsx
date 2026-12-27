@@ -1,0 +1,157 @@
+import { TouchedAmountField } from '@/components/domain';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+
+import type { LoanEditorData } from '../model/loan-editor';
+import { suggestionPills } from '../model/loan-form';
+import {
+  AMOUNT_LOCKED_TEXT,
+  DIRECTION_LABEL,
+  DIRECTION_OPTIONS,
+  LOAN_AMOUNT_LABEL,
+  LOAN_NAME_HINT,
+  LOAN_NAME_LABEL,
+  PRODUCT_HINT,
+  PRODUCT_LABEL,
+  SOURCE_HINT,
+  SOURCE_LABEL,
+} from '../model/loan-messages';
+import { LoanTaxGoneLine } from './LoanTaxGoneLine';
+
+/** An optional text field with its hint and the earlier values as pills. */
+function TextWithPills(props: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  earlier: readonly string[];
+  onChange: (text: string) => void;
+}) {
+  const pills = suggestionPills(props.earlier, props.value);
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={props.id} className="text-sm font-medium">
+        {props.label}
+      </label>
+      <Input
+        id={props.id}
+        maxLength={100}
+        placeholder={props.hint}
+        value={props.value}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
+      />
+      {pills.length > 0 && (
+        <ul aria-label={`${props.label} suggestions`} className="flex flex-wrap gap-1.5">
+          {pills.map((pill) => (
+            <li key={pill}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-auto min-h-8 max-w-full text-left wrap-anywhere whitespace-normal"
+                onClick={() => {
+                  props.onChange(pill);
+                }}
+              >
+                {pill}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Direction, name, amount, Source and Product (stories 61, 72). */
+export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
+  const { form, change, errors, currency } = data;
+  return (
+    <>
+      <SegmentedControl
+        label={DIRECTION_LABEL}
+        options={DIRECTION_OPTIONS}
+        value={form.direction}
+        disabled={data.locks.start}
+        onChange={(direction) => {
+          // The counted Category's kind follows the direction, so the old pick no longer fits.
+          change({ direction, countedCategoryId: null });
+        }}
+      />
+      <LoanTaxGoneLine data={data} under="direction" />
+      <div className="space-y-1.5">
+        <label htmlFor="loan-name" className="text-sm font-medium">
+          {LOAN_NAME_LABEL}
+        </label>
+        <Input
+          id="loan-name"
+          autoFocus
+          autoCapitalize="words"
+          maxLength={100}
+          placeholder={LOAN_NAME_HINT}
+          value={form.name}
+          aria-invalid={errors.name === undefined ? undefined : true}
+          aria-describedby={errors.name === undefined ? undefined : 'loan-name-error'}
+          onChange={(event) => {
+            change({ name: event.target.value });
+          }}
+          onBlur={() => {
+            data.touch('name');
+          }}
+        />
+        {errors.name !== undefined && (
+          <p id="loan-name-error" className="text-sm text-destructive">
+            {errors.name}
+          </p>
+        )}
+      </div>
+      {currency !== null &&
+        (data.locks.amount ? (
+          <div className="space-y-1.5">
+            <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
+            <p className="text-base" data-testid="loan-amount-readonly">
+              {form.amountText}
+            </p>
+            <p className="text-sm text-muted-foreground">{AMOUNT_LOCKED_TEXT}</p>
+          </div>
+        ) : (
+          <TouchedAmountField
+            id="loan-amount"
+            label={LOAN_AMOUNT_LABEL}
+            value={form.amountText}
+            currency={currency}
+            error={errors.amount}
+            onChange={(amountText) => {
+              change({ amountText });
+            }}
+            onTouch={() => {
+              data.touch('amount');
+            }}
+          />
+        ))}
+      <TextWithPills
+        id="loan-source"
+        label={SOURCE_LABEL}
+        hint={SOURCE_HINT}
+        value={form.source}
+        earlier={data.suggestions.source}
+        onChange={(source) => {
+          change({ source });
+        }}
+      />
+      <TextWithPills
+        id="loan-product"
+        label={PRODUCT_LABEL}
+        hint={PRODUCT_HINT}
+        value={form.product}
+        earlier={data.suggestions.product}
+        onChange={(product) => {
+          change({ product });
+        }}
+      />
+    </>
+  );
+}

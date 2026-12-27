@@ -1,0 +1,190 @@
+// Tests for check-text-once and the main chunk budget, run with
+// `node --test scripts`. Same shape as check-scripts.test.mjs.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
+import { chunkBudgetProblems } from './chunk-budget.mjs';
+
+const SCRIPTS = dirname(fileURLToPath(import.meta.url));
+let root = '';
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'exospine-guard-'));
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function put(path, text) {
+  const full = join(root, path);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, text);
+}
+
+function run(script) {
+  const result = spawnSync(process.execPath, [join(SCRIPTS, script), root], { encoding: 'utf8' });
+  return { code: result.status, out: result.stdout + result.stderr };
+}
+
+describe('check-text-once', () => {
+  it('passes when each text is exported once', () => {
+    put('src/a.ts', "export const SKIP_TEXT = 'Skip';\n");
+    put('src/b.ts', "export const RECEIVE_TEXT = 'Receive';\n");
+    assert.equal(run('check-text-once.mjs').code, 0);
+  });
+
+  it('fails on one text exported from two modules and names both', () => {
+    put('src/domain/a.ts', "export const SKIP_TEXT = 'Skip';\n");
+    put('src/features/x/model/b.ts', 'export const SKIP = `Skip`;\n');
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 1);
+    assert.match(result.out, /'Skip'/);
+    assert.match(result.out, /src\/domain\/a\.ts/);
+    assert.match(result.out, /src\/features\/x\/model\/b\.ts/);
+  });
+
+  it('sees texts inside object values and arrays, ignoring spacing', () => {
+    put('src/a.ts', "export const SCOPE = { one: 'Only this one' } as const;\n");
+    put('src/b.ts', "export const CHOICES = ['Only  this\\none'];\n");
+    assert.equal(run('check-text-once.mjs').code, 1);
+  });
+
+  it('fails on a private const copy of an exported text', () => {
+    put('src/a.ts', "export const REPORTS_TEXT = 'Reports';\n");
+    put('src/b.tsx', "const REPORTS = 'Reports';\nexport const X = REPORTS;\n");
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 1);
+    assert.match(result.out, /src\/b\.tsx/);
+  });
+
+  it('fails on a text a top-level function returns, not a nested callback', () => {
+    put('src/a.ts', "export const ACCOUNT_TEXT = 'Account';\n");
+    put('src/b.ts', "export function columns() {\n  return ['Day', 'Account'];\n}\n");
+    assert.equal(run('check-text-once.mjs').code, 1);
+    put('src/b.ts', "export function columns() {\n  const f = () => 'Account';\n  return f;\n}\n");
+    assert.equal(run('check-text-once.mjs').code, 0);
+  });
+
+  it('ignores keys, codes, PascalCase names, tests and src/db/dev', () => {
+    put('src/a.ts', "export const A = { 'Skip': 'skip', kind: 'USD' };\nconst B = 'DataPage';\n");
+    put('src/b.ts', "export const B = { skip: 'skip', code: 'USD' };\nconst C = 'DataPage';\n");
+    put('src/__tests__/a.test.ts', "export const S = 'Receive';\n");
+    put('src/c.test.ts', "export const S = 'Receive';\n");
+    put('src/db/dev/demo.ts', "export const S = 'Receive';\n");
+    put('src/d.ts', "export const S = 'Receive';\n");
+    assert.equal(run('check-text-once.mjs').code, 0);
+  });
+
+  it('ignores generic UI labels such as Save and None', () => {
+    put('src/a.ts', "export const A = { save: 'Save', none: 'None' };\n");
+    put('src/b.ts', "export const SAVE_LABEL = 'Save';\nexport const NONE = 'None';\n");
+    assert.equal(run('check-text-once.mjs').code, 0);
+  });
+
+  it('allows the same text twice in one module', () => {
+    put('src/a.ts', "export const A = 'Saved.';\nexport const B = { done: 'Saved.' };\n");
+    assert.equal(run('check-text-once.mjs').code, 0);
+  });
+
+  it('passes a baselined copy and fails it once stale', () => {
+    put('src/a.ts', "export const A = 'Saved.';\n");
+    put('src/b.ts', "export const B = 'Saved.';\n");
+    put('scripts/text-once-baseline.json', '{ "Saved.": "real copy" }');
+    assert.equal(run('check-text-once.mjs').code, 0);
+    put('src/b.ts', "export const B = 'Done.';\n");
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 1);
+    assert.match(result.out, /Stale/);
+  });
+
+  it('fails when src holds no file', () => {
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 1);
+    assert.match(result.out, /nothing was checked/);
+  });
+});
+
+describe('main chunk budget', () => {
+  const build = (bytes, baseline) => {
+    put(
+      'dist/index.html',
+      '<script type="module" crossorigin src="/assets/index-abc.js"></script>',
+    );
+    put('dist/assets/index-abc.js', 'x'.repeat(bytes));
+    put('scripts/chunk-baseline.json', JSON.stringify({ mainChunkKb: baseline }));
+    put('dist/main-modules.json', JSON.stringify({ modules: ['index.html'], importers: {} }));
+    put('scripts/main-modules-baseline.json', '[]');
+  };
+
+  it('passes up to the baseline plus 10 kB', () => {
+    build(20_000, 10);
+    assert.deepEqual(chunkBudgetProblems(root), []);
+  });
+
+  it('fails above the budget and says how to raise the baseline', () => {
+    build(20_001, 10);
+    const problem = chunkBudgetProblems(root).join('\n');
+    assert.match(problem, /index-abc\.js is 20\.00 kB/);
+    assert.match(problem, /scripts\/chunk-baseline\.json/);
+    assert.match(problem, /measured size \(20\.00\)/);
+  });
+
+  it('fails when dist/index.html loads no module script', () => {
+    put('dist/index.html', '<html></html>');
+    put('scripts/chunk-baseline.json', '{ "mainChunkKb": 10 }');
+    assert.match(chunkBudgetProblems(root).join('\n'), /not measured/);
+  });
+});
+
+describe('the session storage lint rule', () => {
+  // The made-up file is in no tsconfig: without this the parser stops and no rule runs.
+  const projectService = { allowDefaultProject: ['src/shared/lib/x.ts'] };
+  const eslint = new ESLint({
+    cwd: join(SCRIPTS, '..'),
+    overrideConfig: {
+      files: ['src/shared/lib/x.ts'],
+      languageOptions: { parserOptions: { projectService } },
+    },
+  });
+  const lint = async (code, filePath) => {
+    const [result] = await eslint.lintText(code, { filePath });
+    return result.messages;
+  };
+  const refusals = (messages) =>
+    messages.map((m) => m.ruleId).filter((id) => /^no-restricted-(properties|globals)$/.test(id));
+
+  for (const [form, rule] of [
+    ['sessionStorage', 'no-restricted-globals'],
+    ['window.sessionStorage', 'no-restricted-properties'],
+    ['globalThis.sessionStorage', 'no-restricted-properties'],
+    ['self.sessionStorage', 'no-restricted-properties'],
+  ]) {
+    it(`refuses ${form} in a source file`, async () => {
+      const messages = await lint(`export const store = ${form};\n`, 'src/shared/lib/x.ts');
+      assert.deepEqual(refusals(messages), [rule]);
+    });
+  }
+
+  it('allows them in the history session module', async () => {
+    const code = [
+      'export const stores = [',
+      '  sessionStorage,',
+      '  window.sessionStorage,',
+      '  globalThis.sessionStorage,',
+      '  self.sessionStorage,',
+      '];',
+      '',
+    ].join('\n');
+    const messages = await lint(code, 'src/shared/lib/history-session.ts');
+    assert.deepEqual(
+      messages.filter((m) => m.fatal),
+      [],
+    );
+    assert.deepEqual(refusals(messages), []);
+  });
+});

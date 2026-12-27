@@ -1,0 +1,69 @@
+import {
+  type CategoryId,
+  type CivilDate,
+  type EntryId,
+  type Loan,
+  type LoanId,
+  utcMillis,
+} from '@/domain';
+
+import type { DbClient } from '../client/db-client';
+import type { LoanActionEnv } from '../repositories/loan-actions-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
+import { migrate } from '../schema/migrate';
+import { testLoan } from '../testing/loan-fixture';
+import { createMemoryClient } from '../testing/memory-client';
+
+export const LOAN = 'loan-1' as LoanId;
+export const TODAY = '2026-12-19' as CivilDate;
+export const date = (value: string) => value as CivilDate;
+
+/** An Installments Loan of 1000.00: four monthly Installments of 250.00 from 10 Jan 2027, counted Category "old". */
+export const INSTALLMENTS: Partial<Loan> = {
+  planKind: 'installments',
+  installmentCount: 4,
+  intervalCount: 1,
+  intervalUnit: 'monthly',
+  firstDueDate: date('2027-01-10'),
+  countedCategoryId: 'old' as CategoryId,
+};
+
+let counter = 0;
+const nextId = () => `n${String((counter += 1))}` as EntryId;
+
+/** The environment of an action written at `at`. */
+export const envAt = (at: number, group = 'g'): LoanActionEnv => ({
+  nextId,
+  groupId: group,
+  now: utcMillis(at),
+});
+
+/** A fresh in-memory database holding the Loan, its Principal row and its waiting Installments, written at time 1. */
+export async function openLoan(overrides: Partial<Loan> = INSTALLMENTS): Promise<DbClient> {
+  const client = await createMemoryClient();
+  await migrate(client);
+  await client.transaction(
+    createLoanStatements(testLoan(overrides), date('2026-12-01'), nextId, utcMillis(1)),
+  );
+  return client;
+}
+
+export interface StoredRow extends Record<string, string | number | null> {
+  id: string;
+  kind: string;
+  status: string;
+  amount: number;
+  occurred_on: string;
+  category_id: string | null;
+  title: string;
+}
+
+/** The Loan's rows, oldest first. */
+export const loanRows = (client: DbClient) =>
+  client.query<StoredRow>(
+    `SELECT id, kind, status, amount, occurred_on, category_id, title FROM entries
+     WHERE loan_id = 'loan-1' ORDER BY occurred_on, id`,
+  );
+
+export const waitingAmounts = async (client: DbClient) =>
+  (await loanRows(client)).filter((row) => row.status === 'scheduled').map((row) => row.amount);

@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { isEvenSplit, SERIES_PERIOD_CAP, splitInstallments, type SplitInput } from '../..';
+import { day, m } from './loan-fixtures';
+
+const base: SplitInput = {
+  remaining: m(10000),
+  count: 3,
+  every: 1,
+  unit: 'monthly',
+  firstOn: day('2026-01-15'),
+};
+const split = (over: Partial<SplitInput> = {}) => {
+  const r = splitInstallments({ ...base, ...over });
+  if (!r.ok) throw new Error(`split failed: ${r.error}`);
+  return r.value;
+};
+
+describe('isEvenSplit', () => {
+  const even = (...amounts: number[]) =>
+    isEvenSplit(amounts.map((amount) => ({ dueOn: base.firstOn, amount: m(amount) })));
+
+  it('takes equal rows and a last one that carries only the rounding', () => {
+    expect([even(500), even(500, 500), even(3333, 3333, 3334), even(3, 3, 3, 1)]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('refuses no rows, another last row and a difference before the last', () => {
+    expect([even(), even(20000, 10000), even(3334, 3333, 3333)]).toEqual([false, false, false]);
+  });
+});
+
+describe('splitInstallments (stories 75, 76)', () => {
+  it('gives the nearest whole share and the last takes the rounding', () => {
+    const rows = split();
+    expect(rows.map((r) => r.amount)).toEqual([3333, 3333, 3334]);
+    expect(rows.map((r) => r.dueOn)).toEqual([
+      day('2026-01-15'),
+      day('2026-02-15'),
+      day('2026-03-15'),
+    ]);
+  });
+
+  it('rounds the share up when it is nearer, so the last gets less', () => {
+    expect(split({ remaining: m(10), count: 4 }).map((r) => r.amount)).toEqual([3, 3, 3, 1]);
+  });
+
+  it('always adds up to what is left', () => {
+    for (const count of [1, 2, 7, 12, 60]) {
+      const total = split({ remaining: m(99999), count }).reduce((sum, r) => sum + r.amount, 0);
+      expect(total).toBe(99999);
+    }
+  });
+
+  it('keeps the anchor day through short months', () => {
+    const rows = split({ count: 4, firstOn: day('2026-01-31') });
+    expect(rows.map((r) => r.dueOn)).toEqual([
+      day('2026-01-31'),
+      day('2026-02-28'),
+      day('2026-03-31'),
+      day('2026-04-30'),
+    ]);
+  });
+
+  it('clamps Feb 29 in a leap year and returns to it', () => {
+    const yearly = split({ count: 3, unit: 'yearly', firstOn: day('2028-02-29') });
+    expect(yearly.map((r) => r.dueOn)).toEqual([
+      day('2028-02-29'),
+      day('2029-02-28'),
+      day('2030-02-28'),
+    ]);
+    const monthly = split({ count: 2, firstOn: day('2028-01-31') });
+    expect(monthly[1]?.dueOn).toBe(day('2028-02-29'));
+  });
+
+  it('steps by days, weeks and a custom interval', () => {
+    expect(split({ count: 2, unit: 'weekly', every: 2 })[1]?.dueOn).toBe(day('2026-01-29'));
+    expect(split({ count: 2, unit: 'daily', every: 10 })[1]?.dueOn).toBe(day('2026-01-25'));
+  });
+
+  it('refuses nothing left, a bad count, and shares under one Minor Unit', () => {
+    const problem = (over: Partial<SplitInput>) => {
+      const r = splitInstallments({ ...base, ...over });
+      return r.ok ? null : r.error;
+    };
+    expect(problem({ remaining: m(0) })).toBe('amount');
+    for (const count of [0, -1, 1.5, SERIES_PERIOD_CAP + 1])
+      expect(problem({ count })).toBe('count');
+    expect(problem({ remaining: m(2), count: 4 })).toBe('count');
+    expect(problem({ remaining: m(15), count: 10 })).toBe('count');
+  });
+
+  it('refuses a repeat that is not at least 1, and dates past year 9999', () => {
+    const problem = (over: Partial<SplitInput>) => {
+      const r = splitInstallments({ ...base, ...over });
+      return r.ok ? null : r.error;
+    };
+    expect(problem({ every: 0 })).toBe('schedule');
+    expect(problem({ firstOn: day('9999-12-31') })).toBe('schedule');
+  });
+});

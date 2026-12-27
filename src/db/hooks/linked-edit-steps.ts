@@ -1,0 +1,77 @@
+import { type Entry, type LoanWriteRequest, nextStamp, type UtcMillis } from '@/domain';
+import { UncheckedSaveError } from '@/shared/lib/retrying-save';
+
+import type { ReadClient } from '../client/db-client';
+import { readEdited } from '../repositories/entries-repository';
+import type { EntryEditFields } from '../repositories/entry-columns';
+import type { LoanActionEnv } from '../repositories/loan-action-core';
+import { type LinkedEdit, saveLinkedEdit } from '../repositories/loan-write-request';
+import { newEntryId } from './new-entry-id';
+import { noteOwnWrite, ownPressBetween } from './own-entry-writes';
+import { planIfNotLanded } from './plan-if-not-landed';
+
+/** An edit of a stored Entry linked to a Loan. */
+export interface SentEdit {
+  readonly request: LoanWriteRequest;
+  readonly fields: EntryEditFields;
+  /** The stamp of the row that the person saw; without it, the one of the first plan. */
+  readonly seen: UtcMillis | undefined;
+  readonly press: number;
+}
+
+/** What became of an edit that was sent. `replaced`: a later press of this page wrote the row instead. */
+type Became = 'landed' | 'held-back' | 'replaced' | 'unknown';
+
+/** The plan of one edit and the check after its write; both know the row that its last plan rests on. */
+export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
+  let first = seen;
+  let base: UtcMillis | null = null;
+
+  const save = (
+    client: ReadClient,
+    linked: Pick<LinkedEdit, 'entry' | 'next' | 'learned'>,
+    env: LoanActionEnv,
+  ) => {
+    const { entry } = linked;
+    const restsOn = (stamp: UtcMillis): boolean => {
+      first ??= stamp;
+      const own = { from: first, to: stamp, press };
+      // An earlier edit of this page is the person's own work, not somebody else's; a later one stands.
+      const other = stamp === first ? press : ownPressBetween(client, entry.id, own);
+      if (other === null || other > press) return false;
+      base = stamp;
+      noteOwnWrite(client, entry.id, { press, base, stamp: nextStamp(entry.updatedAt, stamp) });
+      return true;
+    };
+    return saveLinkedEdit(client, { ...linked, request, fields, restsOn }, env);
+  };
+
+  async function became(client: ReadClient, written: Entry): Promise<Became> {
+    const now = await readEdited(client, written, fields);
+    // Deleted since: the next plan finds it gone, and it stays so.
+    if (now === null || base === null || now.stamp === base) return 'held-back';
+    if (now.holds) return 'landed';
+    const to = now.stamp;
+    const onTop = { from: written.updatedAt, to, press };
+    if (to !== written.updatedAt && ownPressBetween(client, written.id, onTop) !== null)
+      return 'landed';
+    const other = ownPressBetween(client, written.id, { from: base, to, press });
+    if (other === null) return 'unknown';
+    return other < press ? 'held-back' : 'replaced';
+  }
+
+  const ifNotLanded: typeof planIfNotLanded = async (client, undo, sent, tools, plan) => {
+    const [written] = sent.created;
+    if (written === undefined) return null;
+    const what = await tools.again(() => became(client, written));
+    if (what === 'unknown') throw new UncheckedSaveError(new Error('The Entry was changed since.'));
+    if (what === 'replaced') return 'not-recorded';
+    // A landed edit gives the others on its Loan one plan more, each edit of a row its own.
+    const one = { ...undo, created: [{ id: newEntryId(), updatedAt: written.updatedAt }] };
+    return planIfNotLanded(client, one, sent, tools, plan, () =>
+      Promise.resolve(what === 'landed'),
+    );
+  };
+
+  return { save, ifNotLanded };
+}

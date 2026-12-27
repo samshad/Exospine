@@ -1,0 +1,18 @@
+{
+  "src/app/pages/SettingsHubPage.tsx": 1,
+  "src/db/hooks/use-account-writes.ts": 1,
+  "src/db/hooks/use-book-writes.ts": 1,
+  "src/db/hooks/use-books.ts": 1,
+  "src/db/hooks/use-bulk-copy-writes.ts": 1,
+  "src/db/hooks/use-categories.ts": 1,
+  "src/db/repositories/entry-row.ts": 1,
+  "src/db/repositories/recently-deleted-payload.ts": 1,
+  "src/domain/csv/csv-detect.ts": 1,
+  "src/domain/entries/filter-address.ts": 1,
+  "src/features/accounts/CorrectBalanceDialog.tsx": 1,
+  "src/features/categories/hooks/use-saved-title-editor.ts": 2,
+  "src/features/entries/components/BulkBookDialog.tsx": 1,
+  "src/features/entries/hooks/use-transfer-editor.ts": 1,
+  "src/features/entries/model/entry-form-edits.ts": 1,
+  "src/features/entries/model/transfer-form.ts": 1
+}

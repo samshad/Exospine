@@ -1,0 +1,60 @@
+name: Bug report
+description: Report something broken in Exospine Finance
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy warning:** Never attach your real Backup file (`exospine-backup-*.json`), real bank CSV exports, or screenshots containing personal financial details. Use made-up numbers if you need to show an example.
+        For security vulnerabilities, please follow [`SECURITY.md`](https://github.com/samshad/Exospine/blob/master/SECURITY.md) instead of opening a public issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear, short description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we trigger the problem?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown at the bottom of Settings (e.g. Exospine 0.1.24).
+      placeholder: '0.1.24'
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and OS
+      description: Which browser and operating system were you using?
+      placeholder: 'Chrome 132 on Windows 11 / Safari on iOS 18'
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have not attached any real Backup JSON files, bank statements, or personal financial data.
+          required: true

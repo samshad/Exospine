@@ -1,0 +1,9 @@
+private/
+
+dist/
+coverage/
+node_modules/
+.tmp/
+.worktrees/
+package-lock.json
+src/db/__tests__/fixtures/

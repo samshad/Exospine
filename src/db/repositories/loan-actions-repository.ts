@@ -1,0 +1,215 @@
+import {
+  type AccountId,
+  type CategoryId,
+  type CivilDate,
+  type EntryId,
+  err,
+  installmentPaid,
+  type Loan,
+  type LoanId,
+  type LoanRowDraft,
+  type LoanUndo,
+  ok,
+  planForgive,
+  planMore,
+  planPayment,
+  planRespreadFor,
+  removingPaid,
+  respreadChangesNothing,
+  type TotalAmount,
+  waitingOf,
+} from '@/domain';
+
+import type { ReadClient } from '../client/db-client';
+import {
+  type LoanAction,
+  type LoanActionEnv,
+  type LoanContext,
+  runAction,
+  type SeenLoan,
+} from './loan-action-core';
+import { categoryExists, entryLanded, holds } from './loan-guards';
+import { draftEntry, installmentEntry } from './loan-statements';
+
+export {
+  type LoanActionDone,
+  type LoanActionEnv,
+  type LoanActionOutcome,
+  type LoanActionRefusal,
+  NOTHING_WRITTEN,
+  readWaitingEntries,
+} from './loan-action-core';
+
+/** What a plan reads of the Loan: itself, what is left and its waiting Installments. */
+const basisOf = ({ loan, remaining }: LoanContext['current'], waiting: LoanContext['waiting']) => ({
+  loan,
+  remaining,
+  waiting: waitingOf(waiting),
+});
+
+/** The one Posted row an action writes, as a list for `created`. */
+const rowOf = (loan: Loan, draft: LoanRowDraft, env: LoanActionEnv) => [
+  draftEntry(loan, draft, env.nextId(), env.now),
+];
+
+export interface PayLoanInput extends SeenLoan {
+  readonly amount: number;
+  readonly date: CivilDate;
+  /** The device's today: the paid date may not be after it. */
+  readonly today: CivilDate;
+  /** Null: No account. */
+  readonly accountId: AccountId | null;
+  /**
+   * The waiting Installment this pays; null for the soonest one that waits at the write (Record
+   * payment opened while none did). None waiting: the payment is recorded unattached.
+   */
+  readonly paying: EntryId | null;
+  /**
+   * true: pay only that Installment, writing nothing once it is paid (Scheduled, Auto-pay).
+   * Omitted: Record payment, where a named Installment already paid gives way to the soonest one
+   * still waiting (none left: the payment is recorded unattached).
+   */
+  readonly exact?: boolean;
+  /**
+   * With `exact`: pay it only while it still is `amount` and due on `dueOn`, the day it was read
+   * with (Auto-pay, where no person said an amount or a day). Changed meanwhile, nothing is
+   * written and it stays waiting.
+   */
+  readonly onlyAsRead?: { readonly dueOn: CivilDate };
+}
+
+/**
+ * Collect or Pay (stories 82 to 84): one Posted payment row; the paid Installment goes, and the
+ * other waiting ones take the shortfall or are trimmed, or all go when the Loan settles.
+ */
+export const payLoan: LoanAction<PayLoanInput> = (client, input, env) =>
+  runAction(
+    client,
+    input,
+    env,
+    ({ current, waiting, accounts }) => {
+      const paying = installmentPaid(waitingOf(waiting), input.paying);
+      const plan = planPayment({
+        ...basisOf(current, waiting),
+        accounts,
+        amount: input.amount,
+        date: input.date,
+        today: input.today,
+        accountId: input.accountId,
+        paying,
+        startDate: current.startDate,
+      });
+      if (!plan.ok) return plan;
+      return ok({
+        created: rowOf(current.loan, plan.value.row, env),
+        changes: removingPaid(plan.value.changes, paying),
+        settles: plan.value.settles,
+        paying,
+      });
+    },
+    input.exact === true && input.paying !== null
+      ? {
+          id: input.paying,
+          asRead: input.onlyAsRead ? { amount: input.amount, ...input.onlyAsRead } : null,
+        }
+      : null,
+  );
+
+/**
+ * After a payment's write: true when its row was written, false when the Loan or one of its
+ * Entries changed meanwhile and the SQL guard held the payment back. A row removed since has its
+ * Delete Marker, so it counts as written.
+ */
+export async function paymentLanded(
+  client: ReadClient,
+  { created }: Pick<LoanUndo, 'created'>,
+): Promise<boolean> {
+  const id = created[0]?.id;
+  if (id === undefined) return false;
+  const { sql, params } = entryLanded(id);
+  const rows = await client.query<{ n: number }>(`SELECT ${sql} AS n`, [...params]);
+  return rows[0]?.n === 1;
+}
+
+export interface LendMoreInput extends SeenLoan {
+  readonly amount: number;
+  readonly date: CivilDate;
+  readonly accountId: AccountId | null;
+}
+
+/** Borrow or lend more (story 85): one more Principal row on a Flexible Loan. */
+export const lendMore: LoanAction<LendMoreInput> = (client, input, env) =>
+  runAction(client, input, env, ({ current, accounts }) => {
+    const row = planMore({
+      accounts,
+      loan: current.loan,
+      started: current.started,
+      amount: input.amount,
+      date: input.date,
+      accountId: input.accountId,
+      startDate: current.startDate,
+    });
+    if (!row.ok) return row;
+    return ok({
+      created: rowOf(current.loan, row.value, env),
+      changes: [],
+      settles: false,
+      paying: null,
+    });
+  });
+
+export interface ForgiveLoanInput extends SeenLoan {
+  readonly date: CivilDate;
+  /** The counted Category (Q3); null does not count the forgiven amount. */
+  readonly categoryId: CategoryId | null;
+  /** What was left on the dialog: nothing is forgiven when it is another amount by now. */
+  readonly left: TotalAmount;
+}
+
+/** Forgive what is left (stories 86, 87): one Forgiveness row; every waiting Installment goes; the Loan settles. */
+export const forgiveLoan: LoanAction<ForgiveLoanInput> = async (client, input, env) => {
+  const { date, categoryId, left } = input;
+  const needs = categoryId === null ? null : categoryExists(categoryId);
+  const categoryGone = needs !== null && !(await holds(client, needs));
+  return runAction(client, input, env, ({ current, waiting }) => {
+    const basis = basisOf(current, waiting);
+    const plan = planForgive({ ...basis, date, categoryId, categoryGone, left });
+    return plan.ok
+      ? ok({
+          created: rowOf(current.loan, plan.value.row, env),
+          changes: plan.value.changes,
+          settles: true,
+          paying: null,
+          needs,
+        })
+      : plan;
+  });
+};
+
+export interface RespreadLoanInput {
+  readonly loanId: LoanId;
+  /** Where the new set starts; the soonest waiting due date, else the plan's next one. */
+  readonly firstOn?: CivilDate;
+}
+
+/**
+ * Respread (story 90): the waiting Installments are replaced by an even set over what is left,
+ * as many as wait now (when none does, the Loan's count less the payments made), on the Loan's
+ * interval. When the new rows would be the old ones again in every field, nothing is written:
+ * `already-respread`. It says no amount, so it follows a Loan that changed (`seen` is null).
+ */
+export const respreadLoan: LoanAction<RespreadLoanInput> = (client, input, env) =>
+  runAction(client, { loanId: input.loanId, seen: null }, env, ({ current, waiting }) => {
+    const plan = planRespreadFor(current, waitingOf(waiting), input.firstOn);
+    if (!plan.ok) return plan;
+    const created = plan.value.created.map((row) =>
+      installmentEntry(current.loan, env.nextId(), row, env.now),
+    );
+    if (respreadChangesNothing(created, waiting)) return err('already-respread');
+    return ok({
+      created,
+      changes: plan.value.changes,
+      settles: false,
+      paying: null,
+    });
+  });

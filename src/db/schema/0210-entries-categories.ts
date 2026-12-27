@@ -1,0 +1,62 @@
+import type { Migration } from './migrate';
+
+/** The Categories and Entries tables (02 §2.3, §2.4). No foreign keys, no seed rows. */
+export const migration0210EntriesCategories: Migration = {
+  id: '0210-entries-categories',
+  statements: [
+    `CREATE TABLE categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      parent_id TEXT,
+      colour INTEGER,
+      icon TEXT,
+      emoji TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE entries (
+      id TEXT PRIMARY KEY,
+      account_id TEXT,
+      category_id TEXT,
+      subcategory_id TEXT,
+      kind TEXT NOT NULL DEFAULT 'standard',
+      direction TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'posted',
+      amount INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      occurred_on TEXT NOT NULL,
+      time_of_day INTEGER,
+      title TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      book_id TEXT,
+      tax_rate_id TEXT,
+      tax_label TEXT,
+      tax_rate INTEGER,
+      tax_amount INTEGER,
+      tax_is_manual INTEGER NOT NULL DEFAULT 0,
+      equivalent_amount INTEGER,
+      equivalent_currency TEXT,
+      transfer_group TEXT,
+      loan_id TEXT,
+      goal_id TEXT,
+      manual_budget_id TEXT,
+      excluded_budget_ids TEXT NOT NULL DEFAULT '[]',
+      schedule_kind TEXT,
+      due_on TEXT,
+      repeat_every INTEGER,
+      repeat_unit TEXT,
+      repeat_end_on TEXT,
+      next_occurrence_created INTEGER NOT NULL DEFAULT 0,
+      series_id TEXT,
+      series_on TEXT,
+      series_day INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
+    `CREATE INDEX entries_list_order
+      ON entries (occurred_on, COALESCE(time_of_day, -1), created_at, id)`,
+  ],
+};

@@ -1,0 +1,391 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  # A push to master runs the whole gate again (`light` and `tests`, summed up in `check`), then
+  # `deploy` builds the same commit afresh on GitHub and publishes it: master can move without a
+  # PR, and a PR's run saw an older master.
+  # A docs-only change (see "Sort the change") skips the tests and the deploy.
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a production deploy halfway; only stale PR runs are cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Picks the runner for `light`, `tests` and `browser`, never for `deploy`: the self-hosted
+  # macbook-docker when it is online, else GitHub's ubuntu-latest. Repo variable CI_RUNNER (a JSON
+  # value, e.g. "ubuntu-latest") forces one. Secret RUNNER_STATUS_TOKEN is a fine-grained PAT with
+  # Administration: read.
+  # A pull request from another repository always runs on ubuntu-latest, whatever CI_RUNNER says.
+  # This guards only our own copy of this file, so register no self-hosted runner while the repo is public.
+  runner:
+    name: Pick runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+      parts: ${{ steps.pick.outputs.parts }}
+      docs_only: ${{ steps.sort.outputs.docs_only }}
+    steps:
+      # Docs-only: every changed file is Markdown outside the app, test and script folders.
+      # On master the change is counted from the newest commit whose CI run passed, not from the
+      # last push: a code merge whose run failed or was cancelled still gets tested and deployed
+      # by the next merge, even when that one is docs. Any doubt means the full run.
+      - name: Sort the change
+        id: sort
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          docs_only=false
+          base="${BASE_SHA}"
+          if [ -z "${base}" ]; then
+            base="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=master&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')" || base=""
+          fi
+          # GitHub lists at most 300 files here, so a longer list may be cut short.
+          if [ -n "${base}" ] && files="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${base}...${HEAD_SHA}" \
+            --jq 'if (.files | length) >= 300 then "too-many-files" else .files[] | .filename, (.previous_filename // empty) end')"; then
+            echo "Changed since ${base}:"
+            echo "${files}"
+            if [ -n "${files}" ] && ! grep -qvE '\.md$' <<< "${files}" \
+              && ! grep -qE '^(src|public|e2e|scripts)/' <<< "${files}"; then
+              docs_only=true
+            fi
+          else
+            echo "::warning::Could not read the changed files; running everything."
+          fi
+          echo "Docs only: ${docs_only}"
+          echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+
+      - name: Pick runner
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          OVERRIDE: ${{ vars.CI_RUNNER }}
+          DOCS_ONLY: ${{ steps.sort.outputs.docs_only }}
+          OUTSIDE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          self_hosted='["self-hosted","macbook-docker"]'
+          if [ "${OUTSIDE}" = true ]; then
+            labels='"ubuntu-latest"'
+            echo "Picked ${labels}: a pull request from another repository runs on GitHub."
+          elif [ -n "${OVERRIDE}" ]; then
+            labels="${OVERRIDE}"
+            echo "Picked ${labels}: repo variable CI_RUNNER is set."
+          elif [ "${DOCS_ONLY}" = true ]; then
+            labels='"ubuntu-latest"'
+            echo "Picked ${labels}: a docs-only change does not wait behind a long run on macbook-docker."
+          elif online="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runners" \
+            --jq '[.runners[] | select(.status == "online") | select(any(.labels[]; .name == "macbook-docker"))] | length' 2>&1)"; then
+            if [ "${online}" -gt 0 ] 2>/dev/null; then
+              labels="${self_hosted}"
+              echo "Picked ${labels}: macbook-docker is online."
+            else
+              labels='"ubuntu-latest"'
+              echo "Picked ${labels}: macbook-docker is offline."
+            fi
+          else
+            labels='"ubuntu-latest"'
+            echo "::warning::Could not read the runner status (${online//$'\n'/ }); falling back to ubuntu-latest."
+            echo "Picked ${labels}: runner status unknown."
+          fi
+          echo "labels=${labels}" >> "$GITHUB_OUTPUT"
+          # The test parts. macbook-docker runs one job at a time, so it gets them all in one.
+          parts='[1,2,3,4,5,6]'
+          if [[ "${labels}" == *self-hosted* || "${labels}" == *macbook-docker* ]]; then parts='[1]'; fi
+          echo "parts=${parts}" >> "$GITHUB_OUTPUT"
+
+  light:
+    name: Types, lint, build and the other checks
+    # On master a docs-only change needs no check. A PR always runs it: a skipped job is not SUCCESS.
+    if: github.event_name == 'pull_request' || needs.runner.outputs.docs_only != 'true'
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 15
+    steps:
+      # actions/checkout cannot fetch SHA-256 repositories (actions/checkout#1843),
+      # and this repository uses the SHA-256 object format, so check out by hand.
+      # A self-hosted runner keeps its workspace between jobs, so start empty.
+      - name: Check out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # The run's own commit, not its branch: every job tests the same code, also one that is
+        # started again after master has moved, and on master it is the one `deploy` publishes.
+        run: |
+          find . -mindepth 1 -delete
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          git -c "http.extraheader=Authorization: Basic ${auth}" \
+            fetch --quiet --no-tags --depth=1 origin "${GITHUB_SHA}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verification gate
+        if: needs.runner.outputs.docs_only != 'true'
+        run: npm run check -- --lane=light
+
+      # The step of `npm run check` that reads Markdown.
+      - name: Docs checks
+        if: needs.runner.outputs.docs_only == 'true'
+        run: npm run format:check
+
+  tests:
+    name: Tests (${{ matrix.part }}/${{ strategy.job-total }})
+    if: needs.runner.outputs.docs_only != 'true'
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 20
+    strategy:
+      # Every part ends, so one run shows all the red tests.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.runner.outputs.parts) }}
+    steps:
+      # By hand, as in `light`.
+      - name: Check out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        # The run's own commit, as in `light`: every part tests the same code.
+        run: |
+          find . -mindepth 1 -delete
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          git -c "http.extraheader=Authorization: Basic ${auth}" \
+            fetch --quiet --no-tags --depth=1 origin "${GITHUB_SHA}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Tests
+        run: npm run check -- --lane=test --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # The one job the merge waits for, by its name: green only when `light` and every part are.
+  check:
+    name: Typecheck, lint, test, build
+    # always(): a red or cancelled job before it must turn it red, not skip it. Skipped only as
+    # `light` is, on master with docs only.
+    if: always() && (github.event_name == 'pull_request' || needs.runner.outputs.docs_only != 'true')
+    needs: [runner, light, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          LIGHT: ${{ needs.light.result }}
+          TESTS: ${{ needs.tests.result }}
+          DOCS_ONLY: ${{ needs.runner.outputs.docs_only }}
+        run: |
+          set -euo pipefail
+          wanted=success
+          if [ "${DOCS_ONLY}" = true ]; then wanted=skipped; fi
+          echo "light: ${LIGHT}; tests: ${TESTS}, wanted ${wanted}; docs only: ${DOCS_ONLY}"
+          [ "${LIGHT}" = success ] && [ "${TESTS}" = "${wanted}" ]
+
+  browser:
+    name: Real-browser test
+    if: github.event_name == 'pull_request'
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 15
+    steps:
+      # A skipped job is not SUCCESS, and the merge waits for SUCCESS, so the job still runs.
+      - name: Nothing to test
+        if: needs.runner.outputs.docs_only == 'true'
+        run: echo "Docs only, so the app did not change."
+
+      # actions/checkout cannot fetch SHA-256 repositories (actions/checkout#1843),
+      # and this repository uses the SHA-256 object format, so check out by hand.
+      # A self-hosted runner keeps its workspace between jobs, so start empty.
+      - name: Check out
+        if: needs.runner.outputs.docs_only != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          find . -mindepth 1 -delete
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          git -c "http.extraheader=Authorization: Basic ${auth}" \
+            fetch --quiet --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Set up Node
+        if: needs.runner.outputs.docs_only != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Install dependencies
+        if: needs.runner.outputs.docs_only != 'true'
+        run: npm ci
+
+      # The self-hosted image has Chromium's system libraries baked in and the browser on a volume, so only GitHub-hosted runners need --with-deps.
+      - name: Install Chromium
+        if: needs.runner.outputs.docs_only != 'true'
+        run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps ' || '' }}chromium
+
+      - name: Real-browser test
+        if: needs.runner.outputs.docs_only != 'true'
+        run: npm run test:browser
+
+  deploy:
+    name: Check, build and deploy to Cloudflare
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.runner.outputs.docs_only != 'true'
+    # Runs only when `check` passed on this commit: a failed, cancelled or skipped job skips this one.
+    # Never add always() or !cancelled() to the `if`.
+    needs: [runner, check]
+    # Always a fresh GitHub runner, never macbook-docker: this job holds the Cloudflare key.
+    # It takes nothing from the jobs before it, which may run on macbook-docker: no artifact, no cache.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    # One production deploy at a time; a newer merge waits instead of cancelling.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # A re-run of an old run would publish its old commit again. Go on only when this commit is, or
+      # comes after, the newest one whose CI run passed; if GitHub does not answer, stop. A run that
+      # was started again counts as passed, since its first try may be live. To go back to older code,
+      # revert it on master. If the history of master was ever replaced, so that the newest passed
+      # commit is no longer in it, only the tip of master goes on, and never one that is behind
+      # that commit. When no run on `master` passed yet, only the tip of master goes on.
+      - name: Refuse an older commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/${GITHUB_REPOSITORY}"
+          sha='^[0-9a-f]{64}$'
+          # The newest commit that passed, or "no run passed" if the answer holds every run and none did.
+          passed="$(gh api "${repo}/actions/workflows/ci.yml/runs?branch=master&event=push&per_page=100" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" or .run_attempt > 1)] as $passed
+              | if ($passed | length) > 0 then $passed[0].head_sha
+                elif (.workflow_runs | type) == "array" and .total_count == (.workflow_runs | length)
+                  and all(.workflow_runs[]; has("conclusion") and (.run_attempt | type) == "number")
+                then "no run passed"
+                else "unknown" end')"
+          # Set only where the tip of master may go on.
+          why_tip=""
+          if [ "${passed}" = "no run passed" ]; then
+            why_tip="No run on master has passed yet"
+          elif [[ "${passed}" =~ ${sha} ]]; then
+            if order="$(gh api "${repo}/compare/${passed}...${GITHUB_SHA}" --jq '.status')"; then
+              answer=""
+            else
+              answer="${order}"
+              order="no comparison"
+            fi
+            echo "${GITHUB_SHA} against ${passed}, the newest commit that passed: ${order}"
+            if [ "${order}" = ahead ] || [ "${order}" = identical ]; then exit 0; fi
+
+            # Is the passed commit outside the history of master? The comparison above answers that
+            # for the tip, and only the tip goes on from here. `behind` is an older commit: refused.
+            outside=false
+            if [ "${order}" = diverged ]; then
+              outside=true
+            elif [[ "${answer}" == *'"message":"No common ancestor between '* ]]; then
+              outside=true
+            elif [ "${order}" = "no comparison" ]; then
+              # Outside only if GitHub says that there is no such commit.
+              if ! answer="$(gh api "${repo}/commits/${passed}")" \
+                && [[ "${answer}" == *"\"message\":\"No commit found for SHA: ${passed}\""* ]]; then
+                outside=true
+              fi
+            fi
+            if [ "${outside}" = true ]; then why_tip="${passed} is not in the history of master"; fi
+          else
+            echo "Refused: found no newest commit that passed."
+            exit 1
+          fi
+          if [ -n "${why_tip}" ]; then
+            tip="$(gh api "${repo}/git/ref/heads/master" --jq '.object.sha')"
+            if [[ "${tip}" =~ ${sha} ]] && [ "${tip}" = "${GITHUB_SHA}" ]; then
+              echo "${why_tip}, and this commit is its tip: going on."
+              exit 0
+            fi
+          fi
+          echo "Refused: ${GITHUB_SHA} may be older than what was deployed."
+          exit 1
+
+      # actions/checkout cannot fetch SHA-256 repositories (actions/checkout#1843),
+      # and this repository uses the SHA-256 object format, so check out by hand.
+      - name: Check out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          git -c "http.extraheader=Authorization: Basic ${auth}" \
+            fetch --quiet --no-tags --depth=1 origin "${GITHUB_SHA}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          # No cache: a job on macbook-docker can write to the cache of master.
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `check` ran the full gate on this commit. This is the only step that writes dist/.
+      - name: Build
+        run: npm run build:strict
+
+      # Starts, saves, reloads and opens offline in a real Chromium, against the dist/ just built.
+      # Not `npm run test:browser`, which would build again. A failure stops the deploy.
+      - name: Real-browser test
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      # Cloudflare does not build: it receives this dist/ (wrangler.jsonc
+      # points its assets at ./dist).
+      - name: Deploy to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy

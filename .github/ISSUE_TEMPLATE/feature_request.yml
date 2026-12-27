@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement or new workflow
+labels: [needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What real-world problem are you trying to solve?
+      description: Describe the everyday money workflow that feels awkward or missing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed idea
+      description: How would you like Exospine to handle this?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Any examples or screenshots (using made-up numbers only).

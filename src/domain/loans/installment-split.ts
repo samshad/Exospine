@@ -1,0 +1,122 @@
+import { occurrenceOn, SERIES_PERIOD_CAP } from '../schedule/recurrence';
+import { err, ok, type Result } from '../result';
+import { clampedMinorUnits } from '../money/total-amount';
+import { divideRoundHalfAwayFromZero } from '../money/rounding';
+import type { MinorUnits } from '../money/money';
+import type { RepeatUnit } from '../entries/entry';
+import { civilDateParts, type CivilDate } from '../dates/civil-date';
+import { periodOf } from '../dates/period';
+
+/** One waiting Installment to write. */
+export interface Installment {
+  readonly dueOn: CivilDate;
+  readonly amount: MinorUnits;
+}
+
+/**
+ * `amount`: nothing left to split. `count`: not a whole number from 1 to the cap, or too many for
+ * every share to be at least one Minor Unit. `schedule`: no valid repeat or a date past year 9999.
+ */
+export type SplitProblem = 'amount' | 'count' | 'schedule';
+
+export interface SplitInput {
+  /** What is left to pay (Remaining). */
+  readonly remaining: MinorUnits;
+  readonly count: number;
+  readonly every: number;
+  readonly unit: RepeatUnit;
+  readonly firstOn: CivilDate;
+  /** The day the later dates keep, when `firstOn` is a short month's last day (`planDay`). */
+  readonly dayOfMonth?: number | null;
+}
+
+/**
+ * The day of the month an existing plan goes on with from `firstOn`: by months or years, a start on
+ * the last day of its month with a day lower than the First due date's keeps the First due date's
+ * day. Null otherwise: the plan keeps the day of `firstOn`.
+ */
+export function planDay(
+  { firstDueDate }: { readonly firstDueDate: CivilDate | null },
+  unit: RepeatUnit,
+  firstOn: CivilDate,
+): number | null {
+  if (firstDueDate === null || (unit !== 'monthly' && unit !== 'yearly')) return null;
+  if (periodOf('month', firstOn).to !== firstOn) return null;
+  const { day } = civilDateParts(firstDueDate);
+  return civilDateParts(firstOn).day < day ? day : null;
+}
+
+/**
+ * The nearest whole share of `remaining` over `count` (a whole number, 1 or more) and the last
+ * Installment's amount, which takes the rounding; null when either is under one Minor Unit.
+ */
+export function installmentShares(
+  remaining: bigint,
+  count: number,
+): { readonly share: bigint; readonly last: bigint } | null {
+  const share = divideRoundHalfAwayFromZero(remaining, BigInt(count));
+  const last = remaining - share * BigInt(count - 1);
+  return share < 1n || last < 1n ? null : { share, last };
+}
+
+/** The rows are one even split of their own sum: equal shares, the last one taking the rounding. */
+export function isEvenSplit(rows: readonly Installment[]): boolean {
+  if (rows.length === 0) return false;
+  const sum = rows.reduce((total, row) => total + BigInt(row.amount), 0n);
+  const even = installmentShares(sum, rows.length);
+  return (
+    even !== null &&
+    rows.every((row, i) => BigInt(row.amount) === (i < rows.length - 1 ? even.share : even.last))
+  );
+}
+
+/**
+ * The most Installments, up to `atMost`, that `left` (one Minor Unit or more) splits into with
+ * every share at least one Minor Unit; one always does.
+ */
+export function mostThatSplit(left: bigint, atMost: number): number {
+  let count = atMost;
+  while (count > 1 && installmentShares(left, count) === null) count -= 1;
+  return count;
+}
+
+/** The due date of the Installment `step` places after `firstOn` (0 is `firstOn`); null past year 9999. */
+export function installmentDueOn(
+  firstOn: CivilDate,
+  every: number,
+  unit: RepeatUnit,
+  step: number,
+  dayOfMonth: number | null = null,
+): CivilDate | null {
+  const rule = {
+    dueOn: firstOn,
+    repeatEvery: every,
+    repeatUnit: unit,
+    repeatEndOn: null,
+    seriesOn: null,
+    seriesDay: dayOfMonth,
+  };
+  return occurrenceOn(rule, step);
+}
+
+/**
+ * Splits what is left into `count` Installments (02 §4.8.4): each takes the nearest whole share
+ * and the last takes the rounding, so the plan adds up exactly. Due dates step from the first due
+ * date by the interval, with the month-end and leap-year clamps of `occurrenceOn`.
+ */
+export function splitInstallments(input: SplitInput): Result<Installment[], SplitProblem> {
+  const { remaining, count } = input;
+  if (remaining <= 0) return err('amount');
+  if (!Number.isInteger(count) || count < 1 || count > SERIES_PERIOD_CAP) return err('count');
+  const shares = installmentShares(BigInt(remaining), count);
+  if (shares === null) return err('count');
+  const { share, last } = shares;
+  const installments: Installment[] = [];
+  for (let step = 0; step < count; step += 1) {
+    const { firstOn, every, unit, dayOfMonth } = input;
+    const dueOn = installmentDueOn(firstOn, every, unit, step, dayOfMonth);
+    if (dueOn === null) return err('schedule');
+    installments.push({ dueOn, amount: clampedMinorUnits(step === count - 1 ? last : share) });
+  }
+  return ok(installments);
+}

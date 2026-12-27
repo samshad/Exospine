@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Theme tokens. Values follow the "Atelier" reference palette in
+ * docs/srs/03-UI-BLUEPRINT.md §4 (Emerald accent), mapped onto the variable
+ * names the shadcn/ui primitives expect. Replaceable, as long as the contrast
+ * rules in that section still hold.
+ */
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: #faf9f6;
+  --foreground: #16161a;
+  --card: #ffffff;
+  --card-foreground: #16161a;
+  --popover: #ffffff;
+  --popover-foreground: #16161a;
+  --primary: #0f6e56;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f1ec;
+  --secondary-foreground: #16161a;
+  --muted: #f3f1ec;
+  --muted-foreground: #58565e;
+  --accent: #e6f3ef;
+  --accent-foreground: #0b5441;
+  --destructive: #b8324b;
+  --warning: #9a5800;
+  --warning-soft: #fdf3e1;
+  --border: #e4e0d8;
+  --input: #78736a;
+  --ring: #0f6e56;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0d0f12;
+  --foreground: #f3f4f6;
+  --card: #16191f;
+  --card-foreground: #f3f4f6;
+  --popover: #16191f;
+  --popover-foreground: #f3f4f6;
+  --primary: #34d399;
+  --primary-foreground: #07241b;
+  --secondary: #1e222a;
+  --secondary-foreground: #f3f4f6;
+  --muted: #1e222a;
+  --muted-foreground: #a6acb8;
+  --accent: #102b23;
+  --accent-foreground: #6ee7b7;
+  --destructive: #fb7185;
+  --warning: #fbbf24;
+  --warning-soft: #30220a;
+  --border: #2a2f3a;
+  --input: #7e8494;
+  --ring: #34d399;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 6px);
+  --radius-xl: calc(var(--radius) + 12px);
+}
+
+/*
+ * A second press of a double-click must not answer a question that opens under the pointer. Held
+ * back in CSS, so the keyboard is not.
+ */
+@utility press-guard {
+  animation: press-guard 500ms;
+}
+@keyframes press-guard {
+  from,
+  to {
+    pointer-events: none;
+  }
+}
+
+@layer base {
+  /* Keeps a focused control above the bottom bar: the bar, its border, and room for the focus mark.
+     With large text the bar takes two rows of 44px: the min() reaches them before the bar does. */
+  html:has([data-slot='bottom-bar']) {
+    scroll-padding-bottom: calc(
+      max(52px, 3.25rem, min(6rem - 44px, 96px)) + 1px + env(safe-area-inset-bottom)
+    );
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+}

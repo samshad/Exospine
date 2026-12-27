@@ -1,0 +1,114 @@
+import { toggled } from '@/shared/lib/list-sets';
+import { NO_GOAL_TEXT, NO_LOAN_TEXT } from '@/shared/lib/chip-text';
+import type { Budget, EntryFilter, Goal, Loan } from '@/domain';
+
+import { ChoiceList, PanelSection } from './ChoiceList';
+import { NO_BUDGET_TEXT } from './filter-chips';
+import { shownWhilePicked } from './panel-draft';
+
+/** The "none" row's value; it is no record id, so it never reaches the filter's id list. */
+const NONE = 'none';
+
+interface LinkItem<Id extends string> {
+  readonly id: Id;
+  readonly name: string;
+  readonly isArchived: boolean;
+}
+
+/**
+ * A panel section over one kind of link: any number of records, plus a "none" row ("No budget",
+ * "No goal", "No loan"). Budgets, Goals and Loans all use it (03 §2.3.1).
+ */
+function LinkSection<Id extends string>({
+  title,
+  noneText,
+  items,
+  picked,
+  none,
+  onChange,
+}: {
+  title: string;
+  noneText: string;
+  items: readonly LinkItem<Id>[];
+  picked: readonly Id[];
+  none: boolean;
+  onChange: (ids: readonly Id[], none: boolean) => void;
+}) {
+  const options = [
+    ...items
+      .filter((item) => shownWhilePicked(item, picked))
+      .map((item) => ({ value: item.id, label: item.name })),
+    { value: NONE, label: noneText },
+  ];
+  const selected: string[] = none ? [...picked, NONE] : picked.slice();
+  return (
+    <PanelSection title={title}>
+      <ChoiceList<string>
+        legend={title}
+        options={options}
+        selected={selected}
+        onToggle={(value) => {
+          if (value === NONE) {
+            onChange(picked, !none);
+            return;
+          }
+          const item = items.find((i) => i.id === value);
+          if (item !== undefined) onChange(toggled(picked, item.id), none);
+        }}
+      />
+    </PanelSection>
+  );
+}
+
+/** The panel's Budgets, Goals and Loans sections, each with its "none" row (03 line 321, §2.3.1). */
+export function BudgetsSection({
+  draft,
+  onDraft,
+  budgets,
+  goals,
+  loans,
+}: {
+  draft: EntryFilter;
+  onDraft: (draft: EntryFilter) => void;
+  budgets: readonly Budget[];
+  goals: readonly Goal[];
+  loans: readonly Loan[];
+}) {
+  const set = (patch: Partial<EntryFilter>) => {
+    onDraft({ ...draft, ...patch });
+  };
+  return (
+    <>
+      <LinkSection
+        title="Budgets"
+        noneText={NO_BUDGET_TEXT}
+        items={budgets}
+        picked={draft.budgetIds}
+        none={draft.noBudget}
+        onChange={(budgetIds, noBudget) => {
+          set({ budgetIds, noBudget });
+        }}
+      />
+      <LinkSection
+        title="Goals"
+        noneText={NO_GOAL_TEXT}
+        items={goals}
+        picked={draft.goalIds}
+        none={draft.noGoal}
+        onChange={(goalIds, noGoal) => {
+          set({ goalIds, noGoal });
+        }}
+      />
+      <LinkSection
+        title="Loans"
+        noneText={NO_LOAN_TEXT}
+        items={loans}
+        picked={draft.loanIds}
+        none={draft.noLoan}
+        onChange={(loanIds, noLoan) => {
+          set({ loanIds, noLoan });
+        }}
+      />
+    </>
+  );
+}

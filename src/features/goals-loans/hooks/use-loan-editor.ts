@@ -1,0 +1,238 @@
+import { useFormatting, useOpenedOnToday } from '@/components/domain';
+import { useAccounts, useBooks, useCategories, useMainCurrency } from '@/db';
+import {
+  useArchivedLoans,
+  useCreateLoan,
+  useLoan,
+  useLoans,
+  useLoanEditorRows,
+  useSaveLoan,
+} from '@/db/loans';
+import {
+  ALL_BOOKS_SCOPE,
+  type Account,
+  type Book,
+  type BookScope,
+  type Category,
+  currencyChoices,
+  isActiveBook,
+  viewedBookOf,
+  type LoanId,
+  parseLoanId,
+  pickableBooks,
+  sumsOfFirstRow,
+  type WaitingInstallment,
+} from '@/domain';
+import { editorTarget } from '@/shared/hooks/use-editor-target';
+import { foldQueryStatus } from '@/shared/lib/load-status';
+import { newId } from '@/shared/lib/new-id';
+import { useState } from 'react';
+
+import { buildLoan, type LoanEditorData, loanFormErrors, loanLocks } from '../model/loan-editor';
+import {
+  countedChoice,
+  earlierValues,
+  formFromLoan,
+  isLoanFormDirty,
+  newLoanForm,
+  pinStartRow,
+} from '../model/loan-form';
+import { EDIT_LOAN_TEXT, NEW_LOAN_TEXT } from '../model/loan-text';
+import { loanTax, withTaxToCheck } from '../model/loan-tax';
+import {
+  loanFailedText,
+  savedOrThrow,
+  sayLateLoanSave,
+  sayLoanSaveUnchecked,
+} from './say-loan-save';
+import { useItemEditor } from './use-item-editor';
+import { useLoanArchive } from './use-loan-archive';
+import { useLoanDelete } from './use-loan-delete';
+import { useLoanTax } from './use-loan-tax';
+
+const NO_ACCOUNTS: readonly Account[] = [];
+const NO_BOOKS: readonly Book[] = [];
+const NO_CATEGORIES: readonly Category[] = [];
+const NO_WAITING: readonly WaitingInstallment[] = [];
+
+function freshLoanId(): LoanId {
+  const id = parseLoanId(newId());
+  if (!id.ok) throw new Error('newId gave an id that is not a Loan id');
+  return id.value;
+}
+
+/** Container for the Loan editor: loads what it checks against, owns the form, creates or saves. */
+export function useLoanEditor(
+  onClose: () => void,
+  options: { editId?: string; scope: BookScope },
+): LoanEditorData {
+  const { editId, scope } = options;
+  const { findCurrency, marks, currencies, settings } = useFormatting();
+  const { editing, parsedId } = editorTarget(editId, parseLoanId);
+  const mainCurrency = useMainCurrency();
+  const categories = useCategories();
+  const accounts = useAccounts();
+  const books = useBooks();
+  const open = useLoans(ALL_BOOKS_SCOPE);
+  const archived = useArchivedLoans(ALL_BOOKS_SCOPE);
+  const create = useCreateLoan();
+  const { today } = useOpenedOnToday();
+  const [freshId] = useState(freshLoanId);
+  const id = parsedId?.ok === true ? parsedId.value : freshId;
+  const query = useLoan(id);
+  const rowsQuery = useLoanEditorRows(id);
+
+  // The form speaks of the row that is first now, also when the start row is deleted.
+  const firstRow = rowsQuery.data?.first ?? null;
+  const sums = query.data ? sumsOfFirstRow(query.data, firstRow) : null;
+  const stored = sums?.loan ?? null;
+  const loadFailed =
+    editing && (parsedId?.ok !== true || query.isError || (query.isSuccess && sums === null));
+
+  const startCurrency = stored?.currency ?? mainCurrency.data ?? null;
+  const startInfo = startCurrency === null ? null : findCurrency(startCurrency);
+  const allBooks = books.data ?? NO_BOOKS;
+  const activeBooks = allBooks.filter(isActiveBook);
+  // A new Loan goes in the Book being viewed, else the default one.
+  const defaultBook =
+    activeBooks.find((book) => book.id === viewedBookOf(scope, allBooks)?.id) ??
+    activeBooks.find((book) => book.isDefault) ??
+    activeBooks[0];
+  const startOn = rowsQuery.data?.startOn ?? today;
+  const start =
+    stored !== null && startInfo !== null
+      ? formFromLoan(stored, startOn, startInfo, marks)
+      : newLoanForm({ currency: startCurrency, bookId: defaultBook?.id ?? null, today });
+  const tax = useLoanTax(rowsQuery.data?.first ?? null, startInfo, marks);
+  const editor = useItemEditor({
+    start,
+    isDirty: (form, initial) => isLoanFormDirty(form, initial, tax.start),
+    onClose,
+  });
+  const info = editor.form.currency === null ? null : findCurrency(editor.form.currency);
+  // The form stays closed until what it checks against has loaded, so a Save cannot skip a lock.
+  const status = foldQueryStatus([
+    query,
+    rowsQuery,
+    accounts,
+    books,
+    categories,
+    mainCurrency,
+    open,
+    archived,
+    ...tax.queries,
+  ]);
+  const built = buildLoan(editor.form, {
+    stored,
+    newId: freshId,
+    info,
+    marks,
+    settings,
+    accounts: accounts.data ?? NO_ACCOUNTS,
+    books: allBooks,
+    sums,
+    // Not `startOn`: that one falls back to today, which is not what is saved.
+    storedStartOn: rowsQuery.data?.startOn ?? null,
+    storedMoreOn: rowsQuery.data?.moreOn ?? null,
+    waiting: rowsQuery.data?.waiting ?? NO_WAITING,
+  });
+  const { loan, problems } = built;
+  const taxed = loanTax({
+    pressed: tax.pressed,
+    edited: editor.form.tax,
+    start: tax.start,
+    loan,
+    stored,
+    row: rowsQuery.data?.first ?? null,
+    books: allBooks,
+    taxEnabled: tax.taxEnabled,
+    info,
+    marks,
+    tried: tax.tried,
+  });
+  const invalid = problems.length > 0 || taxed.blocked;
+  // After `buildLoan`: a kept edit is told later with the name it was pressed with.
+  const pressedName = loan?.name ?? '';
+  const save = useSaveLoan(sayLateLoanSave(pressedName), sayLoanSaveUnchecked(pressedName));
+  const paymentsMade = sums?.paymentsMade ?? 0;
+  const runner = { run: editor.session.run, busy: editor.session.controls.saving };
+  const archive = useLoanArchive(runner, stored);
+  const remove = useLoanDelete(runner, stored, archive, {
+    saved: editor.session.saved,
+  });
+  const loans = [...(open.data ?? []), ...(archived.data ?? [])].map((row) => row.loan);
+
+  return {
+    title: editing ? EDIT_LOAN_TEXT : NEW_LOAN_TEXT,
+    loadFailed,
+    status,
+    form: built.form,
+    errors: loanFormErrors(problems, editor.touched, built.form, built.floorText, paymentsMade, {
+      'start-after-more': built.moreText,
+    }),
+    currency: info,
+    currencies: currencyChoices(
+      currencies,
+      accounts.data ?? NO_ACCOUNTS,
+      mainCurrency.data ?? null,
+      editor.form.currency,
+    ),
+    accounts: accounts.data ?? NO_ACCOUNTS,
+    // Also the archived Book a saved Loan is in; the picker offers it while it is the pick.
+    books: pickableBooks(allBooks, stored?.bookId ?? null),
+    categories: categories.data ?? NO_CATEGORIES,
+    counted: countedChoice(built.form, categories.data ?? NO_CATEGORIES),
+    suggestions: {
+      source: earlierValues(loans, 'source'),
+      product: earlierValues(loans, 'product'),
+    },
+    today,
+    locks: loanLocks(stored, paymentsMade > 0, (sums?.otherRows ?? 0) > 0),
+    editing: stored !== null,
+    preview: built.preview,
+    paymentHint: built.paymentHint,
+    invalid,
+    tax: { ...taxed, rates: tax.rates },
+    archive,
+    remove,
+    save: () => {
+      if (taxed.blocked) tax.setTried(true);
+      editor.save({
+        ready: status === 'ready',
+        touchFields: ['name', 'amount'],
+        // The Loan is checked by `validateLoan` (in `buildLoan`) before any write; a problem blocks it.
+        request:
+          loan === null || invalid
+            ? null
+            : {
+                write: () => {
+                  const input = {
+                    loan,
+                    startOn: built.startOn,
+                    ...(taxed.wished && { tax: taxed.wished }),
+                  };
+                  return stored === null
+                    ? create.mutateAsync(input)
+                    : savedOrThrow(
+                        save.mutateAsync({
+                          ...input,
+                          // Undefined: the form still follows the row now first.
+                          startRowId:
+                            editor.form.startRowId === undefined
+                              ? (firstRow?.id ?? null)
+                              : editor.form.startRowId,
+                        }),
+                      );
+                },
+                failedText: loanFailedText(loan.name),
+              },
+      });
+    },
+    ...editor.shared,
+    change: (patch) => {
+      tax.press(patch);
+      const checked = withTaxToCheck(editor.form, patch);
+      editor.shared.change(pinStartRow(editor.form, checked, firstRow?.id ?? null));
+    },
+  };
+}

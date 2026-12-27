@@ -1,0 +1,43 @@
+import type { Account, AccountId } from '../accounts/account';
+import type { CategoryId } from '../categories/category';
+import { accountProblems, type EntryAccountProblem } from '../entries/entry-validation';
+import type { CurrencyCode } from '../money/currency-code';
+import type { Loan } from './loan';
+
+/**
+ * The Category every payment on this Loan carries (ADR 0036): the counted one on a No-account Loan,
+ * whichever Account pays; none on a Loan that went into an Account, even a cash repayment.
+ */
+export function countedCategoryFor(
+  loan: Pick<Loan, 'startMode' | 'countedCategoryId'>,
+): CategoryId | null {
+  return loan.startMode === 'none' ? loan.countedCategoryId : null;
+}
+
+/**
+ * The Account checks of 02 §4.4 for a Loan's Account: present, known, in the Loan's currency, open
+ * unless it is the one already stored (`storedAccountId`).
+ */
+export function loanAccountProblems(input: {
+  readonly currency: CurrencyCode;
+  readonly accountId: AccountId | null;
+  readonly accounts: readonly Account[];
+  readonly storedAccountId?: AccountId | null | undefined;
+}): EntryAccountProblem[] {
+  const { currency, accountId, accounts, storedAccountId = null } = input;
+  const stored = storedAccountId === null ? null : { accountId: storedAccountId };
+  return accountProblems({ accountId, currency }, { accounts, stored });
+}
+
+/**
+ * Whether a pay or lend-more dialog's chosen Account is refused (unknown, closed, or not in the
+ * Loan's currency). No Account (cash) is allowed; `accounts` absent means it is not checked.
+ */
+export function paymentAccountRefused(
+  loan: Pick<Loan, 'currency'>,
+  accountId: AccountId | null,
+  accounts: readonly Account[] | undefined,
+): boolean {
+  if (accountId === null || accounts === undefined) return false;
+  return loanAccountProblems({ currency: loan.currency, accountId, accounts }).length > 0;
+}

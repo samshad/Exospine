@@ -1,0 +1,15 @@
+[
+  "src/db/repositories/accounts-repository.ts",
+  "src/db/repositories/books-repository.ts",
+  "src/db/repositories/categories-repository.ts",
+  "src/db/repositories/custom-currency-repository.ts",
+  "src/db/repositories/device-preferences-repository.ts",
+  "src/db/repositories/entries-repository.ts",
+  "src/db/repositories/entry-columns.ts",
+  "src/db/repositories/entry-row.ts",
+  "src/db/repositories/first-run-repository.ts",
+  "src/db/repositories/reorder-statements.ts",
+  "src/db/repositories/settings-repository.ts",
+  "src/db/repositories/sql-fragment.ts",
+  "src/db/repositories/table-columns.ts"
+]

@@ -1,0 +1,65 @@
+import { isOnClosedAccount } from '../accounts/account-guards';
+import type { Account } from '../accounts/account';
+import type { UtcMillis } from '../dates/instant';
+import type { Entry, EntryId } from '../entries/entry';
+import { nextStamp } from '../recently-deleted/restore-stamp';
+import type { ResolutionPlan } from './resolution';
+import type { UndoRefusal } from './resolution-texts';
+
+/** What a written resolution needs to be taken back: the rows before, the stamps it wrote, the next rows it made. */
+export interface ResolutionUndo {
+  readonly before: readonly Entry[];
+  readonly written: readonly { id: EntryId; updatedAt: UtcMillis }[];
+  readonly next: readonly EntryId[];
+  readonly nextAt: UtcMillis;
+}
+
+/** The Undo record of `plan` written at `now`: each row's stamp through `nextStamp` (the SQL `SET_STAMP` rule). */
+export function undoOf(plan: ResolutionPlan, now: UtcMillis): ResolutionUndo {
+  return {
+    before: plan.before,
+    written: plan.before.map((row) => ({ id: row.id, updatedAt: nextStamp(now, row.updatedAt) })),
+    next: plan.next.map((row) => row.id),
+    nextAt: now,
+  };
+}
+
+const REFUSAL_ORDER: readonly UndoRefusal[] = ['changed', 'account-closed', 'next-has-links'];
+
+/**
+ * Why a resolution cannot be undone now, or null (02 §4.10.5). `current` holds the stored row of
+ * each `written` entry, then of each `next` id, in that order. Checked in order: a row or next row
+ * missing or at another stamp is `changed`; an Account now closed is `account-closed`;
+ * `nextHasLinks` (attachments or Needs Attention on the next one) is `next-has-links`.
+ */
+export function checkUndo(
+  undo: ResolutionUndo,
+  current: readonly (Entry | null)[],
+  ctx: { accounts: readonly Account[]; nextHasLinks: boolean },
+): UndoRefusal | null {
+  const wanted = [
+    ...undo.written.map((row) => ({ ...row })),
+    ...undo.next.map((id) => ({ id, updatedAt: undo.nextAt })),
+  ];
+  const unchanged =
+    current.length === wanted.length &&
+    wanted.every((row, index) => {
+      const stored = current[index];
+      return stored?.id === row.id && stored.updatedAt === row.updatedAt;
+    });
+  if (!unchanged) return 'changed';
+  if (undo.before.some((row) => isOnClosedAccount(row, ctx.accounts))) return 'account-closed';
+  return ctx.nextHasLinks ? 'next-has-links' : null;
+}
+
+/** The outcome of a batch Undo: how many were undone and how many were refused, by reason (ADR 0019). */
+export function countUndo(results: readonly (UndoRefusal | null)[]): {
+  undone: number;
+  refused: readonly { reason: UndoRefusal; count: number }[];
+} {
+  const refused = REFUSAL_ORDER.map((reason) => ({
+    reason,
+    count: results.filter((result) => result === reason).length,
+  })).filter((item) => item.count > 0);
+  return { undone: results.filter((result) => result === null).length, refused };
+}
