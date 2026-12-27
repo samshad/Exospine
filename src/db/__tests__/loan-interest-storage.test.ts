@@ -89,6 +89,7 @@ describe('the interest Category and the amount paid each time of a Loan', () => 
     [4667, 4667],
     [null, null],
     [0, null],
+    [-5, null],
   ])('are read with a waiting Installment stored with %s of interest', async (stored, read) => {
     const database = await created(loan);
     const waiting = { dueOn: START, amount: 88000 as MinorUnits, interest: null };

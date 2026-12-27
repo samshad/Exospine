@@ -85,14 +85,14 @@ export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<
       }
     } else {
       const dueOn = parseCivilDate(row.due_on);
-      // Zero reads as no interest, as in an Entry.
+      if (!dueOn.ok) continue;
+      // Zero or an unreadable value is no interest, as in `rowToEntry`: the row must not go missing.
       const interest = minorUnits(row.loan_interest_amount ?? 0);
-      if (!dueOn.ok || !interest.ok) continue;
       waiting.push({
         id: id.value,
         dueOn: dueOn.value,
         amount: amount.value,
-        interest: interest.value === 0 ? null : interest.value,
+        interest: interest.ok && interest.value !== 0 ? interest.value : null,
         createdAt: utcMillis(row.created_at),
         updatedAt: utcMillis(row.updated_at),
       });
