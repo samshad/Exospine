@@ -1,4 +1,5 @@
 import { civilDate, civilDateParts, compareCivilDates, type CivilDate } from '../dates/civil-date';
+import { startOfMonth } from '../dates/start-of-month';
 import type { MonthTotalsGroup } from '../entries/filter-totals';
 import { signedAmount } from '../money/money';
 import {
@@ -46,13 +47,32 @@ export function firstOfMonth(year: number, month: number): CivilDate {
   return date.value;
 }
 
-/** The balance a year opens with: every movement before 1 January of `year`. */
-export function accountYearOpening(year: number, groups: readonly MonthTotalsGroup[]): TotalAmount {
+/**
+ * The signed sum of an Account's Posted Balance Corrections on its first counted day: the balance it
+ * opened with, so it is held from the start and is no movement of its month (ADR 0058).
+ */
+export interface AccountFirstCount {
+  readonly on: CivilDate;
+  readonly amount: TotalAmount;
+}
+
+/**
+ * The balance a year opens with: every movement before 1 January of `year`, and the first count when
+ * it is dated on or after that day.
+ */
+export function accountYearOpening(
+  year: number,
+  groups: readonly MonthTotalsGroup[],
+  count: AccountFirstCount | null,
+): TotalAmount {
   const january = firstOfMonth(year, 1);
   let sum: RunningSum = 0n;
   for (const group of groups) {
     if (compareCivilDates(group.month, january) >= 0) continue;
     sum = addToSum(sum, movementOf(group));
+  }
+  if (count !== null && compareCivilDates(count.on, january) >= 0) {
+    sum = addToSum(sum, count.amount);
   }
   return totalFromSum(sum);
 }
@@ -66,8 +86,9 @@ export function accountYearMonths(input: {
   year: number;
   today: CivilDate;
   groups: readonly MonthTotalsGroup[];
+  count: AccountFirstCount | null;
 }): AccountYearMonth[] {
-  const { year, today, groups } = input;
+  const { year, today, groups, count } = input;
   const now = civilDateParts(today);
   const last = year < now.year ? 12 : year === now.year ? now.month : 0;
   if (last === 0) return [];
@@ -78,7 +99,12 @@ export function accountYearMonths(input: {
     const sum = movements.get(group.month) ?? 0n;
     movements.set(group.month, addToSum(sum, movementOf(group)));
   }
-  let closing: TotalAmount = accountYearOpening(year, groups);
+  if (count !== null) {
+    // Its month's group holds the first count too, and the opening already has it.
+    const month = startOfMonth(count.on);
+    movements.set(month, addToSum(movements.get(month) ?? 0n, count.amount, true));
+  }
+  let closing: TotalAmount = accountYearOpening(year, groups, count);
   const months: AccountYearMonth[] = [];
   for (let m = 1; m <= last; m += 1) {
     const month = firstOfMonth(year, m);

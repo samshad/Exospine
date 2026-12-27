@@ -1,9 +1,11 @@
 import {
+  type AccountFirstCount,
   type AccountId,
   type CivilDate,
   type Entry,
   type Period,
   parseAccountId,
+  parseCivilDate,
   type TotalAmount,
   type UsageCounts,
 } from '@/domain';
@@ -75,6 +77,31 @@ export async function getAccountBalanceOn(
     ...params,
   ]);
   return readSafeSum(rows[0]?.balance ?? null, rows[0]?.balance_too_large ?? null);
+}
+
+/**
+ * The Account's first counted day, today or earlier, and the signed sum of its Posted Balance
+ * Corrections on it; null with none.
+ */
+export async function getAccountFirstCount(
+  client: ReadClient,
+  id: AccountId,
+  today: CivilDate,
+): Promise<AccountFirstCount | null> {
+  const rows = await client.query<{
+    occurred_on: string;
+    amount: number | null;
+    amount_too_large: number;
+  }>(
+    `SELECT occurred_on, ${safeSum(SIGNED_POSTED, 'amount')} ${FROM_POSTED_OF_ACCOUNT}
+     AND kind = 'balance-correction' AND occurred_on <= ?
+     GROUP BY occurred_on ORDER BY occurred_on LIMIT 1`,
+    [id, today],
+  );
+  const [row] = rows;
+  if (row === undefined) return null;
+  const on = parseCivilDate(row.occurred_on);
+  return on.ok ? { on: on.value, amount: readSafeSum(row.amount, row.amount_too_large) } : null;
 }
 
 /** One Account's Posted Entries inside the period (all of them for All time). */

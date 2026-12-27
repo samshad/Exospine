@@ -1,8 +1,9 @@
 /**
  * #702: a counted balance stays what was counted. For each Account the app remembers its latest
  * Balance Correction and the sum of Posted Entries dated before that day; when that sum moves,
- * there is something to ask. A false question is worse than a missed one: whatever does not fit
- * starts the watch again, or drops it, without a word.
+ * or the count itself is moved to a day with another balance (#745), there is something to ask.
+ * A false question is worse than a missed one: whatever does not fit starts the watch again, or
+ * drops it, without a word.
  */
 import { type CivilDate, compareCivilDates, parseCivilDate } from '../dates/civil-date';
 import { type EntryId, parseEntryId } from '../entries/entry';
@@ -27,6 +28,17 @@ export interface CountedNow {
   readonly sumBefore: TotalAmount;
   /** The balance at the end of `date`. */
   readonly balanceOnDate: TotalAmount;
+  /** Read only when the remembered watch has this count on another day. */
+  readonly remembered?: RememberedDayNow;
+}
+
+/** The figures of the remembered day of a count that is dated another day now. */
+export interface RememberedDayNow {
+  readonly date: CivilDate;
+  /** The sum of all Entries other than the count dated before `date`. */
+  readonly sumBefore: TotalAmount;
+  /** The balance at the end of `date` with the count's own amount in it: what was counted. */
+  readonly balance: TotalAmount;
 }
 
 export interface CountedQuestion {
@@ -36,6 +48,8 @@ export interface CountedQuestion {
   readonly counted: number;
   /** The same balance with the change, as it is stored now. */
   readonly balanceOnDate: number;
+  /** The watch the question was asked against; its date differs from `date` after a moved count. */
+  readonly was: CountedWatch;
   /** The watch to remember for "Use new balance". */
   readonly next: CountedWatch;
 }
@@ -94,15 +108,38 @@ export const sameWatch = (a: CountedWatch | undefined, b: CountedWatch): boolean
 const watchOf = ({ id, date, sumBefore }: CountedNow): CountedWatch | null =>
   typeof sumBefore === 'number' ? { id, date, sumBefore } : null;
 
+/** The count stands on its day: what was counted there, when older money moved since. */
+function countedAfterOlderMoney(
+  old: CountedWatch,
+  next: CountedWatch,
+  balanceOnDate: number,
+): number | null {
+  if (old.sumBefore === next.sumBefore) return null;
+  const counted = BigInt(balanceOnDate) - BigInt(next.sumBefore) + BigInt(old.sumBefore);
+  const max = BigInt(MAX_MINOR_UNITS);
+  return counted > max || counted < -max ? null : Number(counted);
+}
+
+/** The count was moved: what was counted, when nothing else changed and the new day differs. */
+function countedAfterMove(old: CountedWatch, now: CountedNow): number | null {
+  const then = now.remembered;
+  if (then?.date !== old.date || then.sumBefore !== old.sumBefore) return null;
+  return typeof then.balance !== 'number' || then.balance === now.balanceOnDate
+    ? null
+    : then.balance;
+}
+
 function questionOf(old: CountedWatch | undefined, now: CountedNow): CountedQuestion | null {
   const next = watchOf(now);
   const { accountId, date, balanceOnDate } = now;
   if (old === undefined || next === null || typeof balanceOnDate !== 'number') return null;
-  if (old.id !== next.id || old.date !== next.date || old.sumBefore === next.sumBefore) return null;
-  const counted = BigInt(balanceOnDate) - BigInt(next.sumBefore) + BigInt(old.sumBefore);
-  const max = BigInt(MAX_MINOR_UNITS);
-  if (counted > max || counted < -max) return null;
-  return { accountId, date, counted: Number(counted), balanceOnDate, next };
+  if (old.id !== next.id) return null;
+  const counted =
+    old.date === date
+      ? countedAfterOlderMoney(old, next, balanceOnDate)
+      : countedAfterMove(old, now);
+  if (counted === null) return null;
+  return { accountId, date, counted, balanceOnDate, was: old, next };
 }
 
 /**

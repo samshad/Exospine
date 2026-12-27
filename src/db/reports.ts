@@ -5,6 +5,7 @@
  */
 export { taxReportNarrowing } from './hooks/tax-report-narrowing';
 export {
+  useAccountFirstCount,
   useAccountYearGroups,
   useBreakdownGroups,
   useCategoryReportGroups,

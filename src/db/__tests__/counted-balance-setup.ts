@@ -105,7 +105,9 @@ export async function openCounted(currency = 'CAD' as CurrencyCode) {
   };
   /** One read as the app makes it: asks, and writes the watch only when it moved. */
   const ask = async () => {
-    const read = countedQuestions(await stored(), await listCountedNow(client, TODAY));
+    const remembered = await stored();
+    const figures = await listCountedNow(client, TODAY, undefined, remembered);
+    const read = countedQuestions(remembered, figures);
     if (read.moved) await remember(read.watches);
     return read.questions;
   };

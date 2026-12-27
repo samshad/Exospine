@@ -53,7 +53,12 @@ export const counted = (id: string, name: string): Statement[] => [
 export const words = (name: string, was: string, now: string, date = 'Dec 25, 2026') =>
   `You counted ${name} on ${date}. Changes dated before then moved the balance on that day from ${was} to ${now}. Keep ${was}?`;
 
-export const strips = () => screen.queryAllByText(/^You counted /).map((node) => node.textContent);
+/** The strip after the count itself was moved from `from` to `to`. */
+export const movedWords = (name: string, from: string, to: string, kept: string, now: string) =>
+  `You moved the count of ${name} from ${from} to ${to}. The balance on ${to} is now ${now}, not the ${kept} the count stands for. Keep ${kept} on ${to}?`;
+
+export const strips = () =>
+  screen.queryAllByText(/^You (counted|moved the count of) /).map((node) => node.textContent);
 
 export const keepButton = () => screen.getByRole('button', { name: 'Keep balance' });
 

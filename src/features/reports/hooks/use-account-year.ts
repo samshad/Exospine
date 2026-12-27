@@ -1,6 +1,6 @@
 import { chartText, useFormatting } from '@/components/domain';
 import { useAccounts, usePreselectedAccountId } from '@/db';
-import { useAccountYearGroups } from '@/db/reports';
+import { useAccountFirstCount, useAccountYearGroups } from '@/db/reports';
 import {
   type AccountId,
   accountYearFileName,
@@ -65,6 +65,7 @@ export function useAccountYear(
   const account = accounts.data?.find((candidate) => candidate.id === chosen.id) ?? null;
   // No end date: the note needs to know of any later Entry, and one read serves every year.
   const groups = useAccountYearGroups(chosen.id, null);
+  const firstCount = useAccountFirstCount(chosen.id, today);
   const { settings, findCurrency } = useFormatting();
   const info = account === null ? null : findCurrency(account.currency);
   // With no Account there are no months, so these are never asked for text.
@@ -77,11 +78,12 @@ export function useAccountYear(
     null,
   );
   const range = accountYearRange(first, today);
-  const months = accountYearMonths({ year, today, groups: list });
+  const count = firstCount.data ?? null;
+  const months = accountYearMonths({ year, today, groups: list, count });
   const last = months[months.length - 1];
   // The opening is only worked out when there are months to show.
   const stats =
-    last === undefined ? null : accountYearStats(months, accountYearOpening(year, list));
+    last === undefined ? null : accountYearStats(months, accountYearOpening(year, list, count));
   const name = account?.name ?? '';
   const rows = yearRows(months, (month) => accountLedgerPath(chosen.id ?? '', month, today));
   const chart = yearChart(months, session.chart, format);
@@ -96,7 +98,7 @@ export function useAccountYear(
       { replace: true, state: location.state as unknown },
     );
   };
-  const load = loadState(chosen.id === null ? [accounts] : [accounts, groups]);
+  const load = loadState(chosen.id === null ? [accounts] : [accounts, groups, firstCount]);
   return {
     status: chosen.missing ? 'error' : load.status,
     retry: chosen.missing
