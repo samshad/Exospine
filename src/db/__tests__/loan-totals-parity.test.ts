@@ -1,5 +1,7 @@
 // @vitest-environment node
 import {
+  type CategoryId,
+  checkLoanEdit,
   type Entry,
   type Loan,
   type LoanId,
@@ -15,7 +17,9 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
+import { readLoanEdit } from '../repositories/loan-save-repository';
 import { listLoans, listLoanTotals } from '../repositories/loans-repository';
+import { accountStatement, testAccount } from '../testing/account-fixture';
 import { loanStatement, testLoan } from '../testing/loan-fixture';
 import { made, openLedger } from './overview-fixture';
 
@@ -131,6 +135,22 @@ describe('the interest of a Loan', () => {
       [1, 2, 3].map((n) => row(`h${String(n)}`, 'l1', 'loan-payment', big, interest(big - 1))),
     );
     expect(item).toMatchObject({ paid: 3, interestPaid: TOO_LARGE, hasInterest: true });
+  });
+
+  it('reaches the check of a save: the Category of a payment with interest stays', async () => {
+    const stored = { interestCategoryId: 'cat-groceries' as CategoryId };
+    const start = { startMode: 'account', accountId: testAccount().id } as const;
+    const loan = testLoan({ ...LENT, ...start, ...stored });
+    await readFirst([row('a', 'l1', 'loan-payment', 88000, interest(4667))], loan);
+    await client.transaction([accountStatement(testAccount())]);
+    const basis = await readLoanEdit(client, loan.id);
+    if (basis === null) throw new Error('missing loan');
+    const startOn = '2026-12-01' as Entry['occurredOn'];
+    const save = (next: Loan) => checkLoanEdit({ loan: next, startOn }, basis.read, basis.lists);
+    expect(save({ ...loan, interestCategoryId: null })).toMatchObject({
+      error: { reason: 'invalid', problems: ['interest-category-in-use'] },
+    });
+    expect(save({ ...loan, name: 'Sam' })).toMatchObject({ ok: true });
   });
 });
 

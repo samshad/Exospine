@@ -70,8 +70,9 @@ interface Sums {
 
 /**
  * Per Loan, the Posted rows of each kind in the Loan's currency, their Loan parts and their interest
- * summed exactly in SQL (the rules of `loanPartOf`, `loanStarted`, `loanPaid`, `loanPaymentsMade` and `loanForgiven`). `loanId` narrows to one
- * Loan; `asOf` keeps only the rows on or before that day.
+ * summed exactly in SQL (the rules of `loanPartOf`, `loanStarted`, `loanPaid`, `loanPaymentsMade`
+ * and `loanForgiven`). `loanId` narrows to one Loan; `asOf` keeps only the rows on or before that
+ * day.
  */
 async function readSums(
   client: ReadClient,
