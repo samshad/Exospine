@@ -108,6 +108,7 @@ describe('CSV DB hooks', () => {
       newBooks: [],
       notes: [],
       skippedRows: [],
+      possibleDuplicates: [],
       counts: {
         entriesToSave: 1,
         alreadyPresent: 0,
@@ -116,6 +117,7 @@ describe('CSV DB hooks', () => {
         archivedBooks: 0,
         oneSidedTransfers: 0,
         rowsSkipped: 0,
+        duplicatesSkipped: 0,
       },
       overrides: {},
       _base: {} as ImportPlan['_base'],

@@ -123,6 +123,7 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
       existingAccounts,
       existingBudgets,
       existingGoals,
+      savedEntries: input.existingEntryFacts ?? [],
       now,
       rows: parsedRows,
       rowEntryIds,
@@ -158,6 +159,10 @@ export function mergeImportOverrides(
     categoryKinds: {
       ...base.categoryKinds,
       ...patch.categoryKinds,
+    },
+    duplicateChoices: {
+      ...base.duplicateChoices,
+      ...patch.duplicateChoices,
     },
   };
 }

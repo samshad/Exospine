@@ -5,6 +5,7 @@ import {
   minorUnits,
   oneOf,
   parseAccountId,
+  parseCivilDate,
   parseCurrencyCode,
   type UtcMillis,
 } from '@/domain';
@@ -56,6 +57,35 @@ export async function listSavedTransferHalves(client: ReadClient): Promise<Saved
         accountId: account?.ok ? account.value : null,
         goalId: row.goal_id,
         goalTakesOut: row.goal_takes_out === 1,
+      },
+    ];
+  });
+}
+
+type SavedEntryFact = NonNullable<BuildImportPlanInput['existingEntryFacts']>[number];
+
+/** What a row without an id is matched with: Posted and Scheduled Entries of an Account. */
+export async function listSavedEntryFacts(client: ReadClient): Promise<SavedEntryFact[]> {
+  const rows = await client.query<
+    Pick<EntryRow, 'account_id' | 'occurred_on' | 'direction' | 'amount' | 'title'>
+  >(
+    `SELECT account_id, occurred_on, direction, amount, title FROM entries
+     WHERE account_id IS NOT NULL AND status <> 'skipped'
+     ORDER BY created_at, id`,
+  );
+  return rows.flatMap((row) => {
+    const account = row.account_id === null ? null : parseAccountId(row.account_id);
+    const occurredOn = parseCivilDate(row.occurred_on);
+    const direction = oneOf(ENTRY_DIRECTIONS, row.direction);
+    const amount = minorUnits(row.amount);
+    if (!account?.ok || !occurredOn.ok || direction === null || !amount.ok) return [];
+    return [
+      {
+        accountId: account.value,
+        occurredOn: occurredOn.value,
+        direction,
+        amount: amount.value,
+        title: row.title,
       },
     ];
   });

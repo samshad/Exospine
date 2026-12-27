@@ -2,6 +2,7 @@ export * from './csv-amount';
 export * from './csv-columns';
 export * from './csv-date';
 export * from './csv-detect';
+export * from './csv-duplicates';
 export * from './csv-encode';
 export * from './csv-import-plan';
 export * from './csv-pair';

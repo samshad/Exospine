@@ -6,6 +6,7 @@ import {
   buildImportPlan,
   type ImportOverrides,
   type ImportPlan,
+  missingDuplicateChoices,
   utcMillis,
 } from '@/domain';
 import { deviceNow } from '@/shared/lib/device-clock';
@@ -120,6 +121,7 @@ export function useCsvImportPage(): CsvImportPageModel {
   const existingCategories = context.data?.existingCategories;
   const existingEntryIds = context.data?.existingEntryIds;
   const existingTransferHalves = context.data?.existingTransferHalves;
+  const existingEntryFacts = context.data?.existingEntryFacts;
   const existingBudgets = context.data?.existingBudgets;
   const existingGoals = context.data?.existingGoals;
 
@@ -133,6 +135,7 @@ export function useCsvImportPage(): CsvImportPageModel {
       existingCategories === undefined ||
       existingEntryIds === undefined ||
       existingTransferHalves === undefined ||
+      existingEntryFacts === undefined ||
       existingBudgets === undefined ||
       existingGoals === undefined ||
       mainCurrency === null
@@ -148,6 +151,7 @@ export function useCsvImportPage(): CsvImportPageModel {
       existingCategories,
       existingEntryIds,
       existingTransferHalves,
+      existingEntryFacts,
       existingBudgets,
       existingGoals,
       mainCurrency,
@@ -165,6 +169,7 @@ export function useCsvImportPage(): CsvImportPageModel {
     existingCategories,
     existingEntryIds,
     existingTransferHalves,
+    existingEntryFacts,
     existingBudgets,
     existingGoals,
     mainCurrency,
@@ -179,6 +184,8 @@ export function useCsvImportPage(): CsvImportPageModel {
   const onConfirmImport = useCallback(() => {
     const file = state.fileText;
     if (plan === null || file === null || isSaving || isImportHeld()) return;
+    // Nothing is skipped or saved twice unseen.
+    if (missingDuplicateChoices(plan.possibleDuplicates) > 0) return;
     // The last read failed, so this plan may be old: read first, and let the person look again.
     if (hasReadError) {
       void readPlanAgain();
@@ -186,7 +193,7 @@ export function useCsvImportPage(): CsvImportPageModel {
     }
     const summary = {
       added: plan.counts.entriesToSave,
-      skipped: plan.counts.alreadyPresent + plan.counts.rowsSkipped,
+      skipped: plan.counts.alreadyPresent + plan.counts.rowsSkipped + plan.counts.duplicatesSkipped,
     };
     setSentFile(file);
     // The page tells of a failure by the mutation's own error.

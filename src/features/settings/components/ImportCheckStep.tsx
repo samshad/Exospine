@@ -16,12 +16,15 @@ import {
   type CsvFormat,
   type ImportOverrides,
   type ImportPlan,
+  missingDuplicateChoices,
 } from '@/domain';
 import { useKeptFocus } from '@/shared/hooks/use-kept-focus';
 import type { KeptState } from '@/shared/lib/kept-state';
 import { useId, useRef } from 'react';
 
+import { missingChoiceText } from '../model/import-saved-text';
 import { ImportCheckDetails } from './ImportCheckDetails';
+import { ImportDuplicates } from './ImportDuplicates';
 
 /** What the page's container gives Import Check, handed through `ImportPage` as one object. */
 export interface ImportCheckProps {
@@ -91,6 +94,8 @@ export function ImportCheckStep({
   onReset,
 }: ImportCheckStepProps) {
   const baseId = useId();
+  const missing = plan === null ? 0 : missingDuplicateChoices(plan.possibleDuplicates);
+  const missingId = `${baseId}-missing`;
   const confirm = useRef<HTMLButtonElement>(null);
   // Confirm goes off under the focus: the kept line takes it, and Confirm gets it back.
   const keptLine = useKeptFocus(isSaving || isHeld || isReadingAgain, kept.kept, () => {
@@ -120,7 +125,9 @@ export function ImportCheckStep({
                 <div key={item.key} className="rounded-md border p-3">
                   <dt className="text-xs text-muted-foreground">{item.label}</dt>
                   <dd data-testid={item.testId} className="text-xl font-semibold">
-                    {plan.counts[item.key]}
+                    {/* As the summary after the import counts them. */}
+                    {plan.counts[item.key] +
+                      (item.key === 'rowsSkipped' ? plan.counts.duplicatesSkipped : 0)}
                   </dd>
                 </div>
               ))}
@@ -184,6 +191,11 @@ export function ImportCheckStep({
               </div>
             )}
 
+            <ImportDuplicates
+              found={plan.possibleDuplicates}
+              onUpdateOverrides={onUpdateOverrides}
+            />
+
             <ImportCheckDetails plan={plan} onUpdateOverrides={onUpdateOverrides} />
           </>
         )}
@@ -203,21 +215,30 @@ export function ImportCheckStep({
               </Button>
             )}
           </div>
-          <Button
-            ref={confirm}
-            type="button"
-            className="min-h-11"
-            disabled={
-              isSaving ||
-              isHeld ||
-              isReadingAgain ||
-              plan === null ||
-              plan.counts.entriesToSave === 0
-            }
-            onClick={onConfirmImport}
-          >
-            {isSaving ? 'Importing…' : 'Confirm Import'}
-          </Button>
+          <div className="flex flex-col gap-2 sm:items-end">
+            {missing > 0 && (
+              <p id={missingId} className="text-sm text-muted-foreground">
+                {missingChoiceText(missing)}
+              </p>
+            )}
+            <Button
+              ref={confirm}
+              type="button"
+              className="min-h-11"
+              disabled={
+                isSaving ||
+                isHeld ||
+                isReadingAgain ||
+                plan === null ||
+                missing > 0 ||
+                plan.counts.entriesToSave === 0
+              }
+              onClick={onConfirmImport}
+              aria-describedby={missing > 0 ? missingId : undefined}
+            >
+              {isSaving ? 'Importing…' : 'Confirm Import'}
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>
