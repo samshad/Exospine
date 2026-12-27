@@ -4,9 +4,13 @@ import {
   parseLoanId,
   countBelowDoneText,
   SERIES_PERIOD_CAP,
+  TOO_LARGE,
   validateLoan,
   type Book,
   type BookId,
+  type Loan,
+  type RunningSum,
+  type StoredPlan,
 } from '../..';
 import { account, category } from '../../__tests__/standard-entry-fixtures';
 import { day, loan as fixtureLoan, m, USD, EUR } from './loan-fixtures';
@@ -204,5 +208,180 @@ describe('validateLoan editing a plan with payments made', () => {
       validateLoan(loan({ ...base, firstDueDate: day('2027-06-10'), ...over }), flexible);
     expect(turned({})).toEqual([]);
     expect(turned({ installmentCount: 3 })).toEqual(['count-below-done']);
+  });
+});
+
+/** 10,000.00 over 12 from an Account, with an interest Category and 833.37 each time. */
+const withInterest = (over: Partial<Loan> = {}) =>
+  fixtureLoan({
+    currency: USD,
+    startMode: 'account',
+    accountId: checking.id,
+    principal: m(1000000),
+    planKind: 'installments',
+    installmentCount: 12,
+    intervalCount: 1,
+    intervalUnit: 'monthly',
+    firstDueDate: day('2026-04-01'),
+    interestCategoryId: category('interest').id,
+    installmentPaymentAmount: m(83337),
+    ...over,
+  });
+
+/** The saved plan of `saved` with 12 waiting, nothing paid and no interest yet. */
+const storedOf = (saved: Loan = withInterest(), over: Partial<StoredPlan> = {}): StoredPlan => ({
+  planKind: saved.planKind,
+  installmentCount: saved.installmentCount,
+  firstDueDate: saved.firstDueDate,
+  principal: saved.principal,
+  startDate: ctx.startDate,
+  paymentsMade: 0,
+  waiting: 12,
+  restores: null,
+  plan: saved,
+  interestPaid: 0,
+  hasInterest: false,
+  ...over,
+});
+
+const edit = (next: Loan, stored = storedOf(), floor: RunningSum = 0n) =>
+  validateLoan(next, { ...ctx, floor, stored });
+
+describe('validateLoan: each payment is large enough (story 41)', () => {
+  it('refuses 833.36 for 10,000.00 over 12 and saves 833.37', () => {
+    const next = (cents: number) =>
+      validateLoan(withInterest({ installmentPaymentAmount: m(cents) }), ctx);
+    expect(next(83336)).toEqual(['payment-below-share']);
+    expect(next(83337)).toEqual([]);
+  });
+
+  it('asks on a saved plan when only the amount paid each time changed', () => {
+    expect(edit(withInterest({ installmentPaymentAmount: m(83336) }))).toEqual([
+      'payment-below-share',
+    ]);
+  });
+
+  it('asks when the amount lent changed', () => {
+    expect(edit(withInterest({ principal: m(1000100) }))).toEqual(['payment-below-share']);
+  });
+
+  it('shares what is left over the payments still to make', () => {
+    // 5,000.00 left over 6: the last one is 833.35.
+    const stored = storedOf(withInterest(), { paymentsMade: 6, waiting: 6 });
+    const next = (cents: number) =>
+      edit(withInterest({ installmentPaymentAmount: m(cents) }), stored, 500000n);
+    expect(next(83335)).toEqual([]);
+    expect(next(83334)).toEqual(['payment-below-share']);
+  });
+
+  /** Saved with 500.00 each time, which is below the share: an uneven plan. */
+  const uneven = withInterest({ installmentPaymentAmount: m(50000) });
+  const changed = { ...uneven, installmentPaymentAmount: m(50001) };
+
+  it('takes a new name on an uneven plan (story 42)', () => {
+    expect(edit({ ...uneven, name: 'Car' }, storedOf(uneven))).toEqual([]);
+  });
+
+  it('is not asked when the floor is too large', () => {
+    expect(edit(changed, storedOf(uneven), TOO_LARGE)).toEqual([]);
+  });
+
+  it('is not asked when nothing is left', () => {
+    expect(edit(changed, storedOf(uneven), 1000000n)).toEqual([]);
+  });
+
+  it('is not asked with no count, or one that is no whole number', () => {
+    for (const installmentCount of [null, 2.5]) {
+      expect(edit({ ...changed, installmentCount }, storedOf(uneven))).toEqual([
+        'installment-count-required',
+      ]);
+    }
+  });
+
+  it('is not asked when the count leaves no payment to make', () => {
+    const stored = storedOf(uneven, { paymentsMade: 3, waiting: 9 });
+    for (const installmentCount of [2, 3]) {
+      expect(edit({ ...changed, installmentCount }, stored)).toEqual(['count-below-done']);
+    }
+  });
+
+  it('is not asked on an archived Loan', () => {
+    expect(edit(changed, storedOf(uneven, { restores: 12, waiting: 0 }))).toEqual([]);
+  });
+});
+
+describe('validateLoan: interest only where it belongs', () => {
+  const counted = {
+    startMode: 'none',
+    accountId: null,
+    countedCategoryId: category('transport').id,
+  } as const;
+
+  it.each<[string, Partial<Loan>]>([
+    ['an interest Category on a No-account Loan', { ...counted, installmentPaymentAmount: null }],
+    [
+      'an amount paid each time on a No-account Loan',
+      { ...counted, interestCategoryId: null, installmentPaymentAmount: m(90000) },
+    ],
+    ['an amount paid each time on a Flexible Loan', { planKind: 'flexible' }],
+  ])('refuses %s', (_, over) => {
+    expect(validateLoan(withInterest(over), ctx)).toContain('interest-not-allowed');
+  });
+
+  it('keeps the interest Category of a Flexible Loan', () => {
+    const flexible = { planKind: 'flexible', installmentPaymentAmount: null } as const;
+    expect(validateLoan(withInterest(flexible), ctx)).toEqual([]);
+  });
+
+  it('asks for the interest Category with an amount paid each time', () => {
+    const bare = withInterest({ interestCategoryId: null, installmentPaymentAmount: m(83336) });
+    expect(validateLoan(bare, ctx)).toEqual(['interest-category-required', 'payment-below-share']);
+  });
+});
+
+describe('validateLoan: an interest Category in use stays', () => {
+  const none = { interestCategoryId: null, installmentPaymentAmount: null } as const;
+  const cleared = withInterest(none);
+  const inUse = ['interest-category-in-use'];
+  const onlyWaiting = { interestPaid: 0, hasInterest: true };
+  const flexible = { planKind: 'flexible', installmentCount: null } as const;
+
+  it('refuses while a posted payment has interest', () => {
+    for (const interestPaid of [m(4667), TOO_LARGE] as const) {
+      const stored = storedOf(withInterest(), { interestPaid, hasInterest: true });
+      expect(edit(cleared, stored)).toEqual(inUse);
+    }
+  });
+
+  it('saves it cleared with the amount paid each time, when only waiting rows have interest', () => {
+    expect(edit(cleared, storedOf(withInterest(), onlyWaiting))).toEqual([]);
+  });
+
+  it('saves it cleared with a new amount lent, which replaces the waiting rows', () => {
+    const stored = storedOf(cleared, onlyWaiting);
+    expect(edit({ ...cleared, principal: m(900000) }, stored)).toEqual([]);
+  });
+
+  it('refuses it cleared alone while a waiting payment has interest', () => {
+    const saved = withInterest({ installmentPaymentAmount: null });
+    expect(edit(cleared, storedOf(saved, onlyWaiting))).toEqual(inUse);
+  });
+
+  it('refuses on a Flexible Loan, whose waiting payments stay with a new amount', () => {
+    // One waiting payment of 880.00 with 46.67 interest.
+    const saved = withInterest({ ...flexible, installmentPaymentAmount: null });
+    const next = { ...saved, interestCategoryId: null, principal: m(900000) };
+    expect(edit(next, storedOf(saved, { ...onlyWaiting, waiting: 1 }))).toEqual(inUse);
+  });
+
+  it('saves it on a Loan turned Flexible, which drops the waiting rows', () => {
+    const next = withInterest({ ...none, ...flexible });
+    expect(edit(next, storedOf(withInterest(), onlyWaiting))).toEqual([]);
+  });
+
+  it('takes another interest Category', () => {
+    const other = withInterest({ interestCategoryId: category('fees').id });
+    const stored = storedOf(withInterest(), { interestPaid: m(4667), hasInterest: true });
+    expect(edit(other, stored)).toEqual([]);
   });
 });

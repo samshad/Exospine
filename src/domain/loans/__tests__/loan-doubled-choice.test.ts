@@ -17,6 +17,7 @@ import {
   planPayment,
   utcMillis,
 } from '../..';
+import { account } from '../../__tests__/standard-entry-fixtures';
 import { homeBook } from '../../schedule/__tests__/schedule-fixtures';
 import {
   FOUR,
@@ -321,5 +322,21 @@ describe('doubledChoice: the terms the Loan then has', () => {
     const archived = { accounts: [], books: [homeBook({ isArchived: true })] };
     expect(choose(rows, {}, archived).kind).toBe('one');
     expect(choose(rows, {}, { accounts: [], books: [] }).kind).toBe('none');
+  });
+});
+
+describe('doubledChoice with interest', () => {
+  it('can keep an uneven set: the repair makes no new set, so no share is asked', () => {
+    // 250.00 is the share of 1,000.00 over 4, and the repair sets the count from 2 to 4.
+    const own = {
+      startMode: 'account',
+      accountId: account().id,
+      countedCategoryId: null,
+      interestCategoryId: 'interest' as CategoryId,
+      installmentPaymentAmount: m(20000),
+      installmentCount: 2,
+    } as const;
+    const on = { accounts: [account()], books: [homeBook()] };
+    expect(named(choose([...uneven(1), ...uneven(9)], own, on))).toBe('one 1>9');
   });
 });
