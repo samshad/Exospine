@@ -146,6 +146,7 @@ describe('an Exospine file with several Accounts of one name (#693 item 7)', () 
         taxAmount: e.taxAmount,
         equivalentAmount: e.equivalentAmount,
         equivalentCurrency: e.equivalentCurrency,
+        loanInterestAmount: null,
       });
     }
   });
