@@ -58,10 +58,7 @@ export function scheduleFields(
   if (choice === 'none') return NO_SCHEDULE;
   if (choice === 'upcoming') return { ...NO_SCHEDULE, scheduleKind: 'upcoming', dueOn: date };
   const waitingSeries =
-    stored !== null &&
-    stored.status === 'scheduled' &&
-    repeatsInSeries(stored) &&
-    sameRepeat(stored, intent);
+    stored?.status === 'scheduled' && repeatsInSeries(stored) && sameRepeat(stored, intent);
   if (waitingSeries) {
     const moved =
       date === stored.dueOn ? stored : { ...stored, ...rescheduleFields(stored, date, ctx.move) };

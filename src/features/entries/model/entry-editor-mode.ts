@@ -74,9 +74,7 @@ function loanView(view: EditorView, kind: LoanRowKind, entry: Entry | null): Edi
   const locked = view.mode !== 'standard' || kind === 'loan-principal' || waiting || neverPaid;
   const fixed: readonly EditorField[] = [
     ...LOAN_LOCKED_FIELDS,
-    ...(kind === 'loan-forgiveness' || (entry !== null && entry.accountId === null)
-      ? (['account'] as const)
-      : []),
+    ...(kind === 'loan-forgiveness' || entry?.accountId === null ? (['account'] as const) : []),
   ];
   const editable = locked
     ? new Set<EditorField>(waiting && view.mode === 'standard' ? PAID_DATE_FIELDS : [])

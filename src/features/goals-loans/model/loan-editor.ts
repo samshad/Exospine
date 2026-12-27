@@ -256,8 +256,8 @@ export const loanLocks = (
   hasMoney = false,
 ): LoanLocks => ({
   start: stored !== null && loanStartLocked({ payments: hasPayments, otherMoney: hasMoney }),
-  amount: stored !== null && stored.startMode === 'account',
-  firstDue: stored !== null && stored.planKind === 'installments' && hasPayments,
+  amount: stored?.startMode === 'account',
+  firstDue: stored?.planKind === 'installments' && hasPayments,
 });
 
 /** What the Loan editor View draws and calls; the hook fills it in. */

@@ -144,6 +144,6 @@ export function isFormDirty(form: EntryForm, initial: EntryForm): boolean {
 /** The Account an Entry already sits on stays choosable even once closed (02 §4.4). */
 export function openStoredAccount(accounts: readonly Account[], stored: Entry | null): Account[] {
   return accounts.map((account) =>
-    stored !== null && account.id === stored.accountId ? { ...account, isClosed: false } : account,
+    account.id === stored?.accountId ? { ...account, isClosed: false } : account,
   );
 }
