@@ -111,6 +111,9 @@ the trailer check. CI runs the full gate before the merge.
 - **Docs, ADRs, the glossary, the contract map, rules and skills** are a commit on
   `dev`, made in the main checkout and pushed without a Pull Request. Never merge
   `dev` into `master`, and never open a Pull Request from it.
+- CI refuses a Pull Request to `master` that holds a `dev` file
+  (`scripts/check-app-only.mjs`). When you add a script that only `dev` has, add its
+  name to the list there, through a Pull Request.
 - Specs and build plans go on `dev` before the code. The ADRs, glossary terms and
   contract map lines of a spec go on `dev` right after its code is merged: the
   contract map check fails on a name that `src/` does not have yet. Until then keep
