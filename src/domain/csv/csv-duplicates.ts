@@ -1,8 +1,10 @@
 /** Rows of a CSV file without an id that look like Entries already saved (ADR 0059). */
 import { accountLabel } from '../accounts/account-label';
 import type { Account, AccountId } from '../accounts/account';
+import type { Category, CategoryId } from '../categories/category';
+import { categoryPathLabel } from '../categories/category-label';
 import type { CivilDate } from '../dates/civil-date';
-import type { Direction } from '../entries/entry-facts';
+import type { Direction, EntryKind } from '../entries/entry-facts';
 import type { CurrencyCode } from '../money/currency-code';
 import type { MinorUnits } from '../money/money';
 
@@ -13,31 +15,41 @@ export interface SavedEntryFact {
   readonly direction: Direction;
   readonly amount: MinorUnits;
   readonly title: string;
+  readonly kind: EntryKind;
+  readonly categoryId: CategoryId | null;
+  readonly subcategoryId: CategoryId | null;
 }
 
 export type DuplicateChoice = 'skip' | 'save';
 
-export interface PossibleDuplicate {
+/** What a row or a saved Entry is named by; the title may be empty. */
+export interface DuplicateName {
+  readonly title: string;
+  readonly kind: EntryKind;
+  /** The Category as it reads in a list, or null. */
+  readonly categoryName: string | null;
+}
+
+export interface PossibleDuplicate extends DuplicateName {
   readonly key: string;
   readonly rowNumber: number;
   readonly date: CivilDate;
-  readonly title: string;
   readonly amount: MinorUnits;
   readonly currency: CurrencyCode;
+  /** Of the row and of the saved Entry alike. */
   readonly direction: Direction;
   readonly accountName: string;
-  /** The title of the saved Entry the row met. */
-  readonly savedTitle: string;
+  /** The saved Entry the row met. */
+  readonly saved: DuplicateName;
   /** Null is not chosen yet. */
   readonly choice: DuplicateChoice | null;
 }
 
-export interface RowFacts {
+export interface RowFacts extends DuplicateName {
   readonly rowNumber: number;
   readonly occurredOn: CivilDate;
   readonly direction: Direction;
   readonly amount: MinorUnits;
-  readonly title: string;
 }
 
 /** By Account too, so a choice made against one Account never holds for another. */
@@ -54,11 +66,14 @@ const sameAs = (
 
 /** Asked about each row once, in file order: a saved Entry answers for one row at most. */
 export function duplicateMatcher(
-  saved: readonly SavedEntryFact[],
+  base: {
+    readonly savedEntries: readonly SavedEntryFact[];
+    readonly existingCategories: readonly Category[];
+  },
   choices: Readonly<Record<string, DuplicateChoice>>,
 ) {
   const unanswered = new Map<string, SavedEntryFact[]>();
-  for (const fact of saved) {
+  for (const fact of base.savedEntries) {
     const same = sameAs(fact.accountId, fact);
     const list = unanswered.get(same);
     if (list) list.push(fact);
@@ -79,11 +94,22 @@ export function duplicateMatcher(
         rowNumber: row.rowNumber,
         date: row.occurredOn,
         title: row.title,
+        kind: row.kind,
+        // A file leaves it empty.
+        categoryName: row.categoryName === '' ? null : row.categoryName,
         amount: row.amount,
         currency: account.currency,
         direction: row.direction,
         accountName: accountLabel(account),
-        savedTitle: met.title,
+        saved: {
+          title: met.title,
+          kind: met.kind,
+          categoryName: categoryPathLabel(
+            met.categoryId,
+            met.subcategoryId,
+            base.existingCategories,
+          ),
+        },
         choice,
       });
       return choice === 'skip';

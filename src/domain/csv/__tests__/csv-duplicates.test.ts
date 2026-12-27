@@ -26,6 +26,7 @@ function planOf(
   saved: readonly SavedEntryFact[] = [],
   accounts: readonly Account[] = [defaultCash, savings],
   header = HEADER,
+  categories = starterCats,
 ): ImportPlan {
   const table = mustOk(parseCsvText([header, ...lines].join('\n')));
   let seq = 0;
@@ -34,7 +35,7 @@ function planOf(
     format: detectCsvFormat(table).format,
     existingBooks: [homeBook],
     existingAccounts: accounts,
-    existingCategories: starterCats,
+    existingCategories: categories,
     existingEntryIds: new Set(),
     existingEntryFacts: saved,
     existingBudgets: [],
@@ -57,6 +58,9 @@ const factsOf = (entries: readonly Entry[]): SavedEntryFact[] =>
             direction: e.direction,
             amount: e.amount,
             title: e.title,
+            kind: e.kind,
+            categoryId: e.categoryId,
+            subcategoryId: e.subcategoryId,
           },
         ],
   );
@@ -86,11 +90,13 @@ describe('possible duplicates of a CSV import (#748)', () => {
       rowNumber: 2,
       date: '2026-01-15',
       title: 'Rent',
+      kind: 'standard',
+      categoryName: null,
       amount: 90000,
       currency: 'USD',
       direction: 'outflow',
       accountName: 'Cash',
-      savedTitle: 'Rent',
+      saved: { title: 'Rent', kind: 'standard', categoryName: 'Other Expense' },
       choice: null,
     });
   });
@@ -117,7 +123,21 @@ describe('possible duplicates of a CSV import (#748)', () => {
     const [fact] = savedOf(rent);
     if (fact === undefined) throw new Error('no fact');
     const plan = planOf([rent], [{ ...fact, title: 'January rent' }]);
-    expect(plan.possibleDuplicates[0]?.savedTitle).toBe('January rent');
+    expect(plan.possibleDuplicates[0]?.saved.title).toBe('January rent');
+  });
+
+  it('names the saved Category by its path, and nothing for one that is gone', () => {
+    const [main] = starterCats;
+    const [fact] = savedOf(rent);
+    if (main === undefined || fact === undefined) throw new Error('no fixture');
+    const sub = { ...main, id: 'sub-1' as typeof main.id, parentId: main.id, name: 'Coffee' };
+    const savedName = (categoryId: typeof main.id, subcategoryId: typeof main.id | null) =>
+      planOf([rent], [{ ...fact, categoryId, subcategoryId }], [defaultCash], HEADER, [main, sub])
+        .possibleDuplicates[0]?.saved.categoryName;
+
+    expect(savedName(main.id, null)).toBe(main.name);
+    expect(savedName(main.id, sub.id)).toBe(`${main.name} › Coffee`);
+    expect(savedName('gone' as typeof main.id, null)).toBeNull();
   });
 
   it('asks nothing about a row with an id', () => {

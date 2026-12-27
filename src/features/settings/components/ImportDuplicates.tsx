@@ -1,7 +1,9 @@
 import { MoneyAmount } from '@/components/domain';
+import { entryTagLabel } from '@/components/domain/loan-tag';
 import { Button } from '@/components/ui/button';
 import {
   type DuplicateChoice,
+  entryDescription,
   formatCivilDate,
   type ImportOverrides,
   type PossibleDuplicate,
@@ -23,6 +25,14 @@ const CHOICES = [
 interface ImportDuplicatesProps {
   readonly found: readonly PossibleDuplicate[];
   readonly onUpdateOverrides: (patch: ImportOverrides) => void;
+}
+
+/** A row or a saved Entry by its title, else by what it is, else by its Category. */
+function duplicateName(
+  { title, kind, categoryName }: PossibleDuplicate['saved'],
+  direction: PossibleDuplicate['direction'],
+): string {
+  return entryDescription({ title }, entryTagLabel({ kind, direction }) ?? categoryName);
 }
 
 /** The rows that look like saved Entries, each with Skip or Save; nothing is chosen beforehand. */
@@ -78,7 +88,9 @@ export function ImportDuplicates({ found, onUpdateOverrides }: ImportDuplicatesP
               className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div id={textId} className="flex min-w-0 flex-col gap-1">
-                <span className="text-sm font-medium wrap-anywhere">{row.title}</span>
+                <span className="text-sm font-medium wrap-anywhere">
+                  {duplicateName(row, row.direction)}
+                </span>
                 <span className="flex flex-wrap gap-x-2 text-xs wrap-anywhere text-muted-foreground">
                   <span>{formatCivilDate(row.date)}</span>
                   <span>{row.accountName}</span>
@@ -89,7 +101,7 @@ export function ImportDuplicates({ found, onUpdateOverrides }: ImportDuplicatesP
                   />
                 </span>
                 <span className="text-xs wrap-anywhere text-muted-foreground">
-                  Already saved as: {row.savedTitle}
+                  Already saved as: {duplicateName(row.saved, row.direction)}
                 </span>
               </div>
               <div role="group" aria-labelledby={textId} className="flex shrink-0 gap-2">

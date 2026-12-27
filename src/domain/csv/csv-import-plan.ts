@@ -121,6 +121,7 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
       ...(registry ? { registry } : {}),
       waitingRows,
       existingAccounts,
+      existingCategories,
       existingBudgets,
       existingGoals,
       savedEntries: input.existingEntryFacts ?? [],

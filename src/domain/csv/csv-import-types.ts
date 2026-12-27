@@ -106,6 +106,7 @@ export interface PlanBase {
   /** Rows with a null amount, read again with their Account's currency. */
   readonly waitingRows: ReadonlyMap<number, ParsedCsvRow>;
   readonly existingAccounts: readonly Account[];
+  readonly existingCategories: readonly Category[];
   readonly existingBudgets: readonly ImportBudget[];
   readonly existingGoals: readonly ImportGoal[];
   readonly savedEntries: readonly SavedEntryFact[];

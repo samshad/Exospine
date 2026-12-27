@@ -134,7 +134,7 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
   }
 
   const skippedRows = [...base.parseSkipped];
-  const duplicates = duplicateMatcher(base.savedEntries, overrides.duplicateChoices ?? {});
+  const duplicates = duplicateMatcher(base, overrides.duplicateChoices ?? {});
   const entryByRow = new Map<number, Entry>();
   let archivedCategories = 0;
   const archivedBookIds = new Set<string>();
@@ -172,12 +172,12 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
       skippedRows.push(`Row ${String(row.rowNumber)}: Unable to parse amount`);
       continue;
     }
-    // Before anything counts the row: a skipped one is as if the file did not have it.
-    if (row.id === null && duplicates.skips({ ...money, amount }, account)) continue;
-
     const isTransfer =
       row.kind === 'transfer' || base.pairing.promotedTransferRows.has(row.rowNumber);
     const kind = isTransfer ? 'transfer' : row.kind;
+    // Before anything counts the row: a skipped one is as if the file did not have it.
+    if (row.id === null && duplicates.skips({ ...money, amount, kind }, account)) continue;
+
     const catPair = kind === 'standard' ? base.categoryByRow.get(row.rowNumber) : undefined;
 
     if (catPair && (catPair.category.isArchived || catPair.subcategory?.isArchived)) {

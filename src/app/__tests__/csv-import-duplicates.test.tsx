@@ -81,6 +81,24 @@ it('asks about the overlap of a second bank file and saves what the person chose
   expect(await app.titles()).toEqual(['Fuel', 'Groceries', 'Rent', 'Rent']);
 }, 30_000);
 
+it('names a saved Entry and a row that have no title (#748)', async () => {
+  const app = await openImport();
+  await app.pick([
+    'id,account,amount,currency,date,kind,direction,status,title,category name',
+    'x1,Cash,-5.00,CAD,2026-12-01,standard,outflow,posted,,Parking fees',
+    'x2,Cash,-7.00,CAD,2026-12-02,standard,outflow,posted,,',
+  ]);
+  await app.confirm();
+  await app.done(2);
+
+  await app.user.click(await app.button('Import another file'));
+  await app.pick([HEADER, '2026-12-01,PARKING,-5.00', '2026-12-02,,-7.00']);
+  await screen.findByRole('heading', { name: 'Possible duplicates' });
+  expect(group(/PARKING/)).toHaveAccessibleName(/Already saved as: Parking fees$/);
+  // The row names no Category; the saved Entry was filed under one when it was imported.
+  expect(group(/7\.00/)).toHaveAccessibleName(/^No category.*Already saved as: Other Expense$/);
+}, 30_000);
+
 it('shows 50 of 60 rows, then the rest, and Skip all holds for every one (#748)', async () => {
   const rows = Array.from(
     { length: 60 },

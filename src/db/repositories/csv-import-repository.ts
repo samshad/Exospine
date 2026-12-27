@@ -1,10 +1,12 @@
 import {
   type BuildImportPlanInput,
   ENTRY_DIRECTIONS,
+  ENTRY_KINDS,
   type ImportPlan,
   minorUnits,
   oneOf,
   parseAccountId,
+  parseCategoryId,
   parseCivilDate,
   parseCurrencyCode,
   type UtcMillis,
@@ -67,9 +69,20 @@ type SavedEntryFact = NonNullable<BuildImportPlanInput['existingEntryFacts']>[nu
 /** What a row without an id is matched with: Posted and Scheduled Entries of an Account. */
 export async function listSavedEntryFacts(client: ReadClient): Promise<SavedEntryFact[]> {
   const rows = await client.query<
-    Pick<EntryRow, 'account_id' | 'occurred_on' | 'direction' | 'amount' | 'title'>
+    Pick<
+      EntryRow,
+      | 'account_id'
+      | 'occurred_on'
+      | 'direction'
+      | 'amount'
+      | 'title'
+      | 'kind'
+      | 'category_id'
+      | 'subcategory_id'
+    >
   >(
-    `SELECT account_id, occurred_on, direction, amount, title FROM entries
+    `SELECT account_id, occurred_on, direction, amount, title, kind, category_id, subcategory_id
+     FROM entries
      WHERE account_id IS NOT NULL AND status <> 'skipped'
      ORDER BY created_at, id`,
   );
@@ -78,7 +91,11 @@ export async function listSavedEntryFacts(client: ReadClient): Promise<SavedEntr
     const occurredOn = parseCivilDate(row.occurred_on);
     const direction = oneOf(ENTRY_DIRECTIONS, row.direction);
     const amount = minorUnits(row.amount);
+    const kind = oneOf(ENTRY_KINDS, row.kind);
     if (!account?.ok || !occurredOn.ok || direction === null || !amount.ok) return [];
+    if (kind === null) return [];
+    const category = row.category_id === null ? null : parseCategoryId(row.category_id);
+    const sub = row.subcategory_id === null ? null : parseCategoryId(row.subcategory_id);
     return [
       {
         accountId: account.value,
@@ -86,6 +103,9 @@ export async function listSavedEntryFacts(client: ReadClient): Promise<SavedEntr
         direction,
         amount: amount.value,
         title: row.title,
+        kind,
+        categoryId: category?.ok ? category.value : null,
+        subcategoryId: sub?.ok ? sub.value : null,
       },
     ];
   });

@@ -31,7 +31,34 @@ describe('the saved facts a CSV import matches rows with (#748)', () => {
         direction: 'outflow',
         amount: 500,
         title,
+        kind: 'standard',
+        categoryId: null,
+        subcategoryId: null,
       })),
     );
+  });
+
+  it('reads the kind and the Category ids, and leaves out only a row of an unreadable kind', async () => {
+    const client = await createMemoryClient();
+    await migrate(client);
+    const set = (id: string, assignments: string) => ({
+      sql: `UPDATE entries SET ${assignments} WHERE id = ?`,
+      params: [id],
+    });
+    await client.transaction([
+      accountStatement(testAccount({ id: 'a1' as never })),
+      insert('a', 'a1', 'posted'),
+      insert('b', 'a1', 'posted'),
+      insert('c', 'a1', 'posted'),
+      set('a', "category_id = 'food', subcategory_id = 'coffee'"),
+      set('b', "kind = 'transfer', category_id = ''"),
+      set('c', "kind = 'mystery'"),
+    ]);
+
+    expect(await listSavedEntryFacts(client)).toMatchObject([
+      { title: 'a', kind: 'standard', categoryId: 'food', subcategoryId: 'coffee' },
+      { title: 'b', kind: 'transfer', categoryId: null, subcategoryId: null },
+    ]);
+    expect(await listSavedEntryFacts(client)).toHaveLength(2);
   });
 });
