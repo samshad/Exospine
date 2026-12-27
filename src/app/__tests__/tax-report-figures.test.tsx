@@ -103,9 +103,9 @@ describe('Tax Report figures', () => {
   it('shows the Home tax tiles apart from the return while Home is in view', async () => {
     open([sale('Sale'), purchase('Home buy', { bookId: HOME_BOOK_ID })]);
 
-    expect(await tileText('Home tax paid')).toBe('Home tax paid$6.50 CADNot part of your return');
+    expect(await tileText('Home tax paid')).toBe('Home tax paid$6.50 CADNot part of business tax');
     expect(await tileText('Home tax collected')).toBe(
-      'Home tax collected$0.00 CADNot part of your return',
+      'Home tax collected$0.00 CADNot part of business tax',
     );
     expect(await tileText('Tax paid')).toBe('Tax paid$0.00 CADNo tax paid in this period');
   });
@@ -114,7 +114,7 @@ describe('Tax Report figures', () => {
     open([sale('Home sale', { bookId: HOME_BOOK_ID })], '/reports/tax?period=2026-Q3&book=home');
 
     expect(await tileText('Home tax collected')).toBe(
-      'Home tax collected$13.00 CADNot part of your return',
+      'Home tax collected$13.00 CADNot part of business tax',
     );
     expect(await hasTile('Net tax')).toBe(false);
     expect(await hasTile('Tax collected')).toBe(false);

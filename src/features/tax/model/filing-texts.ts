@@ -13,7 +13,7 @@ type Dates = Pick<TaxFiling, 'periodStart' | 'periodEnd'>;
 
 export const filedOnText = (filedOn: CivilDate) => `Filed on ${formatCivilDate(filedOn)}`;
 export const alreadyFiledText = (dates: Dates) => `${filingPeriodName(dates)} is already filed`;
-export const readyToFileText = (dates: Dates) => `Ready to file ${filingPeriodName(dates)}?`;
+export const readyToFileText = (dates: Dates) => `Already filed ${filingPeriodName(dates)}?`;
 
 export const RECORDED_TEXT = 'You recorded this return as filed.';
 export const COVERED_TEXT = 'The filings below cover all of it.';

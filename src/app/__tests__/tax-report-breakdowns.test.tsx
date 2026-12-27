@@ -31,7 +31,8 @@ const HUGE = 9_000_000_000_000_000 as MinorUnits;
 const PAGE = '/reports/tax?period=2026-Q3&book=all';
 const HOME_PAGE = '/reports/tax?period=2026-Q3&book=home';
 const NOTICE = 'Show largest amounts';
-const NOTE = 'Only business Books count in your return. Home tax is shown but never filed.';
+const NOTE =
+  'Only business Books count toward a filed period. Home tax is shown for reference only.';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
