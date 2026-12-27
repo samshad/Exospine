@@ -132,6 +132,7 @@ function samplePlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
     newBooks: [book],
     notes: [],
     skippedRows: [],
+    possibleDuplicates: [],
     counts: {
       entriesToSave: 2,
       alreadyPresent: 0,
@@ -140,6 +141,7 @@ function samplePlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
       archivedBooks: 0,
       oneSidedTransfers: 0,
       rowsSkipped: 0,
+      duplicatesSkipped: 0,
     },
     overrides: {},
     _base: {} as ImportPlan['_base'],

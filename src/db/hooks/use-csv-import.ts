@@ -16,6 +16,7 @@ import { type RefusedCode, RefusedWriteError } from '../client/refused-write-err
 import {
   buildCsvImportStatements,
   listExistingEntryIds,
+  listSavedEntryFacts,
   listSavedTransferHalves,
 } from '../repositories/csv-import-repository';
 import { saveKeys } from '../save/save-keys';
@@ -36,6 +37,7 @@ export interface CsvImportContext {
   readonly existingCategories: readonly Category[];
   readonly existingEntryIds: ReadonlySet<string>;
   readonly existingTransferHalves: NonNullable<BuildImportPlanInput['existingTransferHalves']>;
+  readonly existingEntryFacts: NonNullable<BuildImportPlanInput['existingEntryFacts']>;
   readonly existingBudgets: readonly Budget[];
   readonly existingGoals: readonly Goal[];
   readonly mainCurrency: CurrencyCode | null;
@@ -72,11 +74,12 @@ export function useImportContext(): CsvImportContextResult {
   const savedEntries = useQuery({
     queryKey: [...queryKeys.entries, 'import'] as const,
     queryFn: async () => {
-      const [ids, transferHalves] = await Promise.all([
+      const [ids, transferHalves, facts] = await Promise.all([
         listExistingEntryIds(client),
         listSavedTransferHalves(client),
+        listSavedEntryFacts(client),
       ]);
-      return { ids, transferHalves };
+      return { ids, transferHalves, facts };
     },
   });
 
@@ -115,6 +118,7 @@ export function useImportContext(): CsvImportContextResult {
           existingCategories: categories.data,
           existingEntryIds: savedEntries.data.ids,
           existingTransferHalves: savedEntries.data.transferHalves,
+          existingEntryFacts: savedEntries.data.facts,
           existingBudgets: budgets.data,
           existingGoals: allGoals,
           mainCurrency: mainCurrency.data,

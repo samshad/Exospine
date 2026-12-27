@@ -21,10 +21,6 @@ export type QuestionState =
   /** Answered, counted anew, or its Account or count went away. */
   | { readonly kind: 'gone' };
 
-/** The sum before the counted day that `question` was compared with. */
-const oldSum = ({ counted, balanceOnDate, next }: CountedQuestion): bigint =>
-  BigInt(counted) - BigInt(balanceOnDate) + BigInt(next.sumBefore);
-
 /** True when "Use new balance" of `question` is stored. "Keep balance" stores the new row's id. */
 export async function isAccepted(
   client: ReadClient,
@@ -44,14 +40,17 @@ export async function readQuestion(
   // The text first: a change between the two reads then refuses the write.
   const text = await getDevicePreference(client, 'countedBalances');
   const watches = readCountedWatches(text);
-  const figures = await listCountedNow(client, today, asked.accountId);
+  const figures = await listCountedNow(client, today, asked.accountId, watches);
   const [now] = countedQuestions(watches, figures).questions;
+  // The same count on the same day, asked against the same watch.
   const same =
-    now?.next.id === asked.next.id && now.date === asked.date && oldSum(now) === oldSum(asked);
+    now?.next.id === asked.next.id && now.date === asked.date && sameWatch(now.was, asked.was);
   if (!same) return { kind: 'gone' };
-  if (now.balanceOnDate !== asked.balanceOnDate || now.next.sumBefore !== asked.next.sumBefore) {
-    return { kind: 'changed' };
-  }
+  const figuresMoved =
+    now.balanceOnDate !== asked.balanceOnDate ||
+    now.next.sumBefore !== asked.next.sumBefore ||
+    now.counted !== asked.counted;
+  if (figuresMoved) return { kind: 'changed' };
   const moved = new Map(watches).set(asked.accountId, watch);
   return { kind: 'stands', text, accepted: writeCountedWatches(moved) };
 }

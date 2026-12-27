@@ -1,5 +1,6 @@
 import {
   ALL_BOOKS_SCOPE,
+  type AccountFirstCount,
   type AccountId,
   type BookScope,
   type CategoryKind,
@@ -16,6 +17,7 @@ import {
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import type { ReadClient } from '../client/db-client';
+import { getAccountFirstCount } from '../repositories/account-stats-repository';
 import type { FilterSqlContext } from '../repositories/entry-filter-sql';
 import {
   filteredBreakdownGroups,
@@ -86,6 +88,24 @@ export function useAccountYearGroups(
     filter,
     scope: ALL_BOOKS_SCOPE,
     enabled: accountId !== null,
+  });
+}
+
+/**
+ * One Account's first counted day up to `today` and what it found, or null with none. Off while
+ * there is no Account. A new day asks again, with the same Account's figure kept meanwhile.
+ */
+export function useAccountFirstCount(
+  accountId: AccountId | null,
+  today: CivilDate,
+): UseQueryResult<AccountFirstCount | null> {
+  const { client } = useDatabase();
+  return useQuery({
+    queryKey: queryKeys.entriesFirstCount(accountId, today),
+    enabled: accountId !== null,
+    placeholderData: (previous, query) => (query?.queryKey[2] === accountId ? previous : undefined),
+    queryFn: async () =>
+      accountId === null ? null : getAccountFirstCount(client, accountId, today),
   });
 }
 
