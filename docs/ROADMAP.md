@@ -10,7 +10,7 @@ Six milestones, split into specs. Every spec has a GitHub issue to start from an
 | ------------- | -------- | --------------------------------------------------------- |
 | **MVP (0.1)** | M1 + M2  | Usable for real money on one device, with a Backup file   |
 | 0.2           | M3       | Planning: bills, Budgets, Goals, Loans                    |
-| 0.3           | M4       | Reports and tax filing                                    |
+| 0.3           | M4       | Reports and tax tracking                                  |
 | 0.4           | M5       | Sign-in, Sync between Devices, Drive Backups, Attachments |
 | 1.0           | M6       | Visual polish, keyboard, accessibility audit              |
 
@@ -60,14 +60,14 @@ M2.1 is the one spec everything waits for. After it, M2.2 to M2.7 are six specs 
 
 M3.1, M3.2 and M3.3 own different feature folders and run in parallel. Each adds one section to the Entry editor through its contract ticket.
 
-## M4: Reports & Tax Filing
+## M4: Reports & Tax Tracking
 
-| Code | Spec                         | Issue | Lane    | After      | Migration ids |
-| ---- | ---------------------------- | ----- | ------- | ---------- | ------------- |
-| M4.1 | Tax Rates and tax on Entries | #28   | Insight | M2.4, M3.0 | 0410-0419     |
-| M4.2 | Standard reports             | #29   | Insight | M2.4       | none          |
-| M4.3 | Custom and Saved Reports     | #30   | Insight | M4.2       | 0430-0439     |
-| M4.4 | Tax Report and Tax Filing    | #31   | Insight | M4.1, M4.2 | 0440-0449     |
+| Code | Spec                                | Issue | Lane    | After      | Migration ids |
+| ---- | ----------------------------------- | ----- | ------- | ---------- | ------------- |
+| M4.1 | Tax Rates and tax on Entries        | #28   | Insight | M2.4, M3.0 | 0410-0419     |
+| M4.2 | Standard reports                    | #29   | Insight | M2.4       | none          |
+| M4.3 | Custom and Saved Reports            | #30   | Insight | M4.2       | 0430-0439     |
+| M4.4 | Tax Report and filed-period records | #31   | Insight | M4.1, M4.2 | 0440-0449     |
 
 M4.1 and M4.2 run in parallel, and neither waits for M3.
 
