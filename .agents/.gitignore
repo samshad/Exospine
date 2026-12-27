@@ -1,0 +1,3 @@
+# Local settings: never commit them, this branch is public.
+settings.local.json
+*.lock

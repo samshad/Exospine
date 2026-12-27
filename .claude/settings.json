@@ -1,0 +1,57 @@
+{
+  "attribution": {
+    "commit": "Co-authored-by: Gemini Code Assist <gemini-code-assist[bot]@users.noreply.github.com>\nCo-authored-by: Antigravity for GitHub <334007313+antigravity-for-github[bot]@users.noreply.github.com>\nCo-authored-by: Claude <noreply@anthropic.com>",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-git-stash.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-stuck-prompts.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tsc-build-mode.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-size.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npx vitest run:*)",
+      "Bash(npx prettier --check:*)",
+      "Bash(npx eslint:*)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run check:*)",
+      "Bash(npm run check)",
+      "Bash(orca tab:*)",
+      "Bash(orca goto:*)",
+      "Bash(orca snapshot:*)",
+      "Bash(orca click:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)"
+    ]
+  }
+}

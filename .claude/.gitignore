@@ -1,0 +1,7 @@
+# Local settings and session files: never commit them, this branch is public.
+settings.local.json
+# Local links to .agents/skills/, recreated by the skills installer.
+skills/
+worktrees/
+todos/
+*.lock
