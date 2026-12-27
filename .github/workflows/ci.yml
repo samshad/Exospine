@@ -135,7 +135,7 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
@@ -185,7 +185,7 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
@@ -250,7 +250,7 @@ jobs:
 
       - name: Set up Node
         if: needs.runner.outputs.docs_only != 'true'
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
@@ -366,7 +366,7 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           # No cache: a job on macbook-docker can write to the cache of master.
