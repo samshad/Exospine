@@ -70,6 +70,7 @@ describe('the extra money of an edited payment (#797, plan 3.4)', () => {
     ['interest added', money(88000), payment(88000, 4667), 0],
     ['an extra payment corrected', money(30000), payment(40000), 0],
     ['the change of the Loan part is nearer zero', money(88000), payment(100000, 5000), 7000],
+    ['the change above the plan is nearer zero', money(86000, 4667), payment(90000, 4667), 2000],
     ['signs that differ', money(100000, 20000), payment(95000), 0],
   ])('%s', (_, stored, next, extra) => {
     expect(extraEdited(stored, next, m(88000))).toBe(extra);

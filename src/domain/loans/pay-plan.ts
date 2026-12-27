@@ -124,10 +124,11 @@ export const removingPaid = (
   paying === null ? changes : [...changes, { id: paying, amount: null }];
 
 /**
- * The payment rule (02 §4.8.7, stories 82 to 84): the Loan part is what pays back the Loan. Refuses a settled Loan, an amount that is not
- * above zero, a paid date after today, and more than Remaining. Paying an Installment for less than planned adds the
- * shortfall to the last other waiting Installment (none: it stays owed); paying more, or paying
- * none, trims the last waiting Installments; settling removes them all.
+ * The payment rule (02 §4.8.7, stories 82 to 84): the Loan part is what pays back the Loan. Refuses
+ * a settled Loan, an amount that is not above zero, a paid date after today, and more than
+ * Remaining. Paying an Installment for less than planned adds the shortfall to the last other
+ * waiting Installment (none: it stays owed); paying more, or paying none, trims the last waiting
+ * Installments; settling removes them all.
  */
 export function planPayment(input: PaymentInput): Result<PaymentPlan, PaymentRefusal> {
   const { loan, remaining, amount, waiting } = input;
