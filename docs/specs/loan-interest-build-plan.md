@@ -151,9 +151,9 @@ Without decimals: ¥100,000 over 12 at ¥8,800. Paid ¥8,800 with ¥880 interest
 | --- | --- |
 | `src/db/schema/0333-loan-interest.ts` (new), `src/db/schema/migrations.ts` | `migration0333LoanInterest`, id `0333-loan-interest`, listed after 0332. Three `ALTER TABLE … ADD COLUMN`: `entries.loan_interest_amount INTEGER`, `loans.interest_category_id TEXT`, `loans.installment_payment_amount INTEGER`. No default, no `UPDATE`, no index. It also runs on a database that already has 0410 to 0442, as 0332 does. |
 | `src/domain/entries/entry.ts` | `loanInterestAmount: MinorUnits \| null` on `Entry`; null in `entryDefaults`. |
-| `src/domain/csv/csv-import-materialize.ts` | Null in its full Entry literal: import does not read the column. |
+| `src/domain/csv/csv-import-materialize.ts` | Null in its Entry: import does not read the column. The literal starts from `entryDefaults(base.now)`, which keeps the file under the line cap. |
 | `src/db/repositories/entry-columns.ts` | `loan_interest_amount` between `goal_takes_out` and `tax_filing_id` in `ENTRY_COLUMNS`: migrations run in the order of their ids, so a new database gets the column there, and `table-columns.test.ts` wants the order of the table; `loanInterestAmount` in `ENTRY_EDIT_COLUMNS`. |
-| `src/db/repositories/entry-row.ts` | `EntryRow`, `entryParams` (the same place), `rowToEntry`: `optionalMinor(row.loan_interest_amount \|\| null)`: `optionalMinor` alone keeps a zero, so a zero and a missing key are both turned into null before it. |
+| `src/db/repositories/entry-row.ts` | `EntryRow`, `entryParams` (the same place), `rowToEntry`: `optionalMinor` alone keeps a zero, so a zero and a missing key are both turned into null before it. Built as `=== 0 ? null : optionalMinor(… ?? null)`, because lint refuses `\|\|`. |
 | `src/db/repositories/table-columns.ts` | Both new columns last in `LOAN_COLUMNS`. |
 | `src/db/repositories/recently-deleted-entry-rows.ts` | The column joins `NULLABLE_NUMBER_COLUMNS` and `ADDED_COLUMNS`. In only one of them, either new or old items become unreadable. |
 | `src/domain/snapshot/backup-row-specs.ts`, `src/domain/snapshot/backup-row-schemas.ts` | `loan_interest_amount: 'nullableInt'`, `interest_category_id: 'nullableText'`, `installment_payment_amount: 'nullableInt'`. These kinds read a missing key as null. The first goes between `goal_takes_out` and `tax_filing_id` of the `entries` spec, the other two last in the `loans` spec, after `target_date`. |
@@ -844,6 +844,8 @@ No money is written here, and nothing calls the new parts before F1.
 ## 17. Main chunk
 
 `npm run build:strict` on 2026-12-27: 646.77 kB. Limit 650.75 kB (640.75 + 10), so 3.98 kB is free for all 19 tickets. **The limit is never raised.** It measures the entry file only; a chunk beside it does not count.
+
+**Measured again with the packages of #786:** 641.79 kB before the first ticket, 642.25 kB after C1a (+0.46). Later tickets compare with these.
 
 In that build the Loan rules (`loan.ts`, `loan-edit-plan.ts`, `pay-plan.ts`), the Loan repositories, `counting.ts`, the CSV encoder, the Backup row specs, `CategoryPicker`, `TouchedAmountField` and the Loan and Entry editors each lie outside the entry file. The migrations and the column lists lie in it. The estimates follow from that; "none expected" still has a small reserve, because a build can move a shared module.
 
