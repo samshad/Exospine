@@ -32,6 +32,8 @@ const USD = testLoan({
   currency: 'USD' as Loan['currency'],
   principal: amount(9000),
 });
+const interest = (value: number) => ({ loanInterestAmount: amount(value) });
+const WAITING = { status: 'scheduled', dueOn: '2026-12-20' as Entry['dueOn'] } as const;
 const row = (
   key: string,
   loanId: string,
@@ -74,7 +76,63 @@ const CASES: [string, Loan[], Entry[]][] = [
     ],
   ],
   ['paid past Started floors at zero', [LENT], [row('a', 'l1', 'loan-payment', 150000)]],
+  [
+    'payments with interest, beside one without',
+    [LENT, OWED],
+    [
+      row('a', 'l1', 'loan-payment', 88000, interest(4667)),
+      row('b', 'l1', 'loan-payment', 1000),
+      row('c', 'l2', 'loan-payment', 45000, interest(5000)),
+      row('s', 'l1', 'loan-payment', 88000, { ...WAITING, ...interest(4667) }),
+    ],
+  ],
 ];
+
+const readFirst = async (entries: readonly Entry[], loan = LENT) => {
+  client = await openLedger(entries);
+  await client.transaction([loanStatement(loan)]);
+  return (await listLoans(client, { kind: 'all' }))[0];
+};
+
+describe('the interest of a Loan', () => {
+  it('is $560.00 after the 12 payments of the $880.00 example, and Paid is the Loan', async () => {
+    const payments = Array.from({ length: 12 }, (_, n) =>
+      row(`p${String(n)}`, 'l1', 'loan-payment', 88000, interest(n === 11 ? 4663 : 4667)),
+    );
+    const item = await readFirst(payments, testLoan({ ...LENT, principal: amount(1000000) }));
+    expect(item).toMatchObject({ paid: 1000000, remaining: 0 });
+    expect(item).toMatchObject({ interestPaid: 56000, hasInterest: true });
+  });
+
+  it('is $0.00 paid, and there, while only a waiting Installment has it', async () => {
+    const item = await readFirst([
+      row('a', 'l1', 'loan-payment', 1000),
+      row('s', 'l1', 'loan-payment', 88000, { ...WAITING, ...interest(4667) }),
+    ]);
+    expect(item).toMatchObject({ paid: 1000, interestPaid: 0, hasInterest: true });
+  });
+
+  it('is none without it, and a Skipped or other-currency row does not give it', async () => {
+    const item = await readFirst([
+      row('a', 'l1', 'loan-payment', 1000),
+      row('k', 'l1', 'loan-payment', 2000, { status: 'skipped', ...interest(100) }),
+      row('u', 'l1', 'loan-payment', 4000, {
+        currency: 'USD' as Entry['currency'],
+        ...interest(200),
+      }),
+      row('s', 'l1', 'loan-payment', 1000, WAITING),
+    ]);
+    expect(item).toMatchObject({ paid: 1000, interestPaid: 0, hasInterest: false });
+  });
+
+  it('reads as too large on its own, beside a Paid that is not', async () => {
+    const big = Number.MAX_SAFE_INTEGER - 1;
+    const item = await readFirst(
+      [1, 2, 3].map((n) => row(`h${String(n)}`, 'l1', 'loan-payment', big, interest(big - 1))),
+    );
+    expect(item).toMatchObject({ paid: 3, interestPaid: TOO_LARGE, hasInterest: true });
+  });
+});
 
 describe('SQL Loan totals agree with the domain', () => {
   it.each(CASES)('%s', async (_name, loans, entries) => {
