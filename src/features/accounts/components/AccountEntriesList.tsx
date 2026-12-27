@@ -33,9 +33,7 @@ export function AccountEntriesList({ data }: { data: AccountDetailsData }) {
           </Button>
         )}
       </div>
-      {dayGroups !== null && dayGroups.length === 0 && (
-        <p className="text-sm text-muted-foreground">No entries found</p>
-      )}
+      {dayGroups?.length === 0 && <p className="text-sm text-muted-foreground">No entries found</p>}
       {dayGroups !== null && dayGroups.length > 0 && (
         <div className="flex flex-col gap-3">
           {dayGroups.map((group) => (

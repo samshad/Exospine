@@ -128,7 +128,7 @@ export function sessionWithPanel<T extends PanelSession>(
 
 /** The first day of the month `period` names (read from `?month=`), else of the month holding today. */
 export function ledgerMonth(period: Period | null, today: CivilDate): CivilDate {
-  const chosen = period !== null && period.kind === 'month' ? period.from : null;
+  const chosen = period?.kind === 'month' ? period.from : null;
   return chosen ?? periodOf('month', today).from ?? today;
 }
 

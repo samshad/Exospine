@@ -46,13 +46,12 @@ export function useCategoryEditor(
   const status: CategoryEditorData['status'] = foldQueryStatus([categories]);
 
   const openedFrom = parentId === undefined ? null : (all.find((c) => c.id === parentId) ?? null);
-  const fromParent =
-    !editing && openedFrom !== null && openedFrom.parentId === null && !openedFrom.isArchived;
+  const fromParent = !editing && openedFrom?.parentId === null && !openedFrom.isArchived;
   const start =
     stored === null ? initialNewForm(fromParent ? openedFrom : null) : formFromCategory(stored);
   const form: CategoryForm = { ...start, ...edits };
   const parent = form.level === 'sub' ? (all.find((c) => c.id === form.parentId) ?? null) : null;
-  const mainStored = stored !== null && stored.parentId === null ? stored : null;
+  const mainStored = stored?.parentId === null ? stored : null;
   const subs = useSubcategoryOrder(
     mainStored === null
       ? []

@@ -311,7 +311,7 @@ describe('"Edit Filing" beside "already marked as filed"', () => {
     const outside: Element[] = [];
     const watch = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
-      if (next !== null && next.closest('[role="dialog"]') === null) outside.push(next);
+      if (next?.closest('[role="dialog"]') === null) outside.push(next);
     };
     document.addEventListener('focusout', watch, true);
     await press(app, 'Edit Filing');
