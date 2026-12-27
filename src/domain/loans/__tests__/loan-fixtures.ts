@@ -38,6 +38,8 @@ export function loan(over: Partial<Loan> = {}): Loan {
     monthlyPayment: null,
     monthlyPaymentIsManual: false,
     countedCategoryId: null,
+    interestCategoryId: null,
+    installmentPaymentAmount: null,
     source: null,
     product: null,
     note: null,

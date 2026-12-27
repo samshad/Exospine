@@ -46,6 +46,10 @@ export interface Loan {
   readonly monthlyPayment: MinorUnits | null;
   readonly monthlyPaymentIsManual: boolean;
   readonly countedCategoryId: CategoryId | null;
+  /** The Category the interest of a Loan Payment is filed under. */
+  readonly interestCategoryId: CategoryId | null;
+  /** What the user pays each time, interest included. */
+  readonly installmentPaymentAmount: MinorUnits | null;
   readonly source: string | null;
   readonly product: string | null;
   readonly note: string | null;

@@ -15,7 +15,6 @@ import {
   type FormattingSettings,
   type Installment,
   isEvenSplit,
-  isTooLarge,
   type Loan,
   loanFloor,
   type LoanId,
@@ -24,9 +23,7 @@ import {
   type LoanSums,
   type MinorUnits,
   type NumberMarks,
-  type RunningSum,
   storedPlanOf,
-  TOO_LARGE,
   type TouchedField,
   validateLoan,
   type WaitingInstallment,
@@ -46,7 +43,8 @@ import type { LoanDeleteData } from './loan-delete-text';
 import type { LoanTaxData } from './loan-tax';
 import type { CountedChoice, LoanForm } from './loan-form';
 import { type LoanFormProblem, startAfterText } from './loan-errors';
-import { AMOUNT_BELOW_SETTLED_TEXT, amountAtLeastText, eachInstallmentHint } from './loan-messages';
+import { amountFloorText } from './loan-editor-texts';
+import { eachInstallmentHint } from './loan-messages';
 
 export {
   type ErrorSlot,
@@ -92,22 +90,6 @@ export interface BuiltLoan {
   readonly preview: string | null;
   /** The line under the payment field when the typed value differs from the even share; else null. */
   readonly paymentHint: string | null;
-}
-
-/**
- * The text for an amount under the floor. With money lent or borrowed later, what was paid or
- * forgiven is not the floor, so the text names the floor itself.
- */
-function amountFloorText(
-  sums: LoanSums | null | undefined,
-  floor: RunningSum,
-  info: CurrencyInfo,
-  settings: FormattingSettings,
-): string | null {
-  if (!sums || floor === TOO_LARGE || floor <= 0n) return null;
-  const more = !isTooLarge(sums.started) && sums.started > sums.loan.principal;
-  if (!more) return AMOUNT_BELOW_SETTLED_TEXT;
-  return amountAtLeastText(formatMoneyDisplay(clampedMinorUnits(floor), info, { settings }));
 }
 
 /**
@@ -185,6 +167,8 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
     monthlyPayment: form.paymentManual && manualOk ? payment.value.amount : null,
     monthlyPaymentIsManual: installments && form.paymentManual,
     countedCategoryId: form.startMode === 'none' ? form.countedCategoryId : null,
+    interestCategoryId: stored?.interestCategoryId ?? null,
+    installmentPaymentAmount: stored?.installmentPaymentAmount ?? null,
     source: form.source.trim() === '' ? null : form.source.trim(),
     product: form.product.trim() === '' ? null : form.product.trim(),
     note: stored?.note ?? null,

@@ -1,7 +1,7 @@
 import { type Entry, type ItemPayload } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
-import type { Json } from './json-guards';
+import { isRecord, type Json } from './json-guards';
 import { rowWithEntriesFromJson, rowWithEntriesJson } from './row-snapshot';
 import { LOAN_COLUMN_KINDS, loanSnapshot, rowToLoan } from './loan-row';
 
@@ -19,8 +19,12 @@ export function loanPayloadToJson(
   return rowWithEntriesJson('loan', loanSnapshot(payload.loan), entryRows);
 }
 
+/** What an item made before these columns does not hold: each reads as empty. */
+const LATER_COLUMNS: Json = { interest_category_id: null, installment_payment_amount: null };
+
 /** The Loan payload kept in `rows_json`; null when the Loan or its rows (`entries`) are unreadable. */
 export function loanPayloadFromJson(value: Json, entries: Entry[] | null): LoanPayload | null {
-  const found = rowWithEntriesFromJson(LOAN_COLUMN_KINDS, rowToLoan, value.loan, entries);
+  const loan = isRecord(value.loan) ? { ...LATER_COLUMNS, ...value.loan } : value.loan;
+  const found = rowWithEntriesFromJson(LOAN_COLUMN_KINDS, rowToLoan, loan, entries);
   return found === null ? null : { type: 'loan', loan: found.item, entries: found.entries };
 }

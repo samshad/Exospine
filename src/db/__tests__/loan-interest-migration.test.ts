@@ -9,6 +9,7 @@ import { ENTRY_COLUMNS } from '../repositories/entry-columns';
 import { entryParams } from '../repositories/entry-row';
 import { listAllBinItems } from '../repositories/recently-deleted-repository';
 import { planRestoreItem } from '../repositories/recently-deleted-restore';
+import { LOAN_EDIT_COLUMNS } from '../repositories/loan-row';
 import { placeholders } from '../repositories/sql-fragment';
 import { migrate } from '../schema/migrate';
 import { MIGRATIONS } from '../schema/migrations';
@@ -40,13 +41,27 @@ describe('migration 0333-loan-interest', () => {
     const params = entryParams(testEntry({ loanId: 'loan-1' })).filter(
       (_, at) => ENTRY_COLUMNS[at] !== 'loan_interest_amount',
     );
+    const loanColumns = [
+      'id',
+      ...LOAN_EDIT_COLUMNS,
+      'is_archived',
+      'sort_order',
+      'created_at',
+      'updated_at',
+    ];
+    const loanValues = [...(loanStatement(testLoan()).params ?? []), 0, 0];
+    const added = ['interest_category_id', 'installment_payment_amount'];
+    const oldColumns = loanColumns.filter((column) => !added.includes(column));
     await client.transaction(
       [
         {
           sql: `INSERT INTO entries (${columns.join(', ')}) VALUES (${placeholders(columns.length)})`,
           params,
         },
-        loanStatement(testLoan()),
+        {
+          sql: `INSERT INTO loans (${oldColumns.join(', ')}) VALUES (${placeholders(oldColumns.length)})`,
+          params: loanValues.filter((_, at) => !added.includes(loanColumns[at] ?? '')),
+        },
       ],
       { unchecked: true },
     );
