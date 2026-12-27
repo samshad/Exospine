@@ -52,7 +52,12 @@ describe.each(['0.1.23', '0.1.24'])('the %s samples', (version) => {
     expect(Object.keys(before[0] ?? {})).not.toContain('tax_filing_id');
     expect((await migrate(client)).ok).toBe(true);
     expect(await rows()).toEqual(
-      before.map((row) => ({ ...row, goal_takes_out: 0, tax_filing_id: null })),
+      before.map((row) => ({
+        ...row,
+        goal_takes_out: 0,
+        loan_interest_amount: null,
+        tax_filing_id: null,
+      })),
     );
     const read = await Promise.all(before.map((row) => getEntry(client, row.id as EntryId)));
     expect(read.every((entry) => entry?.taxFilingId === null)).toBe(true);

@@ -8,6 +8,7 @@ import { migration0320Budgets } from './0320-budgets';
 import { migration0330GoalsLoans } from './0330-goals-loans';
 import { migration0331LoanTargetDate } from './0331-loan-target-date';
 import { migration0332GoalTakesOut } from './0332-goal-takes-out';
+import { migration0333LoanInterest } from './0333-loan-interest';
 import { migration0410TaxRates } from './0410-tax-rates';
 import { migration0430SavedReports } from './0430-saved-reports';
 import { migration0440TaxFilings } from './0440-tax-filings';
@@ -27,6 +28,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0330GoalsLoans,
   migration0331LoanTargetDate,
   migration0332GoalTakesOut,
+  migration0333LoanInterest,
   migration0410TaxRates,
   migration0430SavedReports,
   migration0440TaxFilings,

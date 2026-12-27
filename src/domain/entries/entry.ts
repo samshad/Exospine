@@ -77,6 +77,8 @@ export interface Entry {
   readonly taxFilingId: string | null;
   /** A Transfer linked to a Goal takes money out of it (ADR 0057); the same on both halves. */
   readonly goalTakesOut: boolean;
+  /** The part of a Loan Payment that is interest or fees; null when there is none, never zero. */
+  readonly loanInterestAmount: MinorUnits | null;
 }
 
 /** The one no-tax set: every tax field empty. Spread by every place that writes an Entry with no tax. */
@@ -111,6 +113,7 @@ export function entryDefaults(now: UtcMillis) {
     seriesDay: null,
     taxFilingId: null,
     goalTakesOut: false,
+    loanInterestAmount: null,
     createdAt: now,
     updatedAt: now,
   } satisfies Partial<Entry>;

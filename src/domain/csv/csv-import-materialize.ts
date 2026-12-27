@@ -1,5 +1,5 @@
 import type { Account, AccountType } from '../accounts/account';
-import { type Entry, NO_TAX_FIELDS } from '../entries/entry';
+import { type Entry, entryDefaults, NO_TAX_FIELDS } from '../entries/entry';
 import { type EntryKind, TAXED_ENTRY_KINDS } from '../entries/entry-facts';
 import type { CurrencyCode } from '../money/currency-code';
 import type { CsvFormat } from './csv-detect';
@@ -195,6 +195,8 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
     droppedLinksById.set(entryId, [...row.droppedLinks, ...link.dropped]);
 
     entryByRow.set(row.rowNumber, {
+      // No Loan, Tax Filing or interest: an import reads none. Its own values follow.
+      ...entryDefaults(base.now),
       id: entryId,
       accountId: account.id,
       categoryId: catPair ? catPair.category.id : null,
@@ -213,15 +215,10 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
       equivalentAmount: money.equivalentAmount,
       equivalentCurrency: money.equivalentCurrency,
       transferGroup: base.pairing.transferGroups.get(row.rowNumber) ?? null,
-      loanId: null,
-      taxFilingId: null,
-      goalTakesOut: false,
       goalId: link.goalId,
       manualBudgetId: link.manualBudgetId,
       excludedBudgetIds: link.excludedBudgetIds,
       ...row.schedule,
-      createdAt: base.now,
-      updatedAt: base.now,
     });
   }
 

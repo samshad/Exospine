@@ -88,6 +88,7 @@ export const BACKUP_TABLE_SPECS: Readonly<Record<keyof BackupData, RowSpec>> = {
     created_at: 'int',
     updated_at: 'int',
     goal_takes_out: 'addedFlag',
+    loan_interest_amount: 'nullableInt',
     tax_filing_id: 'nullableText',
   },
   saved_titles: {
@@ -212,6 +213,8 @@ export const BACKUP_TABLE_SPECS: Readonly<Record<keyof BackupData, RowSpec>> = {
     created_at: 'int',
     updated_at: 'int',
     target_date: 'nullableCivilDate',
+    interest_category_id: 'nullableText',
+    installment_payment_amount: 'nullableInt',
   },
   tax_rates: TAX_RATE_ROW_SPEC,
   saved_reports: SAVED_REPORT_ROW_SPEC,

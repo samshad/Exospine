@@ -156,8 +156,10 @@ export const LOAN_COLUMNS = [
   'sort_order',
   'created_at',
   'updated_at',
-  // Added by 0331: a column added later sits last in the table.
+  // Added by 0331 and 0333: a column added later sits last in the table.
   'target_date',
+  'interest_category_id',
+  'installment_payment_amount',
 ] as const;
 
 export const TAX_RATE_COLUMNS = [

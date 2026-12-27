@@ -95,6 +95,7 @@ function entry(id: string, account: Account): Entry {
     seriesDay: null,
     taxFilingId: null,
     goalTakesOut: false,
+    loanInterestAmount: null,
     createdAt: utcMillis(1000),
     updatedAt: utcMillis(1000),
   };

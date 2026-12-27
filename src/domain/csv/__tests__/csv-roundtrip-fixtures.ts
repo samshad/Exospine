@@ -112,6 +112,7 @@ export const newerStandard: Entry = {
   seriesDay: null,
   taxFilingId: null,
   goalTakesOut: false,
+  loanInterestAmount: null,
   createdAt: utcMillis(2000),
   updatedAt: utcMillis(2000),
 };
@@ -154,6 +155,7 @@ export const olderTransfer: Entry = {
   seriesDay: null,
   taxFilingId: null,
   goalTakesOut: false,
+  loanInterestAmount: null,
   createdAt: utcMillis(1000),
   updatedAt: utcMillis(1000),
 };

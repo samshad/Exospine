@@ -46,6 +46,7 @@ export const ENTRY_COLUMNS = [
   'created_at',
   'updated_at',
   'goal_takes_out',
+  'loan_interest_amount',
   'tax_filing_id',
 ] as const;
 
@@ -90,4 +91,5 @@ export const ENTRY_EDIT_COLUMNS: Readonly<Record<EntryEditField, (typeof ENTRY_C
     seriesDay: 'series_day',
     taxFilingId: 'tax_filing_id',
     goalTakesOut: 'goal_takes_out',
+    loanInterestAmount: 'loan_interest_amount',
   };
