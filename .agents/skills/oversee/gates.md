@@ -12,7 +12,7 @@ Read the evidence top to bottom; the phase is the first row whose evidence is mi
 | --- | --- | --- |
 | 1 | Grilling | The worker declared the frontier empty and the owner confirmed it (your log) |
 | 2 | Spec | `#N` carries `ready-for-agent`, not `spec-seed`, and its body follows the `to-spec` template |
-| 3 | Build plan | `docs/specs/<code>-build-plan.md` exists on `{branch}` |
+| 3 | Build plan | `docs/specs/<code>-build-plan.md` exists on `dev` |
 | 4 | Tickets | `#N` has sub-issues with blocking links |
 | 5 | Implement | Every sub-issue's work is merged into `{branch}`; `{notes}/run-state.md` shows no open ticket |
 | 6 | Retro | Retro proposals were presented and the owner answered each |
@@ -28,8 +28,8 @@ Gate, before `/to-spec`:
 
 - Every "To settle" item in the seed has a decision in your log.
 - Every roadmap dependency holds: each seed that `#N` is blocked by is closed.
-- Each decision that is hard to reverse, surprising, or overrides a `docs/srs/` default has an ADR in `docs/adr/`, and the ADR says what your log says.
-- Each new domain term is in `GLOSSARY.md`, and no decision uses a term against its glossary meaning.
+- Each decision that is hard to reverse, surprising, or overrides a `docs/srs/` default has an ADR drafted, and the draft says what your log says.
+- Each new domain term has its `GLOSSARY.md` words drafted, and no decision uses a term against its glossary meaning.
 
 ## 2. Spec
 
@@ -86,7 +86,7 @@ On each progress report:
 
 On the done claim, also:
 
-- With the main checkout clean and on `{branch}`, run `npm run check` yourself and report the result. If the checkout is busy or on another branch, report it as not checked.
+- In the worktree of `{branch}`, clean, run `npm run check` yourself and report the result. If that worktree is busy or on another branch, report it as not checked.
 - Every sub-issue's acceptance criteria each have a test; name the test file for each, or list the criterion as uncovered.
 - The code review ran on `{branch}` (`.agents/skills/code-review/SKILL.md`) and each of its findings is fixed or listed as a follow-up.
 
@@ -107,7 +107,7 @@ Rules: `.agents/skills/implement-spec/SKILL.md` steps 9 to 11, `.agents/skills/p
 - `origin/master` is merged into `{branch}`: `git merge-base --is-ancestor origin/master origin/{branch}`.
 - CI on the pull request is green (`gh pr checks`).
 - Every `OPEN:` line in `{notes}/reviews.md` and every code-review finding left unfixed is a checklist line in `#N`.
-- Every line of "Done means" (`docs/DELIVERY.md` §8) holds; go through them one by one.
-- `git diff origin/master...origin/{branch} --stat` holds nothing outside the spec's lane, its contract and its docs.
+- Every line of "Done means" (`docs/DELIVERY.md` §8) holds; go through them one by one; the line on `dev` docs is checked after the merge.
+- `git diff origin/master...origin/{branch} --stat` holds nothing outside the spec's lane and its contract, and none of the `dev` files.
 - `git diff origin/master...origin/{branch} -- docs/srs` is empty.
 - After the merge: the worktrees under `.worktrees/` and the merged branches are gone, and local `master` equals `origin/master`.

@@ -25,14 +25,14 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 3. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. It saves its markdown notes in the notes folder, where all future subagents can read them. This lets **implementer subagents** focus on implementation rather than exploration.
 
-4. Create the integration branch in its own worktree, `.worktrees/<slug>-int`, and keep it local until step 9 pushes it. Mergers merge and check there; the main checkout stays on `master`.
+4. Create the integration branch, cut from `origin/master`, in its own worktree, `.worktrees/<slug>-int`, and keep it local until step 9 pushes it. Mergers merge and check there; the main checkout stays on `dev`.
 
 5. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch, briefed with [`implementer-brief.md`](implementer-brief.md) (fill in its inputs; add only what is specific to the ticket). Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
 
-6. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent** briefed with [`merger-brief.md`](merger-brief.md). Before each merge, `git fetch origin`. When `origin/master` has moved since the integration branch last merged it (another spec landed), merge it in first, run `npm run check`, and dispatch a fresh review subagent briefed with [`drift-review.md`](drift-review.md). Its **fix now** findings go to one implementer subagent, merged before the next ticket; its **judgement** findings go to the user. Record the merged master sha in `run-state.md`. After the last contract ticket merges, call the Skill tool with `code-review` on the contract diff only (Spec axis, focused on money paths) before feature tickets build on it.
+6. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent** briefed with [`merger-brief.md`](merger-brief.md). After each merge, add the merger's plan choices from `{notes}/reviews.md` to `{plan}` on `dev`. Before each merge, `git fetch origin`. When `origin/master` has moved since the integration branch last merged it (another spec landed), merge it in first, run `npm run check`, and dispatch a fresh review subagent briefed with [`drift-review.md`](drift-review.md). Its **fix now** findings go to one implementer subagent, merged before the next ticket; its **judgement** findings go to the user. Record the merged master sha in `run-state.md`. After the last contract ticket merges, call the Skill tool with `code-review` on the contract diff only (Spec axis, focused on money paths) before feature tickets build on it.
 
 7. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
 
@@ -57,8 +57,8 @@ Communication to and from subagents should be sparse. Communicate primarily thro
         fi ;;
       esac
     done
-    git branch --merged "<integration-branch>" --format='%(refname:short)' | grep -v -x "<integration-branch>" | while IFS= read -r b; do git branch -d "$b"; done
+    git branch --merged "<integration-branch>" --format='%(refname:short)' | grep '^task/' | while IFS= read -r b; do git branch -D "$b"; done
     git worktree prune
     ```
 
-    Review the merged-branch list before the delete, so only task branches go.
+    Only `task/` branches already merged into the integration branch are deleted; `-D` is needed because `-d` compares with `dev`.

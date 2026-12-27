@@ -79,7 +79,7 @@ src/
   test/setup.ts           Vitest setup (jest-dom matchers, cleanup)
   test/mock-device-clock.ts  Fake device clock and zone: `vi.mock` it in any test that touches dates
   test/mock-media-width.ts  `mockMediaWidth` and `clearMediaWidth`: fake the screen width for `matchMedia` in a test
-docs/
+docs/                     Only on the `dev` branch
   ARCHITECTURE.md         This file
   ROADMAP.md              Milestones, specs and the contract map
   DELIVERY.md             Lanes, ownership and the build workflow
@@ -196,7 +196,7 @@ These hold everywhere and are not open for redesign.
 
 ## 8. Guardrails enforced by tooling
 
-`npm run check` runs every step listed in `scripts/check.mjs` (types, lint, the SQL and contract-map checks, tests, duplicates, the strict build, formatting), the tests beside the lighter steps, stops at the first red step and must pass with zero warnings. CI runs it on every pull request to `master` and again on every push to `master`, one lane to a job: the lighter steps on one machine and the tests in several parts on machines of their own (one part on the self-hosted runner). The job "Typecheck, lint, test, build" is green only when all of them are, and only when that passes does a separate job on GitHub's own runner build the same commit afresh, run the real-browser test on that build and deploy it. Spec merges are checked locally. When only Markdown outside `src/`, `public/`, `e2e/` and `scripts/` changed, CI runs just the contract-map and formatting checks on the pull request, and neither tests nor deploys on `master`.
+`npm run check` runs every step listed in `scripts/check.mjs` (types, lint, the SQL and text checks, tests, duplicates, the strict build, formatting), the tests beside the lighter steps, stops at the first red step and must pass with zero warnings. The contract map and co-author checks live on `dev` and are run by hand (`AGENTS.md`). CI runs it on every pull request to `master` and again on every push to `master`, one lane to a job: the lighter steps on one machine and the tests in several parts on machines of their own (one part on the self-hosted runner). The job "Typecheck, lint, test, build" is green only when all of them are, and only when that passes does a separate job on GitHub's own runner build the same commit afresh, run the real-browser test on that build and deploy it. Spec merges are checked locally. When only Markdown outside `src/`, `public/`, `e2e/` and `scripts/` changed, CI runs just the formatting check on the pull request, and neither tests nor deploys on `master`.
 
 | Guardrail | Enforced by |
 | --- | --- |
@@ -218,7 +218,7 @@ These hold everywhere and are not open for redesign.
 | No SQL in `src/db/hooks/`; each SQL statement written once, in one function (every string and template literal, read by the TypeScript parser); fails when there is no file to scan | `npm run check:sql` |
 | Each rule, routine and message written once: renamed copies of 60+ tokens fail; only data tables and the three big barrels (`src/components/domain/index.ts`, `src/db/index.ts`, `src/domain/index.ts`) are excluded by path; each accepted spot carries a `jscpd:ignore` marker named in a build plan; fails when `src/` holds no file | `npm run dupes` (`.jscpd.json`) |
 | A user-facing text (a string in an `export const` value that starts with a capital) is exported from one module under `src/`; generic UI labels (Save, Cancel, None and the like) are ignored; the copies older than the check sit in `scripts/text-once-baseline.json`, which only shrinks: a stale entry fails | `npm run check:text-once` |
-| Every commit in `origin/master..HEAD` carries the three `AGENTS.md` co-author trailers; a GitHub-committed commit and a non-merge commit with none of them are skipped, a merge with none or any commit with one or two fails; local runs only, since CI has no such range | `npm run check:trailers` |
+| Every commit in `origin/master..HEAD` carries the three `AGENTS.md` co-author trailers; a GitHub-committed commit and a non-merge commit with none of them are skipped, a merge with none or any commit with one or two fails; local runs only, since CI has no such range | `node scripts/check-trailers.mjs <worktree>`, from the main checkout |
 | The main chunk holds no `src/features/*/{components,model,hooks}/` or `src/db/repositories/` module that is not in `scripts/main-modules-baseline.json` (shrink-only: a stale entry fails); lazy-load it (`lazyNamed` / `lazyRoute`) or cut the eager import. Backstop: the chunk stays within 10 kB of `scripts/chunk-baseline.json`; set `mainChunkKb` to the measured size once per slice, at slice end, in its own reviewed commit, only when the module check is clean | `npm run build:strict` |
 | `updated_at` writes in `src/db/repositories/` use `MAX(` | `src/db/__tests__/stamp-rule.test.ts` |
 | Tests run in `America/Halifax` on every machine, the fake device clock's zone | `vite.config.ts` `test.env.TZ`, `src/test/__tests__/time-zone.test.ts` |

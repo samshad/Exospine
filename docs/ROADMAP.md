@@ -92,11 +92,11 @@ M4.1 and M4.2 run in parallel, and neither waits for M3.
 
 ## Contract map
 
-The single home of every shared thing, and the spec that creates it. Check here before writing anything reusable. A spec that needs something not listed adds a row in its contract ticket.
+The single home of every shared thing, and the spec that creates it. Check here before writing anything reusable. A spec that needs something not listed names it in its contract ticket; the row goes on `dev` after the merge.
 
 ### Domain rules (`src/domain/`)
 
-A new shared domain name (one imported outside `src/domain/`) goes in backticks in its folder's row; `npm run check` fails otherwise.
+A new shared domain name (one imported outside `src/domain/`) goes in backticks in its folder's row; `node scripts/check-domain-contract-map.mjs` fails otherwise.
 
 | Area | Holds | Created by | Extended by |
 | --- | --- | --- | --- |
