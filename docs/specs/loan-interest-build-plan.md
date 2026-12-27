@@ -1,10 +1,10 @@
 # Loan interest: build plan
 
-Spec: #744 (part of #734). Migration `0333-loan-interest`. **State: in progress.** Settled here: the split, the Loan rules and their cases. Also settled: C1a to C3c with paths, tests and the money-write tables. Not written yet: C4 to C6 and the feature sections. No ticket starts before they are.
+Spec: #744 (part of #734). Migration `0333-loan-interest`. **State: in progress.** Settled here: the split, the Loan rules and their cases. Also settled: the contract tickets C1a to C6, with paths, tests and the money-write tables. Not written yet: the feature sections (F1 to F4). No feature ticket starts before they are.
 
 ## 1. Tickets and order
 
-File counts are estimates until each ticket's paths are listed.
+File counts of C1a to C6 come from their listed paths; those of F1 to F4 are estimates. C5a may run beside C2a to C4: they share no file but `src/domain/index.ts`.
 
 | Ticket | Concern | Lane | Files | After | Stories |
 | --- | --- | --- | --- | --- | --- |
@@ -16,13 +16,14 @@ File counts are estimates until each ticket's paths are listed.
 | C3a | Paid and "Interest and fees" in SQL: the SQL twin of the Loan part | Core | 6 | C2c | 67 |
 | C3b | Payments, Pay now, Pay all, Mark paid, Auto-pay, Respread and Undo in `src/db/` | Core | 17 | C3a | 43, 44, 60, 61, 87, 88, 100 |
 | C3c | Loan editor save, restore of a Loan, linking and editing a payment | Core | 8 | C3b | 54, 55, 58, 59, 62, 68, 82, 89, 90 |
-| C4 | Interest Category: rewrite of the rows, Merge, delete guard, usage count | Core | 9 | C1b | 22, 25 to 27 |
-| C5 | Counted amount and its SQL twin: totals, reports, Budgets | Core | 18 | C1a | 69 to 74 |
-| C6 | Tax return, filed-return question, CSV export | Core | 10 | C5 | 75 to 79, 95, 96 |
-| F1 | Payment dialog | Insight | 10 | C3 | 1 to 16, 19 to 21, 29 to 33, 45, 98, 99 |
-| F2 | Loan editor | Insight | 12 | C3, C4 | 17, 18, 24, 28, 34 to 36, 38 to 42, 57, 97 |
-| F3 | Loan page and Loans list | Insight | 8 | C3 | 63 to 66 |
-| F4 | Loan section of the Entry editor | Ledger | 10 | C3, C6 | 23, 81, 83 to 86 |
+| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count | Core | 16 | C3c | 22, 25 to 27 |
+| C5a | Counted amount and its SQL twin: totals and reports | Core | 19 | C1b | 69 to 71, 74 |
+| C5b | Budgets: counted part and Loan part | Core | 14 | C5a, C3a | 72, 73 |
+| C6 | Tax return, filed-return question, CSV export | Core | 10 | C5a | 75 to 79, 95, 96 |
+| F1 | Payment dialog | Insight | 10 | C3b | 1 to 16, 19 to 21, 29 to 33, 45, 98, 99 |
+| F2 | Loan editor | Insight | 12 | C3c, C4 | 17, 18, 24, 28, 34 to 36, 38 to 42, 57, 97 |
+| F3 | Loan page and Loans list | Insight | 8 | C3a | 63 to 66 |
+| F4 | Loan section of the Entry editor | Ledger | 10 | C3c, C6 | 23, 81, 83 to 86 |
 
 **Two branches and pull requests.** The first holds C1a to C6. Until the second is merged no screen can write interest, so every new column is null and every figure is as before. The second holds F1 to F4, together: a payment with interest and the page that shows it go live in one step. The owner merges the first, because it adds the three columns.
 
@@ -30,7 +31,7 @@ File counts are estimates until each ticket's paths are listed.
 
 - **F1** uses `planPayment`, `interestToFit`, `loanPartOf`. Screens: the payment dialog of the Loan page.
 - **F2** uses `validateLoan`, `largestShare`, `editedInstallments`. Screens: the Loan editor, new and edit.
-- **F3** uses the Loan sums of C3. Screens: the Loan page with its payment and Installment rows; the Loans list.
+- **F3** uses the Loan sums of C3a. Screens: the Loan page with its payment and Installment rows; the Loans list.
 - **F4** uses `checkLoanRowEdit`, `planRowEditFollow`, `interestToFit`, the filed-return check of C6. Screens: the Entry editor for a posted payment, for linking an Entry, and for a locked waiting Installment.
 
 ## 2. Decisions from the code
@@ -198,7 +199,7 @@ The rules are section 3. Everything new that a caller can leave out reads as "no
 
 **C2c, the checks (11 files).** `loan.ts`, `loan-interest-problems.ts` (new), `loan-edit-check.ts`, `loan-edit-plan.ts` (`LoanSums`), `loan-row-validation.ts`, `loan-doubled-choice.ts`, and five tests. No text map in `src/features/` must name every problem, so F2 and F4 add the texts below.
 
-- `LoanSums.hasInterest?: boolean`: a Posted payment has interest; C3 reads it. `StoredPlan.hasInterest?` takes it from there, and `StoredPlan.plan?` holds the saved values of `PLAN_FIELDS`. Both are set by `storedPlanOf`.
+- `LoanSums.hasInterest?: boolean`: a Posted payment has interest; C3a reads it. `StoredPlan.hasInterest?` takes it from there, and `StoredPlan.plan?` holds the saved values of `PLAN_FIELDS`. Both are set by `storedPlanOf`.
 - `payment-below-share` is asked when the save makes a new set: a new Loan, a changed plan field or a changed principal. The number of Installments is the one `splitsLeft` works out. It is not asked for an archived Loan (`restores` not null), because that save makes none.
 - `doubledChoice` ignores `payment-below-share` as it ignores `first-due-before-start`: the repair makes no new set, it leaves rows that are already saved.
 - `validateLoanRow`, a payment on an Account Loan: with interest, `categoryProblems` as for a counted payment (an archived Category passes only when the row had it) and no Subcategory; without interest, `category-not-allowed` for any Category, as today. New problem `interest-invalid`: the interest is not a whole amount from 1 to the row's amount, or the row is not a payment on an Account Loan.
@@ -346,3 +347,230 @@ The example: a Loan of $10,000.00 at $880.00, no payment yet, no interest Catego
 | `loan-restore-without.test.tsx` | C3c | Without its Loan the Entry has no interest and keeps its Category | the clearing line goes |
 
 No new texts. **For the screens:** F1 gives `usePayLoan` the fields `interest` and `interestCategoryId`; F4 gives them in the `loan-pay` request, and `loanInterestAmount` in `stored` and `next` of `loan-follow`; F3 reads `LoanWithAmounts.interest`.
+
+## 8. C4: Interest Category
+
+The interest Category is a main Category and follows the counted one in every place. A Loan has at most one of the two.
+
+| Path | File | Change |
+| --- | --- | --- |
+| The Loan's interest Category changes | `src/db/repositories/loan-statements.ts`, `loan-writes-repository.ts` | New `interestCategoryStatement(loan, now)`: sets `category_id = loan.interestCategoryId, subcategory_id = NULL` on the Loan's `loan-payment` rows, posted and waiting, `WHERE loan_interest_amount IS NOT NULL`. The Loan save runs it when the id differs from the stored one, in the same batch, beside `countedCategoryStatement`: `LoanEditRows.category` becomes `categories: readonly Statement[]`. |
+| The Loan's name, Account or Book changes in the same save | `loan-save-repository.ts` `loanEditStatements` | Below this table. |
+| The counted Category changes | `loan-statements.ts` `countedCategoryStatement` | Gains `AND loan_interest_amount IS NULL`, so it never clears the Category of a payment with interest. |
+| Category Merge and level move, live rows | `category-rewrite-statements.ts` | `loanCategoryStatement` becomes `loanCategoryStatements`: one `UPDATE loans` for `counted_category_id` and one for `interest_category_id`. Both callers spread it. The payment rows already follow: `entries` is rewritten by Category, whatever the kind. |
+| Category Merge and level move, Recently Deleted | `src/domain/categories/category-id-rewrite.ts`, case `loan` | Rewrites `interestCategoryId` with `rewrittenMain`, counts it as a change, and puts it in `categoryIds`. |
+| Delete guard and its "used by" count | `usage-repository.ts` `refUsage` | `(l.counted_category_id = ? OR l.interest_category_id = ?)`. A Loan counts once, also before any payment has interest. `checkCategoryDelete`, `unusedSql` and the text do not change. |
+| A deleted Loan names its Category | `src/domain/recently-deleted/bundle-loan.ts`, `bundle-goal.ts`, `bundle-row-entries.ts` | `OwnUse.categoryId` becomes `categoryIds: readonly (string \| null)[]`; the Loan gives both ids, the Goal none. So a Category that only a deleted Loan holds is refused too, under `deletedItems`. |
+| Archive | none | The Loan and its rows keep the id and still count. New Loans do not offer it: `mainCategoryChoices` hides an archived Category unless it is the chosen one. The editor field is F2. |
+| Kind switch | none | As the counted Category today: no guard. The Loan and its rows still name the same Category. Its Kind then no longer fits the Loan: the $46.67 of a Borrowed Loan shows as a Refund, −$46.67, in Income. |
+
+Today the statement `follow` expects that the Category statement stamped every waiting row just before. With two Category statements that is no longer so: a waiting row without interest is not stamped when only the interest Category changes, and it would keep the old name in silence. So the stamp it expects goes by row: `MAX(?, k.value + 1)` when the statement for that row ran (the counted one for a row without interest, the interest one for a row with it), else `k.value`. The two statements never touch the same row, so both keep the guard `untouched`.
+
+After a level move under another main Category, the payments hold the new main Category with the moved one as Subcategory, and the Loan holds the new main Category. The next change of the Loan's interest Category clears the Subcategory. Both are as the counted Category today.
+
+**Money writes.** No amount changes here. Each path is one batch that was one batch before, behind the same guards (`mergeOnce`, `levelMoveOnce`, the Loan save key), so a lost answer or a second press changes nothing more.
+
+**Paths, 16 files.** The nine files of the table (`loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b and C3c also change `loan-statements.ts` and C3c `loan-writes-repository.ts`, so C4 comes after them.
+
+| Test | Shows | The break that turns it red |
+| --- | --- | --- |
+| `src/db/__tests__/loan-category-rewrite.test.ts` | A new interest Category moves a posted and a waiting payment with interest; one without interest stays with no Category | Leave out `loan_interest_amount IS NOT NULL` |
+| `src/db/__tests__/loan-save-guarded.test.ts` | One save changes the interest Category and the name, with a waiting row that has no interest: every waiting row has the new name, and the batch sent again changes nothing | Expect one stamp for all rows |
+| `src/db/__tests__/category-merge-writes.test.ts` | After a merge the Loan and its payments name the target | Drop the second `UPDATE loans` |
+| `src/db/__tests__/category-level-move-loan.test.ts` | After a level move the Loan names the new main Category | The same |
+| `src/db/__tests__/category-delete-writes.test.ts` | Delete is refused for a Category that only a Loan holds as interest Category, `loans` is 1; and for one that only a deleted Loan holds, `deletedItems` is 1 | Count `counted_category_id` only; or leave the id out of `describeLoan` |
+| `src/domain/categories/__tests__/category-id-rewrite.test.ts` | A deleted Loan with that id and no Entry is rewritten, `categoryIds` included | Compare only `countedCategoryId` for a change |
+| `src/domain/recently-deleted/__tests__/loan-item.test.ts` | The item of a Loan names its interest Category | Give the counted id only |
+
+Main chunk: no new module.
+
+## 9. C5a, C5b: Counted amount in totals, reports and Budgets
+
+### The rule
+
+| Symbol | Home | Rule |
+| --- | --- | --- |
+| `countedAmount(row: Pick<Entry, 'amount' \| 'loanInterestAmount'>): MinorUnits` | `src/domain/entries/counted-amount.ts` (new) | `row.loanInterestAmount ?? row.amount`. The amount an Entry adds to its Side. It does not decide the Side: `sideOf` does, as today, so a payment with no Category still counts nowhere. |
+| `COUNTED_AMOUNT_SQL` | `src/db/repositories/counted-amount-sql.ts` (new) | `COALESCE(e.loan_interest_amount, e.amount)` over `entries e`. The only SQL form of `countedAmount`. |
+
+- `CountableEntry` gains `loanInterestAmount: MinorUnits | null` (required). `amount` stays the full amount. `toCountableEntry` copies the field.
+- Interest is null or above zero, so a payment that counts never counts 0, and the Refund rule (Direction against Category Kind) gives the same answer for the interest as for the full amount. `isRefund`, `isRefundOf` and `sideOfGroup` do not change.
+- One SQL group per payment is enough in reports: the Loan part has no Side there, so it is in no group. No `UNION ALL`.
+- `TotalsOptions` gains `amounts?: 'counted' | 'full'` (absent reads as `counted`). Only the Account Year read passes `full`: it works out a balance. A financed start stays 0 in both.
+
+### Every place that sums or shows a figure
+
+"Rule" is `countedAmount` or its SQL twin. "Full" is the whole amount.
+
+| Place | File | Counts | Change | Ticket |
+| --- | --- | --- | --- | --- |
+| Income and Expense in the domain | `src/domain/entries/counting.ts` `incomeExpenseTotals` | Rule | Sum `countedAmount(entry)` | C5a |
+| Category breakdown of an Account | `src/domain/entries/category-breakdown.ts` | Rule | Sum `countedAmount(e)`, not `e.amount` | C5a |
+| The one totals SELECT | `src/db/repositories/filtered-totals.ts` `AMOUNT_OF_ROW` | Rule | `ELSE` branch becomes `COUNTED_AMOUNT_SQL`; `e.amount` with `amounts: 'full'` | C5a |
+| Totals above the Entries list | `src/db/hooks/use-filtered-entries.ts` | Rule | None: the totals SELECT |  |
+| Overview: month and daily cash flow | `month-totals-query.ts`, `day-totals-query.ts` | Rule | None: the totals SELECT |  |
+| Monthly Ledger totals, Summary, Saved Reports | `use-report-reads.ts`, `use-report-totals.ts` | Rule | None: the totals SELECT |  |
+| Category report, Trend, Breakdown, Tax Report | `use-report-history.ts` | Rule | None: the totals SELECT |  |
+| Account Year | `use-report-history.ts` `useAccountYearGroups` | Full | Pass `amounts: 'full'` | C5a |
+| Account page: Income, Expense, Net | `src/domain/accounts/account-period-totals.ts` | Rule | None: `incomeExpenseTotals` |  |
+| Calendar: Income and Spending of a day | `src/features/scheduled/model/calendar-month.ts` | Rule | None: `incomeExpenseTotals` |  |
+| Net in a day header | `src/domain/entries/day-groups.ts` `balanceMovement` | Full | None: it is what moved |  |
+| Account balances | `account-stats-repository.ts`, `counted-balance-repository.ts` | Full | None |  |
+| Entry rows, Monthly Ledger rows, amount filter, search | `EntryRow.tsx`, `LedgerTable.tsx`, `LedgerCards.tsx`, `entry-filter.ts`, `entry-filter-sql.ts` | Full | None: story 69 |  |
+| "Still to come" of Summary and reports | `src/domain/reports/waiting-rows.ts` `WAITING_TYPES` | Ordinary Entries only | None: a waiting Installment is not in it today either |  |
+| Budget: spent and still to come | `budget-totals-repository.ts` | By part | Below | C5b |
+| Budget: Category rows and their Category Limits | `budget-chart-repository.ts` `budgetCategoryTotals`, `src/domain/budgets/breakdown.ts` | By part | SQL only; Limits read its totals | C5b |
+| Budget: days and history | `budget-chart-repository.ts` `budgetDayTotals` | By part | SQL only | C5b |
+| Budget: list of Entries, and the "Budget" filter of Entries | `listCountedPage`, `budgetSpanCountWhere`, `entry-filter.ts` | Shown once, Full | Below | C5b |
+| CSV of a report, of Summary, of the Tax Report | `report-view-csv.ts`, `summary-csv.ts`, `tax-report-csv.ts` | Rule | None: they write totals already summed |  |
+| Tax return | `src/domain/tax/tax-period-totals.ts` | Rule | None: the totals SELECT; C6 adds the tests |  |
+
+### Budgets: one row, two parts
+
+A payment with interest is read as two Budget entries. The rules of `passesOptIns` and `passesScope` then need no new case.
+
+| Part | Category | Amount | Counts |
+| --- | --- | --- | --- |
+| Counted part | the row's own | `countedAmount(row)` | As an Entry of its Category. For a payment: with "Loan entries" on or off (`isCountedLoanPayment`). |
+| Loan part, only when there is interest and `loanPartOf(row) > 0` | none, and no Subcategory | `loanPartOf(row)` | As a payment without a Category today: only with the switch on, Side by Direction, and never where the Budget lists the Categories it includes. |
+
+Every other row has the first part only, with its full amount, so nothing else changes. Both parts share the row's Account, Book, currency, date, status, Manual link and excluded Budgets.
+
+**Domain** (`src/domain/budgets/counting.ts`):
+
+- `BudgetEntry` gains `amount` and `loanInterestAmount`.
+- `budgetParts(entry, categoryKind)` (not exported) returns the one or two parts: `{ entry, categoryKind, amount }`. The Loan part is `{ ...entry, categoryId: null, subcategoryId: null }` with a null Kind.
+- `budgetCounts` keeps its signature and is true when any part counts. Its present body becomes the check of one part.
+- `budgetAmount(budget, entry, categoryKind, policy): number` (new, exported) adds `budgetSignedAmount` of the parts that count; 0 with none.
+- `budgetSignedAmount` keeps its rule, on the amount of a part.
+- `draftFacts` in `src/features/entries/model/sections/budget.ts` passes `amount: 0` and `loanInterestAmount: null`: its draft is always an ordinary Entry, and only the yes or no is read.
+
+**SQL** (`src/db/repositories/budget-side-sql.ts`), over `entries e`; run on SQLite with the figures of the table below:
+
+- `BUDGET_PARTS`: `(SELECT 0 AS loan_part UNION ALL SELECT 1)`, alias `p`, with the condition `(p.loan_part = 0 OR e.loan_interest_amount < e.amount)`. A null interest makes that condition false for part 1, so other rows have one part.
+- `PART_CATEGORY`: `CASE WHEN p.loan_part = 1 THEN NULL ELSE e.category_id END`; `PART_SUBCATEGORY` alike.
+- `BUDGET_COUNT_JOINS`: `CROSS JOIN` the parts, then `LEFT JOIN categories c ON c.id = PART_CATEGORY`. `CROSS JOIN` keeps `entries` the outer loop, so its date index is still used.
+- `BUDGET_SIGNED_AMOUNT`: today's sign rule on `CASE WHEN p.loan_part = 1 THEN <Loan part> ELSE COUNTED_AMOUNT_SQL END`. `<Loan part>` is `LOAN_PART_SQL` (C3a).
+- `budget-count-sql.ts`: the include and exclude lists and the "Loan entries" condition read `PART_CATEGORY` and `PART_SUBCATEGORY` in place of `e.category_id` and `e.subcategory_id`. `budget-slice-sql.ts` alike.
+- A list must show a row once: `budgetSpanCountWhere` and `listCountedPage` wrap the condition as `EXISTS (SELECT 1 FROM <parts> p LEFT JOIN categories c … WHERE …)`. `listCountedPage` puts the slice inside the `EXISTS`, and keeps the period condition outside too, for the index.
+- `budgetDayTotals` counts `COUNT(DISTINCT e.id)`. `budgetCategoryTotals` groups by the part columns.
+- The link-back after a restore (`recently-deleted-budget-statements.ts`) already reads the joins inside an `EXISTS`: no change.
+
+**The figures.** A payment of $880.00 with $46.67 interest, on an Expense Budget. Posted, it is in "spent"; waiting, the same figure is in "still to come" and not in "spent".
+
+| Budget | "Loan entries" on | "Loan entries" off |
+| --- | --- | --- |
+| No Category list | $880.00 ($46.67 under the interest Category, $833.33 under Uncategorised) | $46.67 |
+| Includes the interest Category | $46.67 | $46.67 |
+| Includes other Categories only | $0.00 | $0.00 |
+| Excludes the interest Category | $833.33 | $0.00 |
+| Has an Account list without the payment's Account, or the payment has no Account | $0.00 | $0.00 |
+| Manual, with the payment linked to it | $880.00 | $46.67 |
+| No Category list, payment is interest only ($880.00 of $880.00) | $880.00 | $880.00 |
+| No Category list, payment without interest (as today) | $880.00 | $0.00 |
+
+- Lent is the same on an Income Budget.
+- **The Budget's list of Entries** shows the row once, with its full $880.00, whenever any part counts. Opened from the row of the interest Category or of Uncategorised, it shows the same row in each. The number of Entries on those two rows is 1 each.
+- A Loan row takes no Budget link in the editor, so the Manual row of the table is reached only by a link the Entry had before.
+
+### Paths and tests
+
+**C5a, 19 files.** Domain: `entries/counted-amount.ts` (new), `entries/entry-facts.ts`, `entries/entry.ts`, `entries/counting.ts`, `entries/category-breakdown.ts`, `index.ts`, `tax/filed-return.ts` (its `CountableEntry` literal gains the field; the rest is C6). Database: `repositories/counted-amount-sql.ts` (new), `repositories/filtered-totals.ts`, `repositories/entry-filter-sql.ts` (`TotalsOptions`), `hooks/use-report-history.ts`. Tests: the rows below, with `entries/__tests__/entry.test.ts` and `tax/__tests__/tax-return.test.ts` for the new field.
+
+| Test | Shows | The break that turns it red |
+| --- | --- | --- |
+| `src/domain/entries/__tests__/counted-amount.test.ts` (new) | 88000 with 4667 gives 4667; with null gives 88000; with 88000 gives 88000 | Return `row.amount` |
+| `src/domain/entries/__tests__/counting.test.ts` | Expense $46.67 for the payment (Borrowed), Income $46.67 (Lent); the balance still moves by $880.00 | Sum `entry.amount`; or use the rule in `balanceMovement` |
+| `src/domain/entries/__tests__/category-breakdown.test.ts` | $46.67 under the interest Category | Sum `e.amount` |
+| `src/db/__tests__/loan-interest-totals.test.ts` (new) | On one set of rows (interest, no interest, a Refund, a No-account payment, a Lent payment), every split of the totals SELECT equals `incomeExpenseTotals` | `e.amount` in `AMOUNT_OF_ROW` |
+| `src/db/__tests__/report-history.test.ts` | The Account Year month moves by −$880.00 for that payment | Leave out `amounts: 'full'` |
+| `src/features/scheduled/__tests__/calendar-month.test.ts` | The day shows Spending $46.67; its row stays $880.00 | Sum `entry.amount` in `counting.ts` |
+
+**C5b, 14 files.** Domain: `budgets/counting.ts`, `index.ts`. Database: `repositories/budget-side-sql.ts`, `budget-count-sql.ts`, `budget-slice-sql.ts`, `budget-totals-repository.ts`, `budget-chart-repository.ts`. Feature: `entries/model/sections/budget.ts`. Tests: the rows below, with `budgets/__tests__/links.test.ts` for the wider `BudgetEntry`.
+
+| Test | Shows | The break that turns it red |
+| --- | --- | --- |
+| `src/domain/budgets/__tests__/counting.test.ts` | Every cell of the table of figures, posted and waiting | Give the Loan part the row's Category |
+| `src/db/__tests__/budget-counting-parity.test.ts` | SQL and `budgetAmount` agree on every cell; the whole-span read runs without `BUDGET_COUNT_JOINS` | `e.category_id` in the "Loan entries" condition |
+| `src/db/__tests__/budget-totals.test.ts` | $880.00 spent, and $880.00 still to come for the waiting one; the list has the row once | Take the `EXISTS` out of `listCountedPage` |
+| `src/db/__tests__/budget-charts.test.ts` | Two Category rows, $46.67 and $833.33; the day has one Entry | `COUNT(*)` in the day read |
+| `src/db/__tests__/entry-filter-budget.test.ts` (new) | The "Budget" filter lists the row once; "No budget" leaves it out when only the Loan part counts | Check part 0 only in `budgetSpanCountWhere` |
+
+No new texts. Main chunk: `counted-amount.ts` is a few lines beside `counting.ts`, which is there already (about 0.1 kB). `counted-amount-sql.ts` is a new module under `src/db/repositories/`: if the module check finds it in main, move the constant into `sql-fragment.ts`, never into the baseline.
+
+## 10. C6: Tax return, filed-return question, CSV
+
+**The return.** No rule changes: `returnGroups` takes a Loan Payment with a Category, `figuresOf` counts a group without tax as untaxed, and the amount of the group is the interest since C5a. A payment of $880.00 with $46.67 interest, posted, in a Business Book:
+
+| Loan | Untaxed income | Total income | Expenses before tax | Total expenses | Tax collected, paid |
+| --- | --- | --- | --- | --- | --- |
+| Borrowed | $0.00 | $0.00 | $46.67 | $46.67 | $0.00 |
+| Lent | $46.67 | $46.67 | $0.00 | $0.00 | $0.00 |
+| Either, no interest | $0.00 | $0.00 | $0.00 | $0.00 | $0.00 |
+
+**Covered Entry.** A posted payment with interest in a Business Book is one, because it has a Category (`countsInReturnTotals`, no change). One without interest, on an Account Loan, is not.
+
+**"Change a filed return?"** `src/domain/tax/filed-return.ts`: `GuardedEntry` gains `loanInterestAmount`, and `values` holds `countedAmount(row)` in place of `row.amount`. So the question follows what the return shows (ADR 0046):
+
+| Write on a payment in a filed period                          | Asks                           |
+| ------------------------------------------------------------- | ------------------------------ |
+| Interest added, changed or removed                            | Yes                            |
+| New payment with interest, or one deleted or restored         | Yes                            |
+| Date, currency, Book or Direction changed, with interest      | Yes                            |
+| Amount changed from $880.00 to $900.00, interest still $46.67 | No: the return does not change |
+| Interest Category changed to another of the same Kind         | No                             |
+| Payment without interest: any edit                            | No                             |
+| Title or note                                                 | No                             |
+| Auto-pay, Undo                                                | Never, as today                |
+
+The callers pass whole rows (section 7.5), so none needs a change here. `installmentsDueFiled` spreads the waiting row, so its interest comes along. A caller that builds the row after the write itself (the payment dialog, F1; the Entry editor, F4) gives it the interest and its Category.
+
+**Filed figures.** The figures saved with a filing are a copy and do not change. The live report beside them does, as for any other changed Entry.
+
+**CSV.** `loan_interest_amount` is appended to `CSV_V1_HEADERS` in `src/domain/csv/csv-columns.ts`, after `attachments`, as column 43. `rowToCells` in `csv-encode.ts` writes `formatCsvAmount(entry.loanInterestAmount, currency)`, as `tax_amount`, and an empty cell when null. `amount` stays the full $880.00. Every Entries file uses this encoder, those of reports included. The importer reads columns by name and does not read this one.
+
+**Texts.** None is new. The question keeps its text. The app says nothing about whether interest can be deducted (story 79).
+
+**Paths, 10 files.** `src/domain/tax/filed-return.ts`, `src/domain/csv/csv-columns.ts`, `src/domain/csv/csv-encode.ts`, `src/db/hooks/use-csv-export.ts` (its comment says 42), and the six test files below. After the merge, on `dev`: "The 42 columns" in the contract map becomes 43.
+
+| Test | Shows | The break that turns it red |
+| --- | --- | --- |
+| `src/domain/tax/__tests__/filed-return.test.ts` | Each row of the question table | Keep `row.amount` in `values`: the $900.00 row then asks, and a change of the interest alone does not |
+| `src/domain/tax/__tests__/tax-period-totals.test.ts` | The three rows of the return table | Give a Loan Payment group `hasTax: true` |
+| `src/db/__tests__/tax-report-reads.test.ts` | The same figures from stored rows; a waiting payment and one in Home are not in them | `e.amount` in `AMOUNT_OF_ROW` |
+| `src/domain/csv/__tests__/csv-rfc4180.test.ts` | 43 headers; 41 is `attachments`, 42 is `loan_interest_amount` (counted from 0) | Put the column anywhere but last |
+| `src/domain/csv/__tests__/csv-roundtrip.test.ts` | `46.67` in the last cell and `-880.00` in `amount`; an empty last cell without interest | Write null as 0 |
+| `src/db/__tests__/store-financed-csv.test.ts` | A file of 43 columns with a payment with interest imports with that row skipped, "Loan entries are not supported yet" | Let the parser take a row with interest as an ordinary Entry |
+
+Main chunk: no new module, about 0.1 kB.
+
+## 11. Main chunk of the contract
+
+Today 646.77 kB, limit 650.75 kB: 3.98 kB is free, for the contract and the screens. Never raise the limit. The estimates are guesses; each ticket writes the measured size of `npm run build:strict` in its report.
+
+| Ticket | Estimate, kB | Sum |
+| ------ | ------------ | --- |
+| C1a    | 0.3          | 0.3 |
+| C1b    | 0.2          | 0.5 |
+| C2a    | 0.4          | 0.9 |
+| C2b    | 0.6          | 1.5 |
+| C2c    | 0.6          | 2.1 |
+| C3a    | 0            | 2.1 |
+| C3b    | 0.1          | 2.2 |
+| C3c    | 0.1          | 2.3 |
+| C4     | 0.1          | 2.4 |
+| C5a    | 0.1          | 2.5 |
+| C5b    | 0.3          | 2.8 |
+| C6     | 0.1          | 2.9 |
+
+That leaves about 1.1 kB for F1 to F4. No Loan repository is in `scripts/main-modules-baseline.json`, so the SQL of C3 to C5 should add nothing, and a module check that finds one in the main chunk is a fault of the ticket.
+
+2.9 kB is more than the 2.5 kB aimed at, so these stay out from the start:
+
+| Module | How |
+| --- | --- |
+| `loan-interest-problems.ts` (C2c) | Not exported from `src/domain/index.ts`. Only `loan.ts` imports it. |
+| The texts of section 6 | In the lazy features, or in `loan-pay-text.ts`, which is not in the barrel either and is imported by its path. |
+| `loan-part-sql.ts`, `counted-amount-sql.ts` | Imported only by repositories that are not in the main chunk. |
+
+**Check after C2c.** When C1a to C2c together measure above 2.1 kB, the ticket finds which of its Loan modules the main chunk holds. It takes those that only lazy pages use out of the barrel, and imports them by path, before C3a starts.
