@@ -96,7 +96,7 @@ describe('editing a filing', () => {
       ],
     });
     const listed = { name: 'Edit Filing, Q3 2026, Shop' };
-    await section('Ready to file Q3 2026?');
+    await section('Already filed Q3 2026?');
     const [before] = await stored(app);
     const shown = await startEdit(app, listed);
     expect(within(shown).getByText('Jul 1, 2026 – Sep 30, 2026')).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('editing a filing', () => {
     await press(app, 'Cancel');
     await closed();
     await waitFor(async () => {
-      const filing = await section('Ready to file Q3 2026?');
+      const filing = await section('Already filed Q3 2026?');
       expect(within(filing).getByRole('heading', { level: 3 })).toHaveFocus();
     });
   });
@@ -355,7 +355,7 @@ describe('"Edit Filing" beside "already marked as filed"', () => {
     act(() => {
       window.dispatchEvent(new Event('visibilitychange'));
     });
-    await screen.findByRole('heading', { name: 'Ready to file Q3 2026?', hidden: true });
+    await screen.findByRole('heading', { name: 'Already filed Q3 2026?', hidden: true });
     await press(app, 'Edit Filing');
     expect(screen.queryByRole('alert')).toBeNull();
     const shown = screen.getByRole('dialog', { name: MARK });
@@ -455,7 +455,7 @@ describe('the other filings of a period', () => {
 
   it('lists a labelled filing of the same dates, and the tile says partly filed', async () => {
     open('/reports/tax?period=2026-Q3&book=all', { seed: [q3({ taxLabel: 'HST' })] });
-    const filing = await section('Ready to file Q3 2026?');
+    const filing = await section('Already filed Q3 2026?');
     expect(rows(filing)).toEqual([['Q3 2026', 'Filed on Oct 15, 2026']]);
     expect(names(filing)).toEqual([MARK, ...pair('Q3 2026')]);
     expect(
@@ -467,7 +467,7 @@ describe('the other filings of a period', () => {
     open('/reports/tax?period=2027-Q1&book=all', {
       seed: [filed('jan', '2027-01-01', '2027-01-31')],
     });
-    const filing = await section('Ready to file Q1 2027?');
+    const filing = await section('Already filed Q1 2027?');
     expect(rows(filing)).toEqual([['Jan 2027', 'Filed on Oct 15, 2026']]);
     expect(names(filing)).toEqual(pair('Jan 2027'));
   });

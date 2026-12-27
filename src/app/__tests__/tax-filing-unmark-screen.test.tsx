@@ -42,7 +42,7 @@ afterEach(() => {
 
 const OWN_UNMARK = 'Unmark, Q3 2026, all business Books';
 const OWN_HEADING = 'Filed on Oct 15, 2026';
-const OPEN_HEADING = 'Ready to file Q3 2026?';
+const OPEN_HEADING = 'Already filed Q3 2026?';
 
 const unmarkButton = async (heading: string | RegExp = OWN_HEADING, name = OWN_UNMARK) =>
   within(await section(heading)).getByRole<HTMLButtonElement>('button', { name });
@@ -142,7 +142,7 @@ describe('after an unmark', () => {
       expect(await ids(app)).toEqual([{ id: 'aug' }]);
     });
     await waitFor(async () => {
-      expect(await unmarkButtons('Ready to file Q3 2026?')).toHaveLength(1);
+      expect(await unmarkButtons('Already filed Q3 2026?')).toHaveLength(1);
     });
     await waitFor(async () => {
       expect(await heading(OPEN_HEADING)).toHaveFocus();

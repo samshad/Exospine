@@ -28,7 +28,7 @@ export const NO_TAX_PAID_TEXT = 'No tax paid in this period';
 export const COLLECTED_LESS_PAID_TEXT = 'Collected\u00a0−\u00a0paid';
 export const HOME_TAX_PAID_TEXT = 'Home tax paid';
 export const HOME_TAX_COLLECTED_TEXT = 'Home tax collected';
-export const NOT_IN_RETURN_TEXT = 'Not part of your return';
+export const NOT_IN_RETURN_TEXT = 'Not part of business tax';
 export const BY_TAX_TEXT = 'By tax';
 
 /** The splits, By Book and the breakdowns (stories 36 to 43). */
@@ -39,7 +39,7 @@ export const totalIncomeText = (amount: string): string => `${TOTAL_INCOME_TEXT}
 export const NO_INCOME_TO_SPLIT_TEXT = 'No income to split in this period.';
 export const BY_BOOK_TEXT = 'By Book';
 export const BY_BOOK_NOTE_TEXT =
-  'Only business Books count in your return. Home tax is shown but never filed.';
+  'Only business Books count toward a filed period. Home tax is shown for reference only.';
 export const ENTRIES_TEXT = 'Entries';
 export const FIGURES_TEXT = 'Figures';
 export const INCOME_BREAKDOWN_TEXT = 'Income breakdown';
