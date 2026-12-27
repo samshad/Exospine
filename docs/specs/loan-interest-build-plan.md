@@ -9,27 +9,28 @@ File counts come from the listed paths. "After" names tickets; a later pull requ
 | Ticket | Concern | Lane | Files | After | Stories |
 | --- | --- | --- | --- | --- | --- |
 | C1a | Stored data: the migration, `Entry.loanInterestAmount`, Backup, old Recently Deleted Entries | Core | 22 | none | 80, 91, 92, 94 |
-| C1b | `Loan.interestCategoryId` and `Loan.installmentPaymentAmount`, old Recently Deleted Loans | Core | 13 | C1a | 91, 93 |
-| C2a | Loan part and new sets of Installments in `src/domain/loans/` | Core | 19 | C1b | 37, 53, 56 |
-| C2b | A payment, an edit and an Undo with interest, same folder | Core | 17 | C2a | 46 to 52 |
-| C2c | Checks of the Loan and of a payment row, same folder | Core | 11 | C2b | 41, 42 |
+| C1b | `Loan.interestCategoryId` and `Loan.installmentPaymentAmount`, old Recently Deleted Loans | Core | 14 | C1a | 91, 93 |
+| C2a1 | Installments carry their interest: the Loan part, reading, comparing and checking a set, in `src/domain/loans/` | Core | 21 | C1b | 37 (stored part) |
+| C2a2 | New sets with "You pay each time", and Paid by Loan part, same folder | Core | 17 | C2a1 | 37, 55, 56, 58 |
+| C2b | A payment, an edit and an Undo with interest, same folder | Core | 17 | C2a2 | 46 to 53 |
+| C2c | Checks of the Loan and of a payment row, same folder | Core | 10 | C2b | 41, 42 |
 | C3a | Paid and "Interest and fees" in SQL: the SQL twin of the Loan part | Core | 6 | C2c | 67 |
-| C3b | Payments, Pay now, Pay all, Mark paid, Auto-pay, Respread and Undo in `src/db/` | Core | 17 | C3a | 43, 44, 60, 61, 87, 88, 100 |
-| C3c | Loan editor save, restore of a Loan, linking and editing a payment | Core | 9 | C3b | 54, 55, 58, 59, 62, 68, 82, 89, 90 |
-| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count | Core | 16 | C3c | 22, 25 to 27 |
-| C5a | Counted amount and its SQL twin: totals and reports | Core | 19 | C1b | 69 to 71, 74 |
-| C5b | Budgets: counted part and Loan part | Core | 14 | C5a, C3a | 72, 73 |
-| C6 | Tax return, filed-return question, CSV export | Core | 10 | C5a | 75 to 79, 95, 96 |
+| C3b | Payments, Pay now, Pay all, Mark paid, Auto-pay, Respread and Undo in `src/db/` | Core | 20 | C3a | 43, 44, 60, 61, 87, 88, 100 |
+| C3c | Loan editor save, restore of a Loan, linking and editing a payment | Core | 8 | C3b | 54, 55, 58, 59, 62, 68, 82, 89, 90 |
+| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count | Core | 18 | C3c | 22, 25 to 27 |
+| C5a | Counted amount and its SQL twin: totals and reports | Core | 20 | C1b | 69 to 71, 74 |
+| C5b | Budgets: counted part and Loan part | Core | 12 | C5a, C3a | 72, 73 |
+| C6 | Tax return, filed-return question, CSV export | Core | 11 | C5a | 75 to 79, 95, 96 |
 | C7 | Shared interest field, question and button, Category picker; their rule and texts | Core | 13 | C2c | 14, 98, 99 (shared part) |
 | F1 | Payment dialog | Insight | 10 | C3b, C7 | 1 to 16, 19 to 21, 29 to 33, 45, 97 to 100 |
-| F2a | Loan editor: interest Category | Insight | 11 | C3c, C4, C7 | 17, 18, 24, 27, 28, 57 |
-| F2b | Loan editor: "You pay each time" | Insight | 20 | F2a | 28, 34 to 36, 38 to 42, 57, 97 |
+| F2a | Loan editor: interest Category | Insight | 10 | C3c, C4, C7 | 17, 18, 24, 27, 28, 57 |
+| F2b | Loan editor: "You pay each time" | Insight | 18 | F2a | 28, 34 to 36, 38 to 42, 57, 97 |
 | F3 | Loan page and Loans list | Insight | 7 | C3a, C7 | 63 to 67 |
-| F4 | Loan section of the Entry editor | Ledger | 14 | C3c, C6, C7, F1 to F3 | 23, 77, 78, 81 to 86, 97 to 99 |
+| F4 | Loan section of the Entry editor | Ledger | 17 | C3c, C6, C7, F1 to F3 | 23, 27, 77, 78, 81 to 86, 97 to 99 |
 
 **Three branches and pull requests**, in this order:
 
-1. C1a, C1b, C2a, C2b, C2c, C3a, C3b, C3c, one after the other. It adds the three columns, so the owner merges it.
+1. C1a, C1b, C2a1, C2a2, C2b, C2c, C3a, C3b, C3c, one after the other. It adds the three columns, so the owner merges it.
 2. C4, C5a, C5b, C6. C4 and C5a share no file and may run side by side. C5b and C6 come after C5a, and may run side by side too.
 3. C7, F1, F2a, F2b, F3, F4, all together. C7 first; then F1, F2a and F3, which share no file and may run side by side; F2b after F2a; F4 last.
 
@@ -566,7 +567,7 @@ The callers pass whole rows (section 7.5), so none needs a change here. `install
 | --- | --- |
 | `src/domain/loans/loan-interest-text.ts` (new) | The texts below. Imported by path, not through the barrel, as `loan-pay-text.ts`. |
 | `src/domain/loans/loan-interest-form.ts` (new) | `loanInterestView`, below. Imported by path. |
-| `src/components/domain/LoanInterestFields.tsx` (new) | `LoanInterestFields` and `OverLeftButton`. Imported by path, not in `index.ts`. |
+| `src/components/domain/LoanInterestFields.tsx` (new) | `LoanInterestFields` and `OverLeftButton`. `LoanInterestFields` takes the `id` and the `inputRef` of its interest field from the caller. Imported by path, not in `index.ts`. |
 | `src/components/domain/CategoryPicker.tsx` | Two optional props: `label` (default "Category") and `onClear`. With `onClear`, pressing the chosen chip again calls it; choosing it again under More does not. |
 | `src/components/domain/TouchedAmountField.tsx` | Optional `inputRef`, passed on to `AmountInput`. |
 | `src/features/goals-loans/model/loan-messages.ts`, `src/features/goals-loans/model/loan-errors.ts`, `src/features/goals-loans/components/LoanEditorFields.tsx` | `CHOOSE_CATEGORY_TEXT` and `NO_CATEGORY_TEXT` move to `loan-interest-text.ts`; these files import them from there. |
@@ -585,15 +586,15 @@ The callers pass whole rows (section 7.5), so none needs a change here. `install
 | "There is no category for these payments yet. Add one first." | `NO_CATEGORY_TEXT` (moved) | story 21 |
 | "includes $46.67 interest or fees" | `includesInterestText(amount)` | story 66 |
 
-**The rule.** `loanInterestView(input)` takes `{ loan, atMost, amount, interestText, chosenId, left, categories, info, marks, settings }`. `atMost` is the largest Loan part allowed (`TotalAmount`); `amount` is null while Amount is empty or not an amount; `left` is true once Amount or the interest field was left. It returns:
+**The rule.** `loanInterestView(input)` takes `{ loan, atMost, amount, interestText, chosenId, left, categories, info, marks, settings }`. `atMost` is the largest Loan part allowed (`TotalAmount`); `amount` is null while Amount is empty or not an amount; `left` is true once a field was left that makes the errors show: Amount or the interest field in F1, the interest field in F4. It returns:
 
 | Field | Value |
 | --- | --- |
 | `shown` | True on an Account Loan (`startMode` is `account`), whichever Account pays. When false, every other field is empty and `interest` is 0. |
 | `interest` | Minor Units; 0 for an empty field and for 0; null for text that is no amount or below zero (`evaluateAmountExpression` with `allowZero`). |
 | `error` | In this order: the `amountMessage` text for null (shown when `left`); `INTEREST_ABOVE_PAYMENT_TEXT` when `amount` is known and smaller (shown when `left`); `NO_CATEGORY_TEXT` when a Category is needed and none of the Kind exists (shown at once). |
-| `category` | Null, unless interest is above zero and the Loan has no interest Category and one can be picked. Then `{ kind, value, error }`: kind from `loanCategoryKind(loan, 'payment')`, error `CHOOSE_CATEGORY_TEXT` while `value` is null. |
-| `question` | Null, unless `amount - interest` is above `atMost`. Then `{ text, fill }` from `interestToFit(amount, atMost)`; `fill` is `formatAmount(...)`, ready for the field. |
+| `category` | Null, unless interest is above zero and the Loan has no interest Category and one can be picked. Then `{ kind, value, error }`: kind from `loanCategoryKind(loan, 'payment')`, `value` is `chosenId` while that Category is offered, else null; error `CHOOSE_CATEGORY_TEXT` while `value` is null. |
+| `question` | Null, unless `amount` and `interest` are known, `atMost` is above zero and not too large, and `amount - interest` is above `atMost`. Then `{ text, fill }` from `interestToFit(amount, atMost)`; `fill` is `formatAmount(...)`, ready for the field. |
 | `line` | `goesToLoanText(amount - interest)` when interest is above zero and `error` and `question` have nothing to refuse; else null. |
 | `blocked` | True for a null interest, interest above the amount, a missing Category, or a question. It does not wait for `left`. |
 
@@ -607,7 +608,7 @@ The callers pass whole rows (section 7.5), so none needs a change here. `install
 | Test | Checks | Turns red when |
 | --- | --- | --- |
 | `loan-interest-form.test.ts` | Empty and 0 give 0 and ask no Category (9); "abc" and "-5" are refused (12); $880.00 of $880.00 gives "$0.00 goes to the loan." (10); $900.00 of $880.00 blocks before the field is left and shows the text after (11) | 0 asks for a Category; `blocked` waits for `left` |
-| the same file | $880.00 with $320.00 left: question with $560.00; the same $560.00 when $100.00 is typed (29, 32) | `fill` is what is missing, $460.00 |
+| the same file | $880.00 with $320.00 left: question with $560.00; the same $560.00 when $100.00 is typed (29, 32); with $0.00 left there is no question (13) | `fill` is what is missing, $460.00; `atMost` zero is not looked at |
 | the same file | Borrowed offers Expense, Lent Income (18); none of the Kind gives `NO_CATEGORY_TEXT` (21); an archived Category of the Loan asks nothing (27); a No-account Loan gives `shown: false` (3) | The kind is fixed; the check looks at offered Categories only |
 | the same file | Yen without decimals, and a comma as decimal mark in the field, the line and `fill` (14) | `fill` is written with a point |
 | `LoanInterestFields.test.tsx` | Press the button: the field holds 560.00 and has the focus, `onChange` was called once and nothing else (30, 98); field and picker have their names, error and status roles (99) | The focus stays on the button; the status element is drawn only with a text |
@@ -643,11 +644,11 @@ No money is written here, and nothing calls the new parts before F1.
 
 | Path in `src/features/goals-loans/` | Change |
 | --- | --- |
-| `model/loan-payment-form.ts` | `LoanActionForm` gains `interestText` and `interestCategoryId`. `newLoanActionForm` takes the planned interest. The context gains `categories`. The view gains `interest: LoanInterestView`. `refusalOf` passes `interest` and `interestCategoryId` to `planPayment`. On an Account Loan `above-remaining` shows the question's text. `canSave` also needs `!interest.blocked`. |
-| `hooks/use-loan-payment.ts` | Reads the Categories. The planned interest is that of the row `installmentPaid(rows.data?.waiting ?? [])` names; it follows the read until the person types in the field. `LoanActionWrite` gains optional `interest` and `interestCategoryId`, set in pay mode only; the Category is null unless it was asked. |
-| `components/LoanPaymentDialog.tsx` | Regions 2 and 3. |
-| `__tests__/LoanPaymentInterest.test.tsx` (new), `__tests__/loan-action-model.test.ts`, `__tests__/LoanPaymentRefusals.test.tsx`, `__tests__/LoanPaymentKept.test.tsx`, `__tests__/loan-action-seed.ts` | Tests and a seed of the $880.00 example. |
-| `src/app/__tests__/PaymentFailures.test.tsx`, `src/app/__tests__/filed-return-loan-payment.test.tsx` | Tests. |
+| `model/loan-payment-form.ts` | `LoanActionForm` gains `interestText` and `interestCategoryId`. `newLoanActionForm` gains a fourth argument `interestText: string`. The context gains `categories`. The view gains `interest: LoanInterestView \| null`, null in `more` mode. `refusalOf` passes `interest` (0 when it is null) and `interestCategoryId` to `planPayment`. On an Account Loan `amountError` is `interest.question.text` whenever there is a question, whatever `planPayment` refuses, a wrong date included; `above-remaining` itself gives no text there. `QUIET` gains `interest` and `interest-category-required`: `LoanInterestView` shows both. In `pay` mode `canSave` also needs `!interest.blocked`. |
+| `hooks/use-loan-payment.ts` | Reads the Categories. The planned interest is that of the row `installmentPaid(rows.data?.waiting ?? [])` names; it follows the read until the person types in the field. `useLoanActionDialog` gains a last optional parameter `plannedInterest: MinorUnits \| null = null` and gives `newLoanActionForm` its text: `formatAmount(plannedInterest, info, marks)`, or empty for null. `use-loan-more.ts` does not change. `touch` is called when Amount or the interest field is left. `LoanActionWrite` gains optional `interest` and `interestCategoryId`, set in pay mode only; the Category is null unless it was asked. |
+| `components/LoanPaymentDialog.tsx` | Regions 2 and 3, only when `view.interest` is not null and `shown`. It holds the ref of the interest field and gives it to both parts. |
+| `__tests__/LoanPaymentInterest.test.tsx` (new), `__tests__/loan-action-model.test.ts`, `__tests__/LoanPaymentRefusals.test.tsx`, `__tests__/LoanPaymentKept.test.tsx`, `__tests__/loan-dialog-host.tsx` | Tests. `loan-dialog-host.tsx` gains a builder of the $880.00 Account Loan, `loan_interest_amount` in `rows()`, and a read of the Loan's `interest_category_id`. |
+| `src/app/__tests__/PaymentFailures.test.tsx`, `src/app/__tests__/filed-return-loan-payment.test.tsx` | Tests. The Loan of `installmentLoanSeed` is a No-account Loan, so each new case adds statements that make it an Account Loan with an interest Category and planned interest. |
 
 **Money writes.** Interest, its Category and the Loan's Category travel in the same input and the same batch as the amount (C3b), so each case ends as it does today.
 
@@ -666,15 +667,15 @@ No money is written here, and nothing calls the new parts before F1.
 | --- | --- | --- |
 | `LoanPaymentInterest` | Pay $880.00 with $46.67: stored amount, interest, Category and the Loan's Category (1, 5 to 7, 15); the next payment asks nothing (16); the same on a Lent Loan, stored as Income (2); with "No account" (4) | The Category is not passed; the field hides with the Account |
 | the same file | Empty and 0 store null, and no picker shows (8, 9); $880.00 of $880.00 leaves the balance (10); $900.00 refused (11); "abc" refused (12); no Category chosen or made at the start (19); picker missing or empty (20, 21) | Pay stays on |
-| the same file | $320.00 left and $880.00: question, Pay off, press, field has $560.00 and the focus, nothing stored; Pay settles the Loan (29, 30). $8,800.00 stays refused (31). $100.00 typed: one press gives $560.00 (32) | The press saves |
+| the same file | $320.00 left and $880.00: question, Pay off, press, field has $560.00 and the focus, nothing stored; Pay settles the Loan (29, 30). $8,800.00 stays refused (31). $100.00 typed: one press gives $560.00 (32). With a date in the future as well, the question still stands above its button | The press saves; `amountError` waits for `above-remaining` |
 | the same file | Opens with $46.67 and no error (45); cleared and paid, the payment has no interest | The empty text falls back to the planned interest |
-| `LoanPaymentRefusals` | No-account Loan: no field, "Only $320.00 left", no button (3, 33). Settled (13). **Changed expectation:** its Account Loan cases read the question | The rule reads the paying Account, not the Loan |
+| `LoanPaymentRefusals` | No-account Loan: no field, "Only $320.00 left", no button (3, 33). Today's cases are No-account Loans and stay unchanged. New: an Account Loan reads the question; a settled Account Loan reads "This loan is already settled.", with no question and Pay off (13) | The rule reads the paying Account, not the Loan |
 | `loan-action-model` | Yen and a comma mark (14); add-more mode has no interest | The mode is not checked |
 | `filed-return-loan-payment` | Payment with interest dated in a filed period asks "Change a filed return?" | The created row has no Category |
 
 **Walk** (desktop, 360 and 320 px): pay an Installment with its planned interest; a first interest with eight long Category names; the question and its button; all of it by keyboard in the order Amount, button, interest, picker, Account, Date, Pay; no sideways scroll (97, 98).
 
-## 13. F2a: Loan editor, interest Category (11 files)
+## 13. F2a: Loan editor, interest Category (10 files)
 
 **Region.** "Count interest and fees under" (`CategoryPicker` with `label` and `onClear`) on every Account Loan, inside the "How it's repaid" part: directly after the Flexible or Installments choice, and on Installments between the payment field and the preview line. There, its error stands next to the field that causes it. A No-account Loan keeps "Count payments under" in its place and does not get this field.
 
@@ -687,18 +688,18 @@ No money is written here, and nothing calls the new parts before F1.
 | Archived Category of the Loan | Shown as chosen; not offered on another Loan (27). |
 | Saving, save failed, reopened | As the editor today; reopened, the stored Category is chosen. |
 
-**What is cleared.** Lent or Borrowed changes: the interest Category. "Didn't enter an account": the interest Category; it stays empty when the person goes back. Flexible: it stays (57).
+**What is cleared.** Lent or Borrowed changes: the interest Category, only when the direction differs from `form.direction`, because `SegmentedControl` also calls `onChange` when the chosen side is pressed again. "Didn't enter an account": the interest Category; it stays empty when the person goes back. Flexible: it stays (57).
 
-**Paths** in `src/features/goals-loans/`: `model/loan-form.ts` (`interestCategoryId` in the form, `formFromLoan`, `startModePatch`), `model/loan-editor.ts` (the draft takes it from the form), `model/loan-editor-texts.ts` (new: `amountFloorText` moves here, because `loan-editor.ts` is at its 250 lines), `model/loan-errors.ts` (`problemText` gains `interest-category-in-use`; `slotOf` already puts all three Category problems in `category`), `components/LoanInterestCategoryField.tsx` (new), `components/LoanRepayFields.tsx`, `components/LoanBasicsFields.tsx` (the direction clears it), `hooks/use-loan-editor.ts`; tests `__tests__/LoanInterestCategory.test.tsx` (new), `__tests__/loan-editor-harness.tsx`, `__tests__/LoanEditorErrors.test.tsx`.
+**Paths** in `src/features/goals-loans/`: `model/loan-form.ts` (`interestCategoryId` in the form, `formFromLoan`, `startModePatch`), `model/loan-editor.ts` (the draft takes it from the form), `model/loan-messages.ts` (`INTEREST_NEEDS_CATEGORY_TEXT`, "This loan has interest or fees, so it needs a category."), `model/loan-errors.ts` (`problemText` gives it for `interest-category-in-use`; `slotOf` already puts all three Category problems in `category`), `components/LoanInterestCategoryField.tsx` (new), `components/LoanRepayFields.tsx`, `components/LoanBasicsFields.tsx` (the direction clears it); tests `__tests__/LoanInterestCategory.test.tsx` (new), `__tests__/loan-editor-harness.tsx` (gains an optional `sums`, handed to `buildLoan`), `__tests__/LoanEditorErrors.test.tsx`. `hooks/use-loan-editor.ts` stays as it is: it already hands on the Categories and the `sums`.
 
 | Test | Checks | Turns red when |
 | --- | --- | --- |
 | `LoanInterestCategory` | Chosen, saved and shown again (17); Expense for Borrowed, Income for Lent (18); an archived one stays chosen on its Loan and is not offered on a new one (27) | The kind is fixed; the draft keeps the stored id |
-| the same file | Cleared with a payment that has interest: the text, Save off (24); cleared without one: saves null | `interestPaid` is not handed to the check |
-| the same file | Direction or start changed: null is saved (28); Flexible keeps it (57); a No-account Loan has no such field (3) | `startModePatch` leaves it |
+| the same file | Cleared with a payment that has interest: the text, Save off (24); cleared without one: saves null | The draft keeps the stored Category, so the check never sees it cleared |
+| the same file | Direction or start changed: null is saved (28); the chosen side pressed again keeps it; Flexible keeps it (57); a No-account Loan has no such field (3) | `startModePatch` leaves it; the direction is not compared |
 | `LoanEditorErrors` | Each problem has its text in the `category` slot | The problem goes to `form` |
 
-## 14. F2b: Loan editor, "You pay each time" (20 files)
+## 14. F2b: Loan editor, "You pay each time" (18 files)
 
 **Region.** On an Account Loan with Installments, "You pay each time" (Lent: "They pay you each time") stands where the payment field stood: after "Every", before the interest Category. It is a `TouchedAmountField`, `id="loan-pay-each"`. The old field, "Recalculate" and the "Each installment is ..." line are gone on such a Loan, and unchanged on a No-account Loan (3, 36).
 
@@ -713,9 +714,9 @@ No money is written here, and nothing calls the new parts before F1.
 | Uneven saved plan, only the name changed | No check, saves (42). The preview shows as today, "(last $913.37)" included. |
 | Saving, save failed, reopened | As the editor today; reopened, $880.00 stands in the field. |
 
-**What is cleared.** "You pay each time" becomes empty when Lent or Borrowed changes, with "Didn't enter an account", and with Flexible (28, 57). Going back does not refill it.
+**What is cleared.** "You pay each time" becomes empty when Lent or Borrowed changes (only when the direction differs, as in F2a), with "Didn't enter an account", and with Flexible (28, 57). Going back does not refill it.
 
-**The old value.** `monthlyPayment` and `monthlyPaymentIsManual` of an Account Loan with Installments are written as they are stored (null and false on a new Loan), by `buildLoan` and by `checkLoanEdit`. No screen shows them there. `withPlanPayment` and `paymentHint` run only for a No-account Loan. A Flexible Loan is as today.
+**The old value.** `monthlyPayment` and `monthlyPaymentIsManual` of an Account Loan with Installments are written as they are stored (null and false on a new Loan), by `buildLoan` and by `checkLoanEdit`. No screen shows them there. `withPlanPayment` and `paymentHint` do not run for such a Loan. Every other Loan goes through `loanMonthlyPayment`, which gives null for a Flexible one, so an Account Loan turned Flexible still stores null. The condition is the same in both functions.
 
 **Paths** in `src/features/goals-loans/`:
 
@@ -725,12 +726,13 @@ No money is written here, and nothing calls the new parts before F1.
 | `model/loan-pay-each.ts` (new) | `payEachOf(form, info, marks)`: null for empty, else the amount or `payment-invalid`; the text for `payment-below-share` with `largestShare(BigInt(remaining), number of new Installments)`. |
 | `model/loan-editor.ts` | The draft takes both from there; the preview is null while the payment slot has a problem; `withPlanPayment` moves to `loan-pay-each.ts` for the line limit. |
 | `model/installment-form.ts` | `planInstallments` passes `payEach`. |
-| `model/loan-errors.ts`, `model/loan-messages.ts` | The text through `worded`; the two labels. `slotOf` already puts `payment-below-share` in `payment`. |
+| `model/loan-errors.ts`, `model/loan-messages.ts` | The text through `worded`; the two labels. `interest-category-required` reads `INTEREST_NEEDS_CATEGORY_TEXT` (F2a) when the saved Loan had a Category, else `CHOOSE_CATEGORY_TEXT`. `slotOf` already puts `payment-below-share` in `payment`. |
 | `components/LoanPayEachField.tsx` (new), `components/LoanRepayFields.tsx`, `components/LoanBasicsFields.tsx` | The field; the old one only with `startMode` `none`; the direction clears it. |
 | `hooks/use-loan-editor.ts` | Keeps whether the field was left, beside `touched`: the shared `TouchedField` type stays. |
 | `src/domain/loans/loan-edit-check.ts` | The stored values, as above. This ticket may change this one domain file. |
 | `__tests__/LoanPayEach.test.tsx`, `__tests__/loan-pay-each.test.ts` (both new) | Tests. |
-| `__tests__/loan-editor.test.ts`, `loan-editor-plan.test.ts`, `loan-editor-edit.test.ts`, `loan-editor-waiting.test.ts`, `loan-editor-harness.tsx`, `LoanEditorFields.test.tsx`, `src/app/__tests__/LoanEditorWaiting.test.tsx` | They use the old field. **Changed expectation:** cases about it move to a No-account Loan; the Account Loan has no such field. |
+| `__tests__/loan-editor-plan.test.ts`, `loan-editor-edit.test.ts`, `loan-editor-harness.tsx`, `LoanEditorFields.test.tsx` | They use the old field. **Changed expectation:** cases about it move to a No-account Loan; the Account Loan has no such field. In `loan-editor-plan`: a typed payment is manual and kept. In `loan-editor-edit`: the stored $333.33, the two cases of #690, the switch to 12 Installments, the three hint cases. In `LoanEditorFields`: the preview with "Monthly payment", "Recalculate", the label of a Lent plan. |
+| `src/domain/loans/__tests__/loan-edit-check.test.ts` | **Changed expectation:** its Account Loan keeps the stored $250.00 where the test expects a new $600.00. The $600.00 case and the typed $123.45 case move to a No-account Loan. |
 
 **Money writes** (F2a and F2b). The Loan save is one write with one key, planned in C3c: Loan, start row, waiting Installments and the Category of the payments.
 
@@ -750,8 +752,9 @@ No money is written here, and nothing calls the new parts before F1.
 | `LoanPayEach` | New Loan with $880.00: preview, 12 rows, interest $46.67 and $46.63 (34, 37, 38); label on a Lent Loan (35); empty: rows as today (39); no Category (40); too small (41) | `planInstallments` drops `payEach` |
 | the same file | A typed $900.00 in the old field: a new name saves, $900.00 is still stored and nowhere on screen (36) | `buildLoan` writes null |
 | the same file | Saved $880.00, 12 changed to 6: the text shows at once, Save is off | Every payment error waits for the field to be left |
-| the same file | Direction, start and Flexible clear it; Flexible keeps the Category (28, 57) | `planKindPatch` is not used |
+| the same file | Direction, start and Flexible clear it; the chosen side pressed again keeps it; Flexible keeps the Category (28, 57) | `planKindPatch` is not used; the direction is not compared |
 | `loan-editor-edit` | A new name on an uneven plan saves (42) | The check runs on every save |
+| `loan-edit-check.test.ts` | An Account Loan with Installments keeps both stored values through a changed plan; turned Flexible it stores null; a No-account Loan works them out as today | `checkLoanEdit` calls `loanMonthlyPayment` for every Loan; or keeps the stored values of a Flexible one |
 | `LoanEditorFields` | No-account Loan: old field, "Recalculate" and hint as today (3) | The condition is the plan kind only |
 
 **Walk** (desktop, 360 and 320 px, keyboard): new Borrowed Loan of the example; too small, then right; clear the Category; change to Lent and to Flexible; the last text wraps at 320 px.
@@ -774,7 +777,7 @@ No money is written here, and nothing calls the new parts before F1.
 
 **Walk:** the page with three and with four figures, at desktop, 360 and 320 px, with an amount of nine digits.
 
-## 16. F4: Loan section of the Entry editor (14 files)
+## 16. F4: Loan section of the Entry editor (17 files)
 
 **Regions.** All inside row 13, in this order: the Loan picker with its error, the button, "Interest or fees in this payment", the line, the Category picker. The rows around it do not move.
 
@@ -783,13 +786,14 @@ No money is written here, and nothing calls the new parts before F1.
 | Posted payment of an Account Loan | The picker, read-only as today, then the interest field with the stored interest or empty (81). |
 | Ordinary Entry linked to an Account Loan | The field appears with the link, empty (84). Unlinking removes it and forgets what was typed; a Category is asked again, as today. |
 | Loan with no interest Category | The picker as in the dialog; the choice is remembered on the Loan (83). |
-| Loan part above what fits | The question under the Loan picker, then the button; Save is refused (85). It replaces "Only ... is left on ..., so this payment can be at most ..." on an Account Loan. A No-account Loan and a forgiveness keep today's text. |
+| Loan part above what fits | The question under the Loan picker, then the button; Save is refused (85). It replaces "Only ... is left on ..., so this payment can be at most ..." on an Account Loan. With nothing that fits (`atMost` zero) there is no question and today's text stays. A No-account Loan and a forgiveness keep today's text. |
 | Interest set to 0 or empty | The payment loses its Category on Save (23). |
 | Locked waiting Installment, start row | "Change this on the Loan page."; no interest field (86). |
-| No-account Loan, forgiveness, Loan in Recently Deleted or not loaded yet | As today; the stored interest and Category are kept. |
+| No-account Loan, forgiveness, Loan in Recently Deleted or not loaded yet, or an Entry of a Closed Account | As today, with no interest field; the stored interest and Category are kept, also when another field is saved. |
 
-- **How much fits** (`atMost`): what is left, plus the stored Loan part of a posted payment. Example: the only payment, $880.00 with $46.67 on a Loan of $833.33. Clearing the interest asks "Only $833.33 left. Is the other $46.67 interest or fees?".
-- **Errors and focus.** The section's `validate` gives the question under `loanId`, and the interest and Category errors under `loanInterestAmount`; a blocked view always gives one of them, so Save is refused also before the field is left. `focusTarget` becomes `#entry-loan [role="combobox"]:not(:disabled), #entry-loan-interest`: on a saved payment the picker is off, so the focus goes to the interest field.
+- **One view.** `loan.ts` exports `interestViewOf(slice, core, ctx, left): LoanInterestView | null`, the only call of `loanInterestView` here. It is null for every row of the last two lines of the table and while the Categories are not loaded. `validate` calls it with `left` true, `LoanSectionView` with its own `left`: a `useState` above its early returns, set by `onTouch` of the interest field, or true when Save put an error under `loanInterestAmount`. Leaving Amount alone does not show the error; Save does.
+- **How much fits** (`atMost`): `paymentCap(one.remaining, own)`, where `own` is `clampedMinorUnits(loanPartOf(stored))` for a posted payment and 0 for a new link. So: what is left, plus the stored Loan part. Example: the only payment, $880.00 with $46.67 on a Loan of $833.33. Clearing the interest asks "Only $833.33 left. Is the other $46.67 interest or fees?".
+- **Errors and focus.** The section's `validate` gives the question under `loanId`, and the interest and Category errors under `loanInterestAmount`; a blocked view always gives one of them, so Save is refused also before the field is left. The question comes before `linkMessage` and `editMessage`, whatever they refuse, a wrong date included. The picker shows the live question of the view when there is one; a question left in `errors.loanId` is not shown once the view has none. `errorTargets` is `{ loanInterestAmount: '#entry-loan-interest' }`, so an interest or Category error moves the focus to the interest field, also on a new link. For the question, `focusTarget` becomes `#entry-loan [role="combobox"]:not(:disabled), #entry-loan-interest`: on a saved payment the picker is off, so the focus goes to the interest field.
 - **The filed-return question** needs no code of its own: `filedRowsOfSave` compares the stored row with the built one, and the built one now has the interest and its Category (C6).
 - **Saving, save failed, reopened:** as the editor today; typed values stay after a failed save.
 
@@ -797,12 +801,13 @@ No money is written here, and nothing calls the new parts before F1.
 
 | Path | Change |
 | --- | --- |
-| `model/sections/loan.ts` | The slice gains `interestText` and `interestCategoryId`. `fields` gains `loanInterestAmount`; `dirty`, `start`, `react` and `next` know it. `linkPatch` takes the Category from `paymentCategoryFor`, for a new link and for a saved payment of a known Account Loan. `writes` sends the interest in `loan-pay`, and in `stored` and `next` of `loan-follow`; both also carry `interestCategoryId`, null when none was chosen now. |
-| `model/sections/loan-link-message.ts` | Both messages take the interest; `above-remaining` and `above-limit` of a payment on an Account Loan give the question. |
-| `model/sections/section-model.ts`, `hooks/use-entry-lookups.ts` | The section context gains `categories`. |
-| `hooks/sections/LoanSectionView.tsx`, `components/sections/LoanSection.tsx` | Build and draw the shared view of C7. |
-| `__tests__/loan-section-start.test.ts` | The slice's new fields. |
-| `src/app/__tests__/LoanSectionInterest.test.tsx` (new), `LoanSectionCap.test.tsx`, `LoanRowEdit.test.tsx`, `editor-linked-kept.test.tsx`, `editor-linked-edit.test.tsx`, `filed-return-loan-edit.test.tsx`, `LoanSectionLink.test.tsx` | Tests. |
+| `model/sections/loan.ts` | The slice gains `interestText` and `interestCategoryId`. `fields` gains `loanInterestAmount`; `dirty`, `start`, `react` and `next` know it. `start` writes the stored interest with `formatAmount`, and leaves the text empty when it does not know the currency; a text that was not touched keeps the stored interest, so an empty start never clears it. `linkPatch` takes the Category from `paymentCategoryFor`, for a new link and for a saved payment of a known Account Loan, and sets `subcategoryId` to null on both. `writes` sends `interest` in `loan-pay`, and `loanInterestAmount` in `stored` and `next` of `loan-follow`; each of the two requests also carries `interestCategoryId`, null when none was chosen now. |
+| `model/sections/loan-link-message.ts` | Both messages take the interest, an unreadable one as 0, and hand it to `planPayment` and `checkLoanRowEdit`. For a payment on an Account Loan they give no text for `above-remaining` and `above-limit` while the interest is unreadable: its own error refuses the Save. `interest` and `interest-category-required` give none either: the view shows both. |
+| `model/entry-form.ts`, `model/entry-loan-form.ts` | `loans` of `EntryBuildContext` gains `Partial<Pick<Loan, 'interestCategoryId'>>`, and `buildLoanRowFromForm` gives it to `validateLoanRow` as `interestCategoryId` of `LoanRowContext` (C2c): so the Loan's archived interest Category passes on a new link and on a first interest. When the Loan is not found, a row with interest reads as `account`; without interest the Category decides, as today. |
+| `model/sections/section-model.ts`, `hooks/use-entry-lookups.ts` | The section context gains `categories?: readonly Category[]`, absent until loaded. |
+| `hooks/sections/LoanSectionView.tsx`, `components/sections/LoanSection.tsx` | Draw the shared view of C7. Unlinking there clears both new fields of the slice. |
+| `__tests__/loan-section-start.test.ts`, `__tests__/section-context-facts.test.ts` | The slice's new fields. |
+| `src/app/__tests__/LoanSectionInterest.test.tsx` (new), `LoanSectionCap.test.tsx`, `LoanRowEdit.test.tsx`, `editor-linked-kept.test.tsx`, `editor-linked-edit.test.tsx`, `filed-return-loan-edit.test.tsx`, `LoanSectionLink.test.tsx` | Tests. The Loans in these files are No-account Loans, so each new case has its own seed: `startMode: 'account'`, an `accountId`, no `countedCategoryId`, and an `interestCategoryId` where the case needs one. |
 
 **Money writes.**
 
@@ -820,9 +825,12 @@ No money is written here, and nothing calls the new parts before F1.
 | --- | --- | --- |
 | `LoanSectionInterest` | Add $46.67 to a posted $880.00: row, Category, Paid, Left and the last Installment follow (81, 82); asked for the Category, and the Loan keeps it, also after Undo (83, 88); 0 removes interest and Category (23) | `loan-follow` leaves out the Category; `linkPatch` keeps the stored one |
 | the same file | Link an $880.00 Entry of "Groceries": with interest it gets the interest Category, without it none (84); unlinked again, no interest is saved | The old Category stays |
+| the same file | The Loan of an $880.00 payment with $46.67 is in Recently Deleted: a new title is saved, interest and Category stay | The Category alone decides how the Loan started |
+| the same file | An Entry linked with interest to a Loan whose interest Category is archived is saved under it (27) | `interestCategoryId` is not handed to `validateLoanRow` |
+| the same file | A new link above what is left, with a date before the Loan's start: the question stands above its button; a lower Amount takes both away | `linkMessage` comes first; the old `errors.loanId` stays |
 | the same file | A waiting Installment is locked and has no field (86); keyboard order and focus after the button (98, 99) | `isLockedRow` is not asked |
-| `LoanRowEdit` | Clearing the interest above what fits asks the question; the button puts it back; nothing is saved before Save (85) | `atMost` leaves out the row's own Loan part |
-| `LoanSectionCap` | **Changed expectation:** Account Loan reads the question; No-account Loan and forgiveness keep the old text | The text changes for all |
+| `LoanRowEdit` | Clearing the interest above what fits asks the question; the button puts it back; nothing is saved before Save (85). On a Settled Loan, clearing the interest of an interest-only payment is refused with today's text | `atMost` leaves out the row's own Loan part; `above-limit` gives no text without a question |
+| `LoanSectionCap` | Today's cases are No-account Loans and stay unchanged, forgiveness included. New: an Account Loan reads the question | The text changes for all |
 | `filed-return-loan-edit` | Interest added, changed and removed in a filed period asks; only a title, or a payment without interest, does not (77, 78) | The patch leaves out the interest |
 | `LoanSectionLink` | A No-account Loan has no interest field and links as today (3) | The field shows on every Loan |
 
@@ -830,7 +838,7 @@ No money is written here, and nothing calls the new parts before F1.
 
 ## 17. Main chunk
 
-`npm run build:strict` on 2026-12-27: 646.77 kB. Limit 650.75 kB (640.75 + 10), so 3.98 kB is free for all 18 tickets. **The limit is never raised.** It measures the entry file only; a chunk beside it does not count.
+`npm run build:strict` on 2026-12-27: 646.77 kB. Limit 650.75 kB (640.75 + 10), so 3.98 kB is free for all 19 tickets. **The limit is never raised.** It measures the entry file only; a chunk beside it does not count.
 
 In that build the Loan rules (`loan.ts`, `loan-edit-plan.ts`, `pay-plan.ts`), the Loan repositories, `counting.ts`, the CSV encoder, the Backup row specs, `CategoryPicker`, `TouchedAmountField` and the Loan and Entry editors each lie outside the entry file. The migrations and the column lists lie in it. The estimates follow from that; "none expected" still has a small reserve, because a build can move a shared module.
 
@@ -838,7 +846,8 @@ In that build the Loan rules (`loan.ts`, `loan-edit-plan.ts`, `pay-plan.ts`), th
 | ------ | ------------ | ---- | ----------------------------------------------------------- |
 | C1a    | 0.3          | 0.30 | the migration, the column lists, the reader of an Entry row |
 | C1b    | 0.1          | 0.40 | none expected                                               |
-| C2a    | 0.1          | 0.50 | none expected                                               |
+| C2a1   | 0.05         | 0.45 | none expected                                               |
+| C2a2   | 0.05         | 0.50 | none expected                                               |
 | C2b    | 0.1          | 0.60 | none expected                                               |
 | C2c    | 0.1          | 0.70 | none expected                                               |
 | C3a    | 0            | 0.70 | none                                                        |
@@ -860,7 +869,7 @@ The sum is 1.40 kB of the 3.98 kB. **Every ticket runs `npm run build:strict` an
 | Module that stays out | How | What would pull it in |
 | --- | --- | --- |
 | `loan-interest-problems.ts` (C2c) | Not exported from the barrel. `loan.ts` imports it, and goes with it into the shared chunk `loan-*.js`. The barrel does not pull `loan.ts` in: `package.json` marks scripts as free of side effects. | A use of a function of `loan.ts` in a module that loads at start |
-| `loan-part.ts` (C2a) | In the barrel, used by Loan modules only | `loanPartOf` in `entry-row.ts` or `entry.ts` |
+| `loan-part.ts` (C2a1) | In the barrel, used by Loan modules only | `loanPartOf` in `entry-row.ts` or `entry.ts` |
 | `counted-amount.ts` (C5a) | In the barrel, used by `counting.ts` and other modules outside the entry file | A use in `entry-row.ts` or `entry.ts` |
 | `loan-interest-text.ts`, `loan-interest-form.ts` (C7) | Imported by path, never through `src/domain/index.ts` | An export from the barrel together with a use at start |
 | `LoanInterestFields.tsx` (C7) | Imported by path, never through `src/components/domain/index.ts` | A use on a page that is not lazy |
