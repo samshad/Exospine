@@ -189,6 +189,8 @@ The format samples 0.1.0 to 0.2.0-dev in `src/db/__tests__/fixtures/format-1/` s
 | `src/db/__tests__/recently-deleted-payload-roundtrip.test.ts`, `src/db/__tests__/row-decoders.test.ts`, `src/db/__tests__/loans-repository.test.ts` | Stored text, kinds and params gain the two. | as today |
 | `src/features/goals-loans/__tests__/loan-editor-edit.test.ts` | A new name on a Loan with both fields keeps both. | The draft writes null. |
 
+Built with one swap in the 14 files: `row-decoders.test.ts` needed no change, because it builds its columns from `LOAN_COLUMN_KINDS`; `src/db/__tests__/loan-interest-migration.test.ts` did, because its old Loan row must leave out the two new columns.
+
 ## 6. C2a1 to C2c: Loan rules
 
 The rules are section 3. The order is C2a1, C2a2, C2b, C2c. The new fields of `Installment`, `WaitingInstallment`, `SplitInput`, `LoanEntry` and `LoanRowDraft` are required; what a caller of a payment or a check may leave out (`PaymentInput`, `LoanWriteRequest`, `LoanSums`, `StoredPlan`, `LoanRowContext`) is optional and reads as none.
