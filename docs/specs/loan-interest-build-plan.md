@@ -52,11 +52,12 @@ All in `src/domain/loans/`. `Entry.loanInterestAmount`, `Loan.interestCategoryId
 | Symbol | Home | Rule |
 | --- | --- | --- |
 | `loanPartOf(row: Pick<Entry, 'amount' \| 'loanInterestAmount'>): number` | `loan-part.ts` (new) | Amount minus interest, null read as zero. The one rule for the Loan part. |
+| `moneyOf(row: { amount: MinorUnits; interest: MinorUnits \| null }): LoanMoney` | `loan-part.ts` | An `Installment` or `WaitingInstallment` as `loanPartOf` and `extraPaid` take it. `isEvenSplit`, `shiftLastInstallment` and `planPayment` (`delta`, and the planned side of `extraPaid`) call `loanPartOf(moneyOf(row))` or hand on `moneyOf(row)`. |
 | `interestToFit(amount: number, remaining: number): number \| null` | `loan-part.ts` | `amount - remaining` when above zero, else null. The amount in the question and on the button, whatever interest is typed. |
 | `largestShare(remaining: bigint, count: number): bigint \| null` | `installment-split.ts` | The larger of `share` and `last` of `installmentShares`; null when that is null. |
-| `Installment`, `WaitingInstallment` | as today | Both gain `interest: MinorUnits \| null`. `amount` stays the full amount. |
+| `Installment`, `WaitingInstallment` | as today | Both gain `interest: MinorUnits \| null`, required, so the compiler finds every place that forgets it. `amount` stays the full amount. |
 | `InstallmentChange` | `installment-changes.ts` | `{ id, amount: null }` removes; `{ id, amount, interest }` sets both. The write sets the Category from the interest: the Loan's interest Category, or none. |
-| `SplitInput` | `installment-split.ts` | Gains `payEach: MinorUnits \| null`. `loanSplitInput` and `planRestore` pass `loan.installmentPaymentAmount`. |
+| `SplitInput` | `installment-split.ts` | Gains `payEach: MinorUnits \| null`, required. `loanSplitInput` and `planRestore` pass `loan.installmentPaymentAmount`. |
 | `shiftLastInstallment(waiting, shift: { delta: number; extra: number; payEach: MinorUnits \| null })` | `installment-changes.ts` | Section 3.3. `delta` counts Loan parts; `extra` always lies between zero and `-delta`. |
 | `LoanMoney` | `loan-part.ts` | `Pick<Entry, 'amount' \| 'loanInterestAmount'>`: what `loanPartOf` takes too. |
 | `extraPaid(paid: LoanMoney, planned: LoanMoney \| null): number` | `loan-part.ts` | Section 3.3; `planned` is null when no Installment is paid. |
@@ -122,7 +123,7 @@ Without decimals: ¥100,000 over 12 at ¥8,800. Paid ¥8,800 with ¥880 interest
 - **An edited payment** (`planRowEditFollow`): the table and rule below this list.
 - **The trim after Undo or Restore** (`trimmedInstallments`). The excess compares Loan parts. `extra` equals the trimmed Loan part, so amount and Loan part fall alike and interest is not raised.
 - **`undoWithinPlan`** carries amount, interest and Category of a row together; a row trimmed on its way back takes all three from the change.
-- **Caps** (`checkLoanRowEdit`, `paymentCap`, `remainingAfterRowEdit`) compare Loan parts for payments, amounts for Principal and Forgiveness rows.
+- **Caps** (`checkLoanRowEdit`, `paymentCap`, `remainingAfterRowEdit`) compare Loan parts for payments, amounts for Principal and Forgiveness rows. `paymentCap` stays as it is: `amountRefusal` gives it `clampedMinorUnits(loanPartOf(stored))` as `own`, because `loanPartOf` returns a plain number.
 - **Paid** (`loanPaid`) sums Loan parts. `loanFloor`, `editedRemaining` and `loanRemaining` follow from it and do not change.
 - **`isEvenSplit`** compares Loan parts. **`samePlan`** compares amount and interest. `respreadChangesNothing` compares whole rows and needs no change.
 - **`PLAN_FIELDS`** gains `installmentPaymentAmount`: setting, changing or clearing it makes a new set. A new name, or another interest Category, makes none.
@@ -150,11 +151,11 @@ Without decimals: ¥100,000 over 12 at ¥8,800. Paid ¥8,800 with ¥880 interest
 | `src/db/schema/0333-loan-interest.ts` (new), `src/db/schema/migrations.ts` | `migration0333LoanInterest`, id `0333-loan-interest`, listed after 0332. Three `ALTER TABLE … ADD COLUMN`: `entries.loan_interest_amount INTEGER`, `loans.interest_category_id TEXT`, `loans.installment_payment_amount INTEGER`. No default, no `UPDATE`, no index. It also runs on a database that already has 0410 to 0442, as 0332 does. |
 | `src/domain/entries/entry.ts` | `loanInterestAmount: MinorUnits \| null` on `Entry`; null in `entryDefaults`. |
 | `src/domain/csv/csv-import-materialize.ts` | Null in its full Entry literal: import does not read the column. |
-| `src/db/repositories/entry-columns.ts` | `loan_interest_amount` last in `ENTRY_COLUMNS`; `loanInterestAmount` in `ENTRY_EDIT_COLUMNS`. |
-| `src/db/repositories/entry-row.ts` | `EntryRow`, `entryParams` (last), `rowToEntry`: `optionalMinor(row.loan_interest_amount ?? null)`; zero reads as null. |
+| `src/db/repositories/entry-columns.ts` | `loan_interest_amount` between `goal_takes_out` and `tax_filing_id` in `ENTRY_COLUMNS`: migrations run in the order of their ids, so a new database gets the column there, and `table-columns.test.ts` wants the order of the table; `loanInterestAmount` in `ENTRY_EDIT_COLUMNS`. |
+| `src/db/repositories/entry-row.ts` | `EntryRow`, `entryParams` (the same place), `rowToEntry`: `optionalMinor(row.loan_interest_amount ?? null)`; zero reads as null. |
 | `src/db/repositories/table-columns.ts` | Both new columns last in `LOAN_COLUMNS`. |
 | `src/db/repositories/recently-deleted-entry-rows.ts` | The column joins `NULLABLE_NUMBER_COLUMNS` and `ADDED_COLUMNS`. In only one of them, either new or old items become unreadable. |
-| `src/domain/snapshot/backup-row-specs.ts`, `src/domain/snapshot/backup-row-schemas.ts` | `loan_interest_amount: 'nullableInt'`, `interest_category_id: 'nullableText'`, `installment_payment_amount: 'nullableInt'`. These kinds read a missing key as null. |
+| `src/domain/snapshot/backup-row-specs.ts`, `src/domain/snapshot/backup-row-schemas.ts` | `loan_interest_amount: 'nullableInt'`, `interest_category_id: 'nullableText'`, `installment_payment_amount: 'nullableInt'`. These kinds read a missing key as null. The first goes between `goal_takes_out` and `tax_filing_id` of the `entries` spec, the other two last in the `loans` spec, after `target_date`. |
 | `src/domain/csv/__tests__/csv-roundtrip-fixtures.ts` and the tests below | The new field. |
 
 | Test | Checks | Turns red when |
@@ -169,13 +170,14 @@ Without decimals: ¥100,000 over 12 at ¥8,800. Paid ¥8,800 with ¥880 interest
 
 The format samples 0.1.0 to 0.2.0-dev in `src/db/__tests__/fixtures/format-1/` stay as they are: they are the old files story 92 is about.
 
-## 5. C1b: Loan fields (13 files)
+## 5. C1b: Loan fields (14 files)
 
 | Path | Change |
 | --- | --- |
 | `src/domain/loans/loan.ts` | `interestCategoryId: CategoryId \| null`, `installmentPaymentAmount: MinorUnits \| null` on `Loan`. |
 | `src/db/repositories/loan-row.ts` | `LoanRow`, `rowToLoan` (an unreadable value makes the Loan unreadable, as `monthly_payment` does), `LOAN_EDIT_COLUMNS`, `LOAN_COLUMN_KINDS` (`text?`, `number?`). The create, the save with its "already stored" check, and `loanSnapshot` follow from these lists. |
 | `src/db/repositories/recently-deleted-loan-payload.ts` | `rowOfKinds` refuses a missing key, also for a kind with `?`. So the reader puts null for the two keys under the stored cell, when that is an object, before it calls `rowWithEntriesFromJson`. `json-guards.ts` stays: `loan-faults-repository.ts` and the Goal and Budget items use it too. |
+| `src/features/goals-loans/model/loan-editor-texts.ts` (new) | `amountFloorText` moves here from `loan-editor.ts`, unchanged: that file has 250 counted lines, the cap, and the draft gains two. |
 | `src/features/goals-loans/model/loan-editor.ts` | The draft keeps `stored?.interestCategoryId ?? null` and `stored?.installmentPaymentAmount ?? null`. Without this a save of a name would clear them. |
 | `src/db/testing/loan-fixture.ts`, `src/domain/loans/__tests__/loan-fixtures.ts`, `src/features/goals-loans/__tests__/loan-editor-fixtures.ts`, `src/domain/recently-deleted/__tests__/loan-item.test.ts` | Null in the literals. |
 
@@ -186,31 +188,40 @@ The format samples 0.1.0 to 0.2.0-dev in `src/db/__tests__/fixtures/format-1/` s
 | `src/db/__tests__/recently-deleted-payload-roundtrip.test.ts`, `src/db/__tests__/row-decoders.test.ts`, `src/db/__tests__/loans-repository.test.ts` | Stored text, kinds and params gain the two. | as today |
 | `src/features/goals-loans/__tests__/loan-editor-edit.test.ts` | A new name on a Loan with both fields keeps both. | The draft writes null. |
 
-## 6. C2a to C2c: Loan rules
+## 6. C2a1 to C2c: Loan rules
 
-The rules are section 3. Everything new that a caller can leave out reads as "none", so no other test literal changes.
+The rules are section 3. The order is C2a1, C2a2, C2b, C2c. The new fields of `Installment`, `WaitingInstallment`, `SplitInput`, `LoanEntry` and `LoanRowDraft` are required; what a caller of a payment or a check may leave out (`PaymentInput`, `LoanWriteRequest`, `LoanSums`, `StoredPlan`, `LoanRowContext`) is optional and reads as none.
 
-**C2a, Loan part and new sets (19 files).** `loan-part.ts` (new: `loanPartOf`, `interestToFit`, `LoanMoney`), `index.ts`, `installment-changes.ts` (`waitingOf` and `WaitingInstallment.interest`), `installment-split.ts`, `installment-count.ts`, `loan-actions.ts` (`planRespread`, `LoanRowDraft.loanInterestAmount`), `loan-amounts.ts`, `loan-archive.ts`, `loan-edit-plan.ts`, `loan-faults.ts`, `loan-doubled-choice.ts`, and eight tests.
+**C2a1, Installments carry their interest (21 files).** In `src/domain/loans/`: `loan-part.ts` (new: `LoanMoney`, `loanPartOf`, `moneyOf`), `index.ts`, `installment-split.ts`, `installment-changes.ts`, `loan-edit-plan.ts`, `loan-faults.ts`, `loan-doubled-choice.ts`. Also `src/db/repositories/loan-rows-read.ts`. Tests in `src/domain/loans/__tests__/`: `loan-part.test.ts` (new), `installment-split.test.ts`, `loan-edit-plan.test.ts`, `loan-fault.test.ts`, `loan-doubled-choice.test.ts`, and for the new field `loan-fixtures.ts`, `loan-edit-check.test.ts`, `respread-nothing-waits.test.ts`. In `src/db/__tests__/`: `loan-interest-storage.test.ts`, and for the new field `respread-nothing-waits.test.tsx`, `respread-payments-made.test.tsx`. In `src/features/goals-loans/__tests__/`, for the new field: `loan-editor-edit.test.ts`, `loan-editor-waiting.test.ts`.
 
+- `waitingOf` copies the interest of the row. `splitInstallments` writes null until C2a2.
+- `isEvenSplit` compares Loan parts. In `loan-edit-plan.ts`, `editedInstallments` hands on the interest of the waiting rows and `samePlan` compares it.
+- `loanFault` and `doubledChoice` as section 3.4 says.
+- `readLoanRows` reads the saved column, never a fixed null. In its `SELECT`, `loan_interest_amount` comes after `occurred_on`: `LoanPaymentReads.test.tsx` and `LoanFaultNotice.test.tsx` find this read by its text up to there, and so stay as they are.
+
+**C2a2, new sets and Paid (17 files).** In `src/domain/loans/`: `loan-part.ts` (`interestToFit`), `installment-split.ts` (`payEach`, `largestShare`), `installment-count.ts`, `loan-actions.ts` (`planRespread`, `LoanRowDraft.loanInterestAmount`), `loan-archive.ts`, `loan-edit-plan.ts`, `loan-amounts.ts`. Also `src/features/goals-loans/model/installment-form.ts`. Tests in `src/domain/loans/__tests__/`: `loan-part.test.ts`, `installment-split.test.ts`, `installment-split-properties.test.ts`, `loan-amounts.test.ts`, `loan-edit-plan.test.ts`, `loan-archive.test.ts`, and for the new fields `loan-actions.test.ts`, `loan-fixtures.ts`. In `src/db/__tests__/`, for the new field: `loan-totals-parity.test.ts`.
+
+- `installment-form.ts` passes `payEach: null` to `splitInstallments` until F2b gives it the real value.
+- The helper `loanRowDraft` gives `loanInterestAmount: null`; `planPayment` sets it from C2b on.
 - `PLAN_FIELDS` and its comparison `planFieldsChanged(before, next)` move to `installment-count.ts`, so that `loan-edit-plan.ts` and the check of C2c share them without a circle.
 - `loanPaid` sums `loanPartOf`; `LoanEntry` gains `loanInterestAmount`.
 
-**C2b, payments, edits and Undo (17 files).** `loan-part.ts` (`extraPaid`, `extraEdited`), `loan-account.ts` (`paymentCategoryFor`), `installment-changes.ts`, `installment-excess.ts`, `pay-plan.ts`, `loan-edit-rules.ts`, `loan-undo.ts`, `loan-write-request.ts`, their callers `src/db/repositories/loan-actions-repository.ts`, `src/db/repositories/loan-write-request.ts` and `src/db/repositories/loan-statements.ts` (types only; the writes are C3), and six tests.
+**C2b, payments, edits and Undo (17 files).** `loan-part.ts` (`extraPaid`, `extraEdited`), `loan-account.ts` (`paymentCategoryFor`), `installment-changes.ts`, `installment-excess.ts`, `pay-plan.ts`, `loan-edit-rules.ts`, `loan-undo.ts`, `loan-write-request.ts`, their callers `src/db/repositories/loan-actions-repository.ts`, `src/db/repositories/loan-write-request.ts` and `src/db/repositories/loan-statements.ts` (types only; the writes are C3), and the six tests of the table below.
 
 - `PaymentInput.interest` and `interestCategoryId` are optional, left out: none. `planRowEditFollow` gains `payEach`.
 - `loan-write-request.ts`: the fields of section 3.1, `interestCategoryId` of `loan-follow` among them. `loan-pay-text.ts` stays: a refusal it does not name gives the text for a failed save. C7 adds the words, before a screen can meet one.
 - Order of refusals in `planPayment`: `interest` right after `amount`; `interest-category-required` right after `category-required`.
 
-**C2c, the checks (11 files).** `loan.ts`, `loan-interest-problems.ts` (new), `loan-edit-check.ts`, `loan-edit-plan.ts` (`LoanSums`), `loan-row-validation.ts`, `loan-doubled-choice.ts`, and five tests. No text map in `src/features/` must name every problem, so C7, F2a and F2b add the texts below.
+**C2c, the checks (10 files).** `loan.ts`, `loan-interest-problems.ts` (new), `loan-edit-check.ts`, `loan-edit-plan.ts` (`LoanSums`), `loan-row-validation.ts`, `loan-doubled-choice.ts`, and the four tests of the table below. `loan-interest-problems.ts` takes only types from `loan.ts`, so the two make no circle at run time. No text map in `src/features/` must name every problem, so C7, F2a and F2b add the texts below.
 
 - `LoanSums` gains `interestPaid?: TotalAmount` (posted payments only) and `hasInterest?: boolean` (posted or waiting); C3a reads both. `StoredPlan` gains the same two and `plan?`, the saved values of `PLAN_FIELDS`. `storedPlanOf` sets all three. The Loan editor already hands the `sums` it reads to `storedPlanOf`, so they reach it with no change there.
 - `interest-category-in-use`: the Category is cleared, and `interestPaid` is not zero, or `hasInterest` is true and neither a plan field nor the principal changes.
 - `payment-below-share` is asked when the save makes a new set: a new Loan, a changed plan field or a changed principal. The number of Installments is the one `splitsLeft` works out. It is not asked for an archived Loan (`restores` not null), because that save makes none.
 - `doubledChoice` ignores `payment-below-share` as it ignores `first-due-before-start`: the repair makes no new set, it leaves rows that are already saved.
 - `validateLoanRow`, a payment on an Account Loan: with interest, `categoryProblems` as for a counted payment (an archived Category passes only when the row had it) and no Subcategory; without interest, `category-not-allowed` for any Category, as today. New problem `interest-invalid`: the interest is not a whole amount from 1 to the row's amount, or the row is not a payment on an Account Loan.
-- A linked payment on a Loan whose interest Category is archived must pass (story 27): `LoanRowContext.interestCategoryId?` names the Loan's own Category, and `category-archived` is dropped for that one.
+- A linked payment on a Loan whose interest Category is archived must pass (story 27): `LoanRowContext` gains `interestCategoryId?: CategoryId | null`, the Loan's own interest Category, and `category-archived` is dropped for that one. Left out, only the Category the row had passes. The Entry editor gives it from F4 on.
 
-**`monthlyPayment` and `monthlyPaymentIsManual`.** Only the Loan editor reads them. They stay as they are in the first two pull requests, because the old field is still on screen until F2b. F2b removes the field for an Account Loan with Installments and, in the same ticket, makes `checkLoanEdit` and `buildLoan` write the stored values of both unchanged on such a Loan (null and false on a new one); `loanMonthlyPayment` is then called only for a No-account Loan. Test in F2b: a Loan with a typed $900.00 saves a new name and still holds $900.00, and $900.00 is nowhere on screen.
+**`monthlyPayment` and `monthlyPaymentIsManual`.** Only the Loan editor reads them. They stay as they are in the first two pull requests, because the old field is still on screen until F2b. F2b removes the field for an Account Loan with Installments and, in the same ticket, makes `checkLoanEdit` and `buildLoan` write the stored values of both unchanged on such a Loan (null and false on a new one). Every other Loan goes through `loanMonthlyPayment` as today, which gives null for a Flexible one, so an Account Loan turned Flexible still stores null. Test in F2b: a Loan with a typed $900.00 saves a new name and still holds $900.00, and $900.00 is nowhere on screen.
 
 | Text | Problem or refusal | Source |
 | --- | --- | --- |
@@ -221,14 +232,15 @@ The rules are section 3. Everything new that a caller can leave out reads as "no
 
 | Test in `src/domain/loans/__tests__/` | Ticket | Checks | Turns red when |
 | --- | --- | --- | --- |
-| `loan-part.test.ts` (new) | C2a, C2b | Null reads as zero; `extraPaid` and `extraEdited` on the tables of 3.3 and 3.4; `interestToFit(88000, 32000)` is 56000, and null at 32000 | The interest is added, not taken off |
-| `installment-split.test.ts` | C2a | Table 3.2; `largestShare` of $200.00 over 3 is $66.67 | The last share is used |
-| `installment-split-properties.test.ts` | C2a | Loan parts add up for any `payEach` | The interest comes off the share |
-| `loan-amounts.test.ts` | C2a | Twelve payments of $880.00 leave $0.00 | Paid sums the amount |
-| `loan-edit-plan.test.ts` | C2a | Setting, changing and clearing `payEach` make a set (story 58); a name does not (42) | The field leaves `PLAN_FIELDS` |
-| `loan-archive.test.ts` | C2a | Restore uses `payEach` (55); a share above it has no interest (56) | `planRestore` passes null |
-| `loan-fault.test.ts` | C2a | 12 rows of $880.00 for $10,000.00 are no fault; two such sets are | `totalOf` sums the amount |
-| `loan-doubled-choice.test.ts` | C2a, C2c | Sets that differ only in interest are not the same plan; an uneven set can stay | `isTwin` skips interest; the filter goes |
+| `loan-part.test.ts` (new) | C2a1, C2a2, C2b | C2a1: null reads as zero, also through `moneyOf`. C2a2: `interestToFit(88000, 32000)` is 56000, and null at 32000. C2b: `extraPaid` and `extraEdited` on the tables of 3.3 and 3.4 | The interest is added, not taken off |
+| `src/db/__tests__/loan-interest-storage.test.ts` | C2a1 | A waiting Installment stored with $46.67 comes out of `readLoanRows` with interest 4667 | The read gives null |
+| `installment-split.test.ts` | C2a1, C2a2 | C2a1: rows of $880.00 whose Loan parts are an even split are one. C2a2: table 3.2; `largestShare` of $200.00 over 3 is $66.67 | `isEvenSplit` compares amounts; the last share is used |
+| `installment-split-properties.test.ts` | C2a2 | Loan parts add up for any `payEach` | The interest comes off the share |
+| `loan-amounts.test.ts` | C2a2 | Twelve payments of $880.00 leave $0.00 | Paid sums the amount |
+| `loan-edit-plan.test.ts` | C2a1, C2a2 | C2a1: two plans that differ only in interest are not the same. C2a2: setting, changing and clearing `payEach` make a set (story 58); a name does not (42) | `samePlan` skips the interest; the field leaves `PLAN_FIELDS` |
+| `loan-archive.test.ts` | C2a2 | Restore uses `payEach` (55); a share above it has no interest (56) | `planRestore` passes null |
+| `loan-fault.test.ts` | C2a1 | 12 rows of $880.00 for $10,000.00 are no fault; two such sets are | `totalOf` sums the amount |
+| `loan-doubled-choice.test.ts` | C2a1, C2c | Sets that differ only in interest are not the same plan; an uneven set can stay | `isTwin` skips interest; the filter goes |
 | `installment-shift.test.ts` (new) | C2b | Table 3.3, its three other starts, yen, and the property test | `extra` is the full extra amount (late fee row) |
 | `loan-edit-rules.test.ts` | C2b | Table of the edited payment; caps by Loan part | `extra` is the change of the amount ($860.00 row) |
 | `installment-excess.test.ts` | C2b | 12 rows of $880.00 are no excess; a trim lowers amount and Loan part alike | The excess sums amounts |
@@ -245,8 +257,8 @@ The rules are section 3. Everything new that a caller can leave out reads as "no
 
 | Way | Function | With interest | Ticket |
 | --- | --- | --- | --- |
-| Record payment | `usePayLoan`, `payLoan` | `PayLoanInput` gains `interest?: number` and `interestCategoryId?: CategoryId \| null`, passed to `planPayment`. Both stay in the input, so a payment that is planned again keeps them. `draftEntry` writes the pair. It pays the named Installment, else the soonest waiting one, else none: as today. | C3b |
-| Pay now, Pay all, Mark paid | `loanStepOf`, `payInstallment`, `use-row-resolution.ts` | `LoanStep` gains `interest: number`: the row's own, zero for none, and zero when it is above the amount. `use-resolution-writes.ts` spreads the step, so it needs no change; `use-row-resolution.ts` names each field and gains it. | C3b |
+| Record payment | `usePayLoan`, `payLoan` | `PayLoanInput` gains `interest?: number` and `interestCategoryId?: CategoryId \| null`, passed to `planPayment`. Both stay in the input, so a payment that is planned again keeps them. `draftEntry` writes the pair. `payLoan` becomes async, as `forgiveLoan` is, because it asks whether the chosen Category is still there. It pays the named Installment, else the soonest waiting one, else none: as today. | C3b |
+| Pay now, Pay all, Mark paid | `loanStepOf`, `payInstallment`, `use-row-resolution.ts`; Mark paid in the Entry editor: `payInstallmentFromEditor` in `src/features/entries/hooks/resolve-loan.ts` | `LoanStep` gains `interest: number`: the row's own, zero for none, and zero when it is above the amount. `use-resolution-writes.ts` spreads the step, so it needs no change. `use-row-resolution.ts` and `resolve-loan.ts` name each field and pass `interest: step.interest`; the compiler does not find it when one forgets, because `PayLoanInput.interest` is optional. | C3b |
 | Auto-pay | the same, with `onlyAsRead` | `stillDue` also compares the interest: another payment can change it while the amount stays $880.00. Changed since it was read, nothing is written and the Installment waits. | C3b |
 | The other Installments after a payment | `installmentChangeStatements`, `changesWhileAsRead` | Both take the `Loan`, not its id. The `UPDATE` sets amount and the pair. The Subcategory stays when the Category is the same, else null. | C3b |
 | First interest on a Loan with no interest Category | `payLoan`, `saveLinked`, `saveLinkedEdit` | 7.2 | C3b, C3c |
@@ -255,16 +267,17 @@ The rules are section 3. Everything new that a caller can leave out reads as "no
 | Forgive | `forgiveLoan` | Its row never has interest; every waiting row goes. No change. |  |
 | Respread | `respreadLoan`, `installmentEntry` | `installmentEntry` writes the pair of each new row. | C3b |
 | New Loan | `createLoanStatements` | The same `installmentEntry`. | C3b |
-| Loan editor, new set | `loanEditRows`, `loanEditStatements` | The same. `readLoanRows` reads `interest` of each waiting row, so that `samePlan` can compare it. | C3c |
+| Loan editor, new set | `loanEditRows`, `loanEditStatements` | The same. `samePlan` compares the interest, which `readLoanRows` reads since C2a1. | C3c |
 | Loan editor, same set | `updateInstallmentsStatement` | Sets the interest Category on waiting rows with interest, and `countedCategoryFor(loan)` on the others. | C3c |
 | Loan editor, other interest Category | `interestCategoryStatement` | Section 8. | C4 |
 | Archive | `archiveLoanStatements` | Removes the waiting rows; both Loan fields stay. No change. |  |
 | Restore of an archived Loan | `restoredLoan` | New rows by `installmentEntry`. Its `UPDATE` also writes `installment_payment_amount` from the patch, so that a Loan that becomes Flexible loses it. | C3c |
-| Link an Entry, new or stored | `saveLinked`, `saveLinkedEdit` | It pays the **soonest waiting Installment**, and none when none waits: as today. The interest is the one typed; the planned one is not put in. The Category is `paymentCategoryFor`, so the old one gives way (story 84). | C3c |
-| Edit a payment | `saveLinkedEdit`, `planChange`, `linkedEditSteps` | `planRowEditFollow` gets the interest of both rows and `payEach`. The Category follows the new interest, not the stored row. A Category chosen now goes to the Loan by 7.2, from `interestCategoryId` of `loan-follow`; the Loan's own wins. `linkedEditSteps` in `src/db/hooks/linked-edit-steps.ts` adds `loanInterestAmount`, `categoryId` and `subcategoryId` to `fields` for a payment, whatever the editor names. It hands the same list to the write and to `readEdited`, so the check whether the edit was saved compares the interest and the Category too. | C3c |
+| Link an Entry, new or stored | `saveLinked`, `saveLinkedEdit` | It pays the **soonest waiting Installment**, and none when none waits: as today. The interest is the one typed; the planned one is not put in. The Category is `paymentCategoryFor`, so the old one gives way (story 84). `planLinked` names each field and gains `interest` and `interestCategoryId` of the request, which it passes to `planPayment`. `withCategory` also sets `loanInterestAmount`, from the planned payment row. | C3c |
+| The next occurrence of a linked repeating Entry | `withCategory` | `nextOccurrence` copies the amount from the row it follows, so the interest is copied too: `withCategory` sets the same interest, Category and Subcategory on the first row and on each `next` row of the Loan. A payment with interest and no Category, or on an Account Loan with a Category and no interest, is never written. | C3c |
+| Edit a payment | `saveLinkedEdit`, `planChange`, `linkedEditSteps` | `planRowEditFollow` gets the interest of both rows and `payEach`. The Category follows the new interest, not the stored row: for a payment `planChange` returns, in place of the stored row, the interest of the new row, `categoryId` from `paymentCategoryFor(loan, interest, chosen)`, and the stored Subcategory only when the Category is the same, else null. `withCategory` writes the three. A Principal or Forgiveness row keeps what is stored, as today. `planChange` never calls `planPayment`, so it answers `interest-category-required` itself when the new row has interest and that Category is null; its error type gains that reason. A Category chosen now goes to the Loan by 7.2, from `interestCategoryId` of `loan-follow`; the Loan's own wins. `linkedEditSteps` in `src/db/hooks/linked-edit-steps.ts` adds `loanInterestAmount`, `categoryId` and `subcategoryId` to `fields` for a payment, whatever the editor names. It hands the same list to the write and to `readEdited`, so the check whether the edit was saved compares the interest and the Category too. | C3c |
 | Delete a payment | the delete bundle | The whole row goes to Recently Deleted with its interest (C1a). What is left rises by the Loan part. No change. |  |
 | The plan trim beside a delete, and its Undo | `planTrimStatements`, `trimsBack` | By `changesWhileAsRead` and `installmentsBackStatements`. | C3b |
-| Restore a payment or an Installment | `withinPlans`, `withAmount` | A payment comes back whole. A trimmed Installment comes back with the new amount and the pair, not the new amount alone. | C3b |
+| Restore a payment or an Installment | `withinPlans`, `withAmount` | A payment comes back whole. A trimmed Installment comes back with the new amount and the pair, not the new amount alone: `trimOneLoan` and the map in `withinPlans` carry the interest and the Category beside the amount. | C3b |
 | Restore a payment without its Loan | `loanRowWithoutLoan` | Clears the interest. The Category stays: `loanRowWithoutLoan` checks the row with `validateStandardEntry`, which refuses a null Category as `category-required`, and the row would then not come back at all. A payment without interest has no Category, so it is still refused, as today. | C3c |
 | Delete, Restore and Undo of a whole Loan | `reinsertLoanRowsStatements` | Whole rows (C1a, C1b). No change. |  |
 | Repair of a doubled Loan, and its Undo | `planLoanRepair` | Whole rows go to Recently Deleted and come back; no row that stays is written. No change. |  |
@@ -278,10 +291,10 @@ A restored payment keeps the Category it was deleted with, also when the Loan ha
 
 ### 7.2 The Loan's Category in the same write
 
-- `interestCategoryOnce(loanId, categoryId, now)` in `loan-statements.ts`: `UPDATE loans SET interest_category_id = ?, <stamp> WHERE id = ? AND interest_category_id IS NULL`.
+- `interestCategoryOnce(loanId, categoryId, now)` in `src/db/repositories/loan-category-statements.ts` (new, C3b; C4 adds the other Category statements, because `loan-statements.ts` is near the cap of 250 lines): `UPDATE loans SET interest_category_id = ?, <stamp> WHERE id = ? AND interest_category_id IS NULL`.
 - It is made only when the payment has interest and the Loan has no interest Category. `Planned` gains `after?: readonly Statement[]`: statements written **last**, under the guard that the first row stands. It must not go into `beside`: that runs before the first row, and the first row is written only while the Loan has the stamp it was read with. The payment would then never be written.
 - Sent again, it changes nothing, because the column is no longer null.
-- `needs` gains `categoryExists(categoryId)` for a Category chosen now. When it is already gone at the read, `payLoan` plans with null, so the answer is `interest-category-required`, which reads "Choose a category" (the words come with C7). `saveLinked` and `saveLinkedEdit` do the same.
+- `needs` gains `categoryExists(categoryId)` for a Category chosen now. When it is already gone at the read, `payLoan` plans with null, so the answer is `interest-category-required`, which reads "Choose a category" (the words come with C7). `saveLinked` and `saveLinkedEdit` do the same: a link through `planPayment`, an edit of a payment through `planChange`. In `saveLinked` and for a link in `saveLinkedEdit`, `needs` joins this with `accountUsable`.
 
 ### 7.3 Paid in SQL
 
@@ -292,7 +305,7 @@ A restored payment keeps the Category it was deleted with, also when the Loan ha
 | Place that sums Paid | Follows by |
 | --- | --- |
 | `readSums`: Loan page, Loans list, "You owe", "You're owed", Overview, every payment rule | `LOAN_PART_SQL` (C3a) |
-| `loanPaid`: plan trim, `loanFault`, facts of a Loan in Recently Deleted (`binnedLoanFacts`) | `loanPartOf` (C2a) |
+| `loanPaid`: plan trim, `loanFault`, facts of a Loan in Recently Deleted (`binnedLoanFacts`) | `loanPartOf` (`loanFault` C2a1, `loanPaid` C2a2) |
 | `MAYBE_FAULTY_SQL` in `loan-faults-repository.ts` | No amount in it. No change. |
 
 ### 7.4 Cases of a money write
@@ -318,8 +331,8 @@ The example: a Loan of $10,000.00 at $880.00, no payment yet, no interest Catego
 
 | Write | What the question gets | Interest in it |
 | --- | --- | --- |
-| Record payment | `created` of `payLoan` | Yes, from C3b |
-| Pay now, Pay all, Mark paid | `installmentsDueFiled`, which copies the waiting row | Yes, no change |
+| Record payment, Pay now, Mark paid | `created` of `payLoan`, from `usePayLoan` | Yes, from C3b |
+| Pay all | `installmentsDueFiled`, which copies the waiting row | Yes, no change |
 | Loan editor | Paid rows, only when the counted Category changes | None needed: an interest Category gives way only to one of the same Kind |
 | Link and edit in the Entry editor | `filedRowsOfSave` with the Entry the editor built | Only when **F4** puts the interest and `paymentCategoryFor` into that Entry, before the question |
 | Delete and Restore | Whole rows | Yes, no change |
@@ -329,9 +342,9 @@ The example: a Loan of $10,000.00 at $880.00, no payment yet, no interest Catego
 
 **C3a, Paid in SQL (6 files).** In `src/db/repositories/`: `loan-part-sql.ts` (new), `loan-totals-sql.ts`. Tests and literals: `src/db/__tests__/loan-totals-parity.test.ts`, `src/db/__tests__/loan-totals-as-of.test.ts`, `loan-editor-fixtures.ts` and `loan-editor-edit.test.ts` in `src/features/goals-loans/__tests__/`.
 
-**C3b, payments, Auto-pay and Undo (17 files).** In `src/db/repositories/`: `loan-statements.ts`, `loan-action-core.ts`, `loan-actions-repository.ts`, `loan-undo-repository.ts`, `loan-plan-trim.ts`, `restore-plan-trim.ts`. Also `src/domain/schedule/resolution.ts`, `src/features/scheduled/hooks/use-row-resolution.ts`, and the nine tests below.
+**C3b, payments, Auto-pay and Undo (20 files).** In `src/db/repositories/`: `loan-category-statements.ts` (new), `loan-statements.ts`, `loan-action-core.ts`, `loan-actions-repository.ts`, `loan-undo-repository.ts`, `loan-plan-trim.ts`, `restore-plan-trim.ts`. Also `src/domain/schedule/resolution.ts`, `src/features/scheduled/hooks/use-row-resolution.ts`, `src/features/entries/hooks/resolve-loan.ts`, and the ten tests below.
 
-**C3c, Loan editor, restore, link and edit (9 files).** In `src/db/repositories/`: `loan-rows-read.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `loan-write-request.ts`. Also `src/db/hooks/linked-edit-steps.ts`, `src/domain/recently-deleted/restore-loan.ts`, and the three tests below. The request already has its fields from C2b.
+**C3c, Loan editor, restore, link and edit (8 files).** In `src/db/repositories/`: `loan-statements.ts`, `loan-writes-repository.ts`, `loan-write-request.ts`. Also `src/db/hooks/linked-edit-steps.ts`, `src/domain/recently-deleted/restore-loan.ts`, and the three tests below. The request already has its fields from C2b.
 
 The "already stored" check of a Loan save needs no code: `sameOwnFields` in `loan-edit-check.ts` compares every field of the `Loan`, and the check of a new Loan follows from the column lists of C1b. C3c tests both.
 
@@ -348,8 +361,9 @@ The "already stored" check of a Loan save needs no code: `sameOwnFields` in `loa
 | `loan-undo-trim.test.ts` | C3b | A trimmed row that comes back has amount less interest equal to its Loan part | the same |
 | `restore-within-plan.test.tsx` | C3b | A trimmed Installment from Recently Deleted has the new interest | `withAmount` sets the amount only |
 | `src/domain/schedule/__tests__/loan-steps.test.ts` | C3b | The step has the row's interest; zero when it is above a typed amount | the rule is left out |
+| `src/app/__tests__/editor-kept-installment.test.tsx` | C3b | Mark paid in the Entry editor on an Installment of $880.00 with $46.67 stores $46.67 and its Category. The row makes its own Account Loan with an interest Category: `installmentLoanSeed` is a No-account Loan and stays as it is | `resolve-loan.ts` leaves out `interest` |
 | `loan-interest-save.test.ts` (new) | C3c | Create, a new set, a new name that leaves the set, Respread, archive and restore, restore as Flexible; after a lost answer a save that changed only the interest Category or only "You pay each time" is found as stored and written once | the restore leaves out the column; `updateInstallmentsStatement` sets one Category |
-| `loan-interest-linked.test.tsx` (new) | C3c | An imported $880.00 line under "Shopping" becomes a payment of the soonest Installment with the interest Category; without interest it has none; the edits of 3.4; interest cleared takes the Category off; the first interest in an edit gives the Loan its Category, a Loan that has one keeps it, and Undo keeps it; refused; lost answer of an edit of the interest only | the Category comes from the stored row; `linkedEditSteps` hands on the editor's `fields` as they are; `interestCategoryId` is left out |
+| `loan-interest-linked.test.tsx` (new) | C3c | An imported $880.00 line under "Shopping" becomes a payment of the soonest Installment with the interest Category; without interest it has none; the edits of 3.4; interest cleared takes the Category off; the first interest in an edit gives the Loan its Category, a Loan that has one keeps it, and Undo keeps it; an edit with interest and no Category anywhere is refused with `interest-category-required`; lost answer of an edit of the interest only; a monthly payment of $880.00 with $46.67 linked to a Flexible Loan makes a waiting one of $880.00 with $46.67 and the same Category | the Category comes from the stored row; only the first row gets the interest; `planLinked` drops `interest`; `linkedEditSteps` hands on the editor's `fields` as they are; `interestCategoryId` is left out |
 | `loan-restore-without.test.tsx` | C3c | Without its Loan the Entry has no interest and keeps its Category | the clearing line goes |
 
 No new texts. **For the screens:** F1 gives `usePayLoan` the fields `interest` and `interestCategoryId`; F4 gives them in the `loan-pay` request, and in `loan-follow` `interestCategoryId` and the `loanInterestAmount` of `stored` and `next`; F3 reads `LoanWithAmounts.interestPaid`.
@@ -360,9 +374,9 @@ The interest Category is a main Category and follows the counted one in every pl
 
 | Path | File | Change |
 | --- | --- | --- |
-| The Loan's interest Category changes | `src/db/repositories/loan-statements.ts`, `loan-writes-repository.ts` | New `interestCategoryStatement(loan, now)`: sets `category_id = loan.interestCategoryId, subcategory_id = NULL` on the Loan's `loan-payment` rows, posted and waiting, `WHERE loan_interest_amount IS NOT NULL`. The Loan save runs it when the id differs from the stored one, in the same batch, beside `countedCategoryStatement`: `LoanEditRows.category` becomes `categories: readonly Statement[]`. |
+| The Loan's interest Category changes | `src/db/repositories/loan-category-statements.ts`, `loan-writes-repository.ts` | New `interestCategoryStatement(loan, now)`: sets `category_id = loan.interestCategoryId, subcategory_id = NULL` on the Loan's `loan-payment` rows, posted and waiting, `WHERE loan_interest_amount IS NOT NULL`. The Loan save runs it when the id differs from the stored one, in the same batch, beside `countedCategoryStatement`: `LoanEditRows.category` becomes `categories: readonly Statement[]`. `loanEditRows` takes it from `categoryStatements(before, loan, now)` (new, same file): none, one or both, by `countedCategoryChanged(before, loan)` and `interestCategoryChanged(before, loan)`. The first moves there from `loan-writes-repository.ts`, which would pass 250 lines otherwise; the second is new: `loan.interestCategoryId !== before.interestCategoryId`. |
 | The Loan's name, Account or Book changes in the same save | `loan-save-repository.ts` `loanEditStatements` | Below this table. |
-| The counted Category changes | `loan-statements.ts` `countedCategoryStatement` | Gains `AND loan_interest_amount IS NULL`, so it never clears the Category of a payment with interest. |
+| The counted Category changes | `loan-category-statements.ts` `countedCategoryStatement`, moved from `loan-statements.ts`; `src/db/hooks/use-save-loan.ts` imports `countedCategoryChanged` from there | Gains `AND loan_interest_amount IS NULL`, so it never clears the Category of a payment with interest. |
 | Category Merge and level move, live rows | `category-rewrite-statements.ts` | `loanCategoryStatement` becomes `loanCategoryStatements`: one `UPDATE loans` for `counted_category_id` and one for `interest_category_id`. Both callers spread it. The payment rows already follow: `entries` is rewritten by Category, whatever the kind. |
 | Category Merge and level move, Recently Deleted | `src/domain/categories/category-id-rewrite.ts`, case `loan` | Rewrites `interestCategoryId` with `rewrittenMain`, counts it as a change, and puts it in `categoryIds`. |
 | Delete guard and its "used by" count | `usage-repository.ts` `refUsage` | `(l.counted_category_id = ? OR l.interest_category_id = ?)`. A Loan counts once, also before any payment has interest. `checkCategoryDelete`, `unusedSql` and the text do not change. |
@@ -370,13 +384,13 @@ The interest Category is a main Category and follows the counted one in every pl
 | Archive | none | The Loan and its rows keep the id and still count. New Loans do not offer it: `mainCategoryChoices` hides an archived Category unless it is the chosen one. The editor field is F2a. |
 | Kind switch | none | As the counted Category today: no guard. The Loan and its rows still name the same Category. Its Kind then no longer fits the Loan: the $46.67 of a Borrowed Loan shows as a Refund, −$46.67, in Income. |
 
-Today the statement `follow` expects that the Category statement stamped every waiting row just before. With two Category statements that is no longer so: a waiting row without interest is not stamped when only the interest Category changes, and it would keep the old name in silence. So the stamp it expects goes by row: `MAX(?, k.value + 1)` when the statement for that row ran (the counted one for a row without interest, the interest one for a row with it), else `k.value`. The two statements never touch the same row, so both keep the guard `untouched`.
+Today the statement `follow` expects that the Category statement stamped every waiting row just before. With two Category statements that is no longer so: a waiting row without interest is not stamped when only the interest Category changes, and it would keep the old name in silence. So the stamp it expects goes by row: `MAX(?, k.value + 1)` when the statement for that row ran (the counted one for a row without interest, the interest one for a row with it), else `k.value`. `loanEditStatements` asks `countedCategoryChanged(read.sums.loan, loan)` and `interestCategoryChanged(read.sums.loan, loan)` which of them ran, and builds `CASE WHEN entries.loan_interest_amount IS NULL THEN <counted> ELSE <interest> END` from the two answers. The two statements never touch the same row, so both keep the guard `untouched`.
 
 After a level move under another main Category, the payments hold the new main Category with the moved one as Subcategory, and the Loan holds the new main Category. The next change of the Loan's interest Category clears the Subcategory. Both are as the counted Category today.
 
 **Money writes.** No amount changes here. Each path is one batch that was one batch before, behind the same guards (`mergeOnce`, `levelMoveOnce`, the Loan save key), so a lost answer or a second press changes nothing more.
 
-**Paths, 16 files.** The nine files of the table (`loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b and C3c also change `loan-statements.ts` and C3c `loan-writes-repository.ts`, so C4 comes after them.
+**Paths, 18 files.** The eleven files of the table (`loan-category-statements.ts`, `use-save-loan.ts`, `loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b creates `loan-category-statements.ts`, C3b and C3c also change `loan-statements.ts`, and C3c `loan-writes-repository.ts`, so C4 comes after them. `readLoanPaidRows` stays in `loan-writes-repository.ts`: a test replaces it there.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
@@ -442,12 +456,12 @@ Every other row has the first part only, with its full amount, so nothing else c
 
 **Domain** (`src/domain/budgets/counting.ts`):
 
-- `BudgetEntry` gains `amount` and `loanInterestAmount`.
-- `budgetParts(entry, categoryKind)` (not exported) returns the one or two parts: `{ entry, categoryKind, amount }`. The Loan part is `{ ...entry, categoryId: null, subcategoryId: null }` with a null Kind.
+- `BudgetEntry` gains `amount` and `loanInterestAmount`, both required.
+- `budgetParts(entry, categoryKind)` (not exported) returns the one or two parts: `{ entry, categoryKind, amount }`. `amount` is a `MinorUnits`; that of the Loan part is `clampedMinorUnits(loanPartOf(entry))`. The Loan part is `{ ...entry, categoryId: null, subcategoryId: null }` with a null Kind.
 - `budgetCounts` keeps its signature and is true when any part counts. Its present body becomes the check of one part.
 - `budgetAmount(budget, entry, categoryKind, policy): number` (new, exported) adds `budgetSignedAmount` of the parts that count; 0 with none.
 - `budgetSignedAmount` keeps its rule, on the amount of a part.
-- `draftFacts` in `src/features/entries/model/sections/budget.ts` passes `amount: 0` and `loanInterestAmount: null`: its draft is always an ordinary Entry, and only the yes or no is read.
+- `draftFacts` in `src/features/entries/model/sections/budget.ts` passes `amount: clampedMinorUnits(0n)` and `loanInterestAmount: null`: its draft is always an ordinary Entry, and only the yes or no is read.
 
 **SQL** (`src/db/repositories/budget-side-sql.ts`), over `entries e`; run on SQLite with the figures of the table below:
 
@@ -479,7 +493,7 @@ Every other row has the first part only, with its full amount, so nothing else c
 
 ### Paths and tests
 
-**C5a, 19 files.** Domain: `entries/counted-amount.ts` (new), `entries/entry-facts.ts`, `entries/entry.ts`, `entries/counting.ts`, `entries/category-breakdown.ts`, `index.ts`, `tax/filed-return.ts` (its `CountableEntry` literal gains the field; the rest is C6). Database: `repositories/counted-amount-sql.ts` (new), `repositories/filtered-totals.ts`, `repositories/entry-filter-sql.ts` (`TotalsOptions`), `hooks/use-report-history.ts`. Tests: the rows below, with `entries/__tests__/entry.test.ts` and `tax/__tests__/tax-return.test.ts` for the new field.
+**C5a, 20 files.** Domain: `entries/counted-amount.ts` (new), `entries/entry-facts.ts`, `entries/entry.ts`, `entries/counting.ts`, `entries/category-breakdown.ts`, `index.ts`, `tax/filed-return.ts` (its `CountableEntry` literal gains `loanInterestAmount: null`, because `GuardedEntry` has no such field before C6, which puts `row.loanInterestAmount` there; until then no figure of it reads the amount). Database: `repositories/counted-amount-sql.ts` (new), `repositories/filtered-totals.ts`, `repositories/entry-filter-sql.ts` (`TotalsOptions`), `hooks/use-report-history.ts`. Tests: the rows below, with `entries/__tests__/entry.test.ts` and `tax/__tests__/tax-return.test.ts` for the new field, and `src/domain/__tests__/entry-fixtures.ts`: its `entry()` gives `loanInterestAmount: null`, and a number given to it goes through `m()`, as `tax` does.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
@@ -487,10 +501,10 @@ Every other row has the first part only, with its full amount, so nothing else c
 | `src/domain/entries/__tests__/counting.test.ts` | Expense $46.67 for the payment (Borrowed), Income $46.67 (Lent); the balance still moves by $880.00 | Sum `entry.amount`; or use the rule in `balanceMovement` |
 | `src/domain/entries/__tests__/category-breakdown.test.ts` | $46.67 under the interest Category | Sum `e.amount` |
 | `src/db/__tests__/loan-interest-totals.test.ts` (new) | On one set of rows (interest, no interest, a Refund, a No-account payment, a Lent payment), every split of the totals SELECT equals `incomeExpenseTotals` | `e.amount` in `AMOUNT_OF_ROW` |
-| `src/db/__tests__/report-history.test.ts` | The Account Year month moves by −$880.00 for that payment | Leave out `amounts: 'full'` |
+| `src/db/__tests__/report-history-hooks.test.tsx` | `useAccountYearGroups`: the Account Year month moves by −$880.00 for that payment | Leave out `amounts: 'full'` |
 | `src/features/scheduled/__tests__/calendar-month.test.ts` | The day shows Spending $46.67; its row stays $880.00 | Sum `entry.amount` in `counting.ts` |
 
-**C5b, 14 files.** Domain: `budgets/counting.ts`, `index.ts`. Database: `repositories/budget-side-sql.ts`, `budget-count-sql.ts`, `budget-slice-sql.ts`, `budget-totals-repository.ts`, `budget-chart-repository.ts`. Feature: `entries/model/sections/budget.ts`. Tests: the rows below, with `budgets/__tests__/links.test.ts` for the wider `BudgetEntry`.
+**C5b, 12 files.** Domain: `budgets/counting.ts` (`src/domain/index.ts` exports all of it already). Database: `repositories/budget-side-sql.ts`, `budget-count-sql.ts`, `budget-slice-sql.ts`, `budget-totals-repository.ts`, `budget-chart-repository.ts`. Feature: `entries/model/sections/budget.ts`. Tests: the five rows below.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
@@ -514,7 +528,7 @@ No new texts.
 
 **Covered Entry.** A posted payment with interest in a Business Book is one, because it has a Category (`countsInReturnTotals`, no change). One without interest, on an Account Loan, is not.
 
-**"Change a filed return?"** `src/domain/tax/filed-return.ts`: `GuardedEntry` gains `loanInterestAmount`, and `values` holds `countedAmount(row)` in place of `row.amount`. So the question follows what the return shows (ADR 0046):
+**"Change a filed return?"** `src/domain/tax/filed-return.ts`: `GuardedEntry` gains `loanInterestAmount`, its `CountableEntry` literal takes `row.loanInterestAmount` in place of null, and `values` holds `countedAmount(row)` in place of `row.amount`. So the question follows what the return shows (ADR 0046):
 
 | Write on a payment in a filed period                          | Asks                           |
 | ------------------------------------------------------------- | ------------------------------ |
@@ -533,9 +547,9 @@ The callers pass whole rows (section 7.5), so none needs a change here. `install
 
 **CSV.** `loan_interest_amount` is appended to `CSV_V1_HEADERS` in `src/domain/csv/csv-columns.ts`, after `attachments`, as column 43. `rowToCells` in `csv-encode.ts` writes `formatCsvAmount(entry.loanInterestAmount, currency)`, as `tax_amount`, and an empty cell when null. `amount` stays the full $880.00. Every Entries file uses this encoder, those of reports included. The importer reads columns by name and does not read this one.
 
-**Texts.** None is new. The question keeps its text. The app says nothing about whether interest can be deducted (story 79).
+**Texts.** None is new, and one changes: "a 42-column v1 CSV" in `src/features/settings/components/DataBackupView.tsx` becomes "a 43-column v1 CSV". The question keeps its text. The app says nothing about whether interest can be deducted (story 79).
 
-**Paths, 10 files.** `src/domain/tax/filed-return.ts`, `src/domain/csv/csv-columns.ts`, `src/domain/csv/csv-encode.ts`, `src/db/hooks/use-csv-export.ts` (its comment says 42), and the six test files below. After the merge, on `dev`: "The 42 columns" in the contract map becomes 43.
+**Paths, 11 files.** `src/domain/tax/filed-return.ts`, `src/domain/csv/csv-columns.ts`, `src/domain/csv/csv-encode.ts`, `src/db/hooks/use-csv-export.ts` (its comment says 42), `src/features/settings/components/DataBackupView.tsx`, and the six test files below. After the merge, on `dev`: "The 42 columns" in the contract map becomes 43.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
