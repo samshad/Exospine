@@ -1,5 +1,7 @@
 /** #702: the setup that happens most: a starting balance from today, then older months from the bank. */
-import { screen, within } from '@testing-library/react';
+import * as downloadMod from '@/shared/lib/download-csv';
+import { moneyText } from '@/test/money-text';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { fakeToday, keepButton, openCountedApp, words } from './helpers/counted-app';
@@ -50,11 +52,25 @@ it('a starting balance, then three older months: one strip, one row, the list an
   expect(await screen.findByText('$1,000.00 CAD', { selector: 'span.text-4xl' })).toBeVisible();
   await app.go(`/reports/account-year?account=${made?.id ?? ''}&year=2026`);
   await screen.findByRole('table');
-  // The older months start from zero: the starting balance is a correction dated today.
+  // The older months count back from the first count: the Account held $1,350.00 before October.
   const closing = screen.getAllByRole('row').map((each) => each.textContent);
   expect(closing.slice(-3)).toEqual([
-    'Octoberfirst activity in October\u2212\u2060$100.00 CAD\u2212\u2060$100.00 CAD',
-    'November\u25bc Lowest\u2212\u2060$300.00 CAD\u2212\u2060$200.00 CAD',
-    'December\u25b2 Highest$1,000.00 CAD+\u2060$1,300.00 CAD',
+    'Octoberfirst activity in October$1,250.00 CAD\u2212\u2060$100.00 CAD',
+    'November$1,050.00 CAD\u2212\u2060$200.00 CAD',
+    'December\u25bc Lowest$1,000.00 CAD\u2212\u2060$50.00 CAD',
+  ]);
+  expect(screen.getByText('Opened 2026 at $1,350.00 CAD')).toBeInTheDocument();
+  expect(screen.getByText(moneyText('YTD change \u2212$350.00 CAD'))).toBeInTheDocument();
+
+  const download = vi.spyOn(downloadMod, 'downloadCsvFile').mockImplementation(() => undefined);
+  await app.user.click(screen.getByRole('button', { name: 'Download CSV' }));
+  await waitFor(() => {
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+  const lines = (download.mock.calls[0]?.[1] ?? '').split('\r\n').filter((line) => line !== '');
+  expect(lines.slice(-3)).toEqual([
+    '2026-10,CAD,1250.00,-100.00',
+    '2026-11,CAD,1050.00,-200.00',
+    '2026-12,CAD,1000.00,-50.00',
   ]);
 });

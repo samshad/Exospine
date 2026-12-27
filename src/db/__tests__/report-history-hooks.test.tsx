@@ -12,7 +12,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { useSaveEntry } from '../hooks/use-entries';
-import { useAccountYearGroups, useCategoryReportGroups, useFirstPostedOn } from '../reports';
+import {
+  useAccountFirstCount,
+  useAccountYearGroups,
+  useCategoryReportGroups,
+  useFirstPostedOn,
+} from '../reports';
 import type { DbClient } from '../client/db-client';
 import { startDatabase } from '../startup/start-database';
 import { categorySeed, testCategory } from '../testing/catalog-fixtures';
@@ -60,6 +65,8 @@ describe('report history hooks', () => {
         offYear: useAccountYearGroups(null, day('2026-12-31')),
         offCategories: useCategoryReportGroups(null),
         offFirst: useFirstPostedOn(null),
+        count: useAccountFirstCount(DEFAULT_ACCOUNT_ID, day('2026-12-31')),
+        offCount: useAccountFirstCount(null, day('2026-12-31')),
         create: useSaveEntry(),
       }),
       { wrapper: wrapperFor(started.database, queryClient) },
@@ -85,6 +92,27 @@ describe('report history hooks', () => {
         { month: '2026-12-01', amount: 700, count: 1 },
       ]);
       expect(result.current.first.data).toBe('2026-12-05');
+    });
+    expect(result.current.offCount.fetchStatus).toBe('idle');
+    expect(result.current.count.data).toBeNull();
+    const correction: Entry = testEntry({
+      id: 'fix' as Entry['id'],
+      kind: 'balance-correction',
+      categoryId: null,
+      direction: 'inflow',
+      occurredOn: day('2026-12-06'),
+      amount: 900 as MinorUnits,
+    });
+    await act(() =>
+      result.current.create.mutateAsync({
+        entry: correction,
+        learned: null,
+        next: [],
+        isNew: true,
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.count.data).toEqual({ on: '2026-12-06', amount: 900 });
     });
   });
 });

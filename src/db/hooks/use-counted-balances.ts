@@ -34,8 +34,9 @@ async function readCounted(
   for (let tries = 0; ; tries += 1) {
     // The text first: a change between the two reads then refuses the write.
     const text = await getDevicePreference(client, 'countedBalances');
-    const figures = await listCountedNow(client, today);
-    const { questions, watches, moved } = countedQuestions(readCountedWatches(text), figures);
+    const remembered = readCountedWatches(text);
+    const figures = await listCountedNow(client, today, undefined, remembered);
+    const { questions, watches, moved } = countedQuestions(remembered, figures);
     if (!moved) return questions;
     if (tries === WRITE_TRIES) return NONE;
     const { saved } = await tracker.write(KEY, [

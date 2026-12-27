@@ -30,7 +30,7 @@ const out = (month: string, amount: number) =>
   g(month, amount, { categoryKind: 'expense', direction: 'outflow' });
 
 const months = (year: number, today: string, groups: MonthTotalsGroup[]) =>
-  accountYearMonths({ year, today: day(today), groups });
+  accountYearMonths({ year, today: day(today), groups, count: null });
 
 describe('accountYearMonths', () => {
   it('gives 12 months for a past year, January to this month for the current one, none for a future one', () => {
@@ -46,7 +46,7 @@ describe('accountYearMonths', () => {
 
   it('opens with every movement before 1 January and carries the closing on', () => {
     const groups = [g('2025-11-01', 1000), out('2025-12-01', 300), g('2026-01-01', 50)];
-    expect(accountYearOpening(2026, groups)).toBe(700);
+    expect(accountYearOpening(2026, groups, null)).toBe(700);
     const rows = months(2026, '2026-03-10', [...groups, out('2026-03-01', 100)]);
     expect(rows.map((m) => [m.closing, m.change])).toEqual([
       [750, 50],
@@ -118,7 +118,7 @@ describe('accountYearStats', () => {
   it('gives opened, the year-to-date change, and every high and low month', () => {
     const groups = [g('2025-12-01', 100), g('2026-01-01', 400), out('2026-02-01', 450)];
     const rows = months(2026, '2026-03-10', groups);
-    expect(accountYearStats(rows, accountYearOpening(2026, groups))).toEqual({
+    expect(accountYearStats(rows, accountYearOpening(2026, groups, null))).toEqual({
       opened: 100,
       ytdChange: -50,
       high: { months: [day('2026-01-01')], amount: 500 },
@@ -129,7 +129,7 @@ describe('accountYearStats', () => {
   it('has no high or low when every month closes the same', () => {
     const groups = [g('2025-12-01', 100)];
     const rows = months(2026, '2026-03-10', groups);
-    expect(accountYearStats(rows, accountYearOpening(2026, groups))).toMatchObject({
+    expect(accountYearStats(rows, accountYearOpening(2026, groups, null))).toMatchObject({
       opened: 100,
       ytdChange: 0,
       high: null,

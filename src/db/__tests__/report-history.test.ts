@@ -23,7 +23,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
 import { type FilterSqlContext, scopeOnlyContext } from '../repositories/entry-filter-sql';
-import { getAccountBalanceOn } from '../repositories/account-stats-repository';
+import {
+  getAccountBalanceOn,
+  getAccountFirstCount,
+} from '../repositories/account-stats-repository';
 import {
   filteredCategoryMonthGroups,
   filteredMonthTotalGroups,
@@ -90,12 +93,17 @@ describe('Account Year reads', () => {
         filter({ accountIds: [id], to: day('2026-12-31') }),
         ctx(),
       );
-      const months = accountYearMonths({ year: 2026, today: day('2027-01-15'), groups });
+      const today = day('2027-01-15');
+      const count = await getAccountFirstCount(client, id, today);
+      const months = accountYearMonths({ year: 2026, today, groups, count });
       expect(months).toHaveLength(12);
       for (const row of months) {
         const [year, month] = row.month.split('-').map(Number);
         const end = new Date(Date.UTC(year ?? 0, month ?? 1, 0)).toISOString().slice(0, 10);
-        expect(row.closing).toBe(await getAccountBalanceOn(client, id, day(end)));
+        // Before its first count an Account's closing also holds what that count found.
+        const found = count !== null && count.on > end ? Number(count.amount) : 0;
+        const balance = Number(await getAccountBalanceOn(client, id, day(end)));
+        expect(row.closing).toBe(balance + found);
       }
     }
   });

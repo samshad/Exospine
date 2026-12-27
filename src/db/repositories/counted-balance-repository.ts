@@ -3,19 +3,46 @@ import {
   type CivilDate,
   type CountedNow,
   type CountedQuestion,
+  type CountedWatches,
   parseAccountId,
   parseCivilDate,
   parseEntryId,
+  writeCountedWatches,
 } from '@/domain';
 
-import type { ReadClient, Statement } from '../client/db-client';
+import type { ReadClient, SqlValue, Statement } from '../client/db-client';
 import { POSTED, readSafeSum, safeSum, type SqlFragment } from './sql-fragment';
 
 const SIGNED = `CASE WHEN e.direction = 'inflow' THEN e.amount ELSE -e.amount END`;
 
-/** What `listCountedNow` reads, of every Account or of one. */
-const countedNowSql = (today: CivilDate, accountId?: AccountId): SqlFragment => ({
-  sql: `WITH counts AS (
+const sumWhere = (condition: string, alias: string): string =>
+  safeSum(`CASE WHEN ${condition} THEN ${SIGNED} ELSE 0 END`, alias);
+
+/**
+ * What `listCountedNow` reads, of every Account or of one. With `moved`, also the figures of the
+ * remembered day for each count in it that is dated another day now.
+ */
+function countedNowSql(
+  today: CivilDate,
+  accountId?: AccountId,
+  moved?: CountedWatches,
+): SqlFragment {
+  const join =
+    moved === undefined
+      ? ''
+      : `LEFT JOIN (SELECT key AS account_id, value ->> 0 AS id, value ->> 1 AS day
+           FROM json_each(?)) m
+           ON m.account_id = c.account_id AND m.id = c.id AND m.day <> c.occurred_on`;
+  const balance = sumWhere('e.occurred_on <= c.occurred_on', 'balance');
+  const remembered =
+    moved === undefined
+      ? balance
+      : `${balance}, m.day,
+         ${sumWhere('e.occurred_on < m.day AND e.id <> c.id', 'others')},
+         ${sumWhere('e.occurred_on <= m.day OR e.id = c.id', 'counted')}`;
+  const lastDay = moved === undefined ? 'c.occurred_on' : "MAX(c.occurred_on, COALESCE(m.day, ''))";
+  return {
+    sql: `WITH counts AS (
        SELECT account_id, id, occurred_on FROM (
          SELECT account_id, id, occurred_on, ROW_NUMBER() OVER (
            PARTITION BY account_id ORDER BY occurred_on DESC, created_at DESC, id DESC) AS place
@@ -24,53 +51,90 @@ const countedNowSql = (today: CivilDate, accountId?: AccountId): SqlFragment => 
            ${accountId === undefined ? '' : 'AND account_id = ?'})
        WHERE place = 1)
      SELECT c.account_id, c.id, c.occurred_on,
-       ${safeSum(`CASE WHEN e.occurred_on < c.occurred_on THEN ${SIGNED} ELSE 0 END`, 'before')},
-       ${safeSum(SIGNED, 'balance')}
+       ${sumWhere('e.occurred_on < c.occurred_on', 'before')},
+       ${remembered}
      FROM counts c
      JOIN accounts a ON a.id = c.account_id AND a.is_closed = 0
-     JOIN entries e ON e.account_id = c.account_id AND e.occurred_on <= c.occurred_on
+     ${join}
+     JOIN entries e ON e.account_id = c.account_id AND e.occurred_on <= ${lastDay}
        AND e.${POSTED}
      GROUP BY c.account_id
      ORDER BY a.sort_order, a.created_at, a.id`,
-  params: accountId === undefined ? [today] : [today, accountId],
-});
+    params: [
+      today,
+      ...(accountId === undefined ? [] : [accountId]),
+      ...(moved === undefined ? [] : [writeCountedWatches(moved)]),
+    ],
+  };
+}
+
+interface CountedRow extends Record<string, SqlValue> {
+  readonly account_id: string;
+  readonly id: string;
+  readonly occurred_on: string;
+  readonly before: number | null;
+  readonly before_too_large: number | null;
+  readonly balance: number | null;
+  readonly balance_too_large: number | null;
+  /** The five below are read with `moved` only; `day` is null for a count that did not move. */
+  readonly day: string | null;
+  readonly others: number | null;
+  readonly others_too_large: number | null;
+  readonly counted: number | null;
+  readonly counted_too_large: number | null;
+}
+
+function rememberedDay(row: CountedRow): CountedNow['remembered'] {
+  const date = parseCivilDate(row.day ?? '');
+  if (!date.ok) return undefined;
+  return {
+    date: date.value,
+    sumBefore: readSafeSum(row.others, row.others_too_large),
+    balance: readSafeSum(row.counted, row.counted_too_large),
+  };
+}
+
+function countedNow(row: CountedRow): CountedNow[] {
+  const accountId = parseAccountId(row.account_id);
+  const id = parseEntryId(row.id);
+  const date = parseCivilDate(row.occurred_on);
+  if (!accountId.ok || !id.ok || !date.ok) return [];
+  const remembered = rememberedDay(row);
+  return [
+    {
+      accountId: accountId.value,
+      id: id.value,
+      date: date.value,
+      sumBefore: readSafeSum(row.before, row.before_too_large),
+      balanceOnDate: readSafeSum(row.balance, row.balance_too_large),
+      ...(remembered === undefined ? {} : { remembered }),
+    },
+  ];
+}
 
 /**
  * For every open Account that has a count dated `today` or earlier: its latest one (by date, then
  * `created_at`, then id), the sum of Posted Entries before that day and the balance at its end.
  * One statement, so the figures belong to one moment; in Account order. An Account with a row that
- * cannot be read is left out. With `accountId`, only that Account.
+ * cannot be read is left out. With `accountId`, only that Account. When a count of `remembered` is
+ * dated another day now, one wider statement reads that day's figures with all the others.
  */
 export async function listCountedNow(
   client: ReadClient,
   today: CivilDate,
   accountId?: AccountId,
+  remembered?: CountedWatches,
 ): Promise<CountedNow[]> {
-  const { sql, params } = countedNowSql(today, accountId);
-  const rows = await client.query<{
-    account_id: string;
-    id: string;
-    occurred_on: string;
-    before: number | null;
-    before_too_large: number | null;
-    balance: number | null;
-    balance_too_large: number | null;
-  }>(sql, params);
-  return rows.flatMap((row) => {
-    const accountId = parseAccountId(row.account_id);
-    const id = parseEntryId(row.id);
-    const date = parseCivilDate(row.occurred_on);
-    if (!accountId.ok || !id.ok || !date.ok) return [];
-    return [
-      {
-        accountId: accountId.value,
-        id: id.value,
-        date: date.value,
-        sumBefore: readSafeSum(row.before, row.before_too_large),
-        balanceOnDate: readSafeSum(row.balance, row.balance_too_large),
-      },
-    ];
+  const read = async (moved?: CountedWatches) => {
+    const { sql, params } = countedNowSql(today, accountId, moved);
+    return (await client.query<CountedRow>(sql, params)).flatMap(countedNow);
+  };
+  const now = await read();
+  const moved = now.some((count) => {
+    const watch = remembered?.get(count.accountId);
+    return watch?.id === count.id && watch.date !== count.date;
   });
+  return moved ? read(remembered) : now;
 }
 
 /** The stored watch text is still `text`; null: none is stored. */
@@ -84,12 +148,22 @@ export const countedTextIs = (text: string | null): SqlFragment => ({
  * count, or a change on the counted day, leaves the text as it is until the next read.
  */
 export function countedQuestionStands(question: CountedQuestion, today: CivilDate): SqlFragment {
-  const { accountId, next, balanceOnDate } = question;
-  const now = countedNowSql(today, accountId);
+  const { accountId, was, next, counted, balanceOnDate } = question;
+  // A moved count was asked with the figures of its remembered day too.
+  const moved = was.date === next.date ? undefined : new Map([[accountId, was]]);
+  const now = countedNowSql(today, accountId, moved);
   return {
     sql: `EXISTS (SELECT 1 FROM (${now.sql})
-      WHERE id = ? AND occurred_on = ? AND "before" = ? AND balance = ?)`,
-    params: [...now.params, next.id, next.date, next.sumBefore, balanceOnDate],
+      WHERE id = ? AND occurred_on = ? AND "before" = ? AND balance = ?
+        ${moved === undefined ? '' : 'AND others = ? AND counted = ?'})`,
+    params: [
+      ...now.params,
+      next.id,
+      next.date,
+      next.sumBefore,
+      balanceOnDate,
+      ...(moved === undefined ? [] : [was.sumBefore, counted]),
+    ],
   };
 }
 

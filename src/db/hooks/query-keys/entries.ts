@@ -1,4 +1,5 @@
 import type {
+  AccountId,
   BookScope,
   CivilDate,
   DateRange,
@@ -34,6 +35,8 @@ export const entryKeys = {
     ['entries', 'day-totals', range, scope] as const,
   entriesMonthGroups: (filter: EntryFilter, scope: BookScope) =>
     ['entries', 'month-groups', filter, scope] as const,
+  entriesFirstCount: (accountId: AccountId | null, today: CivilDate) =>
+    ['entries', 'first-count', accountId, today] as const,
   entriesCategoryMonths: (filter: EntryFilter, scope: BookScope) =>
     ['entries', 'category-months', filter, scope] as const,
   entriesFirstPosted: (filter: EntryFilter, scope: BookScope, narrowing?: ReportNarrowing) =>
