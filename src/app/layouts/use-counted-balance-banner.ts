@@ -55,6 +55,20 @@ export interface CountedStripHandle {
   readonly useNew: () => void;
 }
 
+/** A moved count names the move: no older change brought that question on (#745). */
+function stripText(
+  name: string,
+  { date, was, counted, balanceOnDate }: CountedQuestion,
+  amount: (value: number) => string,
+): string {
+  const day = formatCivilDate(date);
+  const kept = amount(counted);
+  const now = amount(balanceOnDate);
+  return was.date === date
+    ? `You counted ${name} on ${day}. Changes dated before then moved the balance on that day from ${kept} to ${now}. Keep ${kept}?`
+    : `You moved the count of ${name} from ${formatCivilDate(was.date)} to ${day}. The balance on ${day} is now ${now}, not the ${kept} the count stands for. Keep ${kept} on ${day}?`;
+}
+
 /** One question's words and its two answers, saved as a hand-made correction is. */
 export function useCountedStrip({
   account,
@@ -99,9 +113,8 @@ export function useCountedStrip({
     );
   };
 
-  const counted = amount(question.counted);
   return {
-    text: `You counted ${account.name} on ${formatCivilDate(question.date)}. Changes dated before then moved the balance on that day from ${counted} to ${amount(question.balanceOnDate)}. Keep ${counted}?`,
+    text: stripText(account.name, question, amount),
     // A change that waits may change the figures, as for Correct balance.
     busy: answer.press !== 'idle' || unsavedCount > 0 || books.data === undefined,
     error: answer.error,
