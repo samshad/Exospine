@@ -140,7 +140,13 @@ function planChange(
   if (refusal?.reason === 'before-start') return err('before-start');
   if (refusal !== null) return err('amount');
   return ok({
-    changes: planRowEditFollow({ stored, next, waiting: waitingOf(waiting), remaining }),
+    changes: planRowEditFollow({
+      stored,
+      next,
+      waiting: waitingOf(waiting),
+      remaining,
+      payEach: loan.installmentPaymentAmount,
+    }),
     settles: false,
     paying: null,
     row: stored,

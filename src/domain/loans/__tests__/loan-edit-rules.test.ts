@@ -97,10 +97,11 @@ describe('planRowEditFollow (story 101, plan §10 item 10)', () => {
   const follow = (stored: number | null, next: number, kind = 'loan-payment' as const) =>
     changesOf(
       planRowEditFollow({
-        stored: stored === null ? null : { amount: m(stored) },
-        next: { kind, amount: m(next) },
+        stored: stored === null ? null : { amount: m(stored), loanInterestAmount: null },
+        next: { kind, amount: m(next), loanInterestAmount: null },
         waiting: rows,
         remaining: 100000,
+        payEach: null,
       }),
     );
 
@@ -120,10 +121,11 @@ describe('planRowEditFollow (story 101, plan §10 item 10)', () => {
 
   it('removes them all when the edit settles the Loan', () => {
     const changes = planRowEditFollow({
-      stored: { amount: m(1000) },
-      next: { kind: 'loan-payment', amount: m(2000) },
+      stored: { amount: m(1000), loanInterestAmount: null },
+      next: { kind: 'loan-payment', amount: m(2000), loanInterestAmount: null },
       waiting: rows,
       remaining: 1000,
+      payEach: null,
     });
     expect(changesOf(changes)).toEqual(['i1:x', 'i2:x']);
   });
@@ -131,9 +133,16 @@ describe('planRowEditFollow (story 101, plan §10 item 10)', () => {
 
 describe('remainingAfterRowEdit', () => {
   it('moves Remaining by the amount difference, never below zero', () => {
-    expect(remainingAfterRowEdit(5000, { amount: m(1000) }, { amount: m(3000) })).toBe(3000);
-    expect(remainingAfterRowEdit(5000, null, { amount: m(2000) })).toBe(3000);
-    expect(remainingAfterRowEdit(1000, null, { amount: m(2000) })).toBe(0);
+    const row = (amount: number) => ({ amount: m(amount), loanInterestAmount: null });
+    expect(remainingAfterRowEdit(5000, row(1000), row(3000))).toBe(3000);
+    expect(remainingAfterRowEdit(5000, null, row(2000))).toBe(3000);
+    expect(remainingAfterRowEdit(1000, null, row(2000))).toBe(0);
+  });
+
+  it('counts the Loan part of a payment with interest (#797)', () => {
+    const stored = { amount: m(10000), loanInterestAmount: m(6000) };
+    const next = { amount: m(12000), loanInterestAmount: m(9000) };
+    expect(remainingAfterRowEdit(5000, stored, next)).toBe(6000);
   });
 });
 
@@ -147,5 +156,77 @@ describe('beforeLoanStart', () => {
 
   it('has words that ask for a date on or after the start', () => {
     expect(BEFORE_LOAN_START_TEXT).toBe("Pick a date on or after the loan's start date.");
+  });
+});
+
+describe('the caps count the Loan part of a payment (#797)', () => {
+  const withInterest = loanEntry({ amount: m(10000), loanInterestAmount: m(6000) });
+  const to = (amount: number) =>
+    checkLoanRowEdit(withInterest, { ...withInterest, amount: m(amount) }, ctx());
+
+  it('allows a payment whose Loan part fits, its own Loan part included', () => {
+    expect(to(16000)).toBeNull();
+    expect(to(16001)).toEqual({ reason: 'above-limit', limit: 10000 });
+  });
+
+  it('restores a payment whose Loan part fits what is left', () => {
+    const row = loanEntry({ amount: m(10000), loanInterestAmount: m(4000) });
+    expect(checkLoanRowEdit(null, row, ctx())).toBeNull();
+  });
+});
+
+describe('an edited payment in the $880.00 example (#797, plan 3.4)', () => {
+  const money = (amount: number, interest: number | null) => ({
+    kind: 'loan-payment' as const,
+    amount: m(amount),
+    loanInterestAmount: interest === null ? null : m(interest),
+  });
+  const last = (amount: number, interest: number | null) => ({
+    ...waiting('last', '2026-12-31', amount),
+    interest: interest === null ? null : m(interest),
+  });
+  const follow = (
+    stored: ReturnType<typeof money>,
+    next: ReturnType<typeof money>,
+    before: ReturnType<typeof last>,
+  ) => planRowEditFollow({ stored, next, waiting: [before], remaining: 500000, payEach: m(88000) });
+  const row = (amount: number, interest: number | null) => ({ id: 'last', amount, interest });
+
+  it.each([
+    [
+      '$860.00 to $880.00',
+      money(86000, 4667),
+      money(88000, 4667),
+      last(88000, 2663),
+      row(88000, 4663),
+    ],
+    [
+      '$800.00 to $880.00',
+      money(80000, 4667),
+      money(88000, 4667),
+      last(91337, null),
+      row(88000, 4663),
+    ],
+    [
+      '$1,500.00 to $880.00',
+      money(150000, 4667),
+      money(88000, 4667),
+      last(26000, 4663),
+      row(88000, 4663),
+    ],
+    [
+      '$880.00 to $1,500.00',
+      money(88000, 4667),
+      money(150000, 4667),
+      last(88000, 4663),
+      row(26000, 4663),
+    ],
+    ['interest added', money(88000, null), money(88000, 4667), last(88000, 9330), row(88000, 4663)],
+  ])('%s', (_, stored, next, before, after) => {
+    expect(follow(stored, next, before)).toEqual([after]);
+  });
+
+  it('a late fee leaves it as it is', () => {
+    expect(follow(money(88000, 4667), money(92000, 8667), last(88000, 4663))).toEqual([]);
   });
 });

@@ -86,6 +86,35 @@ describe('trimmedInstallments', () => {
     expect(without(rows, ['more'])).toEqual(['w-1-2027-01-10:25000']);
   });
 
+  const paysEach = () => planLoan({ installmentPaymentAmount: m(88000) });
+  const atEach = { amount: m(88000), loanInterestAmount: m(4667) };
+
+  it('counts the Loan part: 12 rows of 880.00 are no excess (#797)', () => {
+    const dates = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+    const rows = [
+      principal({ amount: m(1000000) }),
+      more,
+      ...planOf(
+        1,
+        dates.map((month) => `${month}-10`),
+        atEach,
+      ),
+    ];
+    // The amounts add up to 10,560.00, the Loan parts to 9,999.96.
+    expect(without(rows, ['more'], paysEach())).toEqual([]);
+  });
+
+  it('trims amount and Loan part alike (#797)', () => {
+    const rows = [principal({ amount: m(283332) }), more, ...planOf(1, FOUR, atEach)];
+    expect(
+      trimmedInstallments(
+        paysEach(),
+        rows,
+        rows.filter((row) => row !== more),
+      ),
+    ).toEqual([{ id: 'w-1-2027-04-10', amount: 38000, interest: 4667 }]);
+  });
+
   it('changes nothing when nothing waits', () => {
     expect(without([principal(), more], ['more'])).toEqual([]);
   });
