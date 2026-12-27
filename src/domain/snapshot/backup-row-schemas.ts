@@ -89,6 +89,7 @@ export interface BackupEntryRow {
   readonly updated_at: number;
   readonly tax_filing_id: string | null;
   readonly goal_takes_out: number;
+  readonly loan_interest_amount: number | null;
 }
 
 export interface BackupSavedTitleRow {
@@ -220,6 +221,8 @@ export interface BackupLoanRow {
   readonly created_at: number;
   readonly updated_at: number;
   readonly target_date: string | null;
+  readonly interest_category_id: string | null;
+  readonly installment_payment_amount: number | null;
 }
 
 export interface BackupTaxRateRow {

@@ -289,6 +289,7 @@ describe('backup-schema', () => {
             updated_at: 1000,
             tax_filing_id: null,
             goal_takes_out: 0,
+            loan_interest_amount: null,
           },
         ],
       }),
@@ -340,6 +341,7 @@ describe('backup-schema', () => {
       updated_at: 1000,
       tax_filing_id: null,
       goal_takes_out: 0,
+      loan_interest_amount: null,
     };
 
     expect(validateRestoredReferences(makeValidData({ entries: [baseEntry] })).ok).toBe(true);
@@ -537,5 +539,69 @@ describe('backup-schema', () => {
     expect(canonicalizeBackupData({ b: undefined, a: [1, undefined, null] })).toBe(
       '{"a":[1,null,null]}',
     );
+  });
+});
+
+describe('the Loan interest columns of a Backup (#793)', () => {
+  const stamps = { created_at: 1000, updated_at: 1000 };
+  const entry = {
+    id: 'e1',
+    kind: 'standard',
+    direction: 'outflow',
+    status: 'posted',
+    amount: 500,
+    currency: 'CAD',
+    occurred_on: '2026-12-14',
+    title: '',
+    note: '',
+    excluded_budget_ids: '[]',
+    tax_is_manual: 0,
+    next_occurrence_created: 0,
+    ...stamps,
+  };
+  const loan = {
+    id: 'l1',
+    name: 'Car',
+    direction: 'borrowed',
+    principal: 100000,
+    currency: 'CAD',
+    book_id: 'home',
+    start_mode: 'none',
+    plan_kind: 'flexible',
+    monthly_payment_is_manual: 0,
+    is_pinned: 1,
+    is_archived: 0,
+    sort_order: 0,
+    ...stamps,
+  };
+  const read = (entryRow: object, loanRow: object, migrations: string[] = ['0100-core']) => {
+    const data = { ...makeValidData(), entries: [entryRow], loans: [loanRow] };
+    return validateBackupEnvelope(
+      { ...makeValidEnvelope({ migrations }), data },
+      { knownMigrationIds: ['0100-core'] },
+    );
+  };
+  const rows = (result: ReturnType<typeof read>) =>
+    result.ok ? [result.value.data.entries[0], result.value.data.loans[0]] : result.error;
+
+  it('reads rows made before them as empty', () => {
+    expect(rows(read(entry, loan))).toMatchObject([
+      { loan_interest_amount: null },
+      { interest_category_id: null, installment_payment_amount: null },
+    ]);
+  });
+
+  it('keeps their values', () => {
+    const loanValues = { interest_category_id: 'c1', installment_payment_amount: 25000 };
+    const result = read({ ...entry, loan_interest_amount: 4667 }, { ...loan, ...loanValues });
+    expect(rows(result)).toMatchObject([{ loan_interest_amount: 4667 }, loanValues]);
+  });
+
+  it('refuses a file that lists an unknown migration before it reads a row', () => {
+    const badRow = { ...entry, loan_interest_amount: 'text' };
+    expect(rows(read(badRow, loan))).toMatchObject({ code: 'invalid-row' });
+    expect(rows(read(badRow, loan, ['0100-core', '0333-loan-interest']))).toMatchObject({
+      code: 'unsupported-version',
+    });
   });
 });
