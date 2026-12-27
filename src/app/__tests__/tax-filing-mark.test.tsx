@@ -73,12 +73,12 @@ const headings = async () =>
   within(await behind())
     .queryAllByRole('heading', { level: 3, hidden: true })
     .map((node) => node.textContent)
-    .filter((text) => /Filed on|already filed|Ready to file/.test(text));
+    .filter((text) => /Filed on|already filed|Already filed/.test(text));
 
 describe('the filing section', () => {
   it('stands under the empty text of an empty period', async () => {
     open('/reports/tax?period=2026-Q1&book=all');
-    const filing = await section('Ready to file Q1 2026?');
+    const filing = await section('Already filed Q1 2026?');
     const empty = within(await report()).getByText(/No paid entries/);
     expect(empty.compareDocumentPosition(filing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
@@ -122,7 +122,7 @@ describe('the filing section', () => {
     expect(await headings()).toEqual([]);
     expect(within(await report()).queryByRole('button', { name: MARK })).toBeNull();
     await resume();
-    await section('Ready to file Q3 2026?');
+    await section('Already filed Q3 2026?');
   });
 
   it('counts the filters of the panel', async () => {
@@ -167,7 +167,7 @@ describe('the filing section', () => {
   it('gets its button at midnight of the first day', async () => {
     vi.setSystemTime(new Date('2026-12-31T23:59:00-04:00'));
     open('/reports/tax?period=2027-Q1&book=all');
-    const filing = await section('Ready to file Q1 2027?');
+    const filing = await section('Already filed Q1 2027?');
     expect(
       within(filing).getByText('You can mark this period as filed once it begins.'),
     ).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe('the filing section', () => {
 
   it('keeps one heading element from before the dialog to after the save', async () => {
     const app = open();
-    const before = within(await section('Ready to file Q3 2026?')).getByRole('heading', {
+    const before = within(await section('Already filed Q3 2026?')).getByRole('heading', {
       level: 3,
     });
     await openDialog(app);

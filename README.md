@@ -4,7 +4,7 @@
 
 # Exospine Finance
 
-A local-first web app for personal and small-business money. Track daily spending, keep Home and Business Books apart, plan bills and budgets, and prepare tax filings, all stored in SQLite inside your browser.
+A local-first web app for personal and small-business money. Track daily spending, keep Home and Business Books apart, plan bills and budgets, and keep tax totals ready for tax time, all stored in SQLite inside your browser.
 
 🌐 **Live app:** [exospine.app](https://exospine.app). Works offline after the first visit. Web-only and not installable on purpose: it runs in a browser tab.
 
@@ -14,7 +14,7 @@ A local-first web app for personal and small-business money. Track daily spendin
 
 ## 🎯 What Exospine Is For
 
-Day-to-day money rarely stays in one bucket. People log receipts, match bank files, separate household spending from side-business expenses, hold more than one currency, and file sales tax. Exospine handles those everyday jobs in one browser app, keeping your data on your own Device.
+Day-to-day money rarely stays in one bucket. People log receipts, match bank files, separate household spending from side-business expenses, hold more than one currency, and keep their numbers ready for tax time. Exospine handles those everyday jobs in one browser app, keeping your data on your own Device.
 
 ---
 
@@ -43,7 +43,7 @@ Day-to-day money rarely stays in one bucket. People log receipts, match bank fil
 - 🧾 **Entries & schedules:** Expense, income, Transfer, refund, and calculator-style amounts; filters and bulk edits; Calendar, Scheduled, Subscriptions, and auto-pay switches.
 - 🏦 **Accounts & Books:** Accounts in one currency each (with balance correction, close, and merge), Home and Business Books, two-level Categories (with archive and merge), and Saved Titles.
 - 🎯 **Plan:** Automatic or manual Budgets with category limits, Goals fed by linked entries, and Loans (lent, borrowed, or no-account, with installments, forgive, and respread).
-- 📈 **Reports & tax:** Tax, Monthly Ledger, Account Year, Category, Summary, Custom, and Saved reports; reusable Tax Rates, hand-entered receipt tax, Tax Filing records with filed-return guards, and tax payments or refunds.
+- 📈 **Reports & tax:** Tax, Monthly Ledger, Account Year, Category, Summary, Custom, and Saved reports; reusable Tax Rates, hand-entered receipt tax, recorded tax periods (mark periods you filed elsewhere, with guards against accidental edits), and tax payment or refund records.
 - 🛡️ **Data safety & CSV:** CSV export, bank CSV import with column mapping, Recently Deleted recovery, and Backup/restore (`exospine-backup-<date>.json`, restore asks you to type `RESTORE`) with a 14-day reminder.
 
 ### 🗺️ Planned Next (Not Built Yet)
@@ -61,7 +61,7 @@ Day-to-day money rarely stays in one bucket. People log receipts, match bank fil
 flowchart LR
   Log["1. Log an entry"] --> Due["2. Pay what is due"]
   Due --> Month["3. Look at the month"]
-  Month --> Tax["4. File the tax"]
+  Month --> Tax["4. Review tax totals"]
   Tax --> Backup["5. Download a Backup"]
 ```
 
