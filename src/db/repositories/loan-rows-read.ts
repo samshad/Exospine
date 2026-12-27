@@ -40,6 +40,7 @@ interface RowsRow extends Record<string, string | number | null> {
   kind: string;
   amount: number;
   occurred_on: string;
+  loan_interest_amount: number | null;
   /** The date the row is due, read by `DUE_DATE`. */
   due_on: string;
   first_id: string | null;
@@ -53,7 +54,7 @@ interface RowsRow extends Record<string, string | number | null> {
  */
 export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<LoanRows> {
   const rows = await client.query<RowsRow>(
-    `SELECT id, kind, amount, occurred_on, ${DUE_DATE} AS due_on, created_at, updated_at,
+    `SELECT id, kind, amount, occurred_on, loan_interest_amount, ${DUE_DATE} AS due_on, created_at, updated_at,
        ${TAX_SET_SQL} AS taxed,
        (${FIRST_PRINCIPAL_OF_LOAN}) AS first_id
      FROM entries e
@@ -84,11 +85,14 @@ export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<
       }
     } else {
       const dueOn = parseCivilDate(row.due_on);
-      if (!dueOn.ok) continue;
+      // Zero reads as no interest, as in an Entry.
+      const interest = minorUnits(row.loan_interest_amount ?? 0);
+      if (!dueOn.ok || !interest.ok) continue;
       waiting.push({
         id: id.value,
         dueOn: dueOn.value,
         amount: amount.value,
+        interest: interest.value === 0 ? null : interest.value,
         createdAt: utcMillis(row.created_at),
         updatedAt: utcMillis(row.updated_at),
       });

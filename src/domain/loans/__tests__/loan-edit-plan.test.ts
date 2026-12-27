@@ -6,6 +6,7 @@ import { utcMillis } from '../../dates/instant';
 import type { Entry, EntryId } from '../../entries/entry';
 import type { WaitingInstallment } from '../installment-changes';
 import {
+  editedInstallments,
   loanInterval,
   loanSplitInput,
   planLoanEdit,
@@ -19,6 +20,7 @@ const row = (id: string, dueOn: string, amount: number): WaitingInstallment => (
   id: id as EntryId,
   dueOn: d(dueOn),
   amount: m(amount),
+  interest: null,
 });
 const plan = loan({
   planKind: 'installments',
@@ -123,6 +125,20 @@ describe('planLoanEdit', () => {
     expect(planLoanEdit(sums, { ...sums.loan, name: 'Renamed' }, waiting, null)).toBeNull();
   });
 
+  const withInterest = waiting.map((one) => ({ ...one, interest: m(500) }));
+
+  it('tells two plans apart that differ only in interest (#795)', () => {
+    const monthly = { ...sums.loan, intervalCount: 1 };
+    expect(planLoanEdit(sums, monthly, waiting, null)).toBeNull();
+    const made = planLoanEdit(sums, monthly, withInterest, null);
+    expect(made?.map((r) => r.amount)).toEqual([10000, 10000, 10000]);
+  });
+
+  it('shows the interest of the rows that stay (#795)', () => {
+    const rows = editedInstallments(sums, sums.loan, withInterest);
+    expect(rows?.map((r) => r.interest)).toEqual([500, 500, 500]);
+  });
+
   it('respreads over the waiting count from the soonest waiting date', () => {
     const result = planLoanEdit(sums, { ...sums.loan, intervalCount: 2 }, waiting, null);
     expect(result?.map((r) => r.dueOn)).toEqual(['2027-02-10', '2027-04-10', '2027-06-10']);
@@ -144,13 +160,13 @@ describe('planLoanEdit', () => {
     // The count is used up and was not changed: one Installment for all that is owed.
     expect(
       planLoanEdit(allPaid, { ...sums.loan, installmentCount: 4, intervalCount: 2 }, [], null),
-    ).toEqual([{ dueOn: '2027-05-10', amount: 20000 }]);
+    ).toEqual([{ dueOn: '2027-05-10', amount: 20000, interest: null }]);
     expect(
       planLoanEdit(allPaid, { ...sums.loan, principal: m(60000) }, [], {
         from: m(40000),
         to: m(60000),
       }),
-    ).toEqual([{ dueOn: '2027-05-10', amount: 40000 }]);
+    ).toEqual([{ dueOn: '2027-05-10', amount: 40000, interest: null }]);
   });
 
   it('spreads over the new count from the new first due date when nothing is paid', () => {

@@ -51,6 +51,7 @@ function read(over: Partial<Loan> = {}, rest: Partial<LoanEditRead> = {}): LoanE
       id: `i${String(i)}` as EntryId,
       dueOn: day(on),
       amount: m(25000),
+      interest: null,
     })),
     createdAt: utcMillis(1),
     updatedAt: utcMillis(10),

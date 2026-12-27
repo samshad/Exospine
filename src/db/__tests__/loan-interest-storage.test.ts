@@ -16,6 +16,8 @@ import {
   listUnusedLoanEntries,
 } from '../repositories/loan-delete-repository';
 import { LOAN_SELECT, type LoanRow, rowToLoan } from '../repositories/loan-row';
+import { readLoanRows } from '../repositories/loan-rows-read';
+import { installmentStatements } from '../repositories/loan-statements';
 import { createLoanStatements, saveLoanStatements } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { listAllBinItems } from '../repositories/recently-deleted-repository';
@@ -81,6 +83,25 @@ describe('the interest Category and the amount paid each time of a Loan', () => 
       saveLoanStatements(input, 'edit', () => 'none' as EntryId, utcMillis(2000)),
     );
     expect(await read(database)).toEqual(next);
+  });
+
+  it.each([
+    [4667, 4667],
+    [null, null],
+    [0, null],
+  ])('are read with a waiting Installment stored with %s of interest', async (stored, read) => {
+    const database = await created(loan);
+    const waiting = { dueOn: START, amount: 88000 as MinorUnits, interest: null };
+    const nextId = () => 'wait-1' as EntryId;
+    await writeBin(database, installmentStatements(loan, [waiting], nextId, utcMillis(2000)));
+    await writeBin(database, [
+      {
+        sql: "UPDATE entries SET loan_interest_amount = ? WHERE status = 'scheduled'",
+        params: [stored],
+      },
+    ]);
+    const rows = await readLoanRows(database.client, loan.id);
+    expect(rows.waiting.map((row) => [row.amount, row.interest])).toEqual([[88000, read]]);
   });
 
   it('are in a Backup, with the interest of a payment, and come back from it', async () => {

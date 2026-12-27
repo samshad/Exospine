@@ -17,7 +17,16 @@ const split = (over: Partial<SplitInput> = {}) => {
 
 describe('isEvenSplit', () => {
   const even = (...amounts: number[]) =>
-    isEvenSplit(amounts.map((amount) => ({ dueOn: base.firstOn, amount: m(amount) })));
+    isEvenSplit(
+      amounts.map((amount) => ({ dueOn: base.firstOn, amount: m(amount), interest: null })),
+    );
+
+  it('compares the Loan parts, not the amounts (#795)', () => {
+    const rows = (...interests: number[]) =>
+      interests.map((n) => ({ dueOn: base.firstOn, amount: m(88000), interest: m(n) }));
+    expect(isEvenSplit(rows(4667, 4667, 4666))).toBe(true);
+    expect(isEvenSplit(rows(4667, 100, 4667))).toBe(false);
+  });
 
   it('takes equal rows and a last one that carries only the rounding', () => {
     expect([even(500), even(500, 500), even(3333, 3333, 3334), even(3, 3, 3, 1)]).toEqual([

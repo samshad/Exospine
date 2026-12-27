@@ -72,6 +72,15 @@ const small = (id: string) => paid(id, { amount: m(5000) });
 const FOUR_SMALL = ['a', 'b', 'c', 'd'].map(small);
 /** Every row of a set, 200.00 each. */
 const of200 = (time: number) => planOf(time, FOUR, { amount: m(20000) });
+/** 300.00 each, with this interest per row: 1,000.00 pays back the Loan when it sums to 200.00. */
+const at300 = (time: number, interests: readonly number[]) =>
+  FOUR.map((date, n) =>
+    installment(`2027-${date}`, time, {
+      amount: m(30000),
+      loanInterestAmount: m(interests[n] ?? 0),
+    }),
+  );
+const EVEN_INTEREST = [5000, 5000, 5000, 5000] as const;
 /** 1,000.00 as 400, 200, 200, 200. */
 const uneven = (time: number) =>
   FOUR.map((date, n) => installment(`2027-${date}`, time, { amount: m(n === 0 ? 40000 : 20000) }));
@@ -102,6 +111,16 @@ describe('doubledChoice: which set stays', () => {
       'A3: twins in another Category',
       [...OLD, ...planOf(9, FOUR, { categoryId: 'other' as CategoryId })],
       'two 1>9 9>1',
+    ],
+    [
+      'A3: twins with another interest',
+      [...at300(1, EVEN_INTEREST), ...at300(9, [4000, 6000, 5000, 5000])],
+      'two 1>9 9>1',
+    ],
+    [
+      'A1: the same plan with interest twice',
+      [...at300(1, EVEN_INTEREST), ...at300(9, EVEN_INTEREST)],
+      'one 1>9',
     ],
     ['A4: other dates, one paid', [PAID, ...OLD.slice(1), ...planOf(9, LATER)], 'only 1>9'],
     [
@@ -169,7 +188,7 @@ describe('doubledChoice: which set stays', () => {
     [9, 'only 9>1'],
   ])('100.00 paid on the January row of the set written at %i', (time, result) => {
     const waiting = [...OLD, ...NEW]
-      .map((row) => ({ ...row, dueOn: row.occurredOn }))
+      .map((row) => ({ ...row, dueOn: row.occurredOn, interest: row.loanInterestAmount }))
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.createdAt - b.createdAt);
     const paying = entryId(`w-${String(time)}-2027-01-10`);
     const plan = planPayment({

@@ -166,7 +166,10 @@ export const loanRowsChanged = (before: Loan, after: Loan): boolean =>
 const samePlan = (plan: readonly Installment[], waiting: readonly WaitingInstallment[]): boolean =>
   plan.length === waiting.length &&
   plan.every(
-    (row, i) => row.dueOn === waiting.at(i)?.dueOn && row.amount === waiting.at(i)?.amount,
+    (row, i) =>
+      row.dueOn === waiting.at(i)?.dueOn &&
+      row.amount === waiting.at(i)?.amount &&
+      row.interest === waiting.at(i)?.interest,
   );
 
 /**
@@ -310,7 +313,9 @@ export function editedInstallments(
   const open = !isArchived && next.planKind === 'installments';
   if (open && !planFollows(current.loan, next, amount)) {
     const rows = waiting.toSorted((a, b) => compareCivilDates(a.dueOn, b.dueOn));
-    return rows.length > 0 ? rows.map(({ dueOn, amount }) => ({ dueOn, amount })) : null;
+    return rows.length > 0
+      ? rows.map(({ dueOn, amount, interest }) => ({ dueOn, amount, interest }))
+      : null;
   }
   const split = splitEditedPlan(current, next, waiting, amount);
   return split === null || (!open && samePlan(split, waiting)) ? null : split;

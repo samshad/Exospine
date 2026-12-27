@@ -32,6 +32,7 @@ const NONE: DoubledChoice = { kind: 'none', options: [] };
 const isTwin = (a: Entry, b: Entry): boolean =>
   dueDateOf(a) === dueDateOf(b) &&
   a.amount === b.amount &&
+  a.loanInterestAmount === b.loanInterestAmount &&
   a.accountId === b.accountId &&
   a.categoryId === b.categoryId;
 
