@@ -193,6 +193,10 @@ export interface LoanSums {
   readonly forgiven: TotalAmount;
   /** The Posted Loan Payment rows on the Loan, Installment-backed or plain. */
   readonly paymentsMade: number;
+  /** The interest of the Posted payments; left out reads as none. */
+  readonly interestPaid?: TotalAmount;
+  /** A Posted or waiting payment has interest; left out reads as none. */
+  readonly hasInterest?: boolean;
   /** The Posted loan rows besides the first Principal row (more, payment and forgiveness rows). */
   readonly otherRows: number;
 }

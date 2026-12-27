@@ -1,3 +1,4 @@
+import type { CategoryId } from '../categories/category';
 import { NO_TAX_FIELDS, type Entry } from '../entries/entry';
 import {
   accountProblems,
@@ -17,11 +18,14 @@ import type { Loan, LoanStartMode } from './loan';
 /**
  * A Loan row problem: the shared Entry problems, plus `account-not-allowed` (Forgiveness takes no
  * Account), `category-not-allowed` (a Category or Subcategory where the row carries none),
- * `link-not-allowed` (a Goal or Budget link, which a Loan row clears) and `not-loan-row`.
+ * `link-not-allowed` (a Goal or Budget link, which a Loan row clears), `not-loan-row` and
+ * `interest-invalid` (interest that is not a whole amount from 1 to the row's amount, or on a row
+ * that is no payment on an account Loan).
  */
 export type LoanRowProblem =
   | EntryProblem
   | 'not-loan-row'
+  | 'interest-invalid'
   | 'account-not-allowed'
   | 'category-not-allowed'
   | 'link-not-allowed';
@@ -29,6 +33,8 @@ export type LoanRowProblem =
 /** What a Loan row is checked against: the Entry context, and how the Loan started (ADR 0036). */
 export interface LoanRowContext extends EntryContext {
   readonly loanStartMode: LoanStartMode;
+  /** The Loan's own interest Category, which passes when archived; left out, none does. */
+  readonly interestCategoryId?: CategoryId | null | undefined;
   /** The Loan's start row, so that it keeps its tax (ADR 0056). Left out, no row keeps any. */
   readonly start?: {
     readonly rowId: EntryId;
@@ -42,6 +48,24 @@ const keepsTax = (entry: Entry, { start, books }: LoanRowContext): boolean =>
   entry.id === start.rowId &&
   canCarryFinancedTax(start.loan, entry.bookId, books);
 
+const hasInterest = (entry: Entry, { loanStartMode }: LoanRowContext): boolean =>
+  entry.loanInterestAmount !== null && entry.kind === 'loan-payment' && loanStartMode === 'account';
+
+/** A payment with interest is filed under its Category like a counted one. */
+function interestCategoryProblems(entry: Entry, ctx: LoanRowContext): LoanRowProblem[] {
+  const problems = categoryProblems(entry, ctx);
+  return entry.categoryId === ctx.interestCategoryId
+    ? problems.filter((problem) => problem !== 'category-archived')
+    : problems;
+}
+
+function interestProblems(entry: Entry, ctx: LoanRowContext): LoanRowProblem[] {
+  const interest = entry.loanInterestAmount;
+  if (interest === null) return [];
+  const fits = Number.isInteger(interest) && interest >= 1 && interest <= entry.amount;
+  return fits && hasInterest(entry, ctx) ? [] : ['interest-invalid'];
+}
+
 function categoryRuleProblems(entry: Entry, ctx: LoanRowContext): LoanRowProblem[] {
   if (entry.kind === 'loan-principal') {
     return entry.categoryId === null && entry.subcategoryId === null
@@ -50,7 +74,8 @@ function categoryRuleProblems(entry: Entry, ctx: LoanRowContext): LoanRowProblem
   }
   const counted = entry.kind === 'loan-payment' && ctx.loanStartMode === 'none';
   if (counted) return categoryProblems(entry, ctx);
-  // A payment on a Loan that went into an Account has none, whichever Account pays; a Forgiveness has one only when it is counted (Q3).
+  if (hasInterest(entry, ctx)) return interestCategoryProblems(entry, ctx);
+  // A payment with no interest on a Loan that went into an Account has none, whichever Account pays; a Forgiveness has one only when it is counted (Q3).
   if (entry.kind === 'loan-payment') {
     return entry.categoryId === null && entry.subcategoryId === null
       ? []
@@ -81,6 +106,7 @@ export function validateLoanRow(
     if (entry.accountId !== null) problems.push('account-not-allowed');
   } else if (entry.accountId !== null) problems.push(...accountProblems(entry, ctx));
   problems.push(
+    ...interestProblems(entry, ctx),
     ...categoryRuleProblems(entry, ctx),
     ...bookProblems(entry, ctx),
     ...equivalentProblems(entry),

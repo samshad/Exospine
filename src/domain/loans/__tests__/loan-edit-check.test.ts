@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOME_BOOK_ID, utcMillis, type Book, type EntryId, type Loan } from '../..';
+import {
+  HOME_BOOK_ID,
+  utcMillis,
+  type Book,
+  type CategoryId,
+  type EntryId,
+  type Loan,
+} from '../..';
 import { account } from '../../__tests__/standard-entry-fixtures';
 import {
   answerLoanEdit,
@@ -229,5 +236,54 @@ describe('checkLoanEdit on the first plan', () => {
   it('row 27: a new name alone passes, and stores the first amount that waits', () => {
     const result = checkLoanEdit(wishOf({ name: 'Car' }), paid(25000), lists);
     expect(result).toMatchObject({ ok: true, value: { name: 'Car', monthlyPayment: 25000 } });
+  });
+});
+
+describe('checkLoanEdit with interest (stories 41, 42)', () => {
+  /** 10,000.00 over 12 at 880.00, with 12 waiting. */
+  const saved: Partial<Loan> = {
+    principal: m(1000000),
+    installmentCount: 12,
+    interestCategoryId: 'interest' as CategoryId,
+    installmentPaymentAmount: m(88000),
+  };
+  const twelve = Array.from({ length: 12 }, (_, i) => ({
+    id: `w${String(i)}` as EntryId,
+    dueOn: day(`2027-${String(i + 1).padStart(2, '0')}-10`),
+    amount: m(88000),
+    interest: m(i === 11 ? 4663 : 4667),
+  }));
+  const now = read(saved, { waiting: twelve });
+  const check = (over: Partial<Loan>, on = now) =>
+    checkLoanEdit(wishOf({ ...saved, ...over }), on, lists);
+  const problem = (name: string) => ({ ok: false, error: { reason: 'invalid', problems: [name] } });
+  const withSums = (on: LoanEditRead, sums: Partial<LoanEditRead['sums']>): LoanEditRead => ({
+    ...on,
+    sums: { ...on.sums, ...sums },
+  });
+
+  it('refuses 833.36 and saves 833.37 when only that amount changed', () => {
+    expect(check({ installmentPaymentAmount: m(83336) })).toEqual(problem('payment-below-share'));
+    expect(check({ installmentPaymentAmount: m(83337) }).ok).toBe(true);
+  });
+
+  it('takes a new name though the saved amount is below the share', () => {
+    const uneven = { ...saved, installmentPaymentAmount: m(50000) };
+    const on = read(uneven, { waiting: twelve });
+    expect(check({ ...uneven, name: 'Car' }, on).ok).toBe(true);
+  });
+
+  it('refuses to clear the Category while a posted payment has interest', () => {
+    const posted = withSums(now, { interestPaid: 4667, hasInterest: true });
+    const cleared = { interestCategoryId: null, installmentPaymentAmount: null };
+    expect(check(cleared, posted)).toEqual(problem('interest-category-in-use'));
+  });
+
+  it('refuses to clear it alone while waiting payments have interest', () => {
+    const bare = { ...saved, installmentPaymentAmount: null };
+    const waits = withSums(read(bare, { waiting: twelve }), { hasInterest: true });
+    expect(check({ ...bare, interestCategoryId: null }, waits)).toEqual(
+      problem('interest-category-in-use'),
+    );
   });
 });
