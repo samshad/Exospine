@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planArchive, planRestore } from '../..';
-import { changesOf, day, loan, waiting } from './loan-fixtures';
+import { changesOf, day, loan, m, waiting } from './loan-fixtures';
 
 const rows = [waiting('i1', '2026-03-01', 3000), waiting('i2', '2026-04-01', 3000)];
 const archivedLoan = (over = {}) =>
@@ -54,6 +54,7 @@ describe('planRestore (story 92, plan §10 item 12)', () => {
       installmentCount: 2,
       archivedInstallmentCount: null,
       firstDueDate: day('2026-06-30'),
+      installmentPaymentAmount: null,
     });
     expect(result.value.created.map((i) => `${i.dueOn}:${String(i.amount)}`)).toEqual([
       '2026-06-30:3000',
@@ -97,5 +98,40 @@ describe('planRestore (story 92, plan §10 item 12)', () => {
 
   it('refuses a Loan that is not archived', () => {
     expect(restore({}, loan())).toEqual({ ok: false, error: 'not-archived' });
+  });
+});
+
+describe('planRestore and the amount paid each time (#796)', () => {
+  const restored = (payEach: number, over: Record<string, unknown> = {}) => {
+    const result = restore(over, archivedLoan({ installmentPaymentAmount: m(payEach) }));
+    if (!result.ok) throw new Error('refused');
+    return {
+      stored: result.value.patch.installmentPaymentAmount,
+      rows: result.value.created.map((i) => [i.amount, i.interest]),
+    };
+  };
+
+  it('turns the plan back on with the stored amount (story 55)', () => {
+    expect(restored(3500)).toEqual({
+      stored: 3500,
+      rows: [
+        [3500, 500],
+        [3500, 500],
+      ],
+    });
+  });
+
+  it('writes a share above the stored amount with no interest (story 56)', () => {
+    expect(restored(2000)).toEqual({
+      stored: 2000,
+      rows: [
+        [3000, null],
+        [3000, null],
+      ],
+    });
+  });
+
+  it('drops the stored amount when the Loan comes back as Flexible', () => {
+    expect(restored(3500, { withPlan: false })).toEqual({ stored: null, rows: [] });
   });
 });

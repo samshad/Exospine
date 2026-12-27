@@ -88,6 +88,7 @@ export function planInstallments(form: LoanForm, remaining: number): Installment
     every,
     unit: form.unit,
     firstOn: form.firstDueDate,
+    payEach: null,
   });
   return split.ok ? split.value : null;
 }

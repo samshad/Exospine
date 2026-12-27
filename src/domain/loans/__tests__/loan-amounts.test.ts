@@ -126,3 +126,15 @@ describe('loanRemaining and isSettled', () => {
     expect(isSettled(TOO_LARGE)).toBe(false);
   });
 });
+
+describe('Paid and the interest (#796)', () => {
+  it('leaves nothing after twelve payments of $880.00 with the planned interest', () => {
+    const lent = loan({ principal: m(1000000) });
+    const payments = Array.from({ length: 12 }, (_, i) =>
+      row({ amount: m(88000), loanInterestAmount: m(i < 11 ? 4667 : 4663) }),
+    );
+    const paid = loanPaid(lent, payments);
+    expect(paid).toBe(1000000);
+    expect(loanRemaining(loanStarted(lent, payments), paid, 0)).toBe(0);
+  });
+});

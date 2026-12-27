@@ -148,6 +148,7 @@ const asLoanEntry = (e: Entry) => ({
   status: e.status,
   currency: e.currency,
   amount: e.amount,
+  loanInterestAmount: e.loanInterestAmount,
 });
 
 /** The soonest due date of the Loan's waiting Installments, the way the domain is handed it. */

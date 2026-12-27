@@ -63,6 +63,7 @@ export function row(over: Partial<LoanEntry> = {}): LoanEntry {
     status: 'posted',
     currency: USD,
     amount: m(10000),
+    loanInterestAmount: null,
     ...over,
   };
 }

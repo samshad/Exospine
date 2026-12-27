@@ -2,6 +2,22 @@
 import { mostThatSplit } from './installment-split';
 import type { Loan, StoredPlan } from './loan';
 
+/** The Loan fields a plan follows: a change in any of them respreads the waiting Installments. */
+export const PLAN_FIELDS = [
+  'planKind',
+  'installmentCount',
+  'intervalCount',
+  'intervalUnit',
+  'firstDueDate',
+  'installmentPaymentAmount',
+] as const;
+
+type PlanFields = Pick<Loan, (typeof PLAN_FIELDS)[number]>;
+
+/** A save changed a field of `PLAN_FIELDS`. */
+export const planFieldsChanged = (before: PlanFields, next: PlanFields): boolean =>
+  PLAN_FIELDS.some((field) => before[field] !== next[field]);
+
 /** What an edit says about the count. */
 export type PlanCount = Pick<Loan, 'planKind' | 'installmentCount'>;
 

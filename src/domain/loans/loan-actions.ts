@@ -36,6 +36,7 @@ export type LoanRowDraft = Pick<
   | 'kind'
   | 'direction'
   | 'amount'
+  | 'loanInterestAmount'
   | 'currency'
   | 'occurredOn'
   | 'title'
@@ -82,6 +83,7 @@ export function loanRowDraft(
     kind: row.kind,
     direction: row.direction,
     amount: row.amount,
+    loanInterestAmount: null,
     currency: loan.currency,
     occurredOn: row.date,
     title: loanRowTitle(row.kind, loan.name),

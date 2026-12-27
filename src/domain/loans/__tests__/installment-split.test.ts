@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isEvenSplit, SERIES_PERIOD_CAP, splitInstallments, type SplitInput } from '../..';
+import {
+  isEvenSplit,
+  largestShare,
+  SERIES_PERIOD_CAP,
+  splitInstallments,
+  type SplitInput,
+} from '../..';
 import { day, m } from './loan-fixtures';
 
 const base: SplitInput = {
@@ -8,6 +14,7 @@ const base: SplitInput = {
   every: 1,
   unit: 'monthly',
   firstOn: day('2026-01-15'),
+  payEach: null,
 };
 const split = (over: Partial<SplitInput> = {}) => {
   const r = splitInstallments({ ...base, ...over });
@@ -109,5 +116,36 @@ describe('splitInstallments (stories 75, 76)', () => {
     };
     expect(problem({ every: 0 })).toBe('schedule');
     expect(problem({ firstOn: day('9999-12-31') })).toBe('schedule');
+  });
+});
+
+describe('a new set of the amount paid each time (#796)', () => {
+  /** The rows but the last as one (they are alike), the last row and the interest in all. */
+  const set = (remaining: number, count: number, payEach: number | null) => {
+    const rows = split({
+      remaining: m(remaining),
+      count,
+      payEach: payEach === null ? null : m(payEach),
+    });
+    const show = rows.map((r) => [r.amount, r.interest]);
+    expect(new Set(show.slice(0, -1).map(String)).size).toBe(1);
+    const interest = rows.reduce((total, r) => total + (r.interest ?? 0), 0);
+    return { each: show[0], last: show.at(-1), interest };
+  };
+
+  it.each([
+    ['no amount', 1000000, 12, null, [83333, null], [83337, null], 0],
+    ['$880.00', 1000000, 12, 88000, [88000, 4667], [88000, 4663], 56000],
+    ['yen', 100000, 12, 8800, [8800, 467], [8800, 463], 5600],
+    ['a last share above it', 1000000, 12, 83337, [83337, 4], [83337, null], 44],
+    ['a share above it (story 56)', 924667, 10, 88000, [92467, null], [92464, null], 0],
+  ])('%s', (_, remaining, count, payEach, each, last, interest) => {
+    expect(set(remaining, count, payEach)).toEqual({ each, last, interest });
+  });
+
+  it('takes the larger of the two shares as the largest', () => {
+    expect(largestShare(20000n, 3)).toBe(6667n);
+    expect(largestShare(10000n, 3)).toBe(3334n);
+    expect(largestShare(1n, 2)).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import {
 } from '../money/total-amount';
 import { err, ok, type Result } from '../result';
 import type { WaitingInstallment } from './installment-changes';
-import { countedPlanOf, editInstallmentCount } from './installment-count';
+import { countedPlanOf, editInstallmentCount, planFieldsChanged } from './installment-count';
 import {
   installmentDueOn,
   installmentShares,
@@ -55,6 +55,7 @@ export function loanSplitInput(
     firstOn,
     ...interval,
     dayOfMonth: planDay(loan, interval.unit, firstOn),
+    payEach: loan.installmentPaymentAmount,
   });
 }
 
@@ -145,14 +146,6 @@ export const respreadChangesNothing = (
   return made.length === now.length && made.every((row, i) => contentOf(row) === now[i]);
 };
 
-/** The Loan fields a plan follows: a change in any of them respreads the waiting Installments. */
-const PLAN_FIELDS = [
-  'planKind',
-  'installmentCount',
-  'intervalCount',
-  'intervalUnit',
-  'firstDueDate',
-] as const;
 /** The Loan fields its loan rows copy. */
 const ROW_FIELDS = ['name', 'direction', 'accountId', 'currency', 'bookId', 'startMode'] as const;
 
@@ -239,7 +232,7 @@ type AmountChange = { readonly from: MinorUnits; readonly to: MinorUnits } | nul
 
 /** The waiting Installments follow an edit: a plan field or the first Principal row's amount changed. */
 const planFollows = (before: Loan, next: Loan, amount: AmountChange): boolean =>
-  amount !== null || changed(before, next, PLAN_FIELDS);
+  amount !== null || planFieldsChanged(before, next);
 
 /**
  * The new split of an edited Loan, open or archived, also when it equals what waits: empty when the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loanPartOf, moneyOf, waitingOf } from '../..';
+import { interestToFit, loanPartOf, moneyOf, waitingOf } from '../..';
 import { loanEntry, m } from './loan-fixtures';
 
 describe('the Loan part (#795)', () => {
@@ -17,5 +17,13 @@ describe('the Loan part (#795)', () => {
     const rows = waitingOf([loanEntry({ amount: m(88000), loanInterestAmount: m(4667) })]);
     expect(rows.map((row) => row.interest)).toEqual([4667]);
     expect(rows.map((row) => loanPartOf(moneyOf(row)))).toEqual([83333]);
+  });
+});
+
+describe('the interest that makes a row fit (#796)', () => {
+  it('is what the amount has above what is left, else none', () => {
+    expect(interestToFit(88000, 32000)).toBe(56000);
+    expect(interestToFit(32000, 32000)).toBeNull();
+    expect(interestToFit(31999, 32000)).toBeNull();
   });
 });
