@@ -9,7 +9,6 @@ import {
   type Entry,
   filteredTotals,
   incomeExpenseTotals,
-  type LoanId,
   type MinorUnits,
   toCountableEntry,
 } from '@/domain';
@@ -50,7 +49,7 @@ const kindOf = (e: Entry): CategoryKind | null =>
 const payment = (id: string, date: string, over: Partial<Entry> = {}) =>
   made(id, date, {
     kind: 'loan-payment',
-    loanId: 'l1' as LoanId,
+    loanId: 'l1',
     amount: amount(88000),
     loanInterestAmount: amount(4667),
     ...over,

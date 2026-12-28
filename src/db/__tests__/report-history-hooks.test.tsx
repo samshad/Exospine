@@ -5,7 +5,6 @@ import {
   DEFAULT_ACCOUNT_ID,
   type CurrencyCode,
   type Entry,
-  type LoanId,
   type MinorUnits,
 } from '@/domain';
 import { QueryClient } from '@tanstack/react-query';
@@ -55,7 +54,7 @@ describe('report history hooks', () => {
     const started = await startLedger();
     const payment = testEntry({
       kind: 'loan-payment',
-      loanId: 'l1' as LoanId,
+      loanId: 'l1',
       occurredOn: day('2026-12-05'),
       amount: 88000 as MinorUnits,
       loanInterestAmount: 4667 as MinorUnits,
