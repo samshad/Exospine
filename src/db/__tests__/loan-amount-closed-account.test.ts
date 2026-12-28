@@ -1,11 +1,12 @@
 /** #707: the save of a Loan edit while an Account it stands on is closed, on the real database. */
 import { describe, expect, it } from 'vitest';
 
-import { type AccountId, type CivilDate, type MinorUnits } from '@/domain';
+import { type AccountId, type CivilDate, type CurrencyCode, type MinorUnits } from '@/domain';
 
 import { accountStatement, testAccount } from '../testing/account-fixture';
 import { testLoan } from '../testing/loan-fixture';
 import { openSaveApp } from './store-financed-save-setup';
+import { COSTS } from './tax-gap-setup';
 
 /** 50,000.00 borrowed into Bank, in 4 monthly Installments of 12,500.00. */
 const loan = testLoan({
@@ -22,6 +23,17 @@ const loan = testLoan({
 });
 const corrected = { ...loan, principal: 500000 as MinorUnits };
 const renamed = { ...loan, name: 'Car loan' };
+const moved = { ...loan, accountId: 'acc-two' as AccountId };
+
+/** What the first Entry's Closed Account fixes, besides the amount. */
+const FIXED = [
+  ['side', { ...loan, direction: 'lent' as const }],
+  ['currency', { ...loan, currency: 'EUR' as CurrencyCode, accountId: 'acc-eur' as AccountId }],
+  [
+    'start mode',
+    { ...loan, startMode: 'none' as const, accountId: null, countedCategoryId: COSTS },
+  ],
+] as const;
 
 const close = (id: string) => ({
   sql: 'UPDATE accounts SET is_closed = 1, updated_at = updated_at + 1 WHERE id = ?',
@@ -49,6 +61,10 @@ describe.each(CASES)('saving a Loan edit while %s', (_, closed, then) => {
     const app = await openSaveApp([
       accountStatement(testAccount({ id: 'acc-bank' as AccountId, name: 'Bank' })),
       accountStatement(testAccount({ id: 'acc-old' as AccountId, name: 'Old' })),
+      accountStatement(testAccount({ id: 'acc-two' as AccountId, name: 'Two' })),
+      accountStatement(
+        testAccount({ id: 'acc-eur' as AccountId, name: 'Euro', currency: 'EUR' as CurrencyCode }),
+      ),
     ]);
     await app.create(loan);
     await app.write(then);
@@ -90,6 +106,26 @@ describe.each(CASES)('saving a Loan edit while %s', (_, closed, then) => {
     expect(app.disk.writes).toBe(1);
     expect(await app.loanNow(loan.id)).toMatchObject({ name: 'Car loan', principal: 5000000 });
     expect(await app.start(loan.id)).toMatchObject({ amount: 5000000 });
+    expect(await app.balance()).toBe(5000000);
+  });
+
+  it.each(FIXED)('refuses a changed %s and leaves everything as stored', async (_name, wish) => {
+    const app = await open();
+    const before = [await app.loans(), await app.entries()];
+    const outcome = await app.save(wish);
+    expect(outcome).toMatchObject({ kind: 'refused', refusal: { reason: 'account-closed' } });
+    await app.tracker.flush();
+    expect(app.disk.writes).toBe(0);
+    expect([await app.loans(), await app.entries()]).toEqual(before);
+  });
+
+  it('moves the Loan to another Account once, with the first Entry where it was', async () => {
+    const app = await open();
+    await app.save(moved);
+    await app.tracker.flush();
+    expect(app.disk.writes).toBe(1);
+    expect(await app.loanNow(loan.id)).toMatchObject({ accountId: 'acc-two', principal: 5000000 });
+    expect(await app.start(loan.id)).toMatchObject({ account_id: closed, amount: 5000000 });
     expect(await app.balance()).toBe(5000000);
   });
 });

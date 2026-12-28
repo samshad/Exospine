@@ -33,3 +33,32 @@ describe.each(ADVISING)('$name', ({ loan, rows, lines }) => {
     expect((await noticeOf(amountLocked)).lines).toEqual(lines);
   });
 });
+
+/** Telling people to change the Loan's side or currency. */
+const ROW_ADVICE = /change (it back|the loan) in Edit loan/i;
+const ROW_ADVISING = STATES.filter(([, , lines]) =>
+  lines.some((line) => ROW_ADVICE.test(line)),
+).map(([name, { loan, rows }, lines]) => ({ name, loan, rows, lines: [...lines] }));
+
+it('covers the nine states that say to change side or currency', () => {
+  expect(ROW_ADVISING).toHaveLength(9);
+});
+
+describe.each(ROW_ADVISING)('$name, side and currency', ({ loan, rows, lines }) => {
+  async function noticeOf(rowLocked?: boolean) {
+    const read = await stored(loan, rows);
+    if (read.fault === null) throw new Error('no fault');
+    const state = rowLocked === undefined ? read.state : { ...read.state, rowLocked };
+    return loanFaultNotice(read.fault, state, WORDS);
+  }
+
+  it('does not say to change them while locked', async () => {
+    const notice = await noticeOf(true);
+    expect(notice.lines[0]).toBe(lines[0]);
+    expect(notice.lines.filter((line) => ROW_ADVICE.test(line))).toEqual([]);
+  });
+
+  it.each([false, undefined])('keeps its text with rowLocked %s', async (rowLocked) => {
+    expect((await noticeOf(rowLocked)).lines).toEqual(lines);
+  });
+});

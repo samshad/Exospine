@@ -1,7 +1,12 @@
 /** #707 D: the Account is closed while the Loan editor is open. */
 import { describe, expect, it, vi } from 'vitest';
 
-import { balanceOf, closeAccount, setDecemberClock } from './helpers/loan-amount-closed-setup';
+import {
+  balanceOf,
+  closeAccount,
+  expectClosedRefusal,
+  setDecemberClock,
+} from './helpers/loan-amount-closed-setup';
 import {
   AMOUNT,
   FOUR,
@@ -10,7 +15,7 @@ import {
   stamps,
   stored,
 } from './helpers/loan-amount-save-setup';
-import { CHANGED, SAVED } from './helpers/loan-edit-app';
+import { SAVED } from './helpers/loan-edit-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -29,10 +34,7 @@ describe.each(PLANS)('%s: the Account is closed after the editor opened', (_, pl
     const before = await stamps(app);
     await app.meanwhile([closeAccount('acc-bank')]);
     await app.save();
-    const said = app.said();
-    expect(said).toHaveLength(1);
-    expect(said[0]).not.toBe(CHANGED('Car loan'));
-    expect(said[0]).toMatch(/Car loan\b.*\baccount is closed\b.*\bamount\b/i);
+    expectClosedRefusal(app.said());
     expect(await stored(app)).toEqual(holding(5000000, [...waiting]));
     expect(await stamps(app)).toEqual(before);
     expect(await balanceOf(app, 'acc-bank')).toBe(5000000);

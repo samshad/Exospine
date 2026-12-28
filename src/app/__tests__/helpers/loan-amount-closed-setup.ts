@@ -2,9 +2,11 @@
 import type { Statement } from '@/db';
 import { accountStatement, testAccount } from '@/db/testing';
 import type { AccountId, Loan } from '@/domain';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import { openAccountLoan } from './loan-amount-save-setup';
+import { CHANGED } from './loan-edit-app';
 
 export const CLOSED_TEXT = "This account is closed, so the amount can't be changed.";
 
@@ -66,4 +68,37 @@ export function editableAmounts(app: App): Element[] {
       .queryAllByLabelText(name)
       .filter((one) => one.matches('input, textarea, select, [contenteditable="true"]')),
   ];
+}
+
+export const ROW_NOTE =
+  "This loan started in a closed account, so lent or borrowed, where the money started and the currency can't be changed.";
+
+/** A second open Account in the Loan's currency. */
+export const SAVINGS = accountStatement(
+  testAccount({ id: 'acc-two' as AccountId, name: 'Savings' }),
+);
+
+/** Opens the Account picker and gives the names of the Accounts it offers. */
+export async function offeredAccounts(app: App) {
+  await app.user.click(app.editor().getByRole('combobox', { name: 'Account' }));
+  const options = await screen.findAllByRole('option');
+  return options.map((one) => one.textContent);
+}
+
+export async function moveToSavings(app: App) {
+  await app.user.click(app.editor().getByRole('combobox', { name: 'Account' }));
+  await app.user.click(await screen.findByRole('option', { name: /^Savings/ }));
+}
+
+/** One refusal that names the Loan, why, and every field that stays. Gives the sentence. */
+export function expectClosedRefusal(said: string[]) {
+  expect(said).toHaveLength(1);
+  const [text = ''] = said;
+  expect(text).not.toBe(CHANGED('Car loan'));
+  expect(text).toMatch(/Car loan\b.*\baccount is closed\b/i);
+  expect(text).toMatch(/\bamount\b/i);
+  expect(text).toMatch(/\blent or borrowed\b/i);
+  expect(text).toMatch(/\bwhere the money started\b/i);
+  expect(text).toMatch(/\bcurrency\b/i);
+  return text;
 }
