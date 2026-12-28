@@ -120,7 +120,6 @@ function tooMuchText(mixed: Mixed): string {
   const look = one
     ? "This payment is more than this loan can take. Don't delete it: you couldn't put it back. Check the amount of the payment and the amount of the loan."
     : "These payments are more than this loan can take. Don't delete them: you couldn't put them back. Check the amounts of the payments and the amount of the loan.";
-  if (loanLocks(loan, true).amount) return look;
   // With the currency in the same save, the Installments would add up to more than is left.
   return hasForeign(mixed) && loan.planKind === 'installments'
     ? `${look} If the loan is for more, change only its amount in ${EDIT_LOAN_TEXT} first.`
@@ -137,8 +136,6 @@ function currencyBackText(
   const { loan } = mixed;
   const decimals = words.findCurrency(loan.currency).exponent;
   const oldDecimals = words.findCurrency(old).exponent;
-  // An amount that cannot be typed again keeps its decimals; a currency with fewer refuses it.
-  if (oldDecimals < decimals && loanLocks(loan, true).amount) return null;
   const back = `If the loan is in ${old}, change it back in ${EDIT_LOAN_TEXT}`;
   const sums = leftByNumber(mixed, words);
   if (loan.planKind !== 'installments' || sums === null || isTooLarge(waiting)) return `${back}.`;

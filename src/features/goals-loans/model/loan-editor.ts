@@ -222,8 +222,6 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
 export interface LoanLocks {
   /** Direction, where the money started, the account and the currency: the Loan has money (any row besides the first Principal). */
   readonly start: boolean;
-  /** "Loan amount" is read-only: a saved Loan that was put into an account. */
-  readonly amount: boolean;
   /** "First due date" is read-only: a saved Installments plan that has payments. */
   readonly firstDue: boolean;
 }
@@ -234,7 +232,6 @@ export const loanLocks = (
   hasMoney = false,
 ): LoanLocks => ({
   start: stored !== null && loanStartLocked({ payments: hasPayments, otherMoney: hasMoney }),
-  amount: stored?.startMode === 'account',
   firstDue: stored?.planKind === 'installments' && hasPayments,
 });
 

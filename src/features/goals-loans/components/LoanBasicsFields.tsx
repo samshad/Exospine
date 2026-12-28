@@ -6,7 +6,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { LoanEditorData } from '../model/loan-editor';
 import { suggestionPills } from '../model/loan-form';
 import {
-  AMOUNT_LOCKED_TEXT,
+  BORROW_MORE_NOTE,
   DIRECTION_LABEL,
   DIRECTION_OPTIONS,
   LOAN_AMOUNT_LABEL,
@@ -113,16 +113,8 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
           </p>
         )}
       </div>
-      {currency !== null &&
-        (data.locks.amount ? (
-          <div className="space-y-1.5">
-            <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
-            <p className="text-base" data-testid="loan-amount-readonly">
-              {form.amountText}
-            </p>
-            <p className="text-sm text-muted-foreground">{AMOUNT_LOCKED_TEXT}</p>
-          </div>
-        ) : (
+      {currency !== null && (
+        <div className="space-y-1.5">
           <TouchedAmountField
             id="loan-amount"
             label={LOAN_AMOUNT_LABEL}
@@ -136,7 +128,11 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
               data.touch('amount');
             }}
           />
-        ))}
+          {data.editing && form.startMode === 'account' && (
+            <p className="text-sm text-muted-foreground">{BORROW_MORE_NOTE}</p>
+          )}
+        </div>
+      )}
       <TextWithPills
         id="loan-source"
         label={SOURCE_LABEL}
