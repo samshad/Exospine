@@ -1,11 +1,11 @@
 /** Back while Clear This Device runs, and the other leaves of Settings (#700). */
-import type { StartupResult } from '@/db';
-import { act, screen } from '@testing-library/react';
+import { saveKeys, type StartupResult } from '@/db';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
-import { confirmClear, faultyApp, isClear, type User } from './helpers/restore-clear-app';
+import { confirmClear, faultyApp, isClear, type User, WAITING } from './helpers/restore-clear-app';
 import { TAX_ON } from './helpers/tax-entry-seed';
 
 const FAILED = "Couldn't clear this device. Nothing was changed. Try again.";
@@ -14,7 +14,15 @@ const RATE_EDITOR = '/settings/tax-rates/new';
 /** The app at `path`, with `from` one step behind it. */
 function open(path = '/settings', from = '/entries', start?: () => Promise<StartupResult>) {
   const app = faultyApp();
-  const view = renderApp({ path, from, historyKey: 'k1', start: start ?? app.start });
+  // One database for the whole test, so a Reload opens the same data.
+  let booted: Promise<StartupResult> | undefined;
+  const boot = () => (booted ??= (start ?? app.start)());
+  const render = () => renderApp({ path, from, historyKey: 'k1', start: boot });
+  let view = render();
+  const reload = () => {
+    view.unmount();
+    view = render();
+  };
   const go = (to: number | string) =>
     act(async () => {
       await (typeof to === 'number' ? view.router.navigate(to) : view.router.navigate(to));
@@ -22,7 +30,7 @@ function open(path = '/settings', from = '/entries', start?: () => Promise<Start
       await new Promise((done) => setTimeout(done, 100));
     });
   const at = () => view.router.state.location.pathname;
-  return { ...app, go, at, user: userEvent.setup() };
+  return { ...app, go, at, reload, user: userEvent.setup() };
 }
 
 /** Confirms a clear whose write waits until it is released or failed. */
@@ -101,6 +109,55 @@ describe('Back on Settings with no clear running', () => {
 
     await app.go(-1);
 
+    expect(app.at()).toBe('/entries');
+  });
+});
+
+/** True when closing or reloading the tab would ask first. */
+const reloadAsks = () => !fireEvent(window, new Event('beforeunload', { cancelable: true }));
+
+// ADR 0006: the app warns before the tab closes only while a change is unsaved.
+describe('Reload around Clear This Device', () => {
+  it('does not ask on an untouched page, nor with the Clear dialog open', async () => {
+    const app = open();
+    const button = await settings();
+    expect(reloadAsks()).toBe(false);
+
+    await app.user.click(button);
+    await screen.findByLabelText('Type CLEAR to confirm');
+
+    expect(reloadAsks()).toBe(false);
+  });
+
+  it('gives the unsaved-change warning while the clear writes', async () => {
+    const app = open();
+    await settings();
+    const clear = await holdClear(app);
+
+    expect(reloadAsks()).toBe(true);
+
+    clear.release();
+    expect(await screen.findByRole('heading', { name: 'Welcome to Exospine' })).toBeInTheDocument();
+  });
+
+  it('does not ask after a failed clear, and a Reload keeps the data and Back', async () => {
+    const app = open();
+    await settings();
+    await app.db().tracker.write(saveKeys.preference('kept'), WAITING);
+    const clear = await holdClear(app);
+    clear.fail();
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(reloadAsks()).toBe(false);
+
+    app.reload();
+
+    await settings();
+    expect(app.at()).toBe('/settings');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await app.db().client.query('SELECT title FROM entries')).toEqual([
+      { title: 'Waiting Lunch' },
+    ]);
+    await app.go(-1);
     expect(app.at()).toBe('/entries');
   });
 });
