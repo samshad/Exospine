@@ -1,7 +1,8 @@
 /** A stored payment on a Loan of 100.00, changed in the real editor and refused: what is stored and what is said. */
+import { deleteBundleStatements } from '@/db/repositories/recently-deleted-repository';
 import { entrySeed } from '@/db/testing';
 import { loanRow, loanStatement, testLoan } from '@/db/testing/loan-fixture';
-import { DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
+import { buildDeleteBundle, DEFAULT_ACCOUNT_ID, type LoanId, utcMillis } from '@/domain';
 import { lateChangeRefusalText } from '@/domain/loans/loan-pay-text';
 import { screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -177,24 +178,45 @@ it('The answer is lost after an edit of the interest only: found as saved, once'
   expect(app.unsaved()).toBe(0);
 });
 
-it.each([
-  ['the payment', "DELETE FROM entries WHERE id = 'p1'"],
-  ['its Loan', 'DELETE FROM loans'],
-])('Interest edit, and %s is deleted before the retry: nothing is written', async (_, sql) => {
-  const app = await openInterest('8');
-  app.refuse();
-  await press(app);
-  await app.meanwhile([
-    { sql },
-    {
-      sql: `INSERT INTO delete_markers (id, table_name, row_id, deleted_at, created_at, updated_at)
-        VALUES ('gone', 'entries', 'p1', 1, 1, 1)`,
-    },
-  ]);
-  await app.mend();
-  expect(await payments(app)).toEqual(sql.includes('loans') ? [{ id: 'p1', interest: 500 }] : []);
-  expect(screen.queryAllByText('Your change to this payment was not saved.')).toHaveLength(1);
+const marker = (table: string, id: string) => ({
+  sql: `INSERT INTO delete_markers (id, table_name, row_id, deleted_at, created_at, updated_at)
+    VALUES ('gone', ?, ?, 1, 1, 1)`,
+  params: [table, id],
 });
+/** The payment deleted as the app deletes an Entry: into Recently Deleted, with its marker. */
+const DELETE_PAYMENT = deleteBundleStatements(
+  buildDeleteBundle(
+    [
+      {
+        type: 'entry',
+        entry: loanRow('p1', CAR, 'loan-payment', 2000, WITH_INTEREST),
+        categoryName: null,
+      },
+    ],
+    utcMillis(5000),
+    'g1',
+  ),
+);
+
+it.each([
+  ['the payment', DELETE_PAYMENT, []],
+  [
+    'its Loan',
+    [{ sql: 'DELETE FROM loans' }, marker('loans', 'l-car')],
+    [{ id: 'p1', interest: 500 }],
+  ],
+])(
+  'Interest edit, and %s is deleted before the retry: nothing is written',
+  async (_, gone, left) => {
+    const app = await openInterest('8');
+    app.refuse();
+    await press(app);
+    await app.meanwhile(gone);
+    await app.mend();
+    expect(await payments(app)).toEqual(left);
+    expect(screen.queryAllByText('Your change to this payment was not saved.')).toHaveLength(1);
+  },
+);
 
 it('Interest edit, and another payment lowers what fits before the retry: nothing is written', async () => {
   // Without its interest the payment is 20.00 of loan; 85.00 paid elsewhere leaves 15.00 for it.
