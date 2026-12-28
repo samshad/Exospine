@@ -260,6 +260,8 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly editing: boolean;
   /** "Loan amount" is read-only: `loanAmountLocked` holds for the saved Loan. */
   readonly amountLocked: boolean;
+  /** Side, start mode and currency are read-only: `startRowOnClosedAccount` holds for the saved Loan. */
+  readonly rowLocked: boolean;
   /** The Installment preview line, or null. */
   readonly preview: string | null;
   /** "Each installment is ..." under the payment field, or null (text 37). */
