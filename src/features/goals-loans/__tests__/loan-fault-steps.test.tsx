@@ -149,6 +149,22 @@ async function open(over: Partial<Loan>, rows: readonly Entry[]) {
         screens().respread.respread();
       });
     },
+    /** The editor does not take `patch` as "Loan amount" reads: an error stands there, no save. */
+    refuses: async (patch: Partial<LoanForm>) => {
+      await waitFor(() => {
+        expect(screens().editor.status).toBe('ready');
+      });
+      act(() => {
+        screens().editor.change(patch);
+      });
+      expect(screens().editor.invalid).toBe(true);
+      const before = saves;
+      act(() => {
+        screens().editor.save();
+      });
+      expect(screens().editor.errors.amount).toBeDefined();
+      expect(saves).toBe(before);
+    },
     edit: async (patch: Partial<LoanForm>) => {
       await waitFor(() => {
         expect(screens().editor.status).toBe('ready');
@@ -274,6 +290,8 @@ it('from an Account, back to a currency with fewer decimals: the amount typed ag
   const x = await fromAccount(CAD, 100000, JPY, 250);
   await x.shows({ left: 100000, waiting: 75000, currency: CAD });
   expect(x.notice()).toContain(`${backTo('JPY')}, then press Respread.`);
+  await x.refuses(pick(JPY));
+  await x.shows({ left: 100000, waiting: 75000, currency: CAD });
   await x.edit({ ...pick(JPY), amountText: '1,000' });
   await x.shows({ left: 750, waiting: 1000, currency: JPY });
   x.respread();

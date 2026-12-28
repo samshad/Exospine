@@ -44,8 +44,8 @@ it('row 4: 11 wait from the same date, ten of 1,081.82 and 1,081.80; the preview
   );
   await app.typeAmount('12000');
   const preview = screen.getByTestId('installment-preview');
-  expect(preview).toHaveTextContent('11 installments of $1,081.82 CAD');
-  expect(preview).toHaveTextContent('Jan 5, 2027');
+  expect(preview).toHaveTextContent('11 installments of $1,081.82 CAD (last $1,081.80 CAD)');
+  expect(preview).toHaveTextContent('Jan 5, 2027 to Nov 5, 2027');
   expect(await waitingOf(app)).toEqual(before);
   await app.save();
   const after = await waitingOf(app);
