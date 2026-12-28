@@ -8,7 +8,6 @@ import {
 } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { StartupResult, Statement } from '@/db';
-import * as db from '@/db';
 import { EXCLUDED_BUDGETS_MAX } from '@/domain';
 import type { AccountId, BudgetId, CategoryId, CivilDate, EntryId } from '@/domain';
 import { act, screen, waitFor } from '@testing-library/react';
@@ -16,16 +15,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBookScopeStore } from '../state/book-scope-store';
+import { controlledStart } from './helpers/controlled-start';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
-vi.mock('@/db', async (importOriginal) => {
-  const actual = await importOriginal<typeof db>();
-  return { ...actual, useBulkRemoveBudget: vi.fn(actual.useBulkRemoveBudget) };
-});
-
 const day = (value: string) => value as CivilDate;
 const eid = (value: string) => value as EntryId;
 const food = 'cat-food' as CategoryId;
@@ -67,15 +62,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.mocked(db.useBulkRemoveBudget).mockClear();
   act(() => {
     useBookScopeStore.setState({ scope: { kind: 'all' } });
   });
 });
 
-function open(path: string) {
+function open(path: string, base = memoryStart(ledger())) {
   const opened: Extract<StartupResult, { kind: 'ready' }>['database'][] = [];
-  const base = memoryStart(ledger());
   const start = async () => {
     const result = await base();
     if (result.kind === 'ready') opened.push(result.database);
@@ -90,7 +83,11 @@ function open(path: string) {
         `SELECT excluded_budget_ids FROM entries WHERE id = '${id}'`,
       )
     )?.[0]?.excluded_budget_ids;
-  return { user, tick, excluded, opened };
+  const links = async () =>
+    await opened[0]?.client.query(
+      'SELECT id, excluded_budget_ids, manual_budget_id FROM entries ORDER BY id',
+    );
+  return { user, tick, excluded, links, opened };
 }
 const REMOVE = { name: 'Remove from this budget' };
 
@@ -145,19 +142,17 @@ describe('Remove from this budget (story 94)', () => {
   });
 
   it('shows the failure text and keeps the selection when the write is refused (ADR 0024)', async () => {
-    vi.mocked(db.useBulkRemoveBudget).mockImplementation(
-      () =>
-        ({
-          mutateAsync: () => Promise.reject(new Error('refused')),
-          isPending: false,
-        }) as unknown as ReturnType<typeof db.useBulkRemoveBudget>,
-    );
-    const { user, tick } = open('/entries?budget=bud-food');
+    const { start, stop } = controlledStart(ledger());
+    const { user, tick, links } = open('/entries?budget=bud-food', start);
     await user.click(await tick('Groceries run'));
+    const before = await links();
+    expect(before).toHaveLength(3);
+    stop();
     await user.click(await screen.findByRole('button', REMOVE));
     expect(
       await screen.findByText("Couldn't remove the entries from this budget. Nothing was changed."),
     ).toBeVisible();
     expect(screen.getByText(/^1 selected/)).toBeVisible();
+    expect(await links()).toEqual(before);
   });
 });

@@ -1,31 +1,17 @@
 import { entrySeed, testEntry } from '@/db/testing';
 import { goalStatement, testGoal } from '@/db/testing/goal-fixture';
-import type * as GoalsDb from '@/db/goals';
 import type { CivilDate, EntryId, Goal, GoalId, MinorUnits } from '@/domain';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { controlledStart } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
-
-const goalRead = vi.hoisted(() => ({ fail: false }));
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
-vi.mock('@/db/goals', async (importOriginal) => {
-  const actual = await importOriginal<typeof GoalsDb>();
-  return {
-    ...actual,
-    useGoal: (...args: Parameters<typeof actual.useGoal>) => {
-      const query = actual.useGoal(...args);
-      return goalRead.fail ? { ...query, isError: true, isSuccess: false, data: undefined } : query;
-    },
-  };
-});
-
 beforeEach(() => {
-  goalRead.fail = false;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-12T15:00:00Z'));
 });
@@ -80,8 +66,19 @@ describe('Goal detail (stories 24 to 29)', () => {
 
   it('switches the hero to Saved on tap and remembers it (story 24)', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open(TRIP, entrySeed([deposit('d1', 25000)]));
+    const view = open(TRIP, entrySeed([deposit('d1', 25000)]));
     await user.click(await screen.findByRole('button', { name: /Remaining/ }));
+    expect(await screen.findByRole('button', { name: /Saved/ })).toHaveTextContent('$250.00 CAD');
+    const title = screen.getByRole('heading', { name: 'Trip' });
+
+    await act(async () => {
+      await view.router.navigate('/plan/goals');
+    });
+    expect(title).not.toBeInTheDocument();
+    await act(async () => {
+      await view.router.navigate('/plan/goals/g1');
+    });
+    expect(await screen.findByRole('button', { name: /Saved/ })).toHaveTextContent('$250.00 CAD');
     await user.click(await screen.findByRole('button', { name: /Saved/ }));
     expect(await screen.findByRole('button', { name: /Remaining/ })).toHaveTextContent(
       '$750.00 CAD',
@@ -156,11 +153,12 @@ describe('Goal detail (stories 24 to 29)', () => {
   });
 
   it('shows LoadError when the Goal read fails, and Retry loads it', async () => {
-    goalRead.fail = true;
+    const { start, control } = controlledStart([...ONBOARDED, goalStatement(testGoal(TRIP))]);
+    control.failReads = /FROM goals WHERE id/;
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open(TRIP);
+    renderApp({ path: '/plan/goals/g1', start });
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the goal.');
-    goalRead.fail = false;
+    control.failReads = null;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Trip' })).toBeVisible();
   });
