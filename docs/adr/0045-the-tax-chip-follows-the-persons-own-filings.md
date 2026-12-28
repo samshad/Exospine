@@ -4,7 +4,7 @@
 
 - The latest filing is the one whose period ends last, not the one filed last. When two end on the same day, such as Q4 and the full year, the shorter one leads.
 - A custom range of whole months repeats at its own length. After any other custom range, the chip shows the calendar quarter holding today.
-- With no filings yet, it shows the last finished calendar quarter if that holds Posted **Business Book** Entries with tax, otherwise the calendar quarter holding today.
+- With no filings yet, it shows the last calendar year if that holds Posted **Business Book** Entries with tax, otherwise the calendar year holding today. Most people who have filed nothing here track their tax by the year, and quarters felt cluttered (#791; until then it was the quarter).
 - If the next period has not begun, the chip stays on the one just filed, as "Filed".
 - A filing covers one Business Book or all of them. With several Books in view, each active Book works out its own period. Books agree only when both the period and the filed status match. When they differ, the chip names one Book: unfiled before filed, then the period that ends first, then Book order.
 - A business Book counts in a period from its first Posted Entry with tax, or from the first day of the first filing that names it, with or without a tax label, whichever is earlier. A filing for all business Books is no sign by itself: it makes each Book in view count only when no Book in view has either by the end of the period. This is judged period by period, over all Books in view. The status on the Tax Report and the period it opens on use this one rule.
@@ -12,7 +12,7 @@
 
 Known limit: with one business Book every filing is stored for all of them, so a filing alone does not say whose it is. Today is December 9, all Books are filed for August and September as one period, and A and B never had tax. An Entry with tax for A on November 17 lets B's open October to November go. A keeps it, so the chip still shows that period.
 
-Example: a shop owner who filed September sees October, and still sees October in mid-November if it is not filed. A person with two businesses files the shop's Q3 early, on September 20. The chip then names the consulting Book, whose Q3 is not filed.
+Example: a shop owner who filed September sees October, and still sees October in mid-November if it is not filed. A person with two businesses files the shop's Q3 early, on September 20. The chip then names the consulting Book, which also files by quarter and whose Q3 is not filed.
 
 ## Considered Options
 

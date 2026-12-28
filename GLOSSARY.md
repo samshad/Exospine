@@ -222,8 +222,12 @@ Money lent or borrowed, in one currency and one **Book**.
 The **Entry** that starts a **Loan**, or adds to it later ("Lend more", "Borrow more").
 
 **Loan Payment**:
-An **Entry** that pays back part of a **Loan**. It has a **Category** only on a **No-account Loan**, where it takes that Loan's counted **Category**.
+An **Entry** that pays back part of a **Loan**. It has a **Category** on a **No-account Loan**, where it takes that Loan's counted **Category**, and when it has **Loan Interest**, where it takes the Loan's interest **Category**.
 _Avoid_: Repayment, installment (once paid)
+
+**Loan Interest**:
+The part of a **Loan Payment** that is interest or fees: typed by hand, or what a fixed payment amount leaves above the **Installment**'s share of the **Loan**. It does not lower what is left on the **Loan**, and it counts as Income (Lent) or Expense (Borrowed).
+_Avoid_: Finance charge, amortization
 
 **Installment**:
 A waiting **Loan Payment** on a **Loan**'s even repayment plan.
