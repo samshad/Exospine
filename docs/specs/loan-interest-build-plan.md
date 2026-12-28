@@ -17,7 +17,7 @@ File counts come from the listed paths. "After" names tickets; a later pull requ
 | C3a | Paid and "Interest and fees" in SQL: the SQL twin of the Loan part | Core | 6 | C2c | 67 |
 | C3b | Payments, Pay now, Pay all, Mark paid, Auto-pay, Respread and Undo in `src/db/` | Core | 20 | C3a | 43, 44, 60, 61, 87, 88, 100 |
 | C3c | Loan editor save, restore of a Loan, linking and editing a payment | Core | 11 | C3b | 54, 55, 58, 59, 62, 68, 82, 89, 90 |
-| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count | Core | 18 | C3c | 22, 25 to 27 |
+| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count; no Restore of interest to a No-account Loan | Core | 22 | C3c | 22, 25 to 27 |
 | C5a | Counted amount and its SQL twin: totals and reports | Core | 20 | C1b | 69 to 71, 74 |
 | C5b | Budgets: counted part and Loan part | Core | 12 | C5a, C3a | 72, 73 |
 | C6 | Tax return, filed-return question, CSV export | Core | 11 | C5a | 75 to 79, 95, 96 |
@@ -290,6 +290,8 @@ The rules are section 3. The order is C2a1, C2a2, C2b, C2c. The new fields of `I
 | Close or merge of an Account | `account-close-statements.ts`, `account-merge-statements.ts` | Change the Account only. No change. |  |
 | Backup | row specs | C1a. | C1a |
 
+**A changed row without interest keeps its Category.** Corrected after the review of the whole branch: when a payment row, posted or waiting, has no interest before a change and none after it, its stored Category and Subcategory stay, in every way above but a save of the Loan (`updateInstallmentsStatement`). The pair is written only when one of the two has interest. The rule is `changedPaymentCategory` in `loan-account.ts`, and a `CASE` in `installmentChangeStatements`.
+
 A restored payment keeps the Category it was deleted with, also when the Loan has another one by now. That is how the counted Category works today; the next change of the Loan's interest Category moves it.
 
 ### 7.2 The Loan's Category in the same write
@@ -394,9 +396,17 @@ Today the statement `follow` expects that the Category statement stamped every w
 
 After a level move under another main Category, the payments hold the new main Category with the moved one as Subcategory, and the Loan holds the new main Category. The next change of the Loan's interest Category clears the Subcategory. Both are as the counted Category today.
 
+**A payment with interest does not come back to a No-account Loan** (found in the review of the first pull request; Boss Man chose to refuse, never to drop saved interest in silence). When its only payment is deleted, an Account Loan can become a No-account Loan, and the payment would come back with interest that such a Loan cannot have.
+
+- `loanRestoreRefusal` in `src/domain/recently-deleted/restore-loan.ts` answers `interest-no-account` when `entry.loanInterestAmount` is set and `facts.loan.startMode` is `none`. It asks this right after `loanMismatch`, for a posted payment and for a waiting Installment. `LoanRestoreReason` gains the reason, and the `loan` of `LoanRestoreFacts` gains `startMode`; `loanRestoreFacts` hands on the whole Loan already. One Entry and a group both go through this function.
+- Text in `LOAN_REFUSED_BODIES`, `src/domain/recently-deleted/loan-refused-text.ts`: "This entry has interest in it, but the loan no longer goes through an account. It can come back once the loan does again."
+- Tests: `loan-item.test.ts` (refused with interest on a No-account Loan; not refused without interest, nor on an Account Loan) and `loan-group.test.ts` (one such row stops the group), both in `src/domain/recently-deleted/__tests__/`. The break: leave out the question about the interest, or about how the Loan started.
+
+These four files make C4 22 files. When the tickets are made, this part may be a small ticket of its own: it shares no file with the rest of C4.
+
 **Money writes.** No amount changes here. Each path is one batch that was one batch before, behind the same guards (`mergeOnce`, `levelMoveOnce`, the Loan save key), so a lost answer or a second press changes nothing more.
 
-**Paths, 18 files.** The eleven files of the table (`loan-category-statements.ts`, `use-save-loan.ts`, `loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b creates `loan-category-statements.ts`, C3b and C3c also change `loan-statements.ts`, and C3c `loan-writes-repository.ts`, so C4 comes after them. `readLoanPaidRows` stays in `loan-writes-repository.ts`: a test replaces it there.
+**Paths, 18 files, and the four above.** The eleven files of the table (`loan-category-statements.ts`, `use-save-loan.ts`, `loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b creates `loan-category-statements.ts`, C3b and C3c also change `loan-statements.ts`, and C3c `loan-writes-repository.ts`, so C4 comes after them. `readLoanPaidRows` stays in `loan-writes-repository.ts`: a test replaces it there.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
