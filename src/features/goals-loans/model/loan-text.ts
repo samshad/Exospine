@@ -45,6 +45,7 @@ export const COLLECTED_TEXT = 'Collected';
 export const PAID_TEXT = 'Paid';
 export const BALANCE_LEFT_TEXT = 'Balance Left';
 export const ORIGINAL_LOAN_TEXT = 'Original Loan';
+export const INTEREST_AND_FEES_TEXT = 'Interest and fees';
 export const LOAN_GONE_TEXT = 'This loan no longer exists.';
 export const NO_ENTRIES_TEXT = 'No entries found';
 export const RECORD_PAYMENT_TEXT = 'Record Payment';

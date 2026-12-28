@@ -10,7 +10,14 @@ import {
   useLoanHeroShows,
   useLoanRepairChoice,
 } from '@/db/loans';
-import { type CurrencyCode, parseLoanId, sumTotals, type TotalAmount } from '@/domain';
+import {
+  type CurrencyCode,
+  loanPartOf,
+  moneyOf,
+  parseLoanId,
+  sumTotals,
+  type TotalAmount,
+} from '@/domain';
 import { useRowRun } from '@/shared/hooks/use-row-run';
 import { loadState } from '@/shared/lib/load-status';
 import { useMemo } from 'react';
@@ -53,7 +60,7 @@ function useFaultNotice(item: LoanItem, rows: ReturnType<typeof useLoanEditorRow
   if (doubled && (choice.isPending || choice.data === null)) return NO_FAULT;
   const money = (amount: TotalAmount, code: CurrencyCode) =>
     totalAmountText(amount, findCurrency(code), { settings });
-  const waiting = sumTotals(rows.data.waiting.map((row) => row.amount));
+  const waiting = sumTotals(rows.data.waiting.map((row) => loanPartOf(moneyOf(row))));
   return {
     notice: loanFaultNotice(fault.data, { ...item, waiting }, { findCurrency, money }),
     repair:
