@@ -174,6 +174,30 @@ describe('Restoring a Loan row (plan section 10 item 11)', () => {
     });
   });
 
+  const withInterest = { loanInterestAmount: 100 as MinorUnits };
+  const scheduled = { status: 'scheduled' as const, occurredOn: '2027-01-10' as CivilDate };
+
+  it.each([
+    ['payment', payment(1000, withInterest)],
+    ['waiting Installment', payment(1000, { ...withInterest, ...scheduled })],
+  ])('refuses a %s with interest on a No-account Loan', (_, row) => {
+    expect(checkRestore(row, ctx({ loans: [facts()] }))).toEqual({
+      kind: 'loan-refused',
+      reason: 'interest-no-account',
+    });
+  });
+
+  it.each([
+    ['without interest on a No-account Loan', payment(1000), facts()],
+    [
+      'with interest on an Account Loan',
+      payment(1000, withInterest),
+      facts({ loan: { ...loan, startMode: 'account' } }),
+    ],
+  ])('restores a payment %s', (_, row, loans) => {
+    expect(checkRestore(row, ctx({ loans: [loans] }))).toEqual({ kind: 'ok' });
+  });
+
   it('refuses a payment that does not fit even when its Account is closed', () => {
     const closed = { ...chequing, isClosed: true };
     expect(checkRestore(payment(50001), ctx({ accounts: [closed], loans: [facts()] }))).toEqual({
