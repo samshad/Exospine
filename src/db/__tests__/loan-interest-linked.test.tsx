@@ -73,7 +73,7 @@ const loanCategory = async () =>
     ?.id;
 
 /** Writes one linked save at the repository; the editor names `amount` only. */
-async function send(request: LoanWriteRequest, entry: Entry) {
+async function send(request: LoanWriteRequest, entry: Entry, between?: () => Promise<unknown>) {
   const linked = { request, entry, next: [], learned: [], restsOn: () => true };
   // As the real editor, a link without interest names the Category too.
   const fields = [
@@ -85,14 +85,15 @@ async function send(request: LoanWriteRequest, entry: Entry) {
       : []),
   ] as const;
   const outcome = await saveLinkedEdit(client, { ...linked, fields }, envAt(entry.updatedAt));
+  await between?.();
   if (outcome.ok) await client.transaction(outcome.value.statements);
   return outcome.ok ? null : outcome.error;
 }
 
-async function link(interest?: number) {
+async function link(interest?: number, chosen?: CategoryId, between?: () => Promise<unknown>) {
   await client.transaction([createEntryStatement(imported())]);
   const entry = imported({ kind: 'loan-payment', loanId: LOAN, updatedAt: utcMillis(200) });
-  return send(payRequest(interest), entry);
+  return send(payRequest(interest, chosen), entry, between);
 }
 
 /** A payment of the soonest Installment; gives its id. */
@@ -109,7 +110,13 @@ async function paid(amount: number, interest: number) {
 }
 
 /** Changes the stored payment `id`; `seen` is what the request says was stored. */
-async function edit(id: string, over: Partial<Entry>, chosen?: CategoryId, seen?: Partial<Entry>) {
+async function edit(
+  id: string,
+  over: Partial<Entry>,
+  chosen?: CategoryId,
+  seen?: Partial<Entry>,
+  between?: () => Promise<unknown>,
+) {
   const stored = await rowOf(id);
   const next = { ...stored, ...over, updatedAt: utcMillis(300) };
   const request: LoanWriteRequest = {
@@ -119,7 +126,7 @@ async function edit(id: string, over: Partial<Entry>, chosen?: CategoryId, seen?
     next,
     ...(chosen !== undefined && { interestCategoryId: chosen }),
   };
-  return send(request, next);
+  return send(request, next, between);
 }
 
 const interestOf = (value: number) => value as Entry['loanInterestAmount'];
@@ -144,6 +151,23 @@ describe('a link on an imported line', () => {
     client = await openInterestLoan();
     expect(await link()).toBeNull();
     expect(await moneyOfRow('line')).toEqual([88000, null, null]);
+  });
+
+  const noCategory = () => openInterestLoan({ ...AT_880, interestCategoryId: null });
+
+  it('gives a Loan its first interest Category', async () => {
+    client = await noCategory();
+    expect(await link(4667, BANK)).toBeNull();
+    expect(await moneyOfRow('line')).toEqual([88000, 4667, BANK]);
+    expect(await loanCategory()).toBe(BANK);
+  });
+
+  it('writes nothing when the chosen Category is deleted before the write', async () => {
+    client = await noCategory();
+    const gone = "DELETE FROM categories WHERE id = 'bank'";
+    await link(4667, BANK, () => client.transaction([{ sql: gone, params: [] }]));
+    expect(await moneyOfRow('line')).toEqual([88000, null, FEES]);
+    expect(await loanCategory()).toBeNull();
   });
 });
 
@@ -203,6 +227,20 @@ describe('an edited payment', () => {
     client = await openInterestLoan();
     const id = await paid(88000, 0);
     expect(await edit(id, money(88000, 4667), FEES)).toBeNull();
+    expect(await moneyOfRow(id)).toEqual([88000, 4667, BANK]);
+    expect(await loanCategory()).toBe(BANK);
+  });
+
+  it('takes the Category the Loan got between the read and the write', async () => {
+    client = await noCategory();
+    const id = await paid(88000, 0);
+    const press = (between?: () => Promise<unknown>) =>
+      edit(id, money(88000, 4667), FEES, undefined, between);
+    const elsewhere = "UPDATE loans SET interest_category_id = 'bank', updated_at = 200";
+    expect(await press(() => client.transaction([{ sql: elsewhere, params: [] }]))).toBeNull();
+    expect(await moneyOfRow(id)).toEqual([88000, null, null]);
+    // Planned again, as a kept edit is.
+    expect(await press()).toBeNull();
     expect(await moneyOfRow(id)).toEqual([88000, 4667, BANK]);
     expect(await loanCategory()).toBe(BANK);
   });
@@ -288,6 +326,34 @@ describe('an answer that was lost', () => {
     await s.lose(s.link);
     expect(await moneyOfRow('line')).toEqual([88000, 4667, BANK]);
     expect(await waiting()).toHaveLength(11);
+  });
+
+  it('of an edit, with the interest changed since: not taken for saved', async () => {
+    const s = await start();
+    await act(s.link);
+    const seen = await rowOf('line');
+    const next = {
+      ...seen,
+      loanInterestAmount: interestOf(8667),
+      updatedAt: utcMillis(Date.now()),
+    };
+    const request = { type: 'loan-follow', loanId: LOAN, stored: seen, next } as const;
+    const real = s.db.transaction.bind(s.db);
+    const elsewhere =
+      "UPDATE entries SET loan_interest_amount = 100, updated_at = updated_at + 1 WHERE id = 'line'";
+    vi.spyOn(s.db, 'transaction').mockImplementationOnce(async (statements) => {
+      await real(statements);
+      await real([{ sql: elsewhere, params: [] }]);
+      throw new Error('answer lost');
+    });
+    let error: unknown;
+    await act(async () => {
+      error = await s.save(request, next, seen).catch((one: unknown) => one);
+    });
+    if (!isRetryingSave(error)) throw new Error('not kept', { cause: error });
+    await act(() => s.database.tracker.flush());
+    expect(await error.settled).toBe(false);
+    expect(await moneyOfRow('line')).toEqual([88000, 100, BANK]);
   });
 
   it('of an edit of the interest only: found as saved', async () => {
