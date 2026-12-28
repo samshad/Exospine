@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 
 import { restoredText } from '../model/restored-text';
 import { forgetImportToast } from './held-imports';
+import { setRestoreNotice, useRestoreNotice } from './restore-notice';
 
 export interface PendingRestoreFile {
   readonly fileName: string;
@@ -82,7 +83,7 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
   const today = useDeviceToday();
   const [pendingRestore, setPendingRestore] = useState<PendingRestoreFile | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [restoreSuccess, setRestoreSuccess] = useState<string | null>(null);
+  const restoreSuccess = useRestoreNotice();
 
   const confirmed = useRef(false);
   // Guards once, when a confirmed dialog goes: at the end of the restore or, earlier, when reading
@@ -108,7 +109,7 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
 
   const onSelectBackupFile = useCallback((file: File) => {
     setRestoreError(null);
-    setRestoreSuccess(null);
+    setRestoreNotice(null);
     void validateBackupFile(file).then((result) => {
       if (!result.ok) {
         const message = formatRestoreError(result.error);
@@ -151,7 +152,7 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
         ?.then((result) => {
           const message = restoredText(result.repairedCount);
           setPendingRestore(null);
-          setRestoreSuccess(message);
+          setRestoreNotice(message);
           forgetImportToast();
           toast.success(message);
         })
