@@ -41,6 +41,7 @@ describe('the tag of a tax refund', () => {
     await waitFor(() => {
       expect(screen.queryByText('Something else')).toBeNull();
     });
+    await screen.findByText('From the office');
     expect(document.body.textContent).toContain('Tax refund');
     await app.user.click(screen.getByText('From the office'));
     expect((await amount()).value).toBe('120.00');
