@@ -5,8 +5,11 @@ import { addTotalAmounts, sumTotals, type TotalAmount } from '../money/total-amo
 import {
   loanMismatch,
   type LoanRestoreFacts,
-  loanRestoreRefusal,
   type LoanRestoreStop,
+  loanRuleRefusal,
+  compareStarts,
+  startOf,
+  stopsLoanTax,
 } from './restore-loan';
 import { otherPlanRows } from './restore-loan-plans';
 
@@ -30,11 +33,8 @@ function withRow(facts: LoanRestoreFacts, entry: Entry): LoanRestoreFacts {
   let { started, paid, forgiven, start } = facts;
   if (entry.kind === 'loan-principal') {
     started = start === null ? entry.amount : addTotalAmounts(started, entry.amount);
-    if (start === null || entry.occurredOn < start.date) {
-      const hasTax = entry.taxRate !== null || entry.taxAmount !== null;
-      const { id: rowId, occurredOn: date, amount, createdAt } = entry;
-      start = { rowId, date, amount, createdAt, hasTax };
-    }
+    const back = startOf(entry);
+    if (start === null || compareStarts(back, start) < 0) start = back;
   } else if (entry.kind === 'loan-payment') paid = addTotalAmounts(paid, loanPartOf(entry));
   else forgiven = addTotalAmounts(forgiven, entry.amount);
   const remaining = loanRemaining(started, paid, forgiven);
@@ -68,8 +68,10 @@ function refusalBeside(
     loan: ignoresArchive ? { ...loan, isArchived: false } : loan,
     start: start !== null && ignoresDate ? { ...start, date: entry.occurredOn } : start,
   };
-  const reason = loanRestoreRefusal(entry, checked, lent);
-  return reason === 'settled' && usedByGroup ? 'above-limit' : reason;
+  const reason = loanRuleRefusal(entry, checked, lent);
+  if (reason !== null) return reason === 'settled' && usedByGroup ? 'above-limit' : reason;
+  // The real facts: `checked` may have another start date.
+  return way === 'restore' && stopsLoanTax(entry, facts) ? 'tax-not-counted' : null;
 }
 
 /**
