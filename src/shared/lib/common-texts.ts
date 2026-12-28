@@ -91,3 +91,5 @@ export const TAX_COLLECTED_TEXT = 'Tax collected';
 export const TAX_PAID_TEXT = 'Tax paid';
 export const NET_TAX_TEXT = 'Net tax';
 export const EXPENSES_PRE_TAX_TEXT = 'Expenses (pre-tax)';
+/** The two sides a Book belongs to: the Books page and the Settings hub. */
+export const HOME_AND_BUSINESS_BOOKS_TEXT = 'Home and business Books';

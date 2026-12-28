@@ -14,6 +14,7 @@ import {
   totalFromSum,
   type TotalAmount,
 } from '../money/total-amount';
+import { bySortOrder } from '../sort-order';
 import {
   averageDivisor,
   type ChangeLabel,
@@ -108,9 +109,6 @@ export function rankMonth(months: CategoryMonths, month: CivilDate): BreakdownRo
   return rankBreakdown(sums);
 }
 
-const byOrder = (a: Category, b: Category): number =>
-  a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
-
 /** Largest first; a too-large amount is the largest. */
 const byAmountDesc = (a: TotalAmount, b: TotalAmount): number =>
   isTooLarge(a) || isTooLarge(b) ? Number(isTooLarge(b)) - Number(isTooLarge(a)) : b - a;
@@ -123,7 +121,7 @@ function partsOf(
   const parts = months.get(month)?.get(main)?.parts ?? new Map<Category, TotalAmount>();
   return [...parts]
     .map(([category, amount]) => ({ category, amount }))
-    .sort((a, b) => byAmountDesc(a.amount, b.amount) || byOrder(a.category, b.category));
+    .sort((a, b) => byAmountDesc(a.amount, b.amount) || bySortOrder(a.category, b.category));
 }
 
 /**
@@ -167,7 +165,7 @@ export function benchmarkRows(input: {
         row.current !== 0 || (row.average !== null && (isTooLarge(row.average) || row.average > 0)),
     );
   zeroRows.sort(
-    (a, b) => byAmountDesc(a.average ?? 0, b.average ?? 0) || byOrder(a.category, b.category),
+    (a, b) => byAmountDesc(a.average ?? 0, b.average ?? 0) || bySortOrder(a.category, b.category),
   );
   return [...rankedRows, ...zeroRows];
 }

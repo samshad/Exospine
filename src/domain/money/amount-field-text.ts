@@ -1,13 +1,11 @@
 import { CURRENCY_SYMBOLS } from '../csv/csv-currency-symbols';
-import { isBracketedNegative } from './amount-expression';
+import { CALCULATOR_SIGNS, isBracketedNegative, MAX_EXPRESSION_LENGTH } from './amount-expression';
 import type { NumberMarks } from './amount-text';
 import type { CurrencyInfo } from './currency-registry';
 import { ISO_CURRENCIES } from './iso-currencies';
 import { currencySymbol, resolveCurrencySymbol } from './money-symbol';
 import { SIGN_JOINER } from './sign-joiner';
 
-/** The calculator signs the amount field takes (03 Entry editor); the hyphen first, for patterns. */
-const CALCULATOR_SIGNS = '-+\u2212*xX\u00d7/\u00f7()';
 /** Stands where a currency code or symbol was, until the numbers beside it are checked. */
 const GAP = '\uE000';
 
@@ -23,8 +21,6 @@ const DATE_OR_PHONE =
   /\d([-/\u2212])\d+\1\d|\b(?:19|20)\d\d\s*([-/\u2212])\s*\d\d?\s*\2\s*\d\d?\b|\d{3} \d{3}-\d{4}\b/;
 /** Banks write a negative amount in brackets, "($12.50)"; "--" is a long dash. Without spaces. */
 const NEGATIVE = new RegExp(`^\\+?\\(+[^${CALCULATOR_SIGNS}]*\\)+$|[-\u2212]{2}`);
-/** No longer text is an amount for `evaluateAmountExpression`. */
-const MAX_LENGTH = 100;
 
 const escaped = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 const withoutDot = (name: string): string => name.replace(/\.$/, '');
@@ -158,7 +154,7 @@ function pastedNumber(text: string, currency: CurrencyInfo, marks: NumberMarks):
 /** The amount or sum in a pasted text, or null when any part of it is unknown or unclear. */
 function pastedAmount(raw: string, currency: CurrencyInfo, marks: NumberMarks): string | null {
   // An invisible mark between digits parts two numbers, and a soft hyphen may be a minus.
-  if (/\d\p{Cf}+\d|\u00ad/u.test(raw) || raw.length > MAX_LENGTH) return null;
+  if (/\d\p{Cf}+\d|\u00ad/u.test(raw) || raw.length > MAX_EXPRESSION_LENGTH) return null;
   const text = plain(raw);
   if (mayBeSum(text, currency, marks)) return null;
   const gapped = withGaps(text, currency, marks);

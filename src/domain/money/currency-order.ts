@@ -1,5 +1,5 @@
 import type { Account } from '../accounts/account';
-import type { CurrencyCode } from './currency-code';
+import { compareCurrencyCodes, type CurrencyCode } from './currency-code';
 import type { CurrencyInfo } from './currency-registry';
 
 /**
@@ -16,7 +16,7 @@ export function orderCurrencies(
   const first = all.filter((info) => info.code === main);
   const usedNext = all
     .filter((info) => used.has(info.code) && info.code !== main)
-    .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+    .sort((a, b) => compareCurrencyCodes(a.code, b.code));
   const firstCodes = new Set<string>([...first, ...usedNext].map((info) => info.code));
   return [...first, ...usedNext, ...all.filter((info) => !firstCodes.has(info.code))];
 }
@@ -28,7 +28,7 @@ export function mainCurrencyFirst<T extends { readonly currency: CurrencyCode }>
 ): T[] {
   const rank = (row: T) => (row.currency === main ? 0 : 1);
   return [...rows].sort(
-    (a, b) => rank(a) - rank(b) || (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
+    (a, b) => rank(a) - rank(b) || compareCurrencyCodes(a.currency, b.currency),
   );
 }
 

@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '../result';
-import { parseCurrencyCode, type CurrencyCode } from './currency-code';
+import { compareCurrencyCodes, parseCurrencyCode, type CurrencyCode } from './currency-code';
 import { ISO_CURRENCIES } from './iso-currencies';
 
 export interface CurrencyInfo {
@@ -28,8 +28,7 @@ export interface CurrencyRegistry {
   search(text: string): readonly CurrencyInfo[];
 }
 
-const byCode = (a: CurrencyInfo, b: CurrencyInfo): number =>
-  a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
+const byCode = (a: CurrencyInfo, b: CurrencyInfo): number => compareCurrencyCodes(a.code, b.code);
 
 const isoInfos: readonly CurrencyInfo[] = ISO_CURRENCIES.map((c) => ({
   code: c.code,

@@ -1,8 +1,6 @@
 import type { CategoryKind } from '../entries/entry-facts';
+import { bySortOrder } from '../sort-order';
 import { type Category, type CategoryId, selectableCategories, subcategoriesOf } from './category';
-
-/** Categories in list order. */
-export const bySortOrder = (a: Category, b: Category): number => a.sortOrder - b.sortOrder;
 
 /**
  * Main Categories of one Kind, in list order. An archived one shows only while

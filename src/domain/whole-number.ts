@@ -17,3 +17,11 @@ export function parseWholeNumberInRange(
   const parsed = Number(text);
   return isWholeNumberInRange(parsed, min, max) ? parsed : fallback;
 }
+
+/** Typed digits as a whole number of 1 or more, at most `maxDigits` long; else null. */
+export function parseWholeDigits(text: string, maxDigits: number): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed) || trimmed.length > maxDigits) return null;
+  const value = Number(trimmed);
+  return value >= 1 ? value : null;
+}
