@@ -1,6 +1,7 @@
 import {
   averageOf,
   type Budget,
+  bySortOrder,
   type Category,
   type CategoryId,
   categoriesInScope,
@@ -52,18 +53,20 @@ export interface WatchData {
 }
 
 /**
- * The main Categories of the Budget's Side in its scope for the dialog; an archived one only while
- * watched. Subcategories are counted inside their main Category (`sub: 'all'`).
+ * The main Categories of the Budget's Side in its scope for the dialog, in `bySortOrder`; an archived
+ * one only while watched. Subcategories are counted inside their main Category (`sub: 'all'`).
  */
 export function watchOptions(
   budget: Budget,
   categories: readonly Category[],
   watched: readonly CategoryId[],
 ): Category[] {
-  return categoriesInScope(budget, categories).filter(
-    (category) =>
-      category.parentId === null && (!category.isArchived || watched.includes(category.id)),
-  );
+  return categoriesInScope(budget, categories)
+    .filter(
+      (category) =>
+        category.parentId === null && (!category.isArchived || watched.includes(category.id)),
+    )
+    .toSorted(bySortOrder);
 }
 
 /** The options whose name holds the text, ignoring case. */

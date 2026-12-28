@@ -1,5 +1,5 @@
 import type { CivilDate } from '../dates/civil-date';
-import type { CurrencyCode } from '../money/currency-code';
+import { compareCurrencyCodes, type CurrencyCode } from '../money/currency-code';
 import type { TotalAmount } from '../money/total-amount';
 import { balanceMovement } from './counting';
 import { type Entry, toCountableEntry } from './entry';
@@ -17,8 +17,7 @@ export interface DayGroup<T> {
   readonly nets: readonly DayNet[] | null;
 }
 
-const byCurrency = (a: DayNet, b: DayNet): number =>
-  a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0;
+const byCurrency = (a: DayNet, b: DayNet): number => compareCurrencyCodes(a.currency, b.currency);
 
 /** Cuts a newest- or oldest-first list into days. `entriesOf` gives an item's Entries, the first dating it; `hasMore` says more pages follow, so the last day may be incomplete. */
 export function groupByDay<T>(

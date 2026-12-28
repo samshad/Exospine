@@ -10,6 +10,7 @@ import {
   type CurrencyCode,
   HOME_BOOK_ID,
   type MinorUnits,
+  newEntryBook,
   subcategoryChoices,
   type UtcMillis,
 } from '@/domain';
@@ -20,7 +21,6 @@ import {
   type EntryBuildContext,
   formFromEntry,
   initialNewForm,
-  newEntryBook,
 } from '../model/entry-form';
 import {
   afterSaveAndAddAnother,

@@ -1,4 +1,5 @@
 import {
+  bySortOrder,
   DEFAULT_MARKS,
   isAmountSyntax,
   type Category,
@@ -60,7 +61,9 @@ export function mainCategories(
   picked: readonly CategoryId[],
   archived = false,
 ) {
-  return categories.filter((c) => c.parentId === null && (archived || shownWhilePicked(c, picked)));
+  return categories
+    .filter((c) => c.parentId === null && (archived || shownWhilePicked(c, picked)))
+    .toSorted(bySortOrder);
 }
 
 /** The Subcategories of one Category; an archived one shows only while it is picked, or always with `archived`. */
@@ -70,7 +73,9 @@ export function subcategoryOptionsOf(
   picked: readonly CategoryId[],
   archived = false,
 ) {
-  return subcategoriesOf(parent, categories).filter((c) => archived || shownWhilePicked(c, picked));
+  return subcategoriesOf(parent, categories)
+    .filter((c) => archived || shownWhilePicked(c, picked))
+    .toSorted(bySortOrder);
 }
 
 /** Choices for a list of Categories: with `archivedGroup`, the archived ones go last under "Archived". */

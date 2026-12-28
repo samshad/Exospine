@@ -63,7 +63,7 @@ export function startingEntry(
   account: Account,
   counted: number | null,
   asOf: CivilDate,
-  ids: { id: EntryId; now: UtcMillis },
+  ids: { id: EntryId; now: UtcMillis; today: CivilDate },
 ): Entry | null {
   if (counted === null) return null;
   const plan = planBalanceCorrection({
@@ -71,7 +71,7 @@ export function startingEntry(
     balanceOnDate: 0,
     counted,
     date: asOf,
-    today: asOf,
+    today: ids.today,
   });
   if (!plan.ok || plan.value.kind !== 'correction') return null;
   return buildCorrectionEntry({

@@ -6,11 +6,12 @@ import {
   type Category,
   type CategoryPair,
   type Entry,
+  newEntryBook,
   type OriginalDateFields,
   type SavedTitle,
 } from '@/domain';
 
-import { type EntryBuildContext, type EntryForm, type EntryMode, newEntryBook } from './entry-form';
+import type { EntryBuildContext, EntryForm, EntryMode } from './entry-form';
 
 /** Switches Expense/Income; a Category of the other kind (and its Subcategory) is cleared. */
 export function withMode(

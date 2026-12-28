@@ -55,6 +55,8 @@ export interface AccountDetailsData extends AccountDeleteActions, AccountMergeAc
   readonly retry: () => void;
   /** True when any amount the page shows is too large. */
   readonly tooLarge: boolean;
+  /** Whether the Account may be closed; the Close button shows on it. */
+  readonly canClose: boolean;
   /** The stored Account, for the dialogs opened from details. */
   readonly account: Account;
   readonly id: AccountId;

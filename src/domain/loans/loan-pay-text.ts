@@ -1,3 +1,4 @@
+import { ACCOUNT_PLACEHOLDER } from '../accounts/account-texts';
 import type { CurrencyInfo } from '../money/currency-registry';
 import type { FormattingSettings } from '../money/formatting-settings';
 import { formatMoneyDisplay } from '../money/money-display';
@@ -25,8 +26,8 @@ export const LOAN_UNDO_FAILED_TEXT = "Couldn't undo. Nothing was changed.";
 export const LOAN_UNCHECKED_TEXT =
   "Couldn't check if this was saved. Look at this loan before you do it again.";
 export const LOAN_LOAD_FAILED_TEXT = 'Could not load this loan.';
-/** An existing text of the Entry editor, reused for a Loan that needs an account. */
-export const ACCOUNT_PLACEHOLDER = 'Choose an account';
+/** The Entry editor's text, reused for a Loan that needs an account. */
+export { ACCOUNT_PLACEHOLDER };
 /** A Loan payment dated after today (02 §4.8.7, non-spec text 18): Entry editor and Loan page dialogs. */
 export const FUTURE_PAID_DATE_TEXT = "The paid date can't be in the future.";
 

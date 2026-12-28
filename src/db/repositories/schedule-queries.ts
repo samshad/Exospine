@@ -13,6 +13,7 @@ import { scopeFragment } from './book-scope-sql';
 import { type EntryRow, rowToEntry } from './entry-row';
 import { ENTRY_SELECT_COLUMNS } from './filtered-entries';
 import { DUE_DATE, placeholders, SCHEDULED, type SqlFragment, wherePart } from './sql-fragment';
+import { withTransferPartners } from './transfer-partners';
 
 /** Which waiting Entries to list: Book scope, a last Due date, kinds and an Account; null is no limit. */
 export interface WaitingQuery {
@@ -54,20 +55,16 @@ export async function listWaitingEntries(
       : { sql: `e.schedule_kind IN (${placeholders(query.kinds.length)})`, params: query.kinds },
     query.accountId === null ? null : { sql: 'e.account_id = ?', params: [query.accountId] },
   ]);
-  const have = new Set(matched.map((entry) => entry.id));
-  const groups = [
-    ...new Set(
-      matched.flatMap((entry) => (entry.transferGroup === null ? [] : [entry.transferGroup])),
-    ),
-  ];
-  const partners =
-    groups.length === 0
-      ? []
-      : await readEntries(client, [
-          SCHEDULED,
-          { sql: `e.transfer_group IN (${placeholders(groups.length)})`, params: groups },
-        ]);
-  return [...matched, ...partners.filter((entry) => !have.has(entry.id))].sort(compareWaiting);
+  const found = await withTransferPartners(
+    matched,
+    (entry) => entry.transferGroup,
+    (groups) =>
+      readEntries(client, [
+        SCHEDULED,
+        { sql: `e.transfer_group IN (${placeholders(groups.length)})`, params: groups },
+      ]),
+  );
+  return found.sort(compareWaiting);
 }
 
 /** The Posted and Skipped rows occurring in `range` (both ends included), in the Book scope. */

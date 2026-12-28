@@ -11,7 +11,7 @@ import {
   type TotalAmount,
 } from '@/domain';
 
-import { periodRange, remainingOf, spentLabel } from './budget-detail-data';
+import { periodRange, remainingFigure, spentLabel } from './budget-detail-data';
 import { budgetPath } from './budget-text';
 
 /** Periods listed on first load; "Load more periods" adds 5 wide or 3 narrow (plan §10 item 1). */
@@ -62,7 +62,7 @@ export function historyCards(
   precision: PercentPrecision,
 ): HistoryCard[] {
   return rows.map((row) => {
-    const remaining = remainingOf(budget, row.progress);
+    const remaining = remainingFigure(budget, row.progress);
     return {
       key: String(row.period.index),
       to: `${budgetPath(budget.id)}?period=${String(row.offset)}`,

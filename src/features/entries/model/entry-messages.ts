@@ -1,5 +1,7 @@
 import type { EntryBuildContext } from './entry-form';
 import {
+  ACCOUNT_PLACEHOLDER,
+  AMOUNT_NOT_POSITIVE_TEXT,
   amountMessage,
   BOOK_REFUSED_TEXT,
   type CurrencyInfo,
@@ -22,8 +24,6 @@ export const ACCOUNT_MISSING_TEXT = 'Account missing';
 export const copiedText = (target: { readonly name: string }) =>
   `Copied to ${target.name}. The original stays in the closed account.`;
 
-const AMOUNT_REQUIRED = 'Enter an amount above zero';
-
 /** On a Transfer, "book" is the From Book and "toBook" the To Book. */
 export type EntryField =
   | 'amount'
@@ -41,8 +41,8 @@ export const GENERAL_PROBLEM_TEXT = 'Something is wrong with this entry. Check i
 
 /** The field an Entry problem belongs under, and its fixed text; null for problems with no field here. */
 export function problemMessage(problem: EntryProblem): { field: EntryField; text: string } | null {
-  if (problem === 'amount-invalid') return { field: 'amount', text: AMOUNT_REQUIRED };
-  if (problem.startsWith('account-')) return { field: 'account', text: 'Choose an account' };
+  if (problem === 'amount-invalid') return { field: 'amount', text: AMOUNT_NOT_POSITIVE_TEXT };
+  if (problem.startsWith('account-')) return { field: 'account', text: ACCOUNT_PLACEHOLDER };
   if (problem.startsWith('category-') || problem.startsWith('subcategory-')) {
     return { field: 'category', text: 'Choose a category' };
   }
@@ -78,9 +78,11 @@ export function equivalentMessage(
 ): string {
   if (problem === 'half-set') return 'Enter both an amount and a currency, or leave both empty.';
   if (problem === 'same-currency') return 'Choose a different currency from the entry.';
-  if (problem === 'not-positive') return AMOUNT_REQUIRED + '.';
+  if (problem === 'not-positive') return AMOUNT_NOT_POSITIVE_TEXT + '.';
   // An amount problem only arises once a currency is chosen.
-  return currency === null ? AMOUNT_REQUIRED : amountMessage(problem.code, currency, marks);
+  return currency === null
+    ? AMOUNT_NOT_POSITIVE_TEXT
+    : amountMessage(problem.code, currency, marks);
 }
 
 export { ENTRIES_LOAD_FAILED_TEXT as LOAD_FAILED_LIST_TEXT } from '@/shared/lib/load-texts';

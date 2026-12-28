@@ -5,6 +5,7 @@ import type { MinorUnits } from '../money/money';
 import { addTotalAmounts, negateTotal, type TotalAmount } from '../money/total-amount';
 import { mainIdOf, type BreakdownTotalsGroup } from '../reports/report-breakdown';
 import { reportTotals, zeroTotals, type ReportTotals } from '../reports/report-totals';
+import { bySortOrder } from '../sort-order';
 import {
   RETURN_ENTRY_KINDS,
   TAXED_ENTRY_KINDS,
@@ -161,7 +162,7 @@ function bookRows(
   };
   const business = books
     .filter((b) => b.kind === 'business' && ids.includes(b.id))
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .sort(bySortOrder)
     .flatMap((b) => {
       const own = row(b.id);
       return b.isArchived && own.count === 0 ? [] : [own];

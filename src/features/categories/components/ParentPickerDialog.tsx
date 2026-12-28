@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import type { Category } from '@/domain';
+import { bySortOrder, type Category } from '@/domain';
 
 const KINDS = [
   { kind: 'expense', title: 'Expense' },
@@ -40,9 +40,7 @@ export function ParentPickerDialog({
           <DialogDescription>Choose the main category for this subcategory</DialogDescription>
         </DialogHeader>
         {KINDS.map(({ kind, title }) => {
-          const group = choices
-            .filter((choice) => choice.kind === kind)
-            .sort((a, b) => a.sortOrder - b.sortOrder);
+          const group = choices.filter((choice) => choice.kind === kind).sort(bySortOrder);
           if (group.length === 0) return null;
           return (
             <div key={kind} className="flex flex-col gap-1">

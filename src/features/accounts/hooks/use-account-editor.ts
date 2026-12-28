@@ -110,6 +110,7 @@ export function useAccountEditor(onClose: () => void, editId?: string): AccountE
         ? startingEntry(account, counted, form.asOf, {
             id: entryId.value,
             now: utcMillis(deviceNow()),
+            today,
           })
         : null;
       const send = () => create.mutateAsync({ account, starting });

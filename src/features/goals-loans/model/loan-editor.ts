@@ -21,6 +21,7 @@ import {
   type LoanSums,
   type MinorUnits,
   type NumberMarks,
+  parseWholeDigits,
   storedPlanOf,
   type TouchedField,
   validateLoan,
@@ -33,7 +34,6 @@ import type { LoadStatus } from '@/shared/lib/load-status';
 import {
   customTermMonths,
   installmentPreview,
-  parseWhole,
   planInstallments,
   shownForm,
 } from './installment-form';
@@ -138,8 +138,8 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
         ),
   );
   const installments = form.planKind === 'installments';
-  const count = parseWhole(form.countText);
-  const every = parseWhole(form.everyText);
+  const count = parseWholeDigits(form.countText, 6);
+  const every = parseWholeDigits(form.everyText, 6);
   const pay = draftPayment(form, stored, info, marks);
   const draft: Loan = {
     id: stored?.id ?? ctx.newId,

@@ -4,6 +4,7 @@ import {
   anyTooLarge,
   accountLabel,
   type BookScope,
+  bySortOrder,
   type Category,
   type CategoryId,
   EMPTY_FILTER,
@@ -81,17 +82,19 @@ export function accountChips(
 }
 
 /**
- * Main Categories of both kinds (a main Category covers its Subcategories), Expense first; an archived
- * one only when it has Entries in the period or is already chosen.
+ * Main Categories of both kinds (a main Category covers its Subcategories), Expense first, each kind
+ * in `bySortOrder`; an archived one only when it has Entries in the period or is already chosen.
  */
 export function categoryChips(
   categories: readonly Category[],
   used: readonly CategoryId[],
   chosen: readonly CategoryId[],
 ): SummaryChip<CategoryId>[] {
-  const shown = categories.filter(
-    (c) => c.parentId === null && (!c.isArchived || used.includes(c.id) || chosen.includes(c.id)),
-  );
+  const shown = categories
+    .filter(
+      (c) => c.parentId === null && (!c.isArchived || used.includes(c.id) || chosen.includes(c.id)),
+    )
+    .toSorted(bySortOrder);
   return [
     ...shown.filter((c) => c.kind === 'expense'),
     ...shown.filter((c) => c.kind !== 'expense'),

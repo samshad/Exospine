@@ -1,5 +1,5 @@
 import type { Account } from '../accounts/account';
-import { bookForNewEntry, type Book, type BookId } from '../books/book';
+import { newEntryBook, type Book, type BookId } from '../books/book';
 
 /**
  * The Book of an imported row. A row that names none (a bank file) takes the default Book of the
@@ -11,6 +11,5 @@ export function bookOfRow(
   books: readonly Book[],
 ): { id: BookId; isArchived: boolean } {
   if (named !== undefined) return named;
-  const accountDefaultBook = books.find((book) => book.id === account.defaultBookId);
-  return { id: bookForNewEntry({ accountDefaultBook, viewedBook: undefined }), isArchived: false };
+  return { id: newEntryBook(account, books, undefined), isArchived: false };
 }
