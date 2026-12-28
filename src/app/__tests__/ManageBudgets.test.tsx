@@ -93,6 +93,13 @@ describe('Manage budgets (stories 8 to 13, 30)', () => {
     expect(within(rowOf('Fun')).getByText('1 category')).toBeVisible();
   });
 
+  it('says "All except" with the count for a Budget that leaves Categories out (#700)', async () => {
+    open([{ ...FOOD, excludedCategoryIds: [cat('rent')] }]);
+    await screen.findByRole('link', { name: 'Food' });
+    expect(within(rowOf('Food')).getByText('All except 1 category')).toBeVisible();
+    expect(within(rowOf('Food')).queryByText('All categories')).toBeNull();
+  });
+
   it('lists archived rows with Edit, Restore and Delete, under a collapsed heading (story 12)', async () => {
     const { user } = open([FOOD, OLD]);
     const heading = await screen.findByRole('button', { name: 'Archived budgets' });
