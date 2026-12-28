@@ -146,6 +146,18 @@ jobs:
       - name: App files only
         run: node scripts/check-app-only.mjs
 
+      # Against the tip of master, not the pull request's base: an older base could let an entry
+      # that master has removed come back. Fetched by hand, as in "Check out".
+      - name: Main-modules baseline only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          git -c "http.extraheader=Authorization: Basic ${auth}" \
+            fetch --quiet --no-tags --depth=1 origin refs/heads/master
+          node scripts/check-baseline-growth.mjs . FETCH_HEAD
+
       - name: Install dependencies
         run: npm ci
 
