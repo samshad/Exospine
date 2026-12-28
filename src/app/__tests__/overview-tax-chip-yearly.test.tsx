@@ -3,10 +3,12 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  address,
   type ChipApp,
   chipReads,
   collected,
   endChipTest,
+  netTax,
   openChip,
   Q3_SALE,
   shopOnly,
@@ -26,18 +28,10 @@ const AUGUST = Q3_SALE;
 const OCTOBER = collected('fourth', '2026-10-05', 4_000);
 const YEAR_CHIP = '2026 · To pay $340.00 CAD so far';
 
-const address = (app: ChipApp) => {
-  const { pathname, search } = app.router.state.location;
-  return `${pathname}${search}`;
-};
 const go = async (app: ChipApp, path: string) => {
   await act(async () => {
     await app.router.navigate(path);
   });
-};
-const netTax = async () => {
-  const section = await within(await report()).findByRole('region', { name: 'CAD' });
-  return within(section).getByText('Net tax', { selector: 'p' }).nextElementSibling?.textContent;
 };
 /** The period tiles that are pressed, by name. */
 const pressed = async () =>
@@ -111,7 +105,7 @@ describe('the Tax Chip with no filing', () => {
 
   it('A8: reads "Filed" once the full year is marked', async () => {
     const app = openChip(shopOnly([], [AUGUST, OCTOBER]), '/reports/tax');
-    await markFiled(app, /^Mark (Full Year )?2026 as Filed$/);
+    await markFiled(app, 'Mark 2026 as Filed');
     await go(app, '/overview');
     await chipReads('2026 · Filed');
   });

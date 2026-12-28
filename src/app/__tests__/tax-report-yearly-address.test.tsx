@@ -3,8 +3,10 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  address,
   type ChipApp,
   endChipTest,
+  netTax,
   openChip,
   Q3_SALE,
   shopOnly,
@@ -24,15 +26,7 @@ afterEach(endChipTest);
 const SEED = shopOnly([], [Q3_SALE]);
 const YEAR_PAGE = '/reports/tax?period=2026&book=all';
 
-const address = (app: Pick<ChipApp, 'router'>) => {
-  const { pathname, search } = app.router.state.location;
-  return `${pathname}${search}`;
-};
 const tile = async (name: string | RegExp) => within(await report()).findByRole('button', { name });
-const netTax = async () => {
-  const section = await within(await report()).findByRole('region', { name: 'CAD' });
-  return within(section).getByText('Net tax', { selector: 'p' }).nextElementSibling?.textContent;
-};
 const isPressed = async (name: RegExp) => {
   await waitFor(async () => {
     expect(await tile(name)).toHaveAttribute('aria-pressed', 'true');

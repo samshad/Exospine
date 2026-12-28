@@ -249,7 +249,29 @@ describe('taxPeriodChip', () => {
     );
   });
 
-  it('X37: names a never-filed Book for the year of its tax dated after today', () => {
+  it('X37: says partly filed for tax dated after today, though the opening says filed', () => {
+    const c = book('c');
+    const d = book('d', { sortOrder: 2 });
+    const books = [home, c, d];
+    // D follows the Q1 filing for all Books: its tax begins in Q3, not begun, so it is left out.
+    const filings = [by(c, '01-01', '12-31'), q1Of(null)];
+    const groups = [tax(c, '01', 100), tax(d, '08', 70)];
+    const today = '2026-06-10';
+    const opening = openingTaxPeriod({
+      filings,
+      taxed: groups,
+      pick: 'business',
+      books,
+      today: date(today),
+    });
+    expect(opening.filed).toBe(true);
+    expect(chipOf(books, filings, groups, { pick: 'business', today })).toEqual({
+      ...plain('business', YEAR, false, net(170)),
+      status: 'partly-filed',
+    });
+  });
+
+  it('names a never-filed Book for the year of its tax dated after today', () => {
     const c = book('c');
     const d = book('d', { sortOrder: 2 });
     const filings = [by(c, '01-01', '12-31')];

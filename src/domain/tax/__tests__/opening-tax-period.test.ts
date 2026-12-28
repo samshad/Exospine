@@ -364,7 +364,7 @@ describe('openingTaxPeriod by when a Book counts', () => {
     expect(at(two, filings, groups, { pick: shop.id })).toEqual(q4(shop));
   });
 
-  it('2: opens on Q4 for a Book never filed', () => {
+  it('2: opens on the year for a Book never filed, beside a filed one', () => {
     const groups = [...shopTax, ...taxed(stall, '02')];
     expect(at(two, shopToQ3, groups)).toEqual(q4(shop));
     expect(at(two, shopToQ3, groups, { pick: stall.id })).toEqual(year(stall));
@@ -459,9 +459,11 @@ describe('openingTaxPeriod by when a Book counts', () => {
   it('takes no step to a period that begins after today', () => {
     const books = [home, early, shop];
     // Early follows the Q1 filing for all Books; its only tax is in a quarter not begun.
+    // The shop has filed Q2, so a step to Q3 would lead: unfiled comes before filed.
     const groups = [...shopTax, ...taxed(early, '08')];
     const today = '2026-06-10';
-    expect(at(books, [q1Of(null)], groups, { today })).toEqual(unfiled('04-01', '06-30', shop));
+    const filings = [q1Of(null), q2Of(shop)];
+    expect(at(books, filings, groups, { today })).toEqual(['04-01', '06-30', shop.id, true]);
   });
 
   it('counts a never-filed Book whose only tax is dated later this year', () => {

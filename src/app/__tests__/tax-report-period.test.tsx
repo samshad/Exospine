@@ -320,6 +320,7 @@ describe('the Tax Report address over time', () => {
     await waitFor(() => {
       expect(router.state.location.search).toBe('?period=2026&book=all');
     });
+    expect(await arrow('Previous year')).toHaveAttribute('aria-disabled', 'true');
     // Tax in last year: a fresh opening would now give 2025.
     await controlled.write(entrySeed([sale('Late', '2025-08-10')]));
     await act(async () => {
@@ -327,6 +328,10 @@ describe('the Tax Report address over time', () => {
     });
     await act(async () => {
       await router.navigate(-1);
+    });
+    // The year can be stepped back once the screen has read the Late sale.
+    await waitFor(async () => {
+      expect(await arrow('Previous year')).not.toHaveAttribute('aria-disabled', 'true');
     });
     expect(await tile('Full Year 2026')).toHaveAttribute('aria-pressed', 'true');
 
@@ -339,7 +344,8 @@ describe('the Tax Report address over time', () => {
 
   it('stays on its period over midnight on Dec 31, and the new year can be stepped to', async () => {
     vi.setSystemTime(new Date('2027-01-01T03:58:00Z')); // Dec 31, 23:58 in Halifax
-    const app = open('/reports/tax');
+    // With no tax, a report that worked out its period again on January 1 would move to 2027.
+    const app = open('/reports/tax', []);
     await waitFor(() => {
       expect(app.query().get('period')).toBe('2026');
     });
@@ -354,6 +360,13 @@ describe('the Tax Report address over time', () => {
     await app.user.click(await arrow('Next year'));
     await shownYear(2027);
     expect(app.query().get('period')).toBe('2027');
+
+    // The control: a fresh opening now does give another period than the screen stayed on.
+    cleanup();
+    const fresh = open('/reports/tax', []);
+    await waitFor(() => {
+      expect(fresh.query().get('period')).toBe('2027');
+    });
   });
 
   it('writes nothing while a dialog is open over it', async () => {
