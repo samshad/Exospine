@@ -1,6 +1,6 @@
 # Loan interest: build plan
 
-Spec: #744 (part of #734). Migration `0333-loan-interest`. **State: complete**, no ticket built yet. Sections 3 to 10 are the contract, 11 to 16 the screens, 17 the main chunk.
+Spec: #744 (part of #734). Migration `0333-loan-interest`. **State: complete**; C1a to C3c are merged (#802). Sections 3 to 10 are the contract, 11 to 16 the screens, 17 the main chunk.
 
 ## 1. Tickets and order
 
@@ -17,7 +17,8 @@ File counts come from the listed paths. "After" names tickets; a later pull requ
 | C3a | Paid and "Interest and fees" in SQL: the SQL twin of the Loan part | Core | 6 | C2c | 67 |
 | C3b | Payments, Pay now, Pay all, Mark paid, Auto-pay, Respread and Undo in `src/db/` | Core | 20 | C3a | 43, 44, 60, 61, 87, 88, 100 |
 | C3c | Loan editor save, restore of a Loan, linking and editing a payment | Core | 11 | C3b | 54, 55, 58, 59, 62, 68, 82, 89, 90 |
-| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count; no Restore of interest to a No-account Loan | Core | 22 | C3c | 22, 25 to 27 |
+| C4 | Interest Category: rewrite of the rows, Merge, level move, delete guard, usage count | Core | 19 | C3c | 22, 25 to 27 |
+| C4b | No Restore of interest to a No-account Loan | Core | 5 | C4 | 90 (the refusal) |
 | C5a | Counted amount and its SQL twin: totals and reports | Core | 20 | C1b | 69 to 71, 74 |
 | C5b | Budgets: counted part and Loan part | Core | 12 | C5a, C3a | 72, 73 |
 | C6 | Tax return, filed-return question, CSV export | Core | 11 | C5a | 75 to 79, 95, 96 |
@@ -31,7 +32,7 @@ File counts come from the listed paths. "After" names tickets; a later pull requ
 **Three branches and pull requests**, in this order:
 
 1. C1a, C1b, C2a1, C2a2, C2b, C2c, C3a, C3b, C3c, one after the other. It adds the three columns, so the owner merges it.
-2. C4, C5a, C5b, C6. C4 and C5a share no file and may run side by side. C5b and C6 come after C5a, and may run side by side too.
+2. C4, C4b, C5a, C5b, C6. C4 and C5a share no file and may run side by side. C4b comes after C4, because both change `loan-item.test.ts`. C5b and C6 come after C5a, and may run side by side too.
 3. C7, F1, F2a, F2b, F3, F4, all together. C7 first; then F1, F2a and F3, which share no file and may run side by side; F2b after F2a; F4 last.
 
 No screen writes interest before the third, so until then every new column is null and the first two change no figure. A payment with interest and the page that shows it go live in one step. Each `spec/` branch is cut from `origin/master` after the one before it is merged, or stacked as `docs/DELIVERY.md` section 7 says.
@@ -396,17 +397,17 @@ Today the statement `follow` expects that the Category statement stamped every w
 
 After a level move under another main Category, the payments hold the new main Category with the moved one as Subcategory, and the Loan holds the new main Category. The next change of the Loan's interest Category clears the Subcategory. Both are as the counted Category today.
 
-**A payment with interest does not come back to a No-account Loan** (found in the review of the first pull request; Boss Man chose to refuse, never to drop saved interest in silence). When its only payment is deleted, an Account Loan can become a No-account Loan, and the payment would come back with interest that such a Loan cannot have.
+**C4b: a payment with interest does not come back to a No-account Loan** (found in the review of the first pull request; Boss Man chose to refuse, never to drop saved interest in silence). When its only payment is deleted, an Account Loan can become a No-account Loan, and the payment would come back with interest that such a Loan cannot have.
 
 - `loanRestoreRefusal` in `src/domain/recently-deleted/restore-loan.ts` answers `interest-no-account` when `entry.loanInterestAmount` is set and `facts.loan.startMode` is `none`. It asks this right after `loanMismatch`, for a posted payment and for a waiting Installment. `LoanRestoreReason` gains the reason, and the `loan` of `LoanRestoreFacts` gains `startMode`; `loanRestoreFacts` hands on the whole Loan already. One Entry and a group both go through this function.
 - Text in `LOAN_REFUSED_BODIES`, `src/domain/recently-deleted/loan-refused-text.ts`: "This entry has interest in it, but the loan no longer goes through an account. It can come back once the loan does again."
 - Tests: `loan-item.test.ts` (refused with interest on a No-account Loan; not refused without interest, nor on an Account Loan) and `loan-group.test.ts` (one such row stops the group), both in `src/domain/recently-deleted/__tests__/`. The break: leave out the question about the interest, or about how the Loan started.
 
-These four files make C4 22 files. When the tickets are made, this part may be a small ticket of its own: it shares no file with the rest of C4.
+**Paths of C4b, 5 files:** the two source files and the two tests above, and `src/features/entries/model/__tests__/delete-messages.test.ts`. Its `SENTENCES` lists the words of every `LoanRestoreReason`, so it does not compile until the new one is there. It is a ticket of its own, after C4.
 
 **Money writes.** No amount changes here. Each path is one batch that was one batch before, behind the same guards (`mergeOnce`, `levelMoveOnce`, the Loan save key), so a lost answer or a second press changes nothing more.
 
-**Paths, 18 files, and the four above.** The eleven files of the table (`loan-category-statements.ts`, `use-save-loan.ts`, `loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) and the seven test files below. C3b creates `loan-category-statements.ts`, C3b and C3c also change `loan-statements.ts`, and C3c `loan-writes-repository.ts`, so C4 comes after them. `readLoanPaidRows` stays in `loan-writes-repository.ts`: a test replaces it there.
+**Paths of C4, 19 files.** The eleven files of the table (`loan-category-statements.ts`, `use-save-loan.ts`, `loan-save-repository.ts`, `loan-statements.ts`, `loan-writes-repository.ts`, `category-rewrite-statements.ts`, `category-id-rewrite.ts`, `usage-repository.ts` and the three bundle files) the seven test files below, and `src/db/__tests__/loan-interest-save.test.ts`, where the line on the waiting rows changes (7.6, C3c). C3b creates `loan-category-statements.ts`, C3b and C3c also change `loan-statements.ts`, and C3c `loan-writes-repository.ts`, so C4 comes after them. `readLoanPaidRows` stays in `loan-writes-repository.ts`: a test replaces it there.
 
 | Test | Shows | The break that turns it red |
 | --- | --- | --- |
