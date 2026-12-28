@@ -19,6 +19,7 @@ import { guardSecondPress } from '@/shared/lib/second-press';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { restoredText } from '../model/restored-text';
 import { forgetImportToast } from './held-imports';
 
 export interface PendingRestoreFile {
@@ -147,11 +148,12 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
             restoring.current = false;
           });
       })
-        ?.then(() => {
+        ?.then((result) => {
+          const message = restoredText(result.repairedCount);
           setPendingRestore(null);
-          setRestoreSuccess('Backup restored');
+          setRestoreSuccess(message);
           forgetImportToast();
-          toast.success('Backup restored');
+          toast.success(message);
         })
         .catch((error: unknown) => {
           if (error instanceof UnsavedRestoreError) {
