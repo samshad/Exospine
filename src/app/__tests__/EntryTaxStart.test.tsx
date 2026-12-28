@@ -1,6 +1,7 @@
 import { entrySeed, testEntry } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
-import type { BudgetId, Entry } from '@/domain';
+import { goalStatement, testGoal } from '@/db/testing/goal-fixture';
+import type { BudgetId, Entry, GoalId } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -118,7 +119,10 @@ describe('Tax start on a new Entry', () => {
   it('starts a Goal-prefilled New Entry in Business on "No tax"', async () => {
     const { dialog } = await openTax(
       '/entries/new?goal=g-trip&account=biz&category=cat-pay',
-      taxSeed(HST),
+      taxSeed(HST, goalStatement(testGoal({ id: 'g-trip' as GoalId, name: 'Holiday' }))),
+    );
+    expect(await within(dialog).findByRole('combobox', { name: 'Goal' })).toHaveTextContent(
+      'Holiday',
     );
     isPressed(dialog, 'No tax');
   });

@@ -50,7 +50,13 @@ describe('Category CSV', () => {
       'month,kind,currency,category,amount,average,look_back_months,change_percent',
     );
     expect(lines[1]).toMatch(/^2026-12,expense,CAD,Groceries,354\.00,300\.00,12,18/);
-    expect(lines.length).toBeGreaterThan(4);
+    expect(lines.slice(1).map((line) => line.split(',')[3])).toEqual([
+      'Groceries',
+      'Transport',
+      'Dining Out',
+      'Other Expense',
+      'Utilities',
+    ]);
   });
 
   it('ends the file name with the currency when the currency picker shows', async () => {
