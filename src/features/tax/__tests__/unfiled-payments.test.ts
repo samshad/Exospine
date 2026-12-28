@@ -52,6 +52,20 @@ describe('unfiledPaid', () => {
     ).toEqual([['CAD', 12000]]);
   });
 
+  it('leaves out the refund sum of the rows with no filing, not their payments (#700)', () => {
+    expect(
+      sums([
+        [
+          null,
+          [
+            ['CAD', 12000],
+            ['CAD', -20000],
+          ],
+        ],
+      ]),
+    ).toEqual([['CAD', 12000]]);
+  });
+
   it('shows nothing where nothing was paid on balance', () => {
     expect(
       sums([

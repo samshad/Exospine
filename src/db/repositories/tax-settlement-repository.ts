@@ -68,7 +68,10 @@ export async function planSaveTaxSettlement(
     : updateEntryEditorFieldsStatement(entry, TAX_SETTLEMENT_SAVE_FIELDS);
 }
 
-/** What was paid for one filed period in one currency: payments less refunds, so below 0 when more came back. */
+/**
+ * What was paid for one filed period in one currency: payments less refunds, so below 0 when more
+ * came back. With no filing, the two stay apart.
+ */
 export interface TaxPaid {
   readonly currency: CurrencyCode;
   readonly paid: TotalAmount;
@@ -77,7 +80,8 @@ export interface TaxPaid {
 /**
  * "Paid for this filing", for every filing that has a payment, the currencies in code order. Posted
  * rows only, whatever their Book. A link to a filing that is gone is listed too, and `null` holds
- * the rows that name no filing (as from a CSV), as one group.
+ * the rows that name no filing (as from a CSV), with payments and refunds as two sums per currency,
+ * so that a refund does not hide a payment.
  */
 export async function listTaxPaid(
   client: ReadClient,
@@ -92,7 +96,8 @@ export async function listTaxPaid(
        ${safeSum("CASE direction WHEN 'outflow' THEN amount ELSE -amount END", 'paid')}
      FROM entries
      WHERE kind = 'tax-settlement' AND status = 'posted'
-     GROUP BY tax_filing_id, currency ORDER BY tax_filing_id, currency`,
+     GROUP BY tax_filing_id, currency, CASE WHEN tax_filing_id IS NULL THEN direction END
+     ORDER BY tax_filing_id, currency, CASE WHEN tax_filing_id IS NULL THEN direction END`,
   );
   const byFiling = new Map<TaxFilingId | null, TaxPaid[]>();
   for (const row of rows) {
