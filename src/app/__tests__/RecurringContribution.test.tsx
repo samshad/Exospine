@@ -103,16 +103,31 @@ describe('Recurring contribution dialog (stories 29, 36 to 41)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Recurring contribution' })).toBeNull();
     });
-    const rows = await c.query<{ goal_id: string | null; repeat_unit: string | null }>(
-      "SELECT goal_id, repeat_unit FROM entries WHERE goal_id = 'g1'",
+    const rows = await c.query<Record<string, SqlValue>>(
+      `SELECT occurred_on, direction, account_id, amount, repeat_unit FROM entries
+        WHERE goal_id = 'g1' ORDER BY occurred_on, direction DESC`,
     );
     // The two halves, plus the next occurrence, as the first one is due today.
-    expect(rows).toHaveLength(4);
-    expect(rows.every((row) => row.repeat_unit === 'monthly')).toBe(true);
+    const half = (occurred_on: string, direction: string, account_id: string) => ({
+      occurred_on,
+      direction,
+      account_id,
+      amount: 10000,
+      repeat_unit: 'monthly',
+    });
+    expect(rows).toEqual([
+      half('2026-12-12', 'outflow', 'default'),
+      half('2026-12-12', 'inflow', 'sav'),
+      half('2027-01-12', 'outflow', 'default'),
+      half('2027-01-12', 'inflow', 'sav'),
+    ]);
   });
 
-  it('works out the amount from a count and keeps the count whole, 1 to 3660', async () => {
-    const { user } = open('/plan/goals/g1', {}, [SAVINGS]);
+  it.each([
+    ['4', 25000],
+    ['3', 33334],
+  ])('splits what is left over %s contributions, the count whole, 1 to 3660', async (n, each) => {
+    const { user, c } = open('/plan/goals/g1', {}, [SAVINGS]);
     const d = await openFromGoal(user);
     await choose(user, d, 'To', 'Savings');
     await user.click(within(d).getByRole('radio', { name: "Split what's left" }));
@@ -120,12 +135,20 @@ describe('Recurring contribution dialog (stories 29, 36 to 41)', () => {
     expect(save(d)).toBeDisabled();
     await user.type(count, '0');
     expect(count).toHaveValue('');
-    await user.type(count, '4x');
-    expect(count).toHaveValue('4');
+    await user.type(count, `${n}x`);
+    expect(count).toHaveValue(n);
     expect(save(d)).toBeEnabled();
     await user.clear(count);
     await user.type(count, '99999');
     expect(count).toHaveValue('3660');
+    await user.clear(count);
+    await user.type(count, n);
+    await user.click(save(d));
+    expect(await screen.findByText('Recurring contribution saved')).toBeVisible();
+    const rows = await c.query<{ amount: number }>(
+      "SELECT amount FROM entries WHERE goal_id = 'g1'",
+    );
+    expect(rows.map((row) => row.amount)).toEqual([each, each, each, each]);
   });
 
   it('keeps Save off for a zero amount', async () => {
@@ -146,11 +169,13 @@ describe('Recurring contribution dialog (stories 29, 36 to 41)', () => {
     await amount(user, d, '50');
     await user.click(save(d));
     expect(await screen.findByText('Recurring contribution saved')).toBeVisible();
-    const rows = await c.query<{ direction: string }>(
-      "SELECT direction FROM entries WHERE goal_id = 'g1'",
+    const rows = await c.query<Record<string, SqlValue>>(
+      `SELECT e.direction, e.amount, c.name AS category FROM entries e
+        JOIN categories c ON c.id = e.category_id WHERE e.goal_id = 'g1'`,
     );
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0]?.direction).toBe('inflow');
+    // The first one, due today, and the next occurrence.
+    const income = { direction: 'inflow', amount: 5000, category: 'Salary' };
+    expect(rows).toEqual([income, income]);
   });
 
   it('says so when no Account uses the Goal currency and disables everything (story 40)', async () => {
