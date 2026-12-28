@@ -28,7 +28,13 @@ const THIRD: Statement = {
 };
 
 /** Only a run reads the Books again: first for its plan, then after each pass. */
-const failReadAfterPass = ({ reads }: Storage) => failReads(reads, 'FROM books ORDER BY', 1, 1);
+const failReadAfterPass = ({ reads }: Storage) => {
+  failReads(reads, 'is_default, is_archived', 1, 1);
+  return vi.spyOn(reads, 'query');
+};
+/** How many reads the spy saw rejected. */
+const rejected = (read: ReturnType<typeof failReadAfterPass>) =>
+  read.mock.settledResults.filter(({ type }) => type === 'rejected').length;
 
 /** Refuses each payment after the first `spared`. */
 function keepPayments({ writes }: Storage, spared: number) {
@@ -64,9 +70,10 @@ async function open(way: Way, more: readonly Statement[] = []) {
 
 it('one due Installment, the read after it fails: paid, with Undo, and the list is read again', async () => {
   const { storage, press, said, settle, paid, undo, shown } = await open('Pay all due');
-  failReadAfterPass(storage);
+  const read = failReadAfterPass(storage);
   await press();
   await settle();
+  expect(rejected(read)).toBe(1);
   expect(await paid()).toBe(1);
   expect(said()).toEqual(['Paid 1 entry.']);
   expect(shown('Dec 5')).toBe(0);
@@ -128,9 +135,10 @@ it('the bill is written, then the first Installment payment is kept', async () =
 
 it('a refused Installment is not left to try when the read after it fails', async () => {
   const app = await open('Pay all due', overdrawnInstallmentSeed());
-  failReadAfterPass(app.storage);
+  const read = failReadAfterPass(app.storage);
   await app.press();
   await app.settle();
+  expect(rejected(read)).toBe(1);
   expect(await app.paid()).toBe(2);
   expect(app.said()).toEqual(['Paid 2 entries. 1 could not be paid.']);
 });

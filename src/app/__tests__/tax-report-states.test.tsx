@@ -91,7 +91,7 @@ async function retry(app: ReturnType<typeof open>) {
 
 const PAGE_READS: [string, RegExp][] = [
   ['the chosen period and the year', PERIOD_READ],
-  ['the Categories', /FROM categories ORDER BY/],
+  ['the Categories', /is_archived\s+FROM categories\b/],
   ['the first year', /MIN\(e\.occurred_on\)/],
 ];
 
@@ -237,7 +237,7 @@ describe('a Tax Report read that fails', () => {
 
   it.each([
     ['the opening read', PERIOD_READ],
-    ['the Books read', /FROM books ORDER BY/],
+    ['the Books read', /is_archived\s+FROM books\b/],
   ])(
     'shows no tiles and leaves the address alone when %s fails with no period, then Retry opens',
     async (_, match) => {
