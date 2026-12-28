@@ -1,20 +1,25 @@
 import {
+  type CategoryId,
+  clampedMinorUnits,
   compareCivilDates,
-  countedCategoryFor,
   directionFor,
   ENTRY_KINDS,
   type Entry,
   evaluateAmountExpression,
+  formatAmount,
   isLoanKind,
   type LoanWriteRequest,
   type MinorUnits,
   LOAN_PAGE_TEXT,
   loanFitsEntry,
-  parseLoanId,
+  loanPartOf,
+  paymentCap,
+  paymentCategoryFor,
 } from '@/domain';
+import { loanInterestView, type LoanInterestView } from '@/domain/loans/loan-interest-form';
 import { loanChipText } from '@/shared/lib/chip-text';
 
-import { editMessage, isLockedRow, linkMessage } from './loan-link-message';
+import { editMessage, isLockedRow, linkMessage, loanWrites } from './loan-link-message';
 import { loanPaymentChipText } from './loan-texts';
 import type {
   LoanRowKind,
@@ -22,6 +27,7 @@ import type {
   SectionCore,
   SectionLoan,
   SectionModel,
+  SectionStartContext,
 } from './section-model';
 
 /** The Entry's Loan link: the Loan, the kind the row saves as, and the saved row (when editing one). */
@@ -31,6 +37,29 @@ export interface LoanSlice {
   kind: Entry['kind'];
   /** The Entry as stored: a loan row is read-only in its link; null on a new Entry. */
   stored: Entry | null;
+  /** The interest field's text (a payment on an Account Loan). */
+  interestText: string;
+  /** The interest Category chosen now, for a Loan that has none; else null. */
+  interestCategoryId: CategoryId | null;
+}
+
+/** A slice with no link; `stored` is the row the editor is on. */
+const unlinked = (stored: Entry | null): LoanSlice => ({
+  loanId: null,
+  kind: 'standard',
+  stored,
+  interestText: '',
+  interestCategoryId: null,
+});
+
+/** The interest field's text for the stored row: empty with none, or in a currency not known here. */
+function storedInterestText(
+  stored: Entry | null,
+  { currencyByCode, marks }: Pick<SectionStartContext, 'currencyByCode' | 'marks'>,
+): string {
+  if (stored === null || stored.loanInterestAmount === null) return '';
+  const info = currencyByCode(stored.currency);
+  return info?.code === stored.currency ? formatAmount(stored.loanInterestAmount, info, marks) : '';
 }
 
 /** The loan kind a slice saves as (the Loan section's, whatever slice is handed over), else null. */
@@ -82,26 +111,91 @@ export function lockedText(slice: LoanSlice): string | null {
   return stored !== null && isLockedRow(stored) ? LOAN_PAGE_TEXT : null;
 }
 
-/** What the row saves: the kind, the link and the Category a payment on this Loan carries. */
+/**
+ * The interest field of a payment on an Account Loan; null where the Entry has none. `left` makes
+ * its errors show.
+ */
+export function interestViewOf(
+  slice: LoanSlice,
+  core: SectionCore,
+  ctx: SectionContext,
+  left: boolean,
+): LoanInterestView | null {
+  const one = linkedLoan(slice, ctx);
+  const { categories, marks, settings } = ctx;
+  const { stored } = slice;
+  if (core.form !== 'entry' || categories === undefined || one === undefined) return null;
+  if (loanKindOf(slice) !== 'loan-payment' || one.loan.startMode !== 'account') return null;
+  if (stored !== null && isLockedRow(stored)) return null;
+  if (ctx.accounts.some((a) => a.id === core.core.accountId && a.isClosed)) return null;
+  const info = ctx.currencyByCode(one.loan.currency);
+  if (info.code !== one.loan.currency) return null;
+  // An old payment stored in another currency takes no interest; a new link has the form's currency.
+  const paidIn = isSavedLoanRow(slice) ? stored?.currency : ctx.currency.code;
+  if (paidIn !== one.loan.currency) return null;
+  // What fits is what is left, plus the Loan part this posted payment has already paid.
+  const own =
+    isSavedLoanRow(slice) && stored?.status === 'posted'
+      ? clampedMinorUnits(BigInt(loanPartOf(stored)))
+      : 0;
+  return loanInterestView({
+    loan: one.loan,
+    atMost: paymentCap(one.remaining, own),
+    amount: amountOf(core, ctx),
+    interestText: slice.interestText,
+    chosenId: slice.interestCategoryId,
+    left,
+    categories,
+    info,
+    marks,
+    settings,
+  });
+}
+
+/**
+ * The interest the row saves with: zero for none, null for text that is no amount. The stored
+ * interest stays unless the field was changed.
+ */
+function interestOf(slice: LoanSlice, core: SectionCore, ctx: SectionContext): number | null {
+  const kept = slice.stored?.loanInterestAmount ?? 0;
+  const view = interestViewOf(slice, core, ctx, false);
+  if (view === null) return isSavedLoanRow(slice) ? kept : 0;
+  return slice.interestText === storedInterestText(slice.stored, ctx) ? kept : view.interest;
+}
+
+/** What the row saves: the kind, the link, the interest and the Category a payment carries. */
 function linkPatch(slice: LoanSlice, core: SectionCore, ctx: SectionContext) {
   const form = core.form === 'entry' ? core.core : null;
   const { stored } = slice;
+  const one = linkedLoan(slice, ctx);
+  const read = interestOf(slice, core, ctx);
+  const loanInterestAmount = read ? clampedMinorUnits(BigInt(read)) : null;
+  const paid = (loan: SectionLoan['loan']) => ({
+    categoryId: paymentCategoryFor(loan, loanInterestAmount, slice.interestCategoryId),
+    subcategoryId: null,
+  });
   if (isSavedLoanRow(slice) && stored !== null) {
-    return {
+    const kept = {
       loanId: stored.loanId,
       kind: stored.kind,
       categoryId: stored.categoryId,
       subcategoryId: stored.subcategoryId,
+      loanInterestAmount: stored.loanInterestAmount,
     };
+    const changes =
+      stored.kind === 'loan-payment' &&
+      !isLockedRow(stored) &&
+      one?.loan.startMode === 'account' &&
+      one.loan.currency === stored.currency;
+    return changes ? { ...kept, loanInterestAmount, ...paid(one.loan) } : kept;
   }
-  const one = linkedLoan(slice, ctx);
   if (slice.loanId !== null && form !== null && loanKindOf(slice) !== null) {
-    // A new link: the counted Category of a No-account Loan, whichever Account pays (ADR 0036).
+    // A new link: the Loan's Category for the payment, whichever Account pays (ADR 0036).
     return {
       loanId: slice.loanId,
       kind: slice.kind,
-      categoryId: one === undefined ? null : countedCategoryFor(one.loan),
-      subcategoryId: null,
+      loanInterestAmount,
+      ...(one === undefined ? { categoryId: null, subcategoryId: null } : paid(one.loan)),
     };
   }
   return {
@@ -109,13 +203,14 @@ function linkPatch(slice: LoanSlice, core: SectionCore, ctx: SectionContext) {
     kind: slice.kind,
     categoryId: form?.categoryId ?? null,
     subcategoryId: form?.subcategoryId ?? null,
+    loanInterestAmount: null,
   };
 }
 
 /** The Loan section (03 §2.3.2 row 13): links the Entry to a Loan as a payment; a saved loan row shows its link read-only. */
 export const loanSection: SectionModel<
   LoanSlice,
-  'loanId',
+  'loanId' | 'loanInterestAmount',
   never,
   'kind' | 'categoryId' | 'subcategoryId',
   LoanWriteRequest
@@ -125,54 +220,49 @@ export const loanSection: SectionModel<
   slot: 'details',
   row: 13,
   place: 2,
-  fields: ['loanId'],
+  fields: ['loanId', 'loanInterestAmount'],
   // The Loan row's Category and kind are the section's to write (a link sets both).
   claims: ['kind', 'categoryId', 'subcategoryId'],
-  focusTarget: '#entry-loan [role="combobox"]',
-  start: (stored) => ({
+  // A saved payment's picker is off, so the question takes the focus to the interest field.
+  focusTarget: '#entry-loan [role="combobox"]:not(:disabled), #entry-loan-interest',
+  errorTargets: { loanInterestAmount: '#entry-loan-interest' },
+  start: (stored, ctx) => ({
     loanId: stored?.loanId ?? null,
     kind: stored?.kind ?? 'standard',
     stored,
+    interestText: storedInterestText(stored, ctx),
+    interestCategoryId: null,
   }),
   contextFacts: (slice) => ({ loanKind: loanKindOf(slice) }),
-  dirty: (slice, initial) => slice.loanId !== initial.loanId,
+  dirty: (slice, initial) =>
+    slice.loanId !== initial.loanId ||
+    slice.interestText !== initial.interestText ||
+    slice.interestCategoryId !== initial.interestCategoryId,
   validate(slice, core, ctx) {
     const kind = loanKindOf(slice);
     const one = linkedLoan(slice, ctx);
+    if (kind === null || one === undefined || core.form !== 'entry') return {};
+    const view = interestViewOf(slice, core, ctx, true);
     const amount = amountOf(core, ctx);
-    if (kind === null || one === undefined || amount === null || core.form !== 'entry') return {};
-    const next = { amount, date: core.core.date };
-    const stored = isSavedLoanRow(slice) ? slice.stored : null;
-    const message =
-      stored === null ? linkMessage(next, one, ctx) : editMessage(stored, next, one, ctx);
-    return message === null ? {} : { loanId: message };
+    const errors: Record<string, string> = {};
+    // The question comes before every other message of the Loan.
+    if (view !== null && view.question !== null) errors.loanQuestion = view.question.text;
+    else if (amount !== null) {
+      const next = { amount, date: core.core.date };
+      const stored = isSavedLoanRow(slice) ? slice.stored : null;
+      const interest = interestOf(slice, core, ctx);
+      const message =
+        stored === null
+          ? linkMessage(next, one, ctx, interest)
+          : editMessage(stored, next, one, ctx, interest);
+      if (message !== null) errors.loanId = message;
+    }
+    const interestError = view?.error ?? view?.category?.error;
+    if (interestError) errors.loanInterestAmount = interestError;
+    return errors;
   },
   patch: (slice, core, _answer, ctx) => linkPatch(slice, core, ctx),
-  writes(slice, built, stored, ctx) {
-    const id = slice.loanId === null ? null : parseLoanId(slice.loanId);
-    if (id === null || !id.ok || !isLoanKind(built.kind)) return [];
-    if (stored !== null && isLoanKind(stored.kind)) {
-      // A saved payment or forgiveness: its waiting Installments follow the amount.
-      return [
-        {
-          type: 'loan-follow',
-          loanId: id.value,
-          stored: { amount: stored.amount },
-          next: { kind: built.kind, amount: built.amount },
-        },
-      ];
-    }
-    return [
-      {
-        type: 'loan-pay',
-        loanId: id.value,
-        amount: built.amount,
-        date: built.occurredOn,
-        today: ctx.today,
-        accountId: built.accountId,
-      },
-    ];
-  },
+  writes: (slice, built, stored, ctx) => loanWrites(slice, built, stored, ctx),
   react(slice, before, after, ctx) {
     if (isSavedLoanRow(slice) || slice.loanId === null) return slice;
     const one = linkedLoan(slice, ctx);
@@ -184,9 +274,9 @@ export const loanSection: SectionModel<
       direction: directionFor(after.core.mode, after.core.isRefund),
     };
     const stays = loanFitsEntry({ ...one.loan, isArchived: false }, 1, entry);
-    return stays ? slice : { loanId: null, kind: 'standard', stored: slice.stored };
+    return stays ? slice : unlinked(slice.stored);
   },
-  next: () => ({ loanId: null, kind: 'standard', stored: null }),
+  next: () => unlinked(null),
   chip(slice, ctx) {
     const one = linkedLoan(slice, ctx);
     if (one === undefined) return null;
