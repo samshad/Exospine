@@ -10,10 +10,8 @@ import {
   editedRemaining,
   editInstallmentCount,
   evaluateAmountExpression,
-  formatAmount,
   formatMoneyDisplay,
   type FormattingSettings,
-  type Installment,
   isEvenSplit,
   type Loan,
   loanFloor,
@@ -28,6 +26,7 @@ import {
   validateLoan,
   type WaitingInstallment,
 } from '@/domain';
+import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import type { EditorSessionControls } from '@/shared/hooks/use-editor-session';
 import type { LoadStatus } from '@/shared/lib/load-status';
 
@@ -42,9 +41,10 @@ import type { LoanArchiveData } from './loan-archive-form';
 import type { LoanDeleteData } from './loan-delete-text';
 import type { LoanTaxData } from './loan-tax';
 import type { CountedChoice, LoanForm } from './loan-form';
-import { type LoanFormProblem, startAfterText } from './loan-errors';
+import { type LoanFormProblem, slotOf, startAfterText } from './loan-errors';
 import { amountFloorText } from './loan-editor-texts';
-import { eachInstallmentHint } from './loan-messages';
+import { eachInstallmentHint, INTEREST_NEEDS_CATEGORY_TEXT } from './loan-messages';
+import { belowShareText, draftPayment, withPlanPayment } from './loan-pay-each';
 
 export {
   type ErrorSlot,
@@ -85,6 +85,10 @@ export interface BuiltLoan {
   readonly floorText: string | null;
   /** The text for a Start date after `storedMoreOn`; null when there is no such row. */
   readonly moreText: string | null;
+  /** The text for `payment-below-share`; null without that problem. */
+  readonly payEachText: string | null;
+  /** The text for `interest-category-required`. */
+  readonly interestCategoryText: string;
   readonly problems: readonly LoanFormProblem[];
   /** The Installment preview line; null for a Flexible plan or one that cannot split. */
   readonly preview: string | null;
@@ -92,29 +96,15 @@ export interface BuiltLoan {
   readonly paymentHint: string | null;
 }
 
-/**
- * A saved open Loan: a payment that was not typed is the first of the rows the preview shows, and
- * empty when there are none. An archived Loan keeps the form as `shownForm` filled it.
- */
-function withPlanPayment(
-  form: LoanForm,
-  plan: readonly Installment[] | null,
-  ctx: LoanBuildContext,
-  info: CurrencyInfo,
-): LoanForm {
-  const { sums, marks } = ctx;
-  if (!sums || sums.loan.isArchived || form.planKind !== 'installments' || form.paymentManual) {
-    return form;
-  }
-  const first = plan?.[0];
-  return { ...form, paymentText: first ? formatAmount(first.amount, info, marks) : '' };
-}
-
 /** The Loan the form describes, every problem found in it and the Installment preview. */
 export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
   const { info, marks, settings, stored } = ctx;
   const startOn = rawForm.startDate;
   const bookId = rawForm.bookId ?? stored?.bookId ?? null;
+  const interestCategoryText =
+    (stored?.interestCategoryId ?? null) === null
+      ? CHOOSE_CATEGORY_TEXT
+      : INTEREST_NEEDS_CATEGORY_TEXT;
   if (rawForm.currency === null || info === null || bookId === null) {
     return {
       form: rawForm,
@@ -122,6 +112,8 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
       startOn,
       floorText: null,
       moreText: null,
+      payEachText: null,
+      interestCategoryText,
       problems: ['currency-invalid'],
       preview: null,
       paymentHint: null,
@@ -148,8 +140,7 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
   const installments = form.planKind === 'installments';
   const count = parseWhole(form.countText);
   const every = parseWhole(form.everyText);
-  const payment = evaluateAmountExpression(form.paymentText, info, marks);
-  const manualOk = payment.ok && payment.value.amount > 0;
+  const pay = draftPayment(form, stored, info, marks);
   const draft: Loan = {
     id: stored?.id ?? ctx.newId,
     name: form.name.trim(),
@@ -164,11 +155,9 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
     intervalCount: installments ? every : null,
     intervalUnit: installments ? form.unit : null,
     firstDueDate: installments ? form.firstDueDate : null,
-    monthlyPayment: form.paymentManual && manualOk ? payment.value.amount : null,
-    monthlyPaymentIsManual: installments && form.paymentManual,
+    ...pay.fields,
     countedCategoryId: form.startMode === 'none' ? form.countedCategoryId : null,
     interestCategoryId: form.interestCategoryId,
-    installmentPaymentAmount: stored?.installmentPaymentAmount ?? null,
     source: form.source.trim() === '' ? null : form.source.trim(),
     product: form.product.trim() === '' ? null : form.product.trim(),
     note: stored?.note ?? null,
@@ -188,9 +177,11 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
       ? null
       : ctx.sums
         ? editedInstallments(ctx.sums, draft, ctx.waiting ?? [])
-        : planInstallments(form, remaining);
+        : planInstallments(form, remaining, draft.installmentPaymentAmount);
   const share = plan?.[0]?.amount ?? null;
-  const loan: Loan = { ...draft, monthlyPayment: loanMonthlyPayment(draft, plan) };
+  const loan: Loan = pay.account
+    ? draft
+    : { ...draft, monthlyPayment: loanMonthlyPayment(draft, plan) };
   const problems: LoanFormProblem[] = validateLoan(loan, {
     startDate: form.startDate,
     floor,
@@ -202,24 +193,27 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
     stored: storedPlan,
   });
   if (installments && every === null) problems.push('every-invalid');
-  if (installments && form.paymentManual && !manualOk) problems.push('payment-invalid');
+  if (pay.bad) problems.push('payment-invalid');
   // A typed payment is only a suggestion: the split follows the count, so say what each one is.
   const paymentHint =
-    share !== null &&
-    isEvenSplit(plan ?? []) &&
-    form.paymentManual &&
-    manualOk &&
-    payment.value.amount !== share
+    share !== null && isEvenSplit(plan ?? []) && pay.typed !== null && pay.typed !== share
       ? eachInstallmentHint(formatMoneyDisplay(share, info, { settings }))
       : null;
   return {
-    form: withPlanPayment(form, plan, ctx, info),
+    form: pay.account ? form : withPlanPayment(form, plan, ctx.sums, info, marks),
     loan,
     startOn,
     floorText: amountFloorText(ctx.sums, floor, info, settings),
     moreText: startAfterText(ctx.storedMoreOn, rawForm.direction),
+    payEachText: problems.includes('payment-below-share')
+      ? belowShareText({ loan: draft, stored: storedPlan, remaining }, info, settings)
+      : null,
+    interestCategoryText,
     problems,
-    preview: installmentPreview(plan, info, settings),
+    preview:
+      pay.account && problems.some((problem) => slotOf(problem) === 'payment')
+        ? null
+        : installmentPreview(plan, info, settings),
     paymentHint,
   };
 }
@@ -280,5 +274,7 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly dirty: boolean;
   readonly change: (patch: Partial<LoanForm>) => void;
   readonly touch: (field: TouchedField) => void;
+  /** "You pay each time" was left: its text shows from now on. */
+  readonly leavePayEach: () => void;
   readonly save: () => void;
 }

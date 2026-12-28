@@ -89,6 +89,13 @@ export function paymentLabel(direction: LoanDirection, monthly: boolean): string
   return monthly ? 'Monthly payment' : 'Payment each time';
 }
 
+export const PAY_EACH_LABEL: Record<LoanDirection, string> = {
+  borrowed: 'You pay each time',
+  lent: 'They pay you each time',
+};
+export const payBelowShareText = (amount: string): string =>
+  `Each payment must be at least ${amount} to pay back the loan.`;
+
 export const START_DATE_LABEL = 'Start date';
 export const TARGET_DATE_LABEL = 'Target date';
 export const TARGET_BEFORE_START_TEXT = 'The target date is before the start date';
