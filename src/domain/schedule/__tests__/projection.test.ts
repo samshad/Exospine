@@ -53,6 +53,21 @@ describe('projectSeries', () => {
     expect(projectSeries(moved, range('2027-03-01', '2027-03-31'))).toEqual(['2027-03-05']);
   });
 
+  it('plans no date for a bill whose next one is already made (#700, L307)', () => {
+    const both = range('2027-01-01', '2027-02-28');
+    const planned = (bill: Entry) => [bill.dueOn, ...projectSeries(bill, both)];
+    const rent = waiting({ dueOn: day('2027-01-05') });
+    const switched = waiting({
+      dueOn: day('2027-01-31'),
+      seriesOn: day('2026-12-05'),
+      seriesDay: 5,
+      nextOccurrenceCreated: true,
+    });
+    expect(planned(rent)).toEqual(['2027-01-05', '2027-02-05']);
+    expect(planned(switched)).toEqual(['2027-01-31']);
+    expect(projectSeries(switched, range('2027-01-01', '2027-12-31'))).toEqual([]);
+  });
+
   it('has nothing for Upcoming or a plain Entry (Q15)', () => {
     const upcoming = waiting({ scheduleKind: 'upcoming', repeatEvery: null, repeatUnit: null });
     expect(projectSeries(upcoming, range('2027-02-01', '2027-12-31'))).toEqual([]);

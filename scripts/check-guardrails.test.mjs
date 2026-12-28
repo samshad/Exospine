@@ -110,13 +110,19 @@ describe('check-text-once', () => {
 });
 
 describe('main chunk budget', () => {
-  const build = (bytes, baseline) => {
+  // `reason: null` leaves the key out of the JSON.
+  const build = (bytes, baseline, reason = `${baseline} kB: the size of a test build`) => {
     put(
       'dist/index.html',
       '<script type="module" crossorigin src="/assets/index-abc.js"></script>',
     );
     put('dist/assets/index-abc.js', 'x'.repeat(bytes));
-    put('scripts/chunk-baseline.json', JSON.stringify({ mainChunkKb: baseline }));
+    put(
+      'scripts/chunk-baseline.json',
+      JSON.stringify(
+        reason === null ? { mainChunkKb: baseline } : { mainChunkKb: baseline, reason },
+      ),
+    );
     put('dist/main-modules.json', JSON.stringify({ modules: ['index.html'], importers: {} }));
     put('scripts/main-modules-baseline.json', '[]');
   };
@@ -136,8 +142,36 @@ describe('main chunk budget', () => {
 
   it('fails when dist/index.html loads no module script', () => {
     put('dist/index.html', '<html></html>');
-    put('scripts/chunk-baseline.json', '{ "mainChunkKb": 10 }');
+    put('scripts/chunk-baseline.json', '{ "mainChunkKb": 10, "reason": "10 kB: a test" }');
     assert.match(chunkBudgetProblems(root).join('\n'), /not measured/);
+  });
+
+  const reasonProblem = (baseline) =>
+    `build-strict: scripts/chunk-baseline.json needs a "reason" that starts with "${baseline} kB: " and says why the main chunk has this size.`;
+
+  it('passes a reason that starts with the baseline, decimals included', () => {
+    build(20_000, 640.75, '640.75 kB: the size of master');
+    assert.deepEqual(chunkBudgetProblems(root), []);
+  });
+
+  for (const [name, reason] of [
+    ['no reason', null],
+    ['spaces only after the size', '640.75 kB:    '],
+    ['nothing after the size', '640.75 kB: '],
+    ['a reason that names another size', '642.52 kB: the size of master'],
+  ]) {
+    it(`fails on ${name}`, () => {
+      build(20_000, 640.75, reason);
+      assert.deepEqual(chunkBudgetProblems(root), [reasonProblem(640.75)]);
+    });
+  }
+
+  it('reports a wrong reason and a size over budget together', () => {
+    build(20_001, 10, '11 kB: the size of another build');
+    const problems = chunkBudgetProblems(root);
+    assert.equal(problems.length, 2, problems.join('\n'));
+    assert.equal(problems.filter((p) => p === reasonProblem(10)).length, 1);
+    assert.equal(problems.filter((p) => p.includes('measured size (20.00)')).length, 1);
   });
 });
 
