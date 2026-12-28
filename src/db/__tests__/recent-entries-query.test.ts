@@ -54,7 +54,12 @@ describe('listRecentEntries', () => {
     ]);
     const rows = await listRecentEntries(client, FROM, ALL, 8);
     expect(rows).toHaveLength(8);
-    expect(rows[0]).toMatchObject({ type: 'transfer' });
+    expect(rows[0]).toMatchObject({
+      type: 'transfer',
+      from: { accountId: 'default' },
+      to: { accountId: 'acc-in' },
+    });
+    expect(rows.filter((r) => r.type === 'transfer')).toHaveLength(1);
   });
 
   it('shows a Transfer half whose partner is in another Book as one signed row', async () => {
