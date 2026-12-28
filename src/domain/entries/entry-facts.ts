@@ -35,7 +35,10 @@ export function isLoanKind(
 
 /** The facts about one Entry that totals need; nothing else. */
 export interface CountableEntry {
+  /** The full amount, which moves the balance. */
   readonly amount: MinorUnits;
+  /** The interest of a Loan Payment, which `countedAmount` counts in place of `amount`; else null. */
+  readonly loanInterestAmount: MinorUnits | null;
   readonly currency: CurrencyCode;
   readonly direction: Direction;
   readonly status: EntryStatus;

@@ -156,6 +156,7 @@ export function newStandardEntry(input: NewStandardEntryInput): Entry {
 export function toCountableEntry(entry: Entry, categoryKind: CategoryKind | null): CountableEntry {
   return {
     amount: entry.amount,
+    loanInterestAmount: entry.loanInterestAmount,
     currency: entry.currency,
     direction: entry.direction,
     status: entry.status,

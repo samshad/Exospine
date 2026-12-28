@@ -32,6 +32,7 @@ const entry = (over: Partial<CountableEntry> = {}): CountableEntry => ({
   currency: USD,
   direction: 'outflow',
   status: 'posted',
+  loanInterestAmount: null,
   kind: 'standard',
   categoryKind: 'expense',
   tax: null,
