@@ -51,6 +51,8 @@ export interface LoanForm {
   /** The typed payment; only read while `paymentManual` (else the split's share shows). */
   readonly paymentText: string;
   readonly paymentManual: boolean;
+  /** "You pay each time" of an Account Loan with Installments; empty for none. */
+  readonly payEachText: string;
   readonly startDate: CivilDate;
   readonly targetDate: CivilDate | null;
   readonly colour: number | null;
@@ -101,6 +103,7 @@ export const newLoanForm = (start: {
   firstDueDate: addMonths(start.today, 1),
   paymentText: '',
   paymentManual: false,
+  payEachText: '',
   startDate: start.today,
   targetDate: null,
   colour: null,
@@ -137,6 +140,10 @@ export function formFromLoan(
         ? formatAmount(loan.monthlyPayment, info, marks)
         : '',
     paymentManual: loan.monthlyPaymentIsManual,
+    payEachText:
+      loan.installmentPaymentAmount === null
+        ? ''
+        : formatAmount(loan.installmentPaymentAmount, info, marks),
     targetDate: loan.targetDate,
     colour: loan.colour,
     icon: loan.icon,
@@ -182,6 +189,10 @@ export function countedChoice(form: LoanForm, categories: readonly Category[]): 
   };
 }
 
+/** A Flexible Loan has no amount paid each time; its interest Category stays. */
+export const planKindPatch = (planKind: LoanPlanKind): Partial<LoanForm> =>
+  planKind === 'flexible' ? { planKind, payEachText: '' } : { planKind };
+
 /** Picking an Account sets the Loan's currency to that Account's. */
 export function accountPatch(
   open: readonly Account[],
@@ -193,14 +204,14 @@ export function accountPatch(
 
 /**
  * Back to "from an account": the Loan takes that Account's currency again. Without an account it has
- * no interest Category.
+ * no interest Category and no amount paid each time.
  */
 export function startModePatch(
   accounts: readonly Account[],
   form: LoanForm,
   startMode: LoanStartMode,
 ): Partial<LoanForm> {
-  if (startMode === 'none') return { startMode, interestCategoryId: null };
+  if (startMode === 'none') return { startMode, interestCategoryId: null, payEachText: '' };
   const account = accounts.find((one) => one.id === form.accountId);
   return account === undefined ? { startMode } : { startMode, currency: account.currency };
 }

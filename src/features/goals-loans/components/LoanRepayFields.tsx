@@ -3,10 +3,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EVERY_LABEL, UNIT_LABEL, UNIT_LABELS } from '@/shared/lib/repeat-texts';
-import { type RepeatUnit } from '@/domain';
+import { keepsStoredPayment, type RepeatUnit } from '@/domain';
 
 import { TERM_PRESETS, isMonthlyPlan, showsTerm } from '../model/installment-form';
 import type { LoanEditorData } from '../model/loan-editor';
+import { planKindPatch } from '../model/loan-form';
 import {
   COUNT_LABEL,
   CUSTOM_TERM_LABEL,
@@ -22,6 +23,7 @@ import {
   termText,
 } from '../model/loan-messages';
 import { LoanInterestCategoryField } from './LoanInterestCategoryField';
+import { LoanPayEachField } from './LoanPayEachField';
 
 const UNITS: RepeatUnit[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -86,7 +88,7 @@ export function LoanRepayFields({ data }: { data: LoanEditorData }) {
         options={PLAN_OPTIONS}
         value={form.planKind}
         onChange={(planKind) => {
-          change({ planKind });
+          change(planKindPatch(planKind));
         }}
       />
       {form.planKind === 'flexible' && <LoanInterestCategoryField data={data} />}
@@ -143,37 +145,41 @@ export function LoanRepayFields({ data }: { data: LoanEditorData }) {
             />
             <Err text={errors.every} />
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="loan-payment" className="text-sm font-medium">
-              {paymentLabel(form.direction, isMonthlyPlan(form))}
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="loan-payment"
-                inputMode="decimal"
-                value={form.paymentText}
-                onChange={(event) => {
-                  const paymentText = event.target.value;
-                  change({ paymentText, paymentManual: paymentText.trim() !== '' });
-                }}
-              />
-              {form.paymentManual && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    change({ paymentManual: false, paymentText: '' });
+          {keepsStoredPayment(form) ? (
+            <LoanPayEachField data={data} />
+          ) : (
+            <div className="space-y-1.5">
+              <label htmlFor="loan-payment" className="text-sm font-medium">
+                {paymentLabel(form.direction, isMonthlyPlan(form))}
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  id="loan-payment"
+                  inputMode="decimal"
+                  value={form.paymentText}
+                  onChange={(event) => {
+                    const paymentText = event.target.value;
+                    change({ paymentText, paymentManual: paymentText.trim() !== '' });
                   }}
-                >
-                  {RECALCULATE_TEXT}
-                </Button>
+                />
+                {form.paymentManual && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      change({ paymentManual: false, paymentText: '' });
+                    }}
+                  >
+                    {RECALCULATE_TEXT}
+                  </Button>
+                )}
+              </div>
+              <Err text={errors.payment} />
+              {data.paymentHint !== null && (
+                <p className="text-sm text-muted-foreground">{data.paymentHint}</p>
               )}
             </div>
-            <Err text={errors.payment} />
-            {data.paymentHint !== null && (
-              <p className="text-sm text-muted-foreground">{data.paymentHint}</p>
-            )}
-          </div>
+          )}
           <LoanInterestCategoryField data={data} />
           {data.preview !== null && (
             <p className="text-sm text-muted-foreground" data-testid="installment-preview">

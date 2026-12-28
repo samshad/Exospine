@@ -78,11 +78,11 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
         disabled={data.locks.start}
         onChange={(direction) => {
           // Each Category's kind follows the direction, so an old pick no longer fits. The side
-          // already chosen calls this too, and keeps the interest Category.
+          // already chosen calls this too, and keeps the interest Category and "You pay each time".
           change({
             direction,
             countedCategoryId: null,
-            ...(direction !== form.direction && { interestCategoryId: null }),
+            ...(direction !== form.direction && { interestCategoryId: null, payEachText: '' }),
           });
         }}
       />
