@@ -10,7 +10,7 @@ import {
   type Account,
   type AccountClosePlan,
   ALL_BOOKS_SCOPE,
-  checkAccountAction,
+  checkAccountClose,
   type CloseChoice,
   closePlanItems,
   type Entry,
@@ -123,7 +123,7 @@ export function useCloseAccountDialog(
   // The waiting rows are read again here: one paid in another tab since the dialog opened must not
   // be stopped, and one that appeared since is shown first instead of moved unseen.
   const confirm = () => {
-    if (guard.current || close.isPending || !checkAccountAction(account, 'close').ok) return;
+    if (guard.current || close.isPending || !checkAccountClose(account).ok) return;
     guard.current = true;
     setReading(true);
     const release = () => {

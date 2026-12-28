@@ -1,7 +1,7 @@
 import {
   type Account,
+  ACCOUNT_PLACEHOLDER,
   type AccountId,
-  bookForNewEntry,
   type Book,
   type Budget,
   type BookId,
@@ -83,16 +83,6 @@ export interface EntryBuildContext {
   marks?: NumberMarks;
 }
 
-/** The Book a new Entry takes: the Account's default, else the viewed Book, else Home. */
-export function newEntryBook(
-  account: Account | undefined,
-  books: readonly Book[],
-  viewedBook: Book | undefined,
-): BookId {
-  const accountDefaultBook = books.find((book) => book.id === account?.defaultBookId);
-  return bookForNewEntry({ accountDefaultBook, viewedBook });
-}
-
 export function initialNewForm(input: {
   today: CivilDate;
   defaultAccountId: AccountId | null;
@@ -161,7 +151,7 @@ export function buildEntryFromForm(
 
   const amount = readFormAmount(form.amountText, currency, ctx.marks);
   if (!amount.ok) errors.amount = amount.error;
-  if (!account) errors.account = 'Choose an account';
+  if (!account) errors.account = ACCOUNT_PLACEHOLDER;
   if (form.categoryId === null) errors.category = 'Choose a category';
   if (!amount.ok || !account || form.categoryId === null) return err(errors);
 

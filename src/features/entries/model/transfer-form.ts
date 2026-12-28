@@ -1,6 +1,8 @@
 import {
   type Account,
+  ACCOUNT_PLACEHOLDER,
   type AccountId,
+  AMOUNT_NOT_POSITIVE_TEXT,
   BOOK_REFUSED_TEXT,
   type Book,
   type BookId,
@@ -11,18 +13,20 @@ import {
   editTransfer,
   formatAmount,
   minorUnits,
+  newEntryBook,
   newTransfer,
   type NumberMarks,
   standardToTransfer,
   err,
   ok,
   type Result,
+  transferEnds,
   type TransferDraft,
   type TransferProblem,
   type UtcMillis,
 } from '@/domain';
 
-import { type EntryForm, type EntryMode, type FormErrors, newEntryBook } from './entry-form';
+import type { EntryForm, EntryMode, FormErrors } from './entry-form';
 import { type EntryField, readFormAmount } from './entry-messages';
 import { transferBooks } from './transfer-books';
 
@@ -85,11 +89,10 @@ export function formFromTransfer(
   currency: CurrencyInfo,
   marks?: NumberMarks,
 ): TransferForm {
-  const out = half.direction === 'outflow' ? half : pair;
-  const into = half.direction === 'outflow' ? pair : half;
+  const { from, to } = transferEnds(pair === null ? [half] : [half, pair]);
   return {
-    fromId: out?.accountId ?? null,
-    toId: into?.accountId ?? null,
+    fromId: from?.accountId ?? null,
+    toId: to?.accountId ?? null,
     amountText: formatAmount(half.amount, currency, marks),
     occurredOn: half.occurredOn,
     timeOfDay: half.timeOfDay,
@@ -106,7 +109,7 @@ export function transferProblemField(
 ): { field: EntryField; text: string } | null {
   switch (problem) {
     case 'from-missing':
-      return { field: 'account', text: 'Choose an account' };
+      return { field: 'account', text: ACCOUNT_PLACEHOLDER };
     case 'to-missing':
     case 'same-account':
     case 'currency-mismatch':
@@ -117,7 +120,7 @@ export function transferProblemField(
     case 'to-book-archived':
       return { field: 'toBook', text: BOOK_REFUSED_TEXT };
     case 'amount-not-positive':
-      return { field: 'amount', text: 'Enter an amount above zero' };
+      return { field: 'amount', text: AMOUNT_NOT_POSITIVE_TEXT };
     case 'title-too-long':
     case 'note-too-long':
     case 'not-posted':

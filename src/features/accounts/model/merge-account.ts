@@ -7,6 +7,8 @@ import {
 } from '@/domain';
 import { mergeConfirmBodyText } from '@/shared/lib/merge-texts';
 
+import { lastFourText } from './last-four';
+
 export interface MergeTargetOption {
   readonly account: Account;
   readonly lastFour: string | null;
@@ -33,7 +35,7 @@ export function buildMergeTargets(
     .filter((a) => checkMerge(source, a).ok)
     .map((account) => ({
       account,
-      lastFour: account.last4 === null ? null : `•••• ${account.last4}`,
+      lastFour: account.last4 === null ? null : lastFourText(account.last4),
       balance: summaries.get(account.id)?.balance ?? 0,
     }));
 }

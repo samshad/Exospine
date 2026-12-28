@@ -35,9 +35,11 @@ export function AccountActions({ data }: { data: AccountDetailsData }) {
       )}
       {!data.isClosed && !data.isDefault && (
         <>
-          <Button type="button" variant="outline" onClick={data.onCloseAccount}>
-            Close
-          </Button>
+          {data.canClose && (
+            <Button type="button" variant="outline" onClick={data.onCloseAccount}>
+              Close
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={data.onOpenMerge}>
             Merge into…
           </Button>

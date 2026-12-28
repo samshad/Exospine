@@ -2,7 +2,7 @@ import { holdEntries } from '@/components/domain/held-entries';
 import { holdPaymentsOf } from '@/components/domain/held-payments';
 import { useDeleteEntry, useDeleteTransfer } from '@/db';
 import { useReadTaxPaidAgain } from '@/db/tax';
-import { type Account, type Category, type Entry, OTHER_ACCOUNT_NAME } from '@/domain';
+import { type Account, type Category, type Entry, transferDeleteTarget } from '@/domain';
 import type { EditorSession } from '@/shared/hooks/use-editor-session';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 
@@ -74,11 +74,10 @@ export function useDeleteTransferAction(
   const runDelete = useDeleteRunner(run);
   return () => {
     if (halves === null) return;
-    const name = (entry: Entry | undefined) =>
-      accounts.find((a) => a.id === entry?.accountId)?.name ?? OTHER_ACCOUNT_NAME;
-    const [first, second] = halves;
-    const fromName = name(first.direction === 'outflow' ? first : second);
-    const toName = name(first.direction === 'inflow' ? first : second);
-    runDelete(halves, () => deleteTransfer.mutateAsync({ halves, fromName, toName }), 'transfer');
+    const nameOf = (entry: Entry | undefined) =>
+      accounts.find((a) => a.id === entry?.accountId)?.name ?? null;
+    const { halves: rows, fromName, toName } = transferDeleteTarget(halves, nameOf);
+    const write = () => deleteTransfer.mutateAsync({ halves: rows, fromName, toName });
+    runDelete(rows, write, 'transfer');
   };
 }

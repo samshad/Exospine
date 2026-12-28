@@ -1,7 +1,6 @@
 import {
   type Account,
   type AccountId,
-  bookForNewEntry,
   type Book,
   type Category,
   type CategoryId,
@@ -15,6 +14,7 @@ import {
   finishScheduledSave,
   mainCategoryChoices,
   type MinorUnits,
+  newEntryBook,
   newStandardEntry,
   newTransfer,
   type NumberMarks,
@@ -184,7 +184,6 @@ export function contributionRows(
     { date: form.firstOn, stored: null, move: null },
   );
   const title = ctx.goalName.slice(0, TITLE_MAX);
-  const accountDefaultBook = ctx.books.find((book) => book.id === from.defaultBookId);
   let made: readonly Entry[];
   if (form.mode === 'transfer') {
     if (to === null || pairId === undefined) return null;
@@ -217,7 +216,7 @@ export function contributionRows(
         occurredOn: form.firstOn,
         title,
         note: '',
-        bookId: bookForNewEntry({ accountDefaultBook, viewedBook: undefined }),
+        bookId: newEntryBook(from, ctx.books, undefined),
         now: ctx.now,
       }),
     ];

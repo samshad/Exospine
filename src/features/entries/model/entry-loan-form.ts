@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_PLACEHOLDER,
   directionFor,
   type Entry,
   type EntryProblem,
@@ -45,7 +46,7 @@ export function buildLoanRowFromForm(
   const currency = account ? ctx.currencyOf(account) : ctx.fallbackCurrency;
   const amount = readFormAmount(form.amountText, currency, ctx.marks);
   if (!amount.ok) errors.amount = amount.error;
-  if (accountId !== null && !account) errors.account = 'Choose an account';
+  if (accountId !== null && !account) errors.account = ACCOUNT_PLACEHOLDER;
   if (!amount.ok || errors.account !== undefined) return err(errors);
   const edits = {
     amount: amount.value,
@@ -74,7 +75,7 @@ export function buildLoanRowFromForm(
       timeOfDay: edits.timeOfDay,
     };
   } else {
-    return err({ account: 'Choose an account' });
+    return err({ account: ACCOUNT_PLACEHOLDER });
   }
   const row = { ...base, ...patch };
   const loan = ctx.loans?.find((one) => one.id === row.loanId);
