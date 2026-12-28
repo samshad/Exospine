@@ -143,7 +143,6 @@ async function openDuplicate(rows: readonly string[]) {
   const app = await openImport();
   await app.pick(['Date,Description,Amount', '2026-01-10,Rent,-900.00']);
   await app.confirm();
-  await app.done(1);
   await app.user.click(await app.button('Import another file'));
   await app.pick(['Date,Description,Amount,Charged', ...rows], 'second.csv');
   await screen.findByRole('heading', { name: 'Possible duplicates' });
