@@ -67,7 +67,7 @@ function restoredRows(undo: LoanUndo): { changed: Entry[]; removed: Entry[] } {
 }
 
 /**
- * Puts changed Installments back to their amounts, and removed ones back stamped after their
+ * Puts changed Installments back to their amounts, interest and Categories, and removed ones back stamped after their
  * Delete Marker. The caller adds the guard of its own Undo to each (see `gated`).
  */
 export async function installmentsBackStatements(
@@ -81,9 +81,11 @@ export async function installmentsBackStatements(
     ...undo.changed.map(({ id, updatedAt }, index) => {
       const before = changed[index];
       if (before === undefined) throw new Error('An Undo lacks the amount to put back');
+      const { amount, loanInterestAmount, categoryId, subcategoryId } = before;
       return {
-        sql: `UPDATE entries SET amount = ?, ${SET_STAMP} WHERE id = ? AND ? = updated_at`,
-        params: [before.amount, now, id, updatedAt],
+        sql: `UPDATE entries SET amount = ?, loan_interest_amount = ?, category_id = ?,
+            subcategory_id = ?, ${SET_STAMP} WHERE id = ? AND ? = updated_at`,
+        params: [amount, loanInterestAmount, categoryId, subcategoryId, now, id, updatedAt],
       };
     }),
     ...removed.map((row) => {
@@ -115,7 +117,7 @@ async function withinStoredPlan(
   const ofUndo = new Set<string>(undo.changed.map(({ id }) => id));
   return {
     back,
-    trims: changesWhileAsRead(stored.loan.id, live, trims, groupId, now),
+    trims: changesWhileAsRead(stored.loan, live, trims, groupId, now),
     // Rows only the trim touches: the Undo's own guard holds them too.
     beside: stored.rows.filter(({ id }) => !ofUndo.has(id) && trims.some((trim) => trim.id === id)),
   };

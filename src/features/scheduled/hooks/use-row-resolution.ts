@@ -86,7 +86,7 @@ export function useRowResolution(
       const step = action === 'pay' ? loanStepOf(first, today, null) : null;
       if (step === null) return;
       open.current.add(first.id);
-      const { rowId: paying, paidOn: date, loanId, amount, accountId, seen } = step;
+      const { rowId: paying, paidOn: date, loanId, amount, interest, accountId, seen } = step;
       // Held from the press: Record payment of this Loan waits for it.
       const paid = heldLoanActions.hold(
         [`pay:${loanId}`],
@@ -95,6 +95,7 @@ export function useRowResolution(
             loanId,
             seen,
             amount,
+            interest,
             accountId,
             date,
             today,

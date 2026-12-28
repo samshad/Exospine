@@ -11,6 +11,7 @@ import {
   type LoanRowDraft,
   type MinorUnits,
   NO_TAX_FIELDS,
+  paymentCategoryFor,
   paymentDirection,
   principalDirection,
   type StartTax,
@@ -24,7 +25,12 @@ import { guardedMarkerStatement } from './marker-statements';
 import { SET_STAMP } from './sql-fragment';
 
 type RowFields = Pick<Entry, 'id' | 'kind' | 'direction' | 'status' | 'amount' | 'occurredOn'> &
-  Partial<Pick<Entry, 'categoryId' | 'scheduleKind' | 'dueOn' | 'title' | 'accountId'>>;
+  Partial<
+    Pick<
+      Entry,
+      'categoryId' | 'scheduleKind' | 'dueOn' | 'title' | 'accountId' | 'loanInterestAmount'
+    >
+  >;
 
 /** A loan row: the Loan's account, Book and currency, titled with its name (plan §10 item 14). */
 function loanEntry(loan: Loan, fields: RowFields, now: UtcMillis): Entry {
@@ -81,7 +87,8 @@ export function installmentEntry(
       status: 'scheduled',
       amount: installment.amount,
       occurredOn: installment.dueOn,
-      categoryId: countedCategoryFor(loan),
+      loanInterestAmount: installment.interest,
+      categoryId: paymentCategoryFor(loan, installment.interest),
       scheduleKind: 'upcoming',
       dueOn: installment.dueOn,
     },
@@ -103,6 +110,7 @@ export function draftEntry(loan: Loan, draft: LoanRowDraft, id: EntryId, now: Ut
       title: draft.title,
       accountId: draft.accountId,
       categoryId: draft.categoryId,
+      loanInterestAmount: draft.loanInterestAmount,
     },
     now,
   );
@@ -179,32 +187,37 @@ export function removeInstallmentStatements(
 }
 
 /**
- * What a plan does to waiting Installments: a changed amount is written (and stamped), a removed
- * one goes for good with its Delete Marker `<prefix>:entries:<id>`.
+ * What a plan does to waiting Installments: a changed amount, its interest and the Category that
+ * goes with it are written (and stamped), the Subcategory staying only under the same Category. A
+ * removed one goes for good with its Delete Marker `<prefix>:entries:<id>`.
  */
 export function installmentChangeStatements(
-  loanId: LoanId,
+  loan: Loan,
   changes: readonly InstallmentChange[],
   prefix: string,
   now: UtcMillis,
 ): Statement[] {
   return [
     ...removeInstallmentStatements(
-      loanId,
+      loan.id,
       changes.filter(({ amount }) => amount === null),
       prefix,
       now,
     ),
-    ...changes.flatMap(({ id, amount }) =>
-      amount === null
-        ? []
-        : [
-            {
-              sql: `UPDATE entries SET amount = ?, ${SET_STAMP} WHERE id = ? AND ${WAITING_OF_LOAN}`,
-              params: [amount, now, id, loanId],
-            },
-          ],
-    ),
+    ...changes.flatMap((change) => {
+      if (change.amount === null) return [];
+      const { id, amount, interest } = change;
+      const categoryId = paymentCategoryFor(loan, interest);
+      return [
+        {
+          sql: `UPDATE entries SET amount = ?, loan_interest_amount = ?,
+              subcategory_id = CASE WHEN category_id IS ? THEN subcategory_id END,
+              category_id = ?, ${SET_STAMP}
+            WHERE id = ? AND ${WAITING_OF_LOAN}`,
+          params: [amount, interest, categoryId, categoryId, now, id, loan.id],
+        },
+      ];
+    }),
   ];
 }
 

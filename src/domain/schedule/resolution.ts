@@ -247,6 +247,8 @@ export interface LoanStep {
   readonly rowId: EntryId;
   readonly loanId: LoanId;
   readonly amount: number;
+  /** The row's own interest: zero for none, and when it is above the amount. */
+  readonly interest: number;
   readonly paidOn: CivilDate;
   readonly accountId: AccountId | null;
   /** The currency and side of the row, as the person saw it. */
@@ -261,11 +263,14 @@ export function loanStepOf(
 ): LoanStep | null {
   const loanId = row.loanId === null ? null : parseLoanId(row.loanId);
   if (!isInstallment(row) || !loanId?.ok) return null;
+  const paid = amount ?? row.amount;
+  const interest = row.loanInterestAmount ?? 0;
   return {
     step: 'loan',
     rowId: row.id,
     loanId: loanId.value,
-    amount: amount ?? row.amount,
+    amount: paid,
+    interest: interest > paid ? 0 : interest,
     paidOn,
     accountId: row.accountId,
     seen: { currency: row.currency, direction: row.direction },
