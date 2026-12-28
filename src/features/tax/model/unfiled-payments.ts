@@ -17,8 +17,8 @@ type Paid = ReadonlyMap<
 
 /**
  * What was paid under no live filing, per currency in code order: the "Paid" of each filing that is
- * gone, and of the rows with no filing as one group. One at zero or below is left out, so that the
- * refund of one period never hides the payment of another.
+ * gone, and the payments of the rows with no filing, whose refunds are a sum apart. One at zero or
+ * below is left out, so that a refund never hides a payment.
  */
 export function unfiledPaid(
   paid: Paid,

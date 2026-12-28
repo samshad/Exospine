@@ -1,11 +1,17 @@
 import {
+  addTotalAmounts,
   clampedMinorUnits,
   isTooLarge,
   loanActionsOffered,
   type LoanHeroShows,
   type LoanDirection,
+  loanPartOf,
+  moneyOf,
+  negateTotal,
   ratioOf,
+  sumTotals,
   type TotalAmount,
+  type WaitingInstallment,
 } from '@/domain';
 
 import {
@@ -88,4 +94,23 @@ export function loanDetailBody(input: LoanDetailInput, shows: LoanHeroShows): Lo
 /** The ran-out banner shows on an open Installments Loan with money left and nothing waiting (story 79). */
 export function ranOut(input: LoanDetailInput, waitingCount: number): boolean {
   return loanActionsOffered(input.loan, input.settled).respread && waitingCount === 0;
+}
+
+/** What the waiting Installments pay back of the Loan, without their interest. */
+export function waitingSum(rows: readonly WaitingInstallment[]): TotalAmount {
+  return sumTotals(rows.map((row) => loanPartOf(moneyOf(row))));
+}
+
+/**
+ * The part of Balance Left that no waiting Installment plans, on a Loan that offers "Respread" and
+ * has some waiting (#700); null for none, or one too large to count.
+ */
+export function undatedLeft(
+  input: LoanDetailInput,
+  waitingCount: number,
+  waiting: TotalAmount,
+): TotalAmount | null {
+  if (!loanActionsOffered(input.loan, input.settled).respread || waitingCount === 0) return null;
+  const left = addTotalAmounts(input.remaining, negateTotal(waiting));
+  return !isTooLarge(left) && left > 0 ? left : null;
 }
