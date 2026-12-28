@@ -95,6 +95,37 @@ describe('budgetDayTotals (stories 100, 105)', () => {
   });
 });
 
+describe('a loan payment with interest (stories 72, 73)', () => {
+  const on = testBudget({ id: 'b1' as BudgetId, countLoanEntries: true });
+  const bank = 'cat-bank' as CategoryId;
+  const payment = made('pay', '2026-12-05', {
+    kind: 'loan-payment',
+    loanId: 'loan-1',
+    categoryId: bank,
+    amount: amount(88000),
+    loanInterestAmount: amount(4667),
+  });
+
+  it('counts $46.67 under the interest Category and $833.33 as Uncategorised', async () => {
+    client = await openLedger([payment]);
+    expect(await budgetCategoryTotals(client, on, PERIOD)).toEqual([
+      { categoryId: null, subcategoryId: null, entries: 1, total: 83333 },
+      { categoryId: bank, subcategoryId: null, entries: 1, total: 4667 },
+    ]);
+    for (const category of [null, bank]) {
+      const page = await listCountedPage(client, on, PERIOD, null, { category, sub: 'all' });
+      expect(page.entries.map((e) => [e.id, e.amount])).toEqual([['pay', 88000]]);
+    }
+  });
+
+  it('counts one Entry on its day', async () => {
+    client = await openLedger([payment]);
+    expect(await budgetDayTotals(client, on, PERIOD, null)).toEqual([
+      { day: '2026-12-05', entries: 1, total: 88000 },
+    ]);
+  });
+});
+
 describe('listCountedPage with a slice (story 99)', () => {
   it('lists only the Entries of that Category', async () => {
     client = await openLedger([
