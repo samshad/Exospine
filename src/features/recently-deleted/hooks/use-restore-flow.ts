@@ -9,6 +9,7 @@ import {
 } from '@/db';
 import { useReadTaxPaidAgain } from '@/db/tax';
 import type { Account, AccountId, RecentlyDeletedItem } from '@/domain';
+import { withLostLinks } from '@/domain/recently-deleted/lost-link-text';
 import { useState } from 'react';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { DeclinedWriteError, toastIfNotKept, UncheckedSaveError } from '@/shared/lib/retrying-save';
@@ -85,7 +86,7 @@ export function useRestoreFlow(items: readonly RecentlyDeletedItem[]) {
   const settle = (outcome: RestoreOutcome, item: RecentlyDeletedItem, itemId: string) => {
     if (outcome.kind === 'restored') {
       closeAfterWrite();
-      toast(restoredText(item));
+      toast(withLostLinks(restoredText(item), 1, outcome.lost));
     } else if (outcome.kind === 'gone') {
       closeAfterWrite();
       toast(goneText);
@@ -160,9 +161,13 @@ export function useRestoreFlow(items: readonly RecentlyDeletedItem[]) {
     if (isHeld(group)) return;
     rememberPressedGroup(groupId, group.length);
     once(() => holding(group, restoreGroup.mutateAsync(groupId)))
-      ?.then(({ restored, kept }) => {
+      ?.then(({ restored, kept, lost }) => {
         guardSecondPress();
-        toast(restored + kept === 0 ? goneTextFor(group.length) : groupRestoreText(restored, kept));
+        toast(
+          restored + kept === 0
+            ? goneTextFor(group.length)
+            : groupRestoreText(restored, kept, lost),
+        );
       })
       .catch((error: unknown) => {
         toastIfNotKept(error, failureText(error));
