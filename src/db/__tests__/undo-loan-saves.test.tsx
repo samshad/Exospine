@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { type CivilDate, DEFAULT_ACCOUNT_ID } from '@/domain';
 import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -60,9 +61,11 @@ describe('an Entry without a Loan', () => {
     const row = testEntry({ id: 'groceries' as never });
     const app = await openLoanApp([row]);
     await app.remove(row);
-    await app.tracker.write('entry:close', [
-      { sql: 'UPDATE accounts SET is_closed = 1 WHERE id = ?', params: [DEFAULT_ACCOUNT_ID] },
-    ]);
+    await seedSaved(
+      app.tracker.write('entry:close', [
+        { sql: 'UPDATE accounts SET is_closed = 1 WHERE id = ?', params: [DEFAULT_ACCOUNT_ID] },
+      ]),
+    );
     await app.undo();
     expect(await app.entries()).toEqual(['groceries', 'start']);
     expect(await app.bin()).toEqual([]);

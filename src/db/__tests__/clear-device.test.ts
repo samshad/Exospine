@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { seedSaved } from '@/test/seed-saved';
 import type { DbClient } from '../client/db-client';
 import { StorageError } from '../client/storage-error';
 import { queryKeys } from '../hooks/query-keys';
@@ -114,9 +115,11 @@ describe('useClearDevice', () => {
 
   it('clears the database, resets query cache, and invokes onResetBookScope', async () => {
     const { database, client } = await openDatabase();
-    await database.tracker.write(saveKeys.preference('pref'), [
-      { sql: `INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')` },
-    ]);
+    await seedSaved(
+      database.tracker.write(saveKeys.preference('pref'), [
+        { sql: `INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')` },
+      ]),
+    );
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(queryKeys.mainCurrency, 'USD');

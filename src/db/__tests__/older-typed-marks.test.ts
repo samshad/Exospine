@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { seedSaved } from '@/test/seed-saved';
 import {
   type AccountId,
   customReportStateJson,
@@ -142,17 +143,19 @@ describe('Restore', () => {
   async function deviceAndFile(last: string) {
     const database = await openBinDatabase();
     const file = JSON.stringify(await buildBackupSnapshot(database.client, { exportedAt: 5 }));
-    await database.tracker.write(saveKeys.bulk('seed'), [
-      ...[
-        ['customNumberFormat', 'true'],
-        ['thousandsSeparator', '.'],
-        ['decimalSeparator', ','],
-      ].map((params) => ({
-        sql: 'INSERT INTO synced_settings (key, value, updated_at) VALUES (?, ?, 1)',
-        params,
-      })),
-      setDevicePreferenceStatement('customReportLast', last),
-    ]);
+    await seedSaved(
+      database.tracker.write(saveKeys.bulk('seed'), [
+        ...[
+          ['customNumberFormat', 'true'],
+          ['thousandsSeparator', '.'],
+          ['decimalSeparator', ','],
+        ].map((params) => ({
+          sql: 'INSERT INTO synced_settings (key, value, updated_at) VALUES (?, ?, 1)',
+          params,
+        })),
+        setDevicePreferenceStatement('customReportLast', last),
+      ]),
+    );
     return { database, file };
   }
 

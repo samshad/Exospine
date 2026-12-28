@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { seedSaved } from '@/test/seed-saved';
 import { getBackupReminderFacts } from '../repositories/backup-reminder-query';
 import { useBackupRestore } from '../hooks/use-backup-restore';
 import { useMainCurrency } from '../hooks/use-main-currency';
@@ -27,11 +28,13 @@ async function openReadyDatabase(): Promise<Database> {
 describe('useBackupRestore', () => {
   it('exports snapshot, restores backup, resets queryClient, and invokes onResetBookScope', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'JPY', 100)",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'JPY', 100)",
+        },
+      ]),
+    );
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const resetSpy = vi.spyOn(queryClient, 'resetQueries');
@@ -55,11 +58,13 @@ describe('useBackupRestore', () => {
     expect(exported.filename).toMatch(/^exospine-backup-\d{4}-\d{2}-\d{2}\.json$/);
 
     // Mutate DB to USD, then restore JPY snapshot
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: "UPDATE synced_settings SET value = 'USD', updated_at = 200 WHERE key = 'mainCurrency'",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: "UPDATE synced_settings SET value = 'USD', updated_at = 200 WHERE key = 'mainCurrency'",
+        },
+      ]),
+    );
 
     await act(() =>
       result.current.backup.restoreBackup.mutateAsync({

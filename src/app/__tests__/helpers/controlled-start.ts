@@ -45,9 +45,9 @@ export function controlledStart(seed: readonly Statement[]): {
               ? Promise.reject(new Error('disk read failed'))
               : client.query(sql, params);
           },
-          transaction: async (statements) => {
+          transaction: async (statements, options) => {
             await control.holdWrites;
-            return client.transaction(statements);
+            return client.transaction(statements, options);
           },
         };
       },

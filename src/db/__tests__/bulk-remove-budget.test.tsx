@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { DEFAULT_ACCOUNT_ID, type Entry, EXCLUDED_BUDGETS_MAX, utcMillis } from '@/domain';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -80,9 +81,11 @@ describe('useBulkRemoveBudget (story 94)', () => {
     const database = await openDatabase();
     await seed(database, entry('moved', { manualBudgetId: 'trip' }));
     const rows = await getSelectionRows(database.client, ['moved']);
-    await database.tracker.write('entry:edit', [
-      { sql: "UPDATE entries SET updated_at = 3000 WHERE id = 'moved'", params: [] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:edit', [
+        { sql: "UPDATE entries SET updated_at = 3000 WHERE id = 'moved'", params: [] },
+      ]),
+    );
     const { result } = renderHook(() => useBulkRemoveBudget(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() => result.current.mutateAsync({ rows, budgetId: 'trip' }));

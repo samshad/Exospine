@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import type { Entry, GoalId } from '@/domain';
 import { DEFAULT_ACCOUNT_ID, utcMillis } from '@/domain';
 import { act, renderHook } from '@testing-library/react';
@@ -97,9 +98,11 @@ describe('useBulkRemoveGoal (story 28, ADR 0019)', () => {
     const database = await openDatabase();
     await seed(database, [entry('moved', { goalId: 'g1' })]);
     const rows = await getSelectionRows(database.client, ['moved']);
-    await database.tracker.write('entry:edit', [
-      { sql: "UPDATE entries SET updated_at = 3000 WHERE id = 'moved'", params: [] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:edit', [
+        { sql: "UPDATE entries SET updated_at = 3000 WHERE id = 'moved'", params: [] },
+      ]),
+    );
     const { result } = renderHook(() => useBulkRemoveGoal(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() => result.current.mutateAsync({ rows, goalId: 'g1' }));
@@ -117,9 +120,11 @@ describe('useBulkRemoveGoal (story 28, ADR 0019)', () => {
     });
     await seed(database, [out, into]);
     const rows = await getSelectionRows(database.client, ['transfer:tg']);
-    await database.tracker.write('entry:edit', [
-      { sql: "UPDATE entries SET updated_at = 3000 WHERE transfer_group = 'tg'", params: [] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:edit', [
+        { sql: "UPDATE entries SET updated_at = 3000 WHERE transfer_group = 'tg'", params: [] },
+      ]),
+    );
     const { result } = renderHook(() => useBulkRemoveGoal(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() => result.current.mutateAsync({ rows, goalId: 'g1' }));
@@ -130,7 +135,9 @@ describe('useBulkRemoveGoal (story 28, ADR 0019)', () => {
   it('Undo puts goal_id back', async () => {
     const database = await openDatabase();
     await seed(database, [entry('a', { goalId: 'g1' })]);
-    await database.tracker.write('goal:seed', [goalStatement(testGoal({ id: 'g1' as GoalId }))]);
+    await seedSaved(
+      database.tracker.write('goal:seed', [goalStatement(testGoal({ id: 'g1' as GoalId }))]),
+    );
     const rows = await getSelectionRows(database.client, ['a']);
     const remove = renderHook(() => useBulkRemoveGoal(), { wrapper: wrapperFor(database) });
     const undo = renderHook(() => useUndoBulkEdit(), { wrapper: wrapperFor(database) });

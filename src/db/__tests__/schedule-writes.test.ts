@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import {
   type AccountId,
   type Entry,
@@ -27,7 +28,7 @@ const NOW = utcMillis(50_000);
 
 async function seeded(rows: readonly Entry[]): Promise<Database> {
   const database = await openBinDatabase();
-  await database.tracker.write('entry:seed-rows', rows.map(createEntryStatement));
+  await seedSaved(database.tracker.write('entry:seed-rows', rows.map(createEntryStatement)));
   return database;
 }
 
@@ -197,12 +198,14 @@ describe('Undo of a batch (story 53)', () => {
       resolve.result.current.mutateAsync({ plans, fields: RESOLUTION_FIELDS }),
     );
     expect(written.undo).toHaveLength(5);
-    await database.tracker.write('entry:edit-u3', [
-      {
-        sql: "UPDATE entries SET note = 'x', updated_at = updated_at + 5 WHERE id = 'u3'",
-        params: [],
-      },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:edit-u3', [
+        {
+          sql: "UPDATE entries SET note = 'x', updated_at = updated_at + 5 WHERE id = 'u3'",
+          params: [],
+        },
+      ]),
+    );
     const undoHook = renderHook(() => useUndoResolution(), { wrapper });
     const result = await act(() => undoHook.result.current.mutateAsync(written.undo));
     expect(result).toEqual({ undone: 4, refused: [{ reason: 'changed', count: 1 }] });
@@ -237,12 +240,14 @@ describe('a row already settled', () => {
     const database = await seeded([source]);
     const plan = pay([source], ['b2']);
     // Another tab paid it between the read and the write.
-    await database.tracker.write('entry:other-tab', [
-      {
-        sql: "UPDATE entries SET status = 'posted', title = 'Other tab' WHERE id = 'b1'",
-        params: [],
-      },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:other-tab', [
+        {
+          sql: "UPDATE entries SET status = 'posted', title = 'Other tab' WHERE id = 'b1'",
+          params: [],
+        },
+      ]),
+    );
     await run(database, plan);
     expect(await ids(database)).toEqual(['b1']);
     expect(await getEntry(database.client, source.id)).toMatchObject({

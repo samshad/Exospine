@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import {
   type AccountId,
   type BookId,
@@ -17,28 +18,9 @@ import { useBulkDelete } from '../hooks/use-bulk-writes';
 import { useUndoGroup } from '../hooks/use-delete-writes';
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { getGroupItems } from '../repositories/recently-deleted-repository';
-import { getSelectionRows } from '../repositories/selection-rows';
-import { type Database, startDatabase } from '../startup/start-database';
+import type { Database } from '../startup/start-database';
+import { entry, markerCount, openDatabase, pair, selectionOf } from './bulk-writes-setup';
 import { accountStatement, testAccount } from '../testing/account-fixture';
-import { testEntry } from '../testing/entry-fixture';
-import { fixedOwnership } from '../testing/fake-tabs';
-import { createMemoryClient } from '../testing/memory-client';
-import { createMemoryStorage } from '../testing/memory-storage';
-
-async function openDatabase(): Promise<Database> {
-  const result = await startDatabase({
-    checkSupport: () => Promise.resolve({ ok: true, value: true }),
-    ownership: fixedOwnership(),
-    openClient: createMemoryClient,
-    requestPersistence: () => Promise.resolve(),
-    storage: createMemoryStorage(),
-  });
-  if (result.kind !== 'ready') throw new Error('database did not start');
-  return result.database;
-}
-
-const entry = (id: string, overrides: Partial<Entry> = {}): Entry =>
-  testEntry({ id: id as Entry['id'], updatedAt: utcMillis(2000), ...overrides });
 
 const OLD = 'acc-old' as AccountId;
 const OPEN = 'acc-open' as AccountId;
@@ -85,30 +67,6 @@ async function seed(database: Database, ...entries: Entry[]) {
   ];
   const saved = await database.tracker.write('entry:seed', statements);
   expect(saved.saved).toBe(true);
-}
-
-const pair = (group: string, accountOut: AccountId, accountIn: AccountId): [Entry, Entry] => [
-  entry(`${group}-out`, {
-    transferGroup: group,
-    kind: 'transfer',
-    direction: 'outflow',
-    accountId: accountOut,
-    categoryId: null,
-  }),
-  entry(`${group}-in`, {
-    transferGroup: group,
-    kind: 'transfer',
-    direction: 'inflow',
-    accountId: accountIn,
-    categoryId: null,
-  }),
-];
-
-const markerCount = (database: Database) =>
-  database.client.query<{ n: number }>('SELECT COUNT(*) AS n FROM delete_markers');
-
-async function selectionOf(database: Database, keys: string[]) {
-  return getSelectionRows(database.client, keys);
 }
 
 describe('useBulkDelete', () => {
@@ -189,9 +147,11 @@ describe('useBulkDelete', () => {
     const database = await openDatabase();
     await seed(database, entry('e1'), entry('e2'));
     const rows = await selectionOf(database, ['e1', 'e2']);
-    await database.tracker.write('entry:gone', [
-      { sql: 'DELETE FROM entries WHERE id = ?', params: ['e2'] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:gone', [
+        { sql: 'DELETE FROM entries WHERE id = ?', params: ['e2'] },
+      ]),
+    );
     const { result } = renderHook(() => useBulkDelete(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() => result.current.mutateAsync({ rows }));
@@ -206,13 +166,15 @@ describe('useBulkDelete', () => {
     // A trigger refuses e2's bin row, so the batch fails after e1's rows went in.
     const wrapper = wrapperFor(database);
     const { result } = renderHook(() => useBulkDelete(), { wrapper });
-    await database.tracker.write('entry:trigger', [
-      {
-        sql: `CREATE TRIGGER fail_bin BEFORE INSERT ON recently_deleted
+    await seedSaved(
+      database.tracker.write('entry:trigger', [
+        {
+          sql: `CREATE TRIGGER fail_bin BEFORE INSERT ON recently_deleted
           WHEN NEW.item_id = 'e2' BEGIN SELECT RAISE(ABORT, 'forced'); END`,
-        params: [],
-      },
-    ]);
+          params: [],
+        },
+      ]),
+    );
 
     await act(() => result.current.mutateAsync({ rows }).catch(() => undefined));
 
@@ -267,9 +229,14 @@ const archiveBusiness = (database: Database) =>
   ]);
 
 async function bump(database: Database, id: string) {
-  await database.tracker.write('entry:bump', [
-    { sql: 'UPDATE entries SET updated_at = 9000, title = ? WHERE id = ?', params: ['moved', id] },
-  ]);
+  await seedSaved(
+    database.tracker.write('entry:bump', [
+      {
+        sql: 'UPDATE entries SET updated_at = 9000, title = ? WHERE id = ?',
+        params: ['moved', id],
+      },
+    ]),
+  );
 }
 
 describe('useBulkEdit', () => {
@@ -318,16 +285,18 @@ describe('useBulkEdit', () => {
       entry('followed', { accountId: from.id, bookId: side }),
       entry('by-hand', { accountId: from.id, bookId: HOME_BOOK_ID }),
     );
-    await database.tracker.write('account:defaults', [
-      {
-        sql: `INSERT INTO books (id, name, kind, created_at, updated_at)
+    await seedSaved(
+      database.tracker.write('account:defaults', [
+        {
+          sql: `INSERT INTO books (id, name, kind, created_at, updated_at)
           VALUES (?, 'Side', 'business', 1000, 1000)`,
-        params: [side],
-      },
-      accountStatement(from),
-      { sql: 'UPDATE accounts SET default_book_id = ? WHERE id = ?', params: [side, from.id] },
-      { sql: 'UPDATE accounts SET default_book_id = ? WHERE id = ?', params: [BIZ, OPEN] },
-    ]);
+          params: [side],
+        },
+        accountStatement(from),
+        { sql: 'UPDATE accounts SET default_book_id = ? WHERE id = ?', params: [side, from.id] },
+        { sql: 'UPDATE accounts SET default_book_id = ? WHERE id = ?', params: [BIZ, OPEN] },
+      ]),
+    );
     const ids = ['no-default', 'followed', 'by-hand'];
     const places = async () => {
       const found = await Promise.all(ids.map((id) => row(database, id)));
@@ -390,9 +359,11 @@ describe('useBulkEdit', () => {
     );
     const rows = await selectionOf(database, ['e1', 'e2', 'e3', 'closed']);
     await bump(database, 'e2');
-    await database.tracker.write('entry:gone', [
-      { sql: 'DELETE FROM entries WHERE id = ?', params: ['e3'] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:gone', [
+        { sql: 'DELETE FROM entries WHERE id = ?', params: ['e3'] },
+      ]),
+    );
     const { result } = renderHook(() => useBulkEdit(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() => result.current.mutateAsync({ rows, pick: categoryPick }));
@@ -441,9 +412,11 @@ describe('useBulkEdit', () => {
     expect(outcome.skipped).toEqual([{ reason: 'changed', count: 1 }]);
     expect((await row(database, 'usd'))[0]?.account_id).toBe('default');
 
-    await database.tracker.write('account:close', [
-      { sql: 'UPDATE accounts SET is_closed = 1 WHERE id = ?', params: [OPEN] },
-    ]);
+    await seedSaved(
+      database.tracker.write('account:close', [
+        { sql: 'UPDATE accounts SET is_closed = 1 WHERE id = ?', params: [OPEN] },
+      ]),
+    );
     const back = await selectionOf(database, ['usd']);
     const closed = await act(() => result.current.mutateAsync({ rows: back, pick: move }));
     expect(closed.token).toBeNull();
@@ -458,7 +431,7 @@ describe('useBulkEdit', () => {
     await seed(database, entry('e1'));
     const before = (await row(database, 'e1'))[0];
     const rows = await selectionOf(database, ['e1']);
-    await database.tracker.write('book:gone', [{ sql, params: [BIZ] }]);
+    await seedSaved(database.tracker.write('book:gone', [{ sql, params: [BIZ] }]));
     const { result } = renderHook(() => useBulkEdit(), { wrapper: wrapperFor(database) });
 
     const outcome = await act(() =>
@@ -475,9 +448,11 @@ describe('useBulkEdit', () => {
     const database = await openDatabase();
     await seed(database, entry('e1'));
     const rows = await selectionOf(database, ['e1']);
-    await database.tracker.write('book:unreadable', [
-      { sql: 'ALTER TABLE books RENAME TO books_away' },
-    ]);
+    await seedSaved(
+      database.tracker.write('book:unreadable', [
+        { sql: 'ALTER TABLE books RENAME TO books_away' },
+      ]),
+    );
     const { result } = renderHook(() => useBulkEdit(), { wrapper: wrapperFor(database) });
 
     const toBook = { action: 'book', bookId: HOME_BOOK_ID } as const;
@@ -544,13 +519,15 @@ describe('useBulkEdit', () => {
     const database = await openDatabase();
     await seed(database, entry('e1'), entry('e2'));
     const rows = await selectionOf(database, ['e1', 'e2']);
-    await database.tracker.write('entry:trigger', [
-      {
-        sql: `CREATE TRIGGER fail_edit BEFORE UPDATE ON entries
+    await seedSaved(
+      database.tracker.write('entry:trigger', [
+        {
+          sql: `CREATE TRIGGER fail_edit BEFORE UPDATE ON entries
           WHEN NEW.id = 'e2' BEGIN SELECT RAISE(ABORT, 'forced'); END`,
-        params: [],
-      },
-    ]);
+          params: [],
+        },
+      ]),
+    );
     const { result } = renderHook(() => useBulkEdit(), { wrapper: wrapperFor(database) });
 
     await act(() =>
@@ -570,9 +547,11 @@ describe('useBulkEdit', () => {
     const undo = renderHook(() => useUndoBulkEdit(), { wrapper });
     const outcome = await act(() => edit.result.current.mutateAsync({ rows, pick: categoryPick }));
     await bump(database, 'e2');
-    await database.tracker.write('entry:gone', [
-      { sql: 'DELETE FROM entries WHERE id = ?', params: ['e3'] },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:gone', [
+        { sql: 'DELETE FROM entries WHERE id = ?', params: ['e3'] },
+      ]),
+    );
     const stamped = (await row(database, 'e1'))[0]?.updated_at ?? 0;
 
     const undone = await act(() => undo.result.current.mutateAsync(need(outcome.token)));
@@ -633,18 +612,22 @@ describe('useBulkCopy', () => {
     const database = await openDatabase();
     await seed(database, closedEntry('c1'), closedEntry('c2'));
     const rows = await selectionOf(database, ['c1', 'c2']);
-    await database.tracker.write('entry:trigger', [
-      {
-        sql: `CREATE TRIGGER fail_copy BEFORE INSERT ON entries
+    await seedSaved(
+      database.tracker.write('entry:trigger', [
+        {
+          sql: `CREATE TRIGGER fail_copy BEFORE INSERT ON entries
           WHEN NEW.account_id = '${OPEN}' AND NEW.id > (SELECT MIN(id) FROM entries WHERE account_id = '${OPEN}')
           BEGIN SELECT RAISE(ABORT, 'forced'); END`,
-        params: [],
-      },
-    ]);
+          params: [],
+        },
+      ]),
+    );
     // The second copy is refused by a trigger only after the first went in.
-    await database.tracker.write('entry:pre', [
-      createEntryStatement(entry('seed-open', { accountId: OPEN, id: '0' as Entry['id'] })),
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:pre', [
+        createEntryStatement(entry('seed-open', { accountId: OPEN, id: '0' as Entry['id'] })),
+      ]),
+    );
     const { result } = renderHook(() => useBulkCopy(), { wrapper: wrapperFor(database) });
 
     await act(() =>
