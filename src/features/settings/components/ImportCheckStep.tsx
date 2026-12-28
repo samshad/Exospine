@@ -149,7 +149,7 @@ export function ImportCheckStep({
                         htmlFor={selectId}
                         className="flex flex-wrap items-center gap-2 text-sm font-medium"
                       >
-                        <span>{item.label}</span>
+                        <span className="min-w-0 wrap-anywhere">{item.label}</span>
                         <span className="text-xs text-muted-foreground">
                           ({accountLabel({ name: item.currency, last4: item.last4 })} ·{' '}
                           {item.rowCount} {item.rowCount === 1 ? 'row' : 'rows'})
