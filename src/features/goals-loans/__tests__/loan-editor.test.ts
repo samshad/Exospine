@@ -142,15 +142,14 @@ describe('generic problem slots', () => {
 
 describe('locks, labels and helpers', () => {
   const stored = { startMode: 'account' } as Loan;
-  it('a saved Loan with payments locks the start mode; an account Loan locks the amount', () => {
-    expect(loanLocks(stored, true)).toEqual({ start: true, amount: true, firstDue: false });
-    expect(loanLocks(stored, false)).toEqual({ start: false, amount: true, firstDue: false });
+  it('a saved Loan with payments locks the start mode and never the amount', () => {
+    expect(loanLocks(stored, true)).toEqual({ start: true, firstDue: false });
+    expect(loanLocks(stored, false)).toEqual({ start: false, firstDue: false });
     expect(loanLocks({ startMode: 'none' } as Loan, true)).toEqual({
       start: true,
-      amount: false,
       firstDue: false,
     });
-    expect(loanLocks(null, false)).toEqual({ start: false, amount: false, firstDue: false });
+    expect(loanLocks(null, false)).toEqual({ start: false, firstDue: false });
   });
 
   it('payment label follows direction and monthly wording', () => {

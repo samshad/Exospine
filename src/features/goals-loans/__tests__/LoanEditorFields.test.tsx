@@ -236,10 +236,13 @@ describe('Loan editor fields', () => {
     expect(saved.loan?.targetDate).toBeNull();
   });
 
-  it('a saved account Loan shows the amount read-only with its note', () => {
+  it('a saved account Loan shows the amount in an editable field with its note', () => {
     const stored = { startMode: 'account', bookId: 'home' } as Loan;
     render(<LoanEditorHarness stored={stored} initial={{ amountText: '50.00' }} />);
-    expect(screen.getByTestId('loan-amount-readonly').textContent).toBe('50.00');
+    const amount = screen.getByLabelText<HTMLInputElement>('Loan amount');
+    expect(amount.value).toBe('50.00');
+    expect(amount.disabled).toBe(false);
+    expect(amount.readOnly).toBe(false);
     expect(screen.getByText('To borrow or lend more, use the loan page.')).toBeTruthy();
   });
 
