@@ -1,5 +1,6 @@
 import type { Account, AccountId } from '../accounts/account';
 import type { CategoryId } from '../categories/category';
+import type { Entry } from '../entries/entry';
 import { accountProblems, type EntryAccountProblem } from '../entries/entry-validation';
 import type { CurrencyCode } from '../money/currency-code';
 import type { Loan } from './loan';
@@ -24,6 +25,23 @@ export function paymentCategoryFor(
   chosen: CategoryId | null = null,
 ): CategoryId | null {
   return interest === null ? countedCategoryFor(loan) : (loan.interestCategoryId ?? chosen);
+}
+
+/**
+ * The Category and Subcategory of a stored payment row whose money changes to `interest`. With no
+ * interest before and none after it keeps both. Else it takes `paymentCategoryFor`, and keeps its
+ * Subcategory only under the same Category.
+ */
+export function changedPaymentCategory(
+  loan: Pick<Loan, 'startMode' | 'countedCategoryId' | 'interestCategoryId'>,
+  row: Pick<Entry, 'categoryId' | 'subcategoryId' | 'loanInterestAmount'>,
+  interest: number | null,
+  chosen: CategoryId | null = null,
+): Pick<Entry, 'categoryId' | 'subcategoryId'> {
+  const { categoryId: stored, subcategoryId } = row;
+  if (!row.loanInterestAmount && !interest) return { categoryId: stored, subcategoryId };
+  const categoryId = paymentCategoryFor(loan, interest === 0 ? null : interest, chosen);
+  return { categoryId, subcategoryId: categoryId === stored ? subcategoryId : null };
 }
 
 /**

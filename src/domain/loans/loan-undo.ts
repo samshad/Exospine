@@ -4,7 +4,7 @@ import { nextStamp } from '../recently-deleted/restore-stamp';
 import type { InstallmentChange } from './installment-changes';
 import { trimmedInstallments } from './installment-excess';
 import type { Loan } from './loan';
-import { paymentCategoryFor } from './loan-account';
+import { changedPaymentCategory } from './loan-account';
 
 /** What a written Loan action needs to be taken back: its rows, the stamps it wrote, the old rows. */
 export interface LoanUndo {
@@ -119,9 +119,8 @@ export function undoWithinPlan(
     const change = byId.get(row.id);
     if (change === undefined || change.amount === null) return row;
     const { amount, interest } = change;
-    const categoryId = paymentCategoryFor(loan, interest);
-    const subcategoryId = categoryId === row.categoryId ? row.subcategoryId : null;
-    return { ...row, amount, loanInterestAmount: interest, categoryId, subcategoryId };
+    const category = changedPaymentCategory(loan, row, interest);
+    return { ...row, amount, loanInterestAmount: interest, ...category };
   };
   const back: LoanUndo = {
     created: undo.created,

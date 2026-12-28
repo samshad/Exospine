@@ -187,9 +187,9 @@ export function removeInstallmentStatements(
 }
 
 /**
- * What a plan does to waiting Installments: a changed amount, its interest and the Category that
- * goes with it are written (and stamped), the Subcategory staying only under the same Category. A
- * removed one goes for good with its Delete Marker `<prefix>:entries:<id>`.
+ * What a plan does to waiting Installments: a changed amount and interest are written (and
+ * stamped), with the Category and Subcategory of `changedPaymentCategory`. A removed one goes for
+ * good with its Delete Marker `<prefix>:entries:<id>`.
  */
 export function installmentChangeStatements(
   loan: Loan,
@@ -208,13 +208,16 @@ export function installmentChangeStatements(
       if (change.amount === null) return [];
       const { id, amount, interest } = change;
       const categoryId = paymentCategoryFor(loan, interest);
+      // With no interest before (the stored value) and none after, both stay as they are.
+      const none = interest ? 0 : 1;
+      const keep = '? AND COALESCE(loan_interest_amount, 0) = 0';
       return [
         {
           sql: `UPDATE entries SET amount = ?, loan_interest_amount = ?,
-              subcategory_id = CASE WHEN category_id IS ? THEN subcategory_id END,
-              category_id = ?, ${SET_STAMP}
+              subcategory_id = CASE WHEN (${keep}) OR category_id IS ? THEN subcategory_id END,
+              category_id = CASE WHEN ${keep} THEN category_id ELSE ? END, ${SET_STAMP}
             WHERE id = ? AND ${WAITING_OF_LOAN}`,
-          params: [amount, interest, categoryId, categoryId, now, id, loan.id],
+          params: [amount, interest, none, categoryId, none, categoryId, now, id, loan.id],
         },
       ];
     }),

@@ -1,5 +1,6 @@
 import {
   type CategoryId,
+  changedPaymentCategory,
   checkLoanRowEdit,
   type Entry,
   err,
@@ -11,16 +12,14 @@ import {
   type LoanWriteRefusal,
   nextStamp,
   ok,
-  paymentCategoryFor,
   planPayment,
   planRowEditFollow,
   removingPaid,
   type Result,
-  type UtcMillis,
   waitingOf,
 } from '@/domain';
 
-import type { ReadClient, Statement } from '../client/db-client';
+import type { Statement } from '../client/db-client';
 import { getEntry } from './entries-repository';
 import type { EntryEditFields } from './entry-columns';
 import {
@@ -30,9 +29,8 @@ import {
   type Planned,
   runAction,
 } from './loan-action-core';
-import { interestCategoryOnce } from './loan-category-statements';
-import { categoryExists, holds } from './loan-guards';
-import { type SqlFragment, wherePart } from './sql-fragment';
+import { stillThere, withFirstCategory } from './loan-category-statements';
+import type { SqlFragment } from './sql-fragment';
 
 /** A request the Loan cannot honour; the save fails whole, nothing is written. */
 export class LoanWriteRefused extends Error {
@@ -72,10 +70,6 @@ const accountUsable = ({ accountId }: LoanPayRequest, { currency }: Entry): SqlF
         params: [accountId, currency],
       };
 
-/** The interest Category chosen now; null when none was, or it is not there any more. */
-const stillThere = async (client: ReadClient, chosen: CategoryId | null | undefined) =>
-  chosen && (await holds(client, categoryExists(chosen))) ? chosen : null;
-
 /** What the planned payment row gives the Loan's rows of this save. */
 type Given = Pick<Entry, 'categoryId'> &
   Partial<Pick<Entry, 'subcategoryId' | 'loanInterestAmount'>>;
@@ -89,16 +83,6 @@ const withCategory = (
   rows.map((row) =>
     row.loanId === loanId ? { ...row, categoryId, subcategoryId, loanInterestAmount } : row,
   );
-
-/** `needs`, and for the first interest of a Loan with no interest Category, what gives it the row's. */
-function withFirstCategory(loan: Loan, row: Given, needs: SqlFragment | null, now: UtcMillis) {
-  const first = loan.interestCategoryId === null && row.loanInterestAmount ? row.categoryId : null;
-  if (first === null) return { needs };
-  return {
-    needs: wherePart(needs, categoryExists(first)),
-    after: [interestCategoryOnce(loan.id, first, now)],
-  };
-}
 
 /** A new Entry linked to a Loan as a payment, with all that is saved with it. */
 export interface LinkedEntry {
@@ -182,10 +166,9 @@ function editedRow(
 ): Result<Entry, 'interest-category-required'> {
   const interest = next.loanInterestAmount === 0 ? null : next.loanInterestAmount;
   if (next.kind !== 'loan-payment' || !(stored.loanInterestAmount || interest)) return ok(stored);
-  const categoryId = paymentCategoryFor(loan, interest, chosen);
-  if (interest !== null && categoryId === null) return err('interest-category-required');
-  const subcategoryId = categoryId === stored.categoryId ? stored.subcategoryId : null;
-  return ok({ ...stored, loanInterestAmount: interest, categoryId, subcategoryId });
+  const category = changedPaymentCategory(loan, stored, interest, chosen);
+  if (interest !== null && category.categoryId === null) return err('interest-category-required');
+  return ok({ ...stored, loanInterestAmount: interest, ...category });
 }
 
 /** The limits of a changed row on the Loan as it is now, and how the Installments follow it (ADR 0035). */

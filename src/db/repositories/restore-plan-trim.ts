@@ -1,10 +1,10 @@
 import {
+  changedPaymentCategory,
   type Entry,
   type EntryId,
   isWaitingInstallment,
   type Loan,
   type LoanId,
-  paymentCategoryFor,
   type RecentlyDeletedItem,
   restoreStamp,
   trimmedInstallments,
@@ -53,7 +53,7 @@ function comingLoan(linked: RecentlyDeletedItem | undefined, now: UtcMillis): Lo
 }
 
 /** What a trim changes of a row that comes back. */
-type Fitted = Pick<Entry, 'amount' | 'loanInterestAmount' | 'categoryId'>;
+type Fitted = Pick<Entry, 'amount' | 'loanInterestAmount' | 'categoryId' | 'subcategoryId'>;
 
 /**
  * The Category an Account Loan takes back with the first coming row that has interest, when its own
@@ -87,12 +87,14 @@ function trimOneLoan({ loan, rows }: LoanBefore, coming: readonly Entry[], now: 
   const planned = category ? { ...loan, interestCategoryId: category } : loan;
   const changes = trimmedInstallments(planned, before, after);
   const waiting = changes.filter(({ id }) => live.has(id));
+  const back = new Map(coming.map((row) => [row.id, row]));
   const fitted = changes.flatMap((change): (readonly [EntryId, Fitted | null])[] => {
-    if (live.has(change.id)) return [];
+    const row = back.get(change.id);
+    if (live.has(change.id) || row === undefined) return [];
     if (change.amount === null) return [[change.id, null]];
     const { id, amount, interest } = change;
-    const categoryId = paymentCategoryFor(planned, interest);
-    return [[id, { amount, loanInterestAmount: interest, categoryId }]];
+    const category = changedPaymentCategory(planned, row, interest);
+    return [[id, { amount, loanInterestAmount: interest, ...category }]];
   });
   const trims = changesWhileAsRead(planned, live, waiting, newId(), now);
   return {
@@ -101,12 +103,10 @@ function trimOneLoan({ loan, rows }: LoanBefore, coming: readonly Entry[], now: 
   };
 }
 
-/** The item with its new figures; the Subcategory stays only under the same Category. */
+/** The item with its new figures. */
 function withFitted(item: RecentlyDeletedItem, fitted: Fitted): RecentlyDeletedItem {
   if (item.payload.type !== 'entry') return item;
-  const { entry } = item.payload;
-  const subcategoryId = fitted.categoryId === entry.categoryId ? entry.subcategoryId : null;
-  return { ...item, payload: { type: 'entry', entry: { ...entry, ...fitted, subcategoryId } } };
+  return { ...item, payload: { type: 'entry', entry: { ...item.payload.entry, ...fitted } } };
 }
 
 /**
