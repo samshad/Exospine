@@ -16,6 +16,8 @@ All concurrency caps, profiles (`normal` / `low-cpu`), throttle mode, context li
 
 ## 3. Model & Effort Routing (from `.agents/workflow.config.json`)
 
+- **Default Lead & Worker platform (`leadAndWorkerPlatform`):** Set in `.agents/workflow.config.json` (currently `"claude"`). Boss Man spawns all Tier 2 Leads and Leads spawn all Tier 3 Workers on that platform (regardless of which platform Boss Man itself runs on) unless the Owner explicitly overrides it.
+
 | Role                                           | Claude Code         | Antigravity CLI (`agy`) |
 | ---------------------------------------------- | ------------------- | ----------------------- |
 | Boss Man (handoff default)                     | `opus` (`medium`)   | `neon` (`medium`)       |

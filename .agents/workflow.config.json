@@ -1,5 +1,6 @@
 {
   "activeProfile": "normal",
+  "leadAndWorkerPlatform": "claude",
   "profiles": {
     "normal": {
       "maxConcurrentLeads": 3,
