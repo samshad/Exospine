@@ -39,6 +39,8 @@ export interface LoanForm {
   /** `null` until the Books have loaded. */
   readonly bookId: BookId | null;
   readonly countedCategoryId: CategoryId | null;
+  /** The Category of an Account Loan's interest and fees. */
+  readonly interestCategoryId: CategoryId | null;
   readonly planKind: LoanPlanKind;
   readonly termChoice: TermChoice;
   readonly customTermText: string;
@@ -89,6 +91,7 @@ export const newLoanForm = (start: {
   currency: start.currency,
   bookId: start.bookId,
   countedCategoryId: null,
+  interestCategoryId: null,
   planKind: 'flexible',
   termChoice: null,
   customTermText: '',
@@ -123,6 +126,7 @@ export function formFromLoan(
     startMode: loan.startMode,
     accountId: loan.accountId,
     countedCategoryId: loan.countedCategoryId,
+    interestCategoryId: loan.interestCategoryId,
     planKind: loan.planKind,
     countText: loan.installmentCount === null ? '' : String(loan.installmentCount),
     everyText: String(loan.intervalCount ?? 1),
@@ -187,14 +191,16 @@ export function accountPatch(
   return currency === undefined ? { accountId } : { accountId, currency };
 }
 
-/** Back to "from an account": the Loan takes that Account's currency again. */
+/**
+ * Back to "from an account": the Loan takes that Account's currency again. Without an account it has
+ * no interest Category.
+ */
 export function startModePatch(
   accounts: readonly Account[],
   form: LoanForm,
   startMode: LoanStartMode,
 ): Partial<LoanForm> {
+  if (startMode === 'none') return { startMode, interestCategoryId: null };
   const account = accounts.find((one) => one.id === form.accountId);
-  return startMode === 'account' && account !== undefined
-    ? { startMode, currency: account.currency }
-    : { startMode };
+  return account === undefined ? { startMode } : { startMode, currency: account.currency };
 }

@@ -21,6 +21,7 @@ import {
   paymentLabel,
   termText,
 } from '../model/loan-messages';
+import { LoanInterestCategoryField } from './LoanInterestCategoryField';
 
 const UNITS: RepeatUnit[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -88,6 +89,7 @@ export function LoanRepayFields({ data }: { data: LoanEditorData }) {
           change({ planKind });
         }}
       />
+      {form.planKind === 'flexible' && <LoanInterestCategoryField data={data} />}
       {form.planKind === 'installments' && (
         <>
           {showsTerm(form) && <TermFields data={data} />}
@@ -172,6 +174,7 @@ export function LoanRepayFields({ data }: { data: LoanEditorData }) {
               <p className="text-sm text-muted-foreground">{data.paymentHint}</p>
             )}
           </div>
+          <LoanInterestCategoryField data={data} />
           {data.preview !== null && (
             <p className="text-sm text-muted-foreground" data-testid="installment-preview">
               {data.preview}

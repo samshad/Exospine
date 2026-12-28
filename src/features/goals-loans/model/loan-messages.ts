@@ -53,6 +53,10 @@ export const COUNT_UNDER_LABEL = 'Count payments under';
 export const countsAsText = (direction: LoanDirection): string =>
   direction === 'lent' ? 'These payments count as Income.' : 'These payments count as Expense.';
 
+/** Under the interest Category, once it is cleared and a payment has interest. */
+export const INTEREST_NEEDS_CATEGORY_TEXT =
+  'This loan has interest or fees, so it needs a category.';
+
 export const REPAID_LABEL = "How it's repaid";
 export const PLAN_OPTIONS = [
   { value: 'flexible', label: 'Flexible' },

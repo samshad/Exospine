@@ -167,7 +167,7 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
     monthlyPayment: form.paymentManual && manualOk ? payment.value.amount : null,
     monthlyPaymentIsManual: installments && form.paymentManual,
     countedCategoryId: form.startMode === 'none' ? form.countedCategoryId : null,
-    interestCategoryId: stored?.interestCategoryId ?? null,
+    interestCategoryId: form.interestCategoryId,
     installmentPaymentAmount: stored?.installmentPaymentAmount ?? null,
     source: form.source.trim() === '' ? null : form.source.trim(),
     product: form.product.trim() === '' ? null : form.product.trim(),
