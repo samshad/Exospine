@@ -179,15 +179,92 @@ describe('planPayment (stories 82 to 84, 02 §4.8.7)', () => {
 });
 
 describe('shiftLastInstallment', () => {
+  const by = (delta: number) => ({ delta, extra: 0, payEach: null });
   it('takes the last by due date, not by position', () => {
     const rows = [waiting('b', '2026-05-01', 100), waiting('a', '2026-03-01', 100)];
-    expect(changesOf(shiftLastInstallment(rows, 50))).toEqual(['b:150']);
+    expect(changesOf(shiftLastInstallment(rows, by(50)))).toEqual(['b:150']);
   });
 
   it('trims through several and keeps what is not reached', () => {
-    expect(changesOf(shiftLastInstallment(plan, -3500))).toEqual(['i3:x', 'i2:2500']);
-    expect(changesOf(shiftLastInstallment(plan, -50000))).toEqual(['i3:x', 'i2:x', 'i1:x']);
-    expect(shiftLastInstallment([], -5)).toEqual([]);
+    expect(changesOf(shiftLastInstallment(plan, by(-3500)))).toEqual(['i3:x', 'i2:2500']);
+    expect(changesOf(shiftLastInstallment(plan, by(-50000)))).toEqual(['i3:x', 'i2:x', 'i1:x']);
+    expect(shiftLastInstallment([], by(-5))).toEqual([]);
     expect(m(0)).toBe(0);
+  });
+});
+
+describe('planPayment with interest (#797, stories 46 to 53)', () => {
+  const fees = {
+    startMode: 'account' as const,
+    accountId: 'a1' as never,
+    interestCategoryId: 'fees' as never,
+  };
+  const own = loan({ direction: 'borrowed', ...fees });
+  const bare = loan({ direction: 'borrowed', startMode: 'account', accountId: 'a1' as never });
+  const none = loan({ direction: 'borrowed', countedCategoryId: 'transport' as never });
+
+  it('writes the interest and its Category on the row', () => {
+    const result = pay({ loan: own, interest: 500 });
+    expect(result.ok && result.value.row).toMatchObject({
+      amount: 3000,
+      loanInterestAmount: 500,
+      categoryId: 'fees',
+    });
+    expect(result.ok && result.value.remainingAfter).toBe(6500);
+  });
+
+  it('reads no interest, or zero, as none', () => {
+    for (const over of [{}, { interest: 0, interestCategoryId: 'x' }]) {
+      const result = pay({ loan: own, ...over });
+      expect(result.ok && result.value.row).toMatchObject({
+        loanInterestAmount: null,
+        categoryId: null,
+      });
+    }
+  });
+
+  it('allows an interest-only payment on an open Loan (story 52)', () => {
+    const result = pay({ loan: own, interest: 3000, paying: entryId('i1') });
+    expect(result.ok && result.value.remainingAfter).toBe(9000);
+    expect(result.ok && result.value.settles).toBe(false);
+  });
+
+  it('settles 320.00 with 880.00 that holds 560.00 of interest', () => {
+    const last = { loan: own, remaining: 32000, amount: 88000 };
+    const result = pay({ ...last, interest: 56000 });
+    expect(result.ok && result.value).toMatchObject({ settles: true, remainingAfter: 0 });
+    expect(pay({ ...last, interest: 55999 })).toEqual({ ok: false, error: 'above-remaining' });
+  });
+
+  it('refuses interest that is not whole, below zero, above the amount or on a No-account Loan', () => {
+    const refused = { ok: false, error: 'interest' };
+    expect(pay({ loan: own, interest: 1.5 })).toEqual(refused);
+    expect(pay({ loan: own, interest: -1 })).toEqual(refused);
+    expect(pay({ loan: own, interest: 3001 })).toEqual(refused);
+    expect(pay({ loan: none, interest: 1 })).toEqual(refused);
+  });
+
+  it('refuses in order: the amount, then the interest, then the date', () => {
+    const late = day('2026-02-02');
+    expect(pay({ loan: own, amount: 0, interest: -1 })).toEqual({ ok: false, error: 'amount' });
+    expect(pay({ loan: own, interest: -1, date: late })).toEqual({ ok: false, error: 'interest' });
+  });
+
+  it('refuses interest with no Category, after the Account', () => {
+    const missing = { ok: false, error: 'interest-category-required' };
+    expect(pay({ loan: bare, interest: 500 })).toEqual(missing);
+    const account = { ok: false, error: 'account' };
+    expect(pay({ loan: bare, interest: 500, accounts: [] })).toEqual(account);
+    expect(isLoanWriteRefusal('interest')).toBe(true);
+    expect(isLoanWriteRefusal('interest-category-required')).toBe(true);
+  });
+
+  it("takes the chosen Category, but the Loan's own wins over it", () => {
+    const category = (of: typeof own) => {
+      const result = pay({ loan: of, interest: 500, interestCategoryId: 'chosen' });
+      return result.ok && result.value.row.categoryId;
+    };
+    expect(category(bare)).toBe('chosen');
+    expect(category(own)).toBe('fees');
   });
 });

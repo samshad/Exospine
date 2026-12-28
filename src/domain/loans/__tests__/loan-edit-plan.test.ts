@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { CategoryId } from '../../categories/category';
 import type { CivilDate } from '../../dates/civil-date';
 import { standardEntry } from '../../__tests__/standard-entry-fixtures';
 import { utcMillis } from '../../dates/instant';
 import type { Entry, EntryId } from '../../entries/entry';
 import type { WaitingInstallment } from '../installment-changes';
 import {
+  editedInstallments,
   loanInterval,
   loanSplitInput,
   planLoanEdit,
@@ -15,10 +17,12 @@ import {
 import { loan, m } from './loan-fixtures';
 
 const d = (s: string) => s as CivilDate;
+const categoryId = 'c1' as CategoryId;
 const row = (id: string, dueOn: string, amount: number): WaitingInstallment => ({
   id: id as EntryId,
   dueOn: d(dueOn),
   amount: m(amount),
+  interest: null,
 });
 const plan = loan({
   planKind: 'installments',
@@ -29,6 +33,12 @@ const plan = loan({
 });
 
 describe('loanInterval and loanSplitInput', () => {
+  it('hands the stored amount paid each time to the split (#796)', () => {
+    const stored = { ...plan, installmentPaymentAmount: m(880) };
+    const input = loanSplitInput(stored, m(100), d('2027-01-10'));
+    expect(input.ok && input.value.payEach).toBe(880);
+  });
+
   it('reads a missing interval as every month', () => {
     expect(loanInterval(plan)).toEqual({ every: 1, unit: 'monthly' });
   });
@@ -123,6 +133,51 @@ describe('planLoanEdit', () => {
     expect(planLoanEdit(sums, { ...sums.loan, name: 'Renamed' }, waiting, null)).toBeNull();
   });
 
+  const withInterest = waiting.map((one) => ({ ...one, interest: m(500) }));
+
+  it('tells two plans apart that differ only in interest (#795)', () => {
+    const monthly = { ...sums.loan, intervalCount: 1 };
+    expect(planLoanEdit(sums, monthly, waiting, null)).toBeNull();
+    const made = planLoanEdit(sums, monthly, withInterest, null);
+    expect(made?.map((r) => r.amount)).toEqual([10000, 10000, 10000]);
+  });
+
+  const paying = (payEach: number | null) => ({
+    ...sums.loan,
+    installmentPaymentAmount: payEach === null ? null : m(payEach),
+  });
+  const rowsAt = (amount: number, interest: number | null) =>
+    waiting.map((one) => ({
+      ...one,
+      amount: m(amount),
+      interest: interest === null ? null : m(interest),
+    }));
+
+  it.each([
+    ['setting', null, rowsAt(10000, null), 11000, [11000, 1000]],
+    ['changing', 11000, rowsAt(11000, 1000), 12000, [12000, 2000]],
+    ['clearing', 11000, rowsAt(11000, 1000), null, [10000, null]],
+  ])(
+    'makes a new set on %s the amount paid each time (story 58)',
+    (_, stored, rows, next, made) => {
+      const current = { ...sums, loan: paying(stored) };
+      const result = planLoanEdit(current, paying(next), rows, null);
+      expect(result?.map((r) => [r.amount, r.interest])).toEqual([made, made, made]);
+    },
+  );
+
+  it('makes no new set for a new name or another interest Category (#796)', () => {
+    const current = { ...sums, loan: paying(11000) };
+    const renamed = { ...paying(11000), name: 'Renamed', interestCategoryId: categoryId };
+    // Rows a new set would replace, so that keeping them shows none was made.
+    expect(planLoanEdit(current, renamed, rowsAt(9000, null), null)).toBeNull();
+  });
+
+  it('shows the interest of the rows that stay (#795)', () => {
+    const rows = editedInstallments(sums, sums.loan, withInterest);
+    expect(rows?.map((r) => r.interest)).toEqual([500, 500, 500]);
+  });
+
   it('respreads over the waiting count from the soonest waiting date', () => {
     const result = planLoanEdit(sums, { ...sums.loan, intervalCount: 2 }, waiting, null);
     expect(result?.map((r) => r.dueOn)).toEqual(['2027-02-10', '2027-04-10', '2027-06-10']);
@@ -144,13 +199,13 @@ describe('planLoanEdit', () => {
     // The count is used up and was not changed: one Installment for all that is owed.
     expect(
       planLoanEdit(allPaid, { ...sums.loan, installmentCount: 4, intervalCount: 2 }, [], null),
-    ).toEqual([{ dueOn: '2027-05-10', amount: 20000 }]);
+    ).toEqual([{ dueOn: '2027-05-10', amount: 20000, interest: null }]);
     expect(
       planLoanEdit(allPaid, { ...sums.loan, principal: m(60000) }, [], {
         from: m(40000),
         to: m(60000),
       }),
-    ).toEqual([{ dueOn: '2027-05-10', amount: 40000 }]);
+    ).toEqual([{ dueOn: '2027-05-10', amount: 40000, interest: null }]);
   });
 
   it('spreads over the new count from the new first due date when nothing is paid', () => {

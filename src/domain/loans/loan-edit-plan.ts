@@ -12,7 +12,7 @@ import {
 } from '../money/total-amount';
 import { err, ok, type Result } from '../result';
 import type { WaitingInstallment } from './installment-changes';
-import { countedPlanOf, editInstallmentCount } from './installment-count';
+import { countedPlanOf, editInstallmentCount, planFieldsChanged } from './installment-count';
 import {
   installmentDueOn,
   installmentShares,
@@ -55,6 +55,7 @@ export function loanSplitInput(
     firstOn,
     ...interval,
     dayOfMonth: planDay(loan, interval.unit, firstOn),
+    payEach: loan.installmentPaymentAmount,
   });
 }
 
@@ -145,14 +146,6 @@ export const respreadChangesNothing = (
   return made.length === now.length && made.every((row, i) => contentOf(row) === now[i]);
 };
 
-/** The Loan fields a plan follows: a change in any of them respreads the waiting Installments. */
-const PLAN_FIELDS = [
-  'planKind',
-  'installmentCount',
-  'intervalCount',
-  'intervalUnit',
-  'firstDueDate',
-] as const;
 /** The Loan fields its loan rows copy. */
 const ROW_FIELDS = ['name', 'direction', 'accountId', 'currency', 'bookId', 'startMode'] as const;
 
@@ -166,7 +159,10 @@ export const loanRowsChanged = (before: Loan, after: Loan): boolean =>
 const samePlan = (plan: readonly Installment[], waiting: readonly WaitingInstallment[]): boolean =>
   plan.length === waiting.length &&
   plan.every(
-    (row, i) => row.dueOn === waiting.at(i)?.dueOn && row.amount === waiting.at(i)?.amount,
+    (row, i) =>
+      row.dueOn === waiting.at(i)?.dueOn &&
+      row.amount === waiting.at(i)?.amount &&
+      row.interest === waiting.at(i)?.interest,
   );
 
 /**
@@ -197,6 +193,10 @@ export interface LoanSums {
   readonly forgiven: TotalAmount;
   /** The Posted Loan Payment rows on the Loan, Installment-backed or plain. */
   readonly paymentsMade: number;
+  /** The interest of the Posted payments; left out reads as none. */
+  readonly interestPaid?: TotalAmount;
+  /** A Posted or waiting payment has interest; left out reads as none. */
+  readonly hasInterest?: boolean;
   /** The Posted loan rows besides the first Principal row (more, payment and forgiveness rows). */
   readonly otherRows: number;
 }
@@ -236,7 +236,7 @@ type AmountChange = { readonly from: MinorUnits; readonly to: MinorUnits } | nul
 
 /** The waiting Installments follow an edit: a plan field or the first Principal row's amount changed. */
 const planFollows = (before: Loan, next: Loan, amount: AmountChange): boolean =>
-  amount !== null || changed(before, next, PLAN_FIELDS);
+  amount !== null || planFieldsChanged(before, next);
 
 /**
  * The new split of an edited Loan, open or archived, also when it equals what waits: empty when the
@@ -310,7 +310,9 @@ export function editedInstallments(
   const open = !isArchived && next.planKind === 'installments';
   if (open && !planFollows(current.loan, next, amount)) {
     const rows = waiting.toSorted((a, b) => compareCivilDates(a.dueOn, b.dueOn));
-    return rows.length > 0 ? rows.map(({ dueOn, amount }) => ({ dueOn, amount })) : null;
+    return rows.length > 0
+      ? rows.map(({ dueOn, amount, interest }) => ({ dueOn, amount, interest }))
+      : null;
   }
   const split = splitEditedPlan(current, next, waiting, amount);
   return split === null || (!open && samePlan(split, waiting)) ? null : split;

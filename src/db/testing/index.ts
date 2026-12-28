@@ -8,7 +8,7 @@ export {
   testCategory,
   testSavedTitle,
 } from './catalog-fixtures';
-export { loanRow, loanStatement, testLoan } from './loan-fixture';
+export { installmentInterestStatements, loanRow, loanStatement, testLoan } from './loan-fixture';
 export { testEntry, testTransfer, testTransferHalf } from './entry-fixture';
 export { failReads, PAYMENT_CHECK, UNDO_CHECK } from './fail-reads';
 export { createFakeBrowser, fixedOwnership } from './fake-tabs';

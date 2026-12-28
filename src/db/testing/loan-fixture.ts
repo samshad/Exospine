@@ -1,6 +1,7 @@
 import {
   type CivilDate,
   type CurrencyCode,
+  DEFAULT_ACCOUNT_ID,
   type Entry,
   type EntryId,
   HOME_BOOK_ID,
@@ -33,6 +34,8 @@ export function testLoan(overrides: Partial<Loan> = {}): Loan {
     monthlyPayment: null,
     monthlyPaymentIsManual: false,
     countedCategoryId: null,
+    interestCategoryId: null,
+    installmentPaymentAmount: null,
     source: null,
     product: null,
     note: null,
@@ -79,3 +82,20 @@ export function loanRow(
     ...overrides,
   });
 }
+
+/**
+ * Turns the Loan `loanId` into an Account Loan with an interest Category, and its waiting
+ * Installment `rowId` into one of 296.67 with 46.67 of interest, paid from Cash.
+ */
+export const installmentInterestStatements = (loanId: string, rowId: string): Statement[] => [
+  {
+    sql: `UPDATE loans SET start_mode = 'account', account_id = ?,
+      interest_category_id = 'cat-other-expense' WHERE id = ?`,
+    params: [DEFAULT_ACCOUNT_ID, loanId],
+  },
+  {
+    sql: `UPDATE entries SET amount = 29667, loan_interest_amount = 4667,
+      category_id = 'cat-other-expense', account_id = ? WHERE id = ?`,
+    params: [DEFAULT_ACCOUNT_ID, rowId],
+  },
+];

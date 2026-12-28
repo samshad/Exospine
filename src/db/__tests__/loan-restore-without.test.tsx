@@ -140,6 +140,49 @@ describe.each<[string, Partial<Loan>, (app: LoanApp) => Promise<Entry>]>([
   });
 });
 
+describe('a payment of 880.00 with 46.67 interest, deleted', () => {
+  const loan = { ...FROM_ACCOUNT, interestCategoryId: categoryId };
+  const dear = paid('row', 88000, {
+    categoryId,
+    loanInterestAmount: 4667 as Entry['loanInterestAmount'],
+  });
+  const left = async (app: LoanApp) => (await getLoan(app.storage, LOAN))?.remaining;
+
+  it('comes back without its Loan with no interest and with its Category', async () => {
+    const app = await openLoanApp([dear], loan);
+    await app.remove(dear);
+    await setLoan(app, "currency = 'EUR'");
+    expect(await app.restoreOne('row')).toMatchObject(OFFERED);
+    expect(await (await pressWithout(app))()).toEqual(RESTORED);
+    expect(await rowNow(app)).toMatchObject([
+      { loan_id: null, loan_interest_amount: null, category_id: categoryId },
+    ]);
+  });
+
+  it('raises what is left by 833.33, which a restore takes again', async () => {
+    const app = await openLoanApp([dear], loan);
+    const [before] = await rowNow(app);
+    expect(await left(app)).toBe(16667);
+    await app.remove(dear);
+    expect(await left(app)).toBe(100000);
+    expect(await app.restoreOne('row')).toEqual(RESTORED);
+    const { updated_at: _stamp, ...same } = before ?? {};
+    expect(await rowNow(app)).toMatchObject([same]);
+    expect(await left(app)).toBe(16667);
+  });
+
+  it.each([
+    [85000, 'restored', 1667],
+    [80000, 'refused', 80000],
+  ])('with %i left is %s', async (rest, kind, after) => {
+    const app = await openLoanApp([dear], loan);
+    await app.remove(dear);
+    await app.add(paid('other', 100000 - rest));
+    expect((await app.restoreOne('row')).kind).toBe(kind);
+    expect(await left(app)).toBe(after);
+  });
+});
+
 describe('the choice is not offered, and a press writes nothing', () => {
   it.each<[string, Entry, string, Partial<Loan>]>([
     ['a waiting Installment', waiting, "currency = 'EUR'", { ...INSTALLMENTS, ...NO_ACCOUNT }],

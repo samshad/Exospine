@@ -1,9 +1,11 @@
 import {
+  type AccountId,
   type CategoryId,
   type CivilDate,
   type EntryId,
   type Loan,
   type LoanId,
+  type MinorUnits,
   utcMillis,
 } from '@/domain';
 
@@ -11,6 +13,8 @@ import type { DbClient } from '../client/db-client';
 import type { LoanActionEnv } from '../repositories/loan-actions-repository';
 import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { migrate } from '../schema/migrate';
+import { accountStatement, testAccount } from '../testing/account-fixture';
+import { categorySeed, testCategory } from '../testing/catalog-fixtures';
 import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 
@@ -67,3 +71,45 @@ export const loanRows = (client: DbClient) =>
 
 export const waitingAmounts = async (client: DbClient) =>
   (await loanRows(client)).filter((row) => row.status === 'scheduled').map((row) => row.amount);
+
+export const ACCOUNT = 'acc-1' as AccountId;
+export const BANK = 'bank' as CategoryId;
+
+/** 10,000.00 over 12 months at 880.00, from an Account: 833.33 of the Loan in each, the rest interest. */
+export const AT_880: Partial<Loan> = {
+  startMode: 'account',
+  accountId: ACCOUNT,
+  principal: 1_000_000 as MinorUnits,
+  planKind: 'installments',
+  installmentCount: 12,
+  intervalCount: 1,
+  intervalUnit: 'monthly',
+  firstDueDate: date('2027-01-10'),
+  installmentPaymentAmount: 88000 as MinorUnits,
+  interestCategoryId: BANK,
+};
+
+/** The Account of `AT_880` and two Categories, "bank" and "fees". */
+export const interestSeed = () => [
+  accountStatement(testAccount({ id: ACCOUNT })),
+  ...categorySeed([
+    testCategory({ id: BANK, name: 'Bank costs' }),
+    testCategory({ id: 'fees' as CategoryId, name: 'Fees' }),
+  ]),
+];
+
+/** `openLoan` with `interestSeed`. */
+export async function openInterestLoan(overrides: Partial<Loan> = AT_880): Promise<DbClient> {
+  const client = await openLoan(overrides);
+  await client.transaction(interestSeed());
+  return client;
+}
+
+/** The last waiting Installment, with its interest and Category. */
+export const lastWaiting = async (client: DbClient) =>
+  (
+    await client.query<{ amount: number; interest: number | null; category: string | null }>(
+      `SELECT amount, loan_interest_amount AS interest, category_id AS category FROM entries
+       WHERE loan_id = 'loan-1' AND status = 'scheduled' ORDER BY occurred_on DESC LIMIT 1`,
+    )
+  )[0];

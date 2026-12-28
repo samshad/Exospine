@@ -37,6 +37,17 @@ describe('listLoanTotals as of a date', () => {
     expect(await listLoanTotals(client, ALL, day('2026-04-30'))).toMatchObject([{ lent: 30000 }]);
   });
 
+  it('takes off only the Loan part paid by then', async () => {
+    const paid = (key: string, date: string) => ({
+      ...row(key, date, 'loan-payment', 20000),
+      loanInterestAmount: 3000 as MinorUnits,
+    });
+    const lent = BORROWED_AND_REPAID.slice(0, 1);
+    await open([...lent, paid('a', '2026-04-05'), paid('b', '2026-05-05')]);
+    expect(await listLoanTotals(client, ALL, day('2026-04-30'))).toMatchObject([{ lent: 33000 }]);
+    expect(await listLoanTotals(client, ALL, day('2026-05-31'))).toMatchObject([{ lent: 16000 }]);
+  });
+
   it('counts a row dated on the day itself', async () => {
     await open(BORROWED_AND_REPAID);
     expect(await listLoanTotals(client, ALL, day('2026-04-05'))).toMatchObject([{ lent: 30000 }]);

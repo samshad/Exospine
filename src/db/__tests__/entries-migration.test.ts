@@ -76,6 +76,7 @@ describe('migration 0210-entries-categories', () => {
       'created_at',
       'updated_at',
       'goal_takes_out',
+      'loan_interest_amount',
       'tax_filing_id',
     ]);
     const counts = await client.query<{ n: number }>('SELECT COUNT(*) AS n FROM categories');

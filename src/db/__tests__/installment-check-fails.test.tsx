@@ -1,4 +1,4 @@
-import { loanStepOf, utcMillis } from '@/domain';
+import { loanStepOf, type MinorUnits, utcMillis } from '@/domain';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
@@ -10,10 +10,11 @@ import { useAutoPayRun } from '../hooks/use-auto-pay-run';
 import { useResolve } from '../hooks/use-resolution-writes';
 import { WAITING_OF_LOAN } from '../repositories/loan-statements';
 import { setAutoPaySettingStatement } from '../repositories/settings-repository';
+import { accountStatement, testAccount } from '../testing/account-fixture';
 import { failReads, PAYMENT_CHECK } from '../testing/fail-reads';
 import { wrapperFor } from '../testing/query-wrapper';
 import { keptThenSaved, payer, setUp, TODAY, undoable } from './installment-race-setup';
-import { date, LOAN } from './loan-action-setup';
+import { ACCOUNT, BANK, date, INSTALLMENTS, LOAN } from './loan-action-setup';
 
 const UNCHECKED = 'Saved, but the check after it failed.';
 /** Two Installments (10 Jan and 10 Feb) are due. */
@@ -22,6 +23,15 @@ const LATER = date('2027-02-20');
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** 260.00 each month: 250.00 of the Loan and 10.00 of interest. */
+const WITH_INTEREST = {
+  ...INSTALLMENTS,
+  startMode: 'account' as const,
+  accountId: ACCOUNT,
+  installmentPaymentAmount: 26000 as MinorUnits,
+  interestCategoryId: BANK,
+};
 
 /** Pay all due with both Installments due: its press. */
 function payAllDue(setup: Awaited<ReturnType<typeof setUp>>, onHeldBack?: OnHeldBack) {
@@ -68,6 +78,21 @@ describe('The check right after a payment fails', () => {
     expect([run.loanUndos?.length, run.loanUnchecked]).toEqual([1, true]);
     expect(await setup.payments()).toEqual([25000, 25000]);
     expect(await setup.waiting()).toHaveLength(2);
+  });
+
+  it('three times in Pay all due, with interest: the payment has it, once', async () => {
+    const setup = await setUp(undefined, WITH_INTEREST);
+    await setup.db.transaction([accountStatement(testAccount({ id: ACCOUNT }))]);
+    const press = payAllDue(setup);
+    failReads(setup.database.client, PAYMENT_CHECK, 3);
+    const run = await act(press);
+    expect(run.loanUnchecked).toBe(true);
+    expect(
+      await setup.db.query(
+        `SELECT amount, loan_interest_amount AS interest, category_id AS category FROM entries
+         WHERE kind = 'loan-payment' AND status = 'posted'`,
+      ),
+    ).toEqual([{ amount: 26000, interest: 1000, category: 'bank' }]);
   });
 
   it('three times in Auto-pay: it says nothing, and the next run does not pay again', async () => {

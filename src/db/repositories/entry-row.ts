@@ -64,6 +64,7 @@ export interface EntryRow extends Record<string, SqlValue> {
   updated_at: number;
   tax_filing_id: string | null;
   goal_takes_out: number;
+  loan_interest_amount: number | null;
 }
 
 function optionalDate(text: string | null): CivilDate | null {
@@ -161,6 +162,9 @@ export function rowToEntry(row: EntryRow): Entry | null {
     taxFilingId: row.tax_filing_id ?? null,
     // Absent, like the one above, in an item made before migration 0332: not 1, so false.
     goalTakesOut: row.goal_takes_out === 1,
+    // A stored zero is no interest, and so is the missing key of an item made before 0333.
+    loanInterestAmount:
+      row.loan_interest_amount === 0 ? null : optionalMinor(row.loan_interest_amount ?? null),
   };
 }
 
@@ -206,6 +210,7 @@ export function entryParams(entry: Entry): SqlValue[] {
     entry.createdAt,
     entry.updatedAt,
     entry.goalTakesOut ? 1 : 0,
+    entry.loanInterestAmount,
     entry.taxFilingId,
   ];
 }

@@ -103,6 +103,8 @@ export interface Planned {
   readonly edit?: { readonly base: UtcMillis; readonly fields: EntryEditFields };
   /** Statements of other tables, each ending in a WHERE clause, written under the guard of the first row. */
   readonly beside?: readonly Statement[];
+  /** The same, written last: they may change the Loan, which the first row needs unchanged. */
+  readonly after?: readonly Statement[];
 }
 
 /** What an action rests on: its Loan and waiting Installments as read, and the guard that both still stand. */
@@ -126,7 +128,7 @@ const planPrefix = (groupId: string): string => `loan-plan:${groupId}`;
 
 /** Each change of a plan, written only while its Installment is as in `waiting`, and `also` holds. */
 export const changesWhileAsRead = (
-  loanId: LoanId,
+  loan: Loan,
   waiting: Basis['waiting'],
   changes: readonly InstallmentChange[],
   groupId: string,
@@ -136,7 +138,7 @@ export const changesWhileAsRead = (
   changes.flatMap((change) => {
     const asItWas = { sql: '? = updated_at', params: [changedRow({ waiting }, change).updatedAt] };
     const guard = wherePart(asItWas, also);
-    return installmentChangeStatements(loanId, [change], planPrefix(groupId), now).map((one) =>
+    return installmentChangeStatements(loan, [change], planPrefix(groupId), now).map((one) =>
       gated(one, guard),
     );
   });
@@ -164,7 +166,7 @@ function editLanded(entry: Entry, fields: EntryEditFields): SqlFragment {
 function actionStatements(
   basis: Basis,
   made: readonly Entry[],
-  { changes, paying, needs = null, edit, beside = [] }: Planned,
+  { changes, paying, needs = null, edit, beside = [], after = [] }: Planned,
   env: LoanActionEnv,
 ): Statement[] {
   const [first, ...others] = made;
@@ -181,7 +183,8 @@ function actionStatements(
       ? insertEntryWhenStatement(first, guard)
       : gated(updateEntryEditorFieldsStatement(first, edit.fields), guard),
     ...others.map((row) => insertEntryWhenStatement(row, wherePart(begun, notDeleted(row)))),
-    ...changesWhileAsRead(basis.loan.id, basis.waiting, changes, env.groupId, env.now, begun),
+    ...changesWhileAsRead(basis.loan, basis.waiting, changes, env.groupId, env.now, begun),
+    ...after.map((one) => gated(one, begun)),
   ];
 }
 
@@ -235,23 +238,32 @@ export interface SeenLoan {
 }
 
 /**
- * The very Installment a payment must pay, with its amount and Due date as read when it may pay
- * it only unchanged (Auto-pay).
+ * The very Installment a payment must pay, with its amount, interest and Due date as read when it
+ * may pay it only unchanged (Auto-pay).
  */
 interface OnlyInstallment {
   readonly id: EntryId;
-  readonly asRead: { readonly amount: number; readonly dueOn: CivilDate } | null;
+  readonly asRead: {
+    readonly amount: number;
+    /** Zero for none. */
+    readonly interest: number;
+    readonly dueOn: CivilDate;
+  } | null;
 }
 
 const stillDue = (row: Entry | undefined, { asRead }: OnlyInstallment): boolean =>
   row !== undefined &&
-  (asRead === null || (row.amount === asRead.amount && dueDateOf(row) === asRead.dueOn));
+  (asRead === null ||
+    (row.amount === asRead.amount &&
+      (row.loanInterestAmount ?? 0) === asRead.interest &&
+      dueDateOf(row) === asRead.dueOn));
 
 /**
  * Reads the Loan and its waiting Installments, plans on them, and finishes; `gone` when the Loan is.
  * An exact payment (`only`) writes only while its Installment still waits, for Auto-pay with the
- * amount and Due date it had: otherwise the action writes nothing. `actionStatements` holds the same again at
- * the write. What the guard rests on is read first, so a change during the reads counts too.
+ * amount, interest and Due date it had: otherwise the action writes nothing. `actionStatements`
+ * holds the same again at the write. What the guard rests on is read first, so a change during the
+ * reads counts too.
  * A Loan that is not as `seen` is never planned on, so no other refusal is said of it.
  */
 export async function runAction(

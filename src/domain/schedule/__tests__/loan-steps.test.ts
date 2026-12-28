@@ -57,6 +57,7 @@ describe('loanStepOf on an Installment', () => {
       rowId: 'i1',
       loanId: 'loan-1',
       amount: 25000,
+      interest: 0,
       paidOn: '2027-02-12',
       accountId: null,
       seen: { currency: 'USD', direction: 'outflow' },
@@ -70,6 +71,13 @@ describe('loanStepOf on an Installment', () => {
       amount: 20000,
       accountId: 'chq',
     });
+  });
+
+  it('has the row interest, and zero when that is above a typed amount', () => {
+    const row = installment('i1', '2027-02-10', { loanInterestAmount: 4667 as MinorUnits });
+    expect(loanStepOf(row, paidOn, null)).toMatchObject({ interest: 4667 });
+    expect(loanStepOf(row, paidOn, 4667 as MinorUnits)).toMatchObject({ interest: 4667 });
+    expect(loanStepOf(row, paidOn, 4666 as MinorUnits)).toMatchObject({ interest: 0 });
   });
 
   it('is nothing for any other row', () => {

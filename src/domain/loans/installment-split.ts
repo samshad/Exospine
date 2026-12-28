@@ -6,11 +6,14 @@ import type { MinorUnits } from '../money/money';
 import type { RepeatUnit } from '../entries/entry';
 import { civilDateParts, type CivilDate } from '../dates/civil-date';
 import { periodOf } from '../dates/period';
+import { interestToFit, loanPartOf, moneyOf } from './loan-part';
 
 /** One waiting Installment to write. */
 export interface Installment {
   readonly dueOn: CivilDate;
+  /** The full amount, interest included. */
   readonly amount: MinorUnits;
+  readonly interest: MinorUnits | null;
 }
 
 /**
@@ -28,6 +31,8 @@ export interface SplitInput {
   readonly firstOn: CivilDate;
   /** The day the later dates keep, when `firstOn` is a short month's last day (`planDay`). */
   readonly dayOfMonth?: number | null;
+  /** The amount paid each time: what it has above a share is that row's interest. */
+  readonly payEach: MinorUnits | null;
 }
 
 /**
@@ -59,14 +64,22 @@ export function installmentShares(
   return share < 1n || last < 1n ? null : { share, last };
 }
 
-/** The rows are one even split of their own sum: equal shares, the last one taking the rounding. */
+/** The larger of the share and the last amount of `installmentShares`; null when that is null. */
+export function largestShare(remaining: bigint, count: number): bigint | null {
+  const shares = installmentShares(remaining, count);
+  if (shares === null) return null;
+  return shares.share > shares.last ? shares.share : shares.last;
+}
+
+/** The Loan parts are one even split of their sum: equal shares, the last one taking the rounding. */
 export function isEvenSplit(rows: readonly Installment[]): boolean {
   if (rows.length === 0) return false;
-  const sum = rows.reduce((total, row) => total + BigInt(row.amount), 0n);
+  const parts = rows.map((row) => BigInt(loanPartOf(moneyOf(row))));
+  const sum = parts.reduce((total, part) => total + part, 0n);
   const even = installmentShares(sum, rows.length);
   return (
     even !== null &&
-    rows.every((row, i) => BigInt(row.amount) === (i < rows.length - 1 ? even.share : even.last))
+    parts.every((part, i) => part === (i < rows.length - 1 ? even.share : even.last))
   );
 }
 
@@ -101,11 +114,12 @@ export function installmentDueOn(
 
 /**
  * Splits what is left into `count` Installments (02 §4.8.4): each takes the nearest whole share
- * and the last takes the rounding, so the plan adds up exactly. Due dates step from the first due
- * date by the interval, with the month-end and leap-year clamps of `occurrenceOn`.
+ * and the last takes the rounding, so the plan adds up exactly. A share below `payEach` makes a row
+ * of `payEach` with the rest as interest; the shares are then the Loan parts. Due dates step from
+ * the first due date by the interval, with the month-end and leap-year clamps of `occurrenceOn`.
  */
 export function splitInstallments(input: SplitInput): Result<Installment[], SplitProblem> {
-  const { remaining, count } = input;
+  const { remaining, count, payEach } = input;
   if (remaining <= 0) return err('amount');
   if (!Number.isInteger(count) || count < 1 || count > SERIES_PERIOD_CAP) return err('count');
   const shares = installmentShares(BigInt(remaining), count);
@@ -116,7 +130,13 @@ export function splitInstallments(input: SplitInput): Result<Installment[], Spli
     const { firstOn, every, unit, dayOfMonth } = input;
     const dueOn = installmentDueOn(firstOn, every, unit, step, dayOfMonth);
     if (dueOn === null) return err('schedule');
-    installments.push({ dueOn, amount: clampedMinorUnits(step === count - 1 ? last : share) });
+    const part = clampedMinorUnits(step === count - 1 ? last : share);
+    const above = payEach === null ? null : interestToFit(payEach, part);
+    installments.push(
+      payEach === null || above === null
+        ? { dueOn, amount: part, interest: null }
+        : { dueOn, amount: payEach, interest: clampedMinorUnits(BigInt(above)) },
+    );
   }
   return ok(installments);
 }

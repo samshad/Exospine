@@ -89,7 +89,7 @@ async function trimOneLoan(
     deletedTogether(groupId, deleted),
   );
   return {
-    statements: changesWhileAsRead(loanId, byId, changes, groupId, now),
+    statements: changesWhileAsRead(current.loan, byId, changes, groupId, now),
     trims: [{ stands, undo }],
   };
 }

@@ -32,10 +32,11 @@ const NULLABLE_NUMBER_COLUMNS = [
   'equivalent_amount',
   'repeat_every',
   'series_day',
+  'loan_interest_amount',
 ];
 
-/** Columns a later migration added: 0442 and 0332. */
-const ADDED_COLUMNS = ['tax_filing_id', 'goal_takes_out'];
+/** Columns a later migration added: 0442, 0332 and 0333. */
+const ADDED_COLUMNS = ['tax_filing_id', 'goal_takes_out', 'loan_interest_amount'];
 
 export function snapshotOf(entry: Entry): Record<string, SqlValue> {
   const values = entryParams(entry);

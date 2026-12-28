@@ -1,8 +1,8 @@
 import type { CivilDate } from '../dates/civil-date';
 import { compareCivilDates } from '../dates/civil-date';
 import type { Entry } from '../entries/entry';
-import { MAX_MINOR_UNITS } from '../money/money';
-import { isTooLarge, TOO_LARGE, type TotalAmount } from '../money/total-amount';
+import { MAX_MINOR_UNITS, type MinorUnits } from '../money/money';
+import { clampedMinorUnits, isTooLarge, TOO_LARGE, type TotalAmount } from '../money/total-amount';
 import {
   isWaitingInstallment,
   removeAllInstallments,
@@ -11,6 +11,7 @@ import {
   type WaitingInstallment,
 } from './installment-changes';
 import { paymentCap } from './loan-fit';
+import { extraEdited, type LoanMoney, loanPartOf } from './loan-part';
 
 /** A loan row's date before the Loan's Start date (non-spec text 36): said under the date or the Loan picker. */
 export const BEFORE_LOAN_START_TEXT = "Pick a date on or after the loan's start date.";
@@ -66,8 +67,10 @@ function amountRefusal(
     const floor = stored === null ? 0 : stored.amount - remaining;
     return next.amount < floor ? { reason: 'below-limit', limit: floor } : null;
   }
-  const cap = paymentCap(remaining, stored?.status === 'posted' ? stored.amount : 0);
-  return !isTooLarge(cap) && next.amount > cap ? { reason: 'above-limit', limit: cap } : null;
+  const posted = stored?.status === 'posted';
+  const cap = paymentCap(remaining, posted ? clampedMinorUnits(BigInt(loanPartOf(stored))) : 0);
+  const taken = next.kind === 'loan-payment' ? loanPartOf(next) : next.amount;
+  return !isTooLarge(cap) && taken > cap ? { reason: 'above-limit', limit: cap } : null;
 }
 
 /**
@@ -98,29 +101,35 @@ export function checkLoanRowEdit(
 /** What is left after a payment or forgiveness row changes from `stored` (null: restored) to `next`. */
 export function remainingAfterRowEdit(
   remaining: TotalAmount,
-  stored: Pick<Entry, 'amount'> | null,
-  next: Pick<Entry, 'amount'>,
+  stored: LoanMoney | null,
+  next: LoanMoney,
 ): TotalAmount {
   return isTooLarge(remaining)
     ? TOO_LARGE
-    : Math.max(0, remaining + (stored?.amount ?? 0) - next.amount);
+    : Math.max(0, remaining + (stored === null ? 0 : loanPartOf(stored)) - loanPartOf(next));
 }
 
 /**
  * What the waiting Installments do after a payment or forgiveness row is saved (story 101, plan
- * §10 item 10): the amount difference moves onto the last waiting Installment, trimming when the
+ * §10 item 10): the Loan part difference moves onto the last waiting Installment, trimming when the
  * row grew; a Loan left with nothing remaining loses them all. A borrow or lend more row leaves
  * them alone. `remaining` is before the edit; `stored` is null for a row restored from Recently Deleted.
  */
 export function planRowEditFollow(input: {
-  stored: Pick<Entry, 'amount'> | null;
-  next: Pick<Entry, 'kind' | 'amount'>;
+  stored: LoanMoney | null;
+  next: LoanMoney & Pick<Entry, 'kind'>;
   waiting: readonly WaitingInstallment[];
   remaining: TotalAmount;
+  /** The Loan's amount paid each time. */
+  payEach: MinorUnits | null;
 }): InstallmentChange[] {
-  const { next, waiting } = input;
+  const { stored, next, waiting, payEach } = input;
   if (next.kind !== 'loan-payment' && next.kind !== 'loan-forgiveness') return [];
-  if (remainingAfterRowEdit(input.remaining, input.stored, next) === 0)
+  if (remainingAfterRowEdit(input.remaining, stored, next) === 0)
     return removeAllInstallments(waiting);
-  return shiftLastInstallment(waiting, (input.stored?.amount ?? 0) - next.amount);
+  return shiftLastInstallment(waiting, {
+    delta: (stored === null ? 0 : loanPartOf(stored)) - loanPartOf(next),
+    extra: extraEdited(stored, next, payEach),
+    payEach,
+  });
 }

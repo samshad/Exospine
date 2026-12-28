@@ -14,6 +14,7 @@ describe('entryDefaults', () => {
       taxIsManual: false,
       taxFilingId: null,
       goalTakesOut: false,
+      loanInterestAmount: null,
       equivalentAmount: null,
       equivalentCurrency: null,
       transferGroup: null,

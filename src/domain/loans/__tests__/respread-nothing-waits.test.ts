@@ -96,6 +96,7 @@ it('spreads over as many as wait, from the soonest, whatever was paid', () => {
     id: id as EntryId,
     dueOn: day(dueOn),
     amount: m(100),
+    interest: null,
   });
   const waiting = [wait('b', '2026-08-05'), wait('a', '2026-07-05')];
   expect(rows({ left: 90000, paymentsMade: 3 }, waiting)).toEqual([

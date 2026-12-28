@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { forAll, type Random } from '../../../test/property';
 import { installmentShares, splitInstallments } from '../installment-split';
+import { loanPartOf, moneyOf } from '../loan-part';
 import { installmentPaid, planPayment } from '../pay-plan';
 import type { WaitingInstallment } from '../installment-changes';
 import { day, loan, m, waiting } from './loan-fixtures';
@@ -12,13 +13,14 @@ const principalOf = (r: Random) =>
 // Mostly short plans: a long one is one date per Installment.
 const countOf = (r: Random) => r.pick([r.int(1, 24), r.int(1, 24), r.int(1, 24), r.int(1, 360)]);
 
-const split = (remaining: number, count: number) =>
+const split = (remaining: number, count: number, payEach: number | null = null) =>
   splitInstallments({
     remaining: m(remaining),
     count,
     every: 1,
     unit: 'monthly',
     firstOn: day('2026-01-31'),
+    payEach: payEach === null ? null : m(payEach),
   });
 
 /** The nearest whole share, half up, and what is left for the last one, counted apart. */
@@ -57,6 +59,30 @@ describe('an installment split, over random amounts and counts', () => {
       expect(Math.abs(last - share), where).toBeLessThan(count);
     });
     expect(refused).toBeGreaterThan(0);
+  });
+
+  it('keeps the Loan parts equal to what was split, for any amount paid each time', () => {
+    let withInterest = 0;
+    forAll(203, 500, (r) => {
+      const principal = principalOf(r);
+      const count = countOf(r);
+      const { share } = expected(principal, count);
+      const payEach = Math.max(1, r.pick([r.int(1, 2 * share + 2), share, share + 1]));
+      const result = split(principal, count, payEach);
+      if (!result.ok) return;
+      const where = [principal, count, payEach].join(' ');
+      const rows = result.value;
+      expect(
+        rows.reduce((total, row) => total + loanPartOf(moneyOf(row)), 0),
+        where,
+      ).toBe(principal);
+      for (const row of rows) {
+        expect(row.interest === null || row.interest > 0, where).toBe(true);
+        expect(row.amount, where).toBe(Math.max(payEach, loanPartOf(moneyOf(row))));
+      }
+      withInterest += rows.some((row) => row.interest !== null) ? 1 : 0;
+    });
+    expect(withInterest).toBeGreaterThan(0);
   });
 
   it('keeps the waiting ones equal to what is left, payment after payment', () => {

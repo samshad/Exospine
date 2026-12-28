@@ -11,6 +11,7 @@ import {
   type LoanRowDraft,
   type MinorUnits,
   NO_TAX_FIELDS,
+  paymentCategoryFor,
   paymentDirection,
   principalDirection,
   type StartTax,
@@ -24,7 +25,12 @@ import { guardedMarkerStatement } from './marker-statements';
 import { SET_STAMP } from './sql-fragment';
 
 type RowFields = Pick<Entry, 'id' | 'kind' | 'direction' | 'status' | 'amount' | 'occurredOn'> &
-  Partial<Pick<Entry, 'categoryId' | 'scheduleKind' | 'dueOn' | 'title' | 'accountId'>>;
+  Partial<
+    Pick<
+      Entry,
+      'categoryId' | 'scheduleKind' | 'dueOn' | 'title' | 'accountId' | 'loanInterestAmount'
+    >
+  >;
 
 /** A loan row: the Loan's account, Book and currency, titled with its name (plan §10 item 14). */
 function loanEntry(loan: Loan, fields: RowFields, now: UtcMillis): Entry {
@@ -81,7 +87,8 @@ export function installmentEntry(
       status: 'scheduled',
       amount: installment.amount,
       occurredOn: installment.dueOn,
-      categoryId: countedCategoryFor(loan),
+      loanInterestAmount: installment.interest,
+      categoryId: paymentCategoryFor(loan, installment.interest),
       scheduleKind: 'upcoming',
       dueOn: installment.dueOn,
     },
@@ -103,6 +110,7 @@ export function draftEntry(loan: Loan, draft: LoanRowDraft, id: EntryId, now: Ut
       title: draft.title,
       accountId: draft.accountId,
       categoryId: draft.categoryId,
+      loanInterestAmount: draft.loanInterestAmount,
     },
     now,
   );
@@ -179,32 +187,40 @@ export function removeInstallmentStatements(
 }
 
 /**
- * What a plan does to waiting Installments: a changed amount is written (and stamped), a removed
- * one goes for good with its Delete Marker `<prefix>:entries:<id>`.
+ * What a plan does to waiting Installments: a changed amount and interest are written (and
+ * stamped), with the Category and Subcategory of `changedPaymentCategory`. A removed one goes for
+ * good with its Delete Marker `<prefix>:entries:<id>`.
  */
 export function installmentChangeStatements(
-  loanId: LoanId,
+  loan: Loan,
   changes: readonly InstallmentChange[],
   prefix: string,
   now: UtcMillis,
 ): Statement[] {
   return [
     ...removeInstallmentStatements(
-      loanId,
+      loan.id,
       changes.filter(({ amount }) => amount === null),
       prefix,
       now,
     ),
-    ...changes.flatMap(({ id, amount }) =>
-      amount === null
-        ? []
-        : [
-            {
-              sql: `UPDATE entries SET amount = ?, ${SET_STAMP} WHERE id = ? AND ${WAITING_OF_LOAN}`,
-              params: [amount, now, id, loanId],
-            },
-          ],
-    ),
+    ...changes.flatMap((change) => {
+      if (change.amount === null) return [];
+      const { id, amount, interest } = change;
+      const categoryId = paymentCategoryFor(loan, interest);
+      // With no interest before (the stored value) and none after, both stay as they are.
+      const none = interest ? 0 : 1;
+      const keep = '? AND COALESCE(loan_interest_amount, 0) = 0';
+      return [
+        {
+          sql: `UPDATE entries SET amount = ?, loan_interest_amount = ?,
+              subcategory_id = CASE WHEN (${keep}) OR category_id IS ? THEN subcategory_id END,
+              category_id = CASE WHEN ${keep} THEN category_id ELSE ? END, ${SET_STAMP}
+            WHERE id = ? AND ${WAITING_OF_LOAN}`,
+          params: [amount, interest, none, categoryId, none, categoryId, now, id, loan.id],
+        },
+      ];
+    }),
   ];
 }
 
@@ -242,16 +258,21 @@ export function updatePrincipalStatement(
   };
 }
 
-/** The waiting Installments follow the Loan's side, account, currency, Book, name and counted Category. */
+/**
+ * The waiting Installments follow the Loan's side, account, currency, Book, name and Category: with
+ * interest the interest one, else the counted one.
+ */
 export function updateInstallmentsStatement(loan: Loan, now: UtcMillis): Statement {
   return {
-    sql: `UPDATE entries SET direction = ?, account_id = ?, category_id = ?, currency = ?,
+    sql: `UPDATE entries SET direction = ?, account_id = ?,
+        category_id = CASE WHEN loan_interest_amount IS NULL THEN ? ELSE ? END, currency = ?,
         book_id = ?, title = ?, ${SET_STAMP}
       WHERE ${WAITING_OF_LOAN}`,
     params: [
       paymentDirection(loan),
       loan.accountId,
       countedCategoryFor(loan),
+      loan.interestCategoryId,
       loan.currency,
       loan.bookId,
       loan.name,
