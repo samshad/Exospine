@@ -14,10 +14,16 @@ import {
   utcMillis,
 } from '@/domain';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { itemRow, NOW, renderBin } from './helpers/bin-app';
 import { deleteSavedReportStatements } from '@/db/repositories/saved-report-delete-repository';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const state: CustomReportState = {
   version: CUSTOM_REPORT_STATE_VERSION,
@@ -98,10 +104,12 @@ describe('Recently Deleted: a deleted Saved Report (stories 114 to 116)', () => 
 describe('Saved Report Undo and the hub list (rule 4, B1, B6)', () => {
   it('Delete returns the bin item id, the list drops it, and Undo brings it back with no reload', async () => {
     const database = await openBinDatabase();
-    await database.tracker.write(
-      saveKeys.preference('seed-a'),
-      createSavedReportStatements(report('a', 'A'), utcMillis(10)),
-    );
+    expect(
+      await database.tracker.write(
+        saveKeys.preference('seed-a'),
+        createSavedReportStatements(report('a', 'A'), utcMillis(10)),
+      ),
+    ).toMatchObject({ saved: true });
     const { result } = renderHook(
       () => ({
         list: useSavedReports(),
@@ -132,15 +140,21 @@ describe('Saved Report Undo and the hub list (rule 4, B1, B6)', () => {
   it('Undo refuses while the name is taken, and refreshes the list when it works', async () => {
     const database = await openBinDatabase();
     const a = report('a', 'A');
-    await database.tracker.write(
-      saveKeys.preference('seed-a'),
-      createSavedReportStatements(a, utcMillis(10)),
-    );
-    await database.tracker.write(
-      saveKeys.preference('del-a'),
-      deleteSavedReportStatements({ ...a, sortOrder: 0 }, utcMillis(20), 'g1'),
-    );
-    await database.tracker.write(saveKeys.preference('seed-a2'), live('a2', 'a'));
+    expect(
+      await database.tracker.write(
+        saveKeys.preference('seed-a'),
+        createSavedReportStatements(a, utcMillis(10)),
+      ),
+    ).toMatchObject({ saved: true });
+    expect(
+      await database.tracker.write(
+        saveKeys.preference('del-a'),
+        deleteSavedReportStatements({ ...a, sortOrder: 0 }, utcMillis(20), 'g1'),
+      ),
+    ).toMatchObject({ saved: true });
+    expect(
+      await database.tracker.write(saveKeys.preference('seed-a2'), live('a2', 'a')),
+    ).toMatchObject({ saved: true });
     const { result } = renderHook(
       () => ({ list: useSavedReports(), undo: useUndoDeleteSavedReport() }),
       { wrapper: wrapperFor(database) },
@@ -154,9 +168,11 @@ describe('Saved Report Undo and the hub list (rule 4, B1, B6)', () => {
       { id: 'g1:a' },
     ]);
 
-    await database.tracker.write(saveKeys.preference('del-a2'), [
-      { sql: "DELETE FROM saved_reports WHERE id = 'a2'", params: [] },
-    ]);
+    expect(
+      await database.tracker.write(saveKeys.preference('del-a2'), [
+        { sql: "DELETE FROM saved_reports WHERE id = 'a2'", params: [] },
+      ]),
+    ).toMatchObject({ saved: true });
     await act(() => result.current.undo.mutateAsync({ itemId: 'g1:a' }));
     await waitFor(() => {
       expect(result.current.list.data?.map((r) => r.id)).toEqual(['a']);

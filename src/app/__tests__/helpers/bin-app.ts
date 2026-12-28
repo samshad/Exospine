@@ -18,6 +18,7 @@ import {
 } from '@/domain';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './render-app';
 
@@ -83,9 +84,18 @@ export function renderBin(deletions: readonly Deletion[], accounts: readonly Sta
     const { tracker } = result.database;
     opened.push(result.database);
     for (const { group, at, targets } of deletions) {
-      await tracker.write(saveKeys.preference(`seed-${group}`), entrySeed(targets.flatMap(rowsOf)));
+      const seeded = await tracker.write(
+        saveKeys.preference(`seed-${group}`),
+        entrySeed(targets.flatMap(rowsOf)),
+      );
+      // Soft: a plain failure here stops the app's start, so the test then blames a missing element.
+      expect.soft(seeded, `seed ${group}`).toMatchObject({ saved: true });
       const bundle = buildDeleteBundle(targets, utcMillis(at), group);
-      await tracker.write(saveKeys.preference(`del-${group}`), deleteBundleStatements(bundle));
+      const deleted = await tracker.write(
+        saveKeys.preference(`del-${group}`),
+        deleteBundleStatements(bundle),
+      );
+      expect.soft(deleted, `delete ${group}`).toMatchObject({ saved: true });
     }
     return result;
   };

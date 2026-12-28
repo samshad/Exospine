@@ -1,13 +1,19 @@
 import type { AccountId } from '@/domain';
 import { pressAt } from '@/test/press-at';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { account, entryTarget, itemRow, lunch, renderBin } from './helpers/bin-app';
 import { ARCHIVED_FLEXIBLE, ARCHIVED_PLAN } from './helpers/loan-archive-setup';
 import { dialog, openLoanEditor, savedLoan } from './helpers/loan-editor-setup';
 import { opener, saveThenPress, saveThenPressBehind } from './helpers/press-behind';
+import { startClock } from './helpers/schedule-app';
 import { askClear, askRestore } from './helpers/settings-confirms';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const button = (name: string) => screen.findByRole('button', { name });
 const inDialog = (box: HTMLElement, name: string) => within(box).getByRole('button', { name });

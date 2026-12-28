@@ -2,9 +2,15 @@ import { goalStatement, testGoal } from '@/db/testing/goal-fixture';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { BudgetId, DeleteTarget, GoalId } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entryTarget, itemRow, lunch, NOW, renderBin } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const goal = testGoal({ id: 'g1' as GoalId, name: 'Holiday' });
 const goalTarget: DeleteTarget = { type: 'goal', goal, entries: [] };
