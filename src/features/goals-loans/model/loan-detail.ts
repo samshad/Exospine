@@ -8,7 +8,13 @@ import {
   type TotalAmount,
 } from '@/domain';
 
-import { BALANCE_LEFT_TEXT, COLLECTED_TEXT, ORIGINAL_LOAN_TEXT, PAID_TEXT } from './loan-text';
+import {
+  BALANCE_LEFT_TEXT,
+  COLLECTED_TEXT,
+  INTEREST_AND_FEES_TEXT,
+  ORIGINAL_LOAN_TEXT,
+  PAID_TEXT,
+} from './loan-text';
 
 /** What the Loan page needs of a Loan with its amounts (the db's `LoanWithAmounts` fits). */
 export interface LoanDetailInput {
@@ -20,11 +26,13 @@ export interface LoanDetailInput {
   readonly started: TotalAmount;
   readonly paid: TotalAmount;
   readonly remaining: TotalAmount;
+  /** The interest of the Posted payments, which `paid` leaves out. */
+  readonly interestPaid: TotalAmount;
   readonly settled: boolean;
 }
 
 export interface LoanMetric {
-  readonly key: 'total' | 'left' | 'original';
+  readonly key: 'total' | 'left' | 'original' | 'interest';
   readonly label: string;
   readonly value: TotalAmount;
 }
@@ -49,11 +57,16 @@ export const totalLabel = (direction: LoanDirection): string =>
 
 /** The hero, percent and metric row of a Loan (stories 77, 78). */
 export function loanDetailBody(input: LoanDetailInput, shows: LoanHeroShows): LoanDetailBody {
-  const { started, paid, remaining } = input;
+  const { started, paid, remaining, interestPaid } = input;
   const label = totalLabel(input.loan.direction);
   const showLeft = shows === 'left';
   const done: TotalAmount =
     isTooLarge(started) || isTooLarge(remaining) ? started : started - remaining;
+  // A fourth figure only once interest or fees were paid.
+  const interest: readonly LoanMetric[] =
+    isTooLarge(interestPaid) || interestPaid > 0
+      ? [{ key: 'interest', label: INTEREST_AND_FEES_TEXT, value: interestPaid }]
+      : [];
   return {
     hero: {
       label: showLeft ? BALANCE_LEFT_TEXT : label,
@@ -67,6 +80,7 @@ export function loanDetailBody(input: LoanDetailInput, shows: LoanHeroShows): Lo
       { key: 'total', label, value: paid },
       { key: 'left', label: BALANCE_LEFT_TEXT, value: remaining },
       { key: 'original', label: ORIGINAL_LOAN_TEXT, value: started },
+      ...interest,
     ],
   };
 }

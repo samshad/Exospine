@@ -8,11 +8,13 @@ import { SelectionBar } from '@/components/domain/selection/SelectionBar';
 import { includesTaxText } from '@/components/domain/tax/tax-texts';
 import {
   type Book,
+  type CurrencyCode,
   type Entry,
   formatMoneyDisplay,
   type Selection,
   type SelectionActions,
 } from '@/domain';
+import { includesInterestText } from '@/domain/loans/loan-interest-text';
 import { modalState } from '@/shared/lib/modal-route';
 import { entryPath } from '@/shared/lib/new-entry-address';
 import type { ReactNode } from 'react';
@@ -39,22 +41,33 @@ export interface LinkedEntriesData {
   readonly selection?: LinkedSelection;
 }
 
-/** The tax a Loan's start row carries; only that row of a Loan can have one. */
-function StartTaxLine({ entry }: { entry: Entry }) {
+/** A small line under a row that names a part of its amount, in the row's currency. */
+function IncludedLine({
+  amount,
+  currency,
+  words,
+}: {
+  amount: number;
+  currency: CurrencyCode;
+  words: (amount: string) => string;
+}) {
   const { settings, findCurrency } = useFormatting();
-  const tax = formatMoneyDisplay(entry.taxAmount ?? 0, findCurrency(entry.currency), { settings });
   return (
     <span className="block text-xs wrap-anywhere text-muted-foreground">
-      {includesTaxText(tax)}
+      {words(formatMoneyDisplay(amount, findCurrency(currency), { settings }))}
     </span>
   );
 }
 
-/** The `detail` of a row: the tax line, when there is a tax to name. */
-const startTaxDetail = (entry: Entry) =>
-  entry.kind === 'loan-principal' && (entry.taxAmount ?? 0) > 0
-    ? { detail: <StartTaxLine entry={entry} /> }
-    : {};
+/** The `detail` of a row: the tax of a Loan's start row, or the interest inside a payment. */
+function includedDetail({ kind, currency, taxAmount, loanInterestAmount }: Entry) {
+  // Only the start row of a Loan can carry a tax, and only a payment can have interest.
+  const tax = kind === 'loan-principal' ? (taxAmount ?? 0) : 0;
+  const amount = tax > 0 ? tax : (loanInterestAmount ?? 0);
+  if (amount <= 0) return {};
+  const words = tax > 0 ? includesTaxText : includesInterestText;
+  return { detail: <IncludedLine amount={amount} currency={currency} words={words} /> };
+}
 
 /** The linked Entries: count line, the Selection bar while rows are selected, then the rows. */
 export function LinkedEntries({
@@ -101,7 +114,7 @@ export function LinkedEntries({
             <li key={item.entry.id}>
               {selection === undefined ? (
                 <EntryRow
-                  {...startTaxDetail(item.entry)}
+                  {...includedDetail(item.entry)}
                   entry={item.entry}
                   accountName={item.accountName}
                   categoryName={item.categoryName}
@@ -112,7 +125,7 @@ export function LinkedEntries({
                 />
               ) : (
                 <SelectableEntryRow
-                  {...startTaxDetail(item.entry)}
+                  {...includedDetail(item.entry)}
                   row={item.row}
                   selection={selection.state}
                   entry={item.entry}
