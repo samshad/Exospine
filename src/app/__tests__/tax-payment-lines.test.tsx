@@ -2,7 +2,7 @@
 /** What a filed period of the Tax page says is paid, and which buttons it has (#706). */
 import { accountStatement, testAccount } from '@/db/testing';
 import type { AccountId, CurrencyCode } from '@/domain';
-import { cleanup } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startClock } from './helpers/schedule-app';
@@ -105,5 +105,16 @@ describe('A filed period on the Tax page', () => {
       expect(paidLinesShown()).toEqual(['Paid $90.00 USD']);
     });
     expect(recordButtons()).toEqual([PAY]);
+  });
+
+  it('leaves "Paid" of a filed period with a payment and a refund as it was (#700)', async () => {
+    openPaid(
+      [figure(12000)],
+      [settled(12000), settled(-2000), settled(-20000, { taxFilingId: null })],
+    );
+    await drawn();
+    await settle();
+    expect(paidLinesShown()).toEqual(['Paid $100.00 CAD, $20.00 CAD left']);
+    expect(screen.queryByText(/^Tax payments with no filed period:/)).toBeNull();
   });
 });
