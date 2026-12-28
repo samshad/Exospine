@@ -46,7 +46,7 @@
     "allowAutoMergeGreenPr": true,
     "allowNonMajorDecisions": true,
     "preApprovedPrs": [],
-    "queuedIssues": [],
+    "queuedIssues": [702, 697, 693, 700],
     "expiresAt": null
   },
   "models": {
