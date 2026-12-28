@@ -3,6 +3,7 @@ import type {
   BookId,
   BookKind,
   Budget,
+  Category,
   CategoryKind,
   CivilDate,
   CurrencyCode,
@@ -102,6 +103,8 @@ export interface SectionContext {
   loanKind?: LoanRowKind | null;
   /** The form waits or repeats (a Schedule choice other than none); a Loan link needs a posted Entry. */
   scheduled?: boolean;
+  /** Every Category, archived ones included; absent until they have loaded. */
+  categories?: readonly Category[];
   /** The Kind of an Entry's Category (null when it has none); absent until the Categories have loaded. */
   categoryKind?: (entry: Pick<Entry, 'categoryId'>) => CategoryKind | null;
   /** Every Tax Rate, archived ones included; absent until they have loaded. */
