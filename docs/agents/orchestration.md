@@ -34,7 +34,7 @@ All concurrency caps, profiles (`normal` / `low-cpu`), throttle mode, context li
 
 | Tier | Proactive Handoff | Hard Cap | Who Starts Replacement |
 | --- | --- | --- | --- |
-| Boss Man (Depth 0) | `250k` tokens | `300k` tokens | Boss Man persists `.tmp/boss-man/state.md` and hands off to `/bossman resume` on the same platform using its default model (unless Owner specifies another) |
+| Boss Man (Depth 0) | `250k` tokens | `300k` tokens | Boss Man persists `.tmp/boss-man/state.md` and hands off to `/bossman resume` on the same platform using its default model (unless Owner specifies another); once setup is complete and no live workers remain on the old session, rename the new tab to `BOSS MAN` and close the old Boss Man session/tab |
 | Specialized Lead (Depth 1) | `180k` tokens | `230k` tokens | **Boss Man** (from Depth 0, so the replacement stays at Depth 1) |
 | Leaf Worker (Depth 2) | `120k` target | `200k` tokens | Owning Lead |
 
