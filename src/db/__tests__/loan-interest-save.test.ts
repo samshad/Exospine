@@ -167,7 +167,7 @@ describe('an answer that was lost', () => {
       expect(rows12[0]).toMatchObject({
         amount,
         interest,
-        category: over.interestCategoryId ?? BANK,
+        category: 'interestCategoryId' in over ? FEES : BANK,
       });
     },
   );
