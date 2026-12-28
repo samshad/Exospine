@@ -285,4 +285,21 @@ describe('Compare view', () => {
       expect(withTax).toContain(`CAD,${line},`);
     }
   });
+
+  it.each([
+    ['off', [], ['Income', 'Expense', 'Net']],
+    ['on', [TAX_ON], ['Income', 'Expense', 'Net', 'Tax collected', 'Tax paid', 'Net tax']],
+  ])('titles the lines of each currency with Tax %s', async (_, tax, titles) => {
+    open(PATH, [...BASE, ...tax]);
+    for (const currency of ['CAD', 'USD']) {
+      const block = await screen.findByRole('region', { name: currency });
+      await waitFor(() => {
+        expect(
+          [...block.querySelectorAll('p')]
+            .filter((p) => p.nextElementSibling?.querySelector('dd'))
+            .map((p) => p.textContent),
+        ).toEqual(titles);
+      });
+    }
+  });
 });

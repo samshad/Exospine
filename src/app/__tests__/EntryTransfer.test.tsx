@@ -96,6 +96,21 @@ describe('Transfer form', () => {
     expect(await (await open('/entries/new?mode=transfer')).rows()).toEqual([]);
   });
 
+  it('asks for a From Account when none is picked', async () => {
+    const closeAll = {
+      sql: "UPDATE accounts SET is_closed = 1 WHERE name IN ('Cash', 'Chequing', 'Euro wallet')",
+      params: [],
+    };
+    const { user, dialog, rows } = await open('/entries/new?mode=transfer', [...SEED, closeAll]);
+    await within(dialog).findByLabelText('Amount');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // The From field's own value, then its error, before the To field.
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent('FromChoose an accountChoose an accountTo');
+    });
+    expect(await rows()).toEqual([]);
+  });
+
   it('saves two halves sharing group, date, time, title and note', async () => {
     const { user, dialog, rows, router } = await open('/entries/new?mode=transfer&from=chq');
     await user.type(await within(dialog).findByLabelText('Amount'), '25.50');
