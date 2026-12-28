@@ -2,6 +2,7 @@ import {
   type Account,
   type Book,
   BUSINESS_BOOK_TEXT,
+  bySortOrder,
   chosenAccountCurrencies,
   compareCurrencyCodes,
   type CurrencyCode,
@@ -49,9 +50,7 @@ export function panelSubtitle(taxOn: boolean, bookSection: boolean): string {
  */
 export function bookOptions(books: readonly Book[]): BookOption[] {
   if (!hasBookSection(books)) return [];
-  const business = books
-    .filter((book) => book.kind === 'business')
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const business = books.filter((book) => book.kind === 'business').sort(bySortOrder);
   const only = singleBusinessBook(books);
   const named = (book: Book, group?: string): BookOption =>
     group === undefined

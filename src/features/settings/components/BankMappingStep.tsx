@@ -56,8 +56,8 @@ export function BankMappingStep({
           <h2>Map Bank Columns</h2>
         </CardTitle>
         <CardDescription>
-          {fileName} ({rowCount.toLocaleString()} {rowCount === 1 ? 'row' : 'rows'}). Match your CSV
-          columns to Exospine fields.
+          {fileName} ({String(rowCount)} {rowCount === 1 ? 'row' : 'rows'}). Match your CSV columns
+          to Exospine fields.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">

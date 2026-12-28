@@ -1,5 +1,5 @@
 import { useCategories, useSaveState } from '@/db';
-import { type Category, parseCategoryId, subcategoriesOf } from '@/domain';
+import { bySortOrder, type Category, parseCategoryId, subcategoriesOf } from '@/domain';
 import { useWaitingSession } from '@/shared/hooks/use-waiting-session';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import { newId } from '@/shared/lib/new-id';
@@ -20,8 +20,6 @@ import { useCategoryMerge } from './use-category-merge';
 import { useCategoryDelete } from './use-category-delete';
 import { useCategorySave } from './use-category-save';
 import { useSubcategoryOrder } from './use-subcategory-order';
-
-const bySortOrder = (a: Category, b: Category) => a.sortOrder - b.sortOrder;
 
 /** Container for the Category editor: loads Categories, owns the form, saves, then closes. */
 export function useCategoryEditor(

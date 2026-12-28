@@ -3,6 +3,7 @@ import {
   allocatedSum,
   type Budget,
   type BudgetLimit,
+  bySortOrder,
   type Category,
   type CategoryId,
   categoriesInScope,
@@ -148,9 +149,12 @@ export function limitsPage(
   const inScope = categoriesInScope(budget, categories).filter(shown);
   const cards = inScope
     .filter((category) => category.parentId === null)
+    .toSorted(bySortOrder)
     .map((main) => ({
       main: rowOf(budget, limits, main, format),
-      subs: subcategoriesOf(main.id, inScope).map((sub) => rowOf(budget, limits, sub, format)),
+      subs: subcategoriesOf(main.id, inScope)
+        .toSorted(bySortOrder)
+        .map((sub) => rowOf(budget, limits, sub, format)),
       overParent: limitOverParent(budget, limits, categories, main.id),
     }));
   return { cards, allocated: allocatedOf(budget, limits, categories, format) };

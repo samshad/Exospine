@@ -1,7 +1,7 @@
 import {
   compareMoneyMoved,
   formatCount,
-  isTooLarge,
+  moneyMoved,
   type TaxPeriodBlock,
   type TotalAmount,
 } from '@/domain';
@@ -57,13 +57,6 @@ export function byBookRows(
   }));
 }
 
-/** Money moved by a row's parts; a too-large part counts as the most. */
-const moved = (amounts: readonly TotalAmount[]): number =>
-  amounts.reduce<number>(
-    (sum, amount) => sum + (isTooLarge(amount) ? Number.POSITIVE_INFINITY : Math.abs(amount)),
-    0,
-  );
-
 /**
  * The Categories under one side, each with only its parts that are not zero, in the Breakdown view's
  * order: most money moved first, ties A to Z, "No category" and "Deleted category" last.
@@ -83,7 +76,7 @@ function categoryRows(
         label: breakdownLabel(key, names),
         figures: shown.map(([part, term]) => ({ term, value: format(row[part]) })),
         last: row.categoryId === null || isDeletedRow(key, names),
-        moved: moved(shown.map(([part]) => row[part])),
+        moved: moneyMoved(shown.map(([part]) => row[part])),
       };
     })
     .filter((row) => row.figures.length > 0)

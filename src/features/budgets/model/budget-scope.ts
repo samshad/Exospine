@@ -2,6 +2,7 @@ import {
   countedLabel,
   type Account,
   type AccountId,
+  bySortOrder,
   type Budget,
   type Category,
   type CategoryId,
@@ -71,7 +72,7 @@ export function categoryRows(
 ): CategoryRow[] {
   const byId = <T extends Category>(lists: readonly (readonly T[])[]) =>
     [...new Map(lists.flat().map((category) => [category.id, category])).values()].toSorted(
-      (a, b) => a.sortOrder - b.sortOrder,
+      bySortOrder,
     );
   const keys: (CategoryId | null)[] = [null, ...picked];
   const mains = byId(keys.map((id) => mainCategoryChoices(categories, side, id)));
