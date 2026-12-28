@@ -1,1 +1,4 @@
-{ "mainChunkKb": 640.75 }
+{
+  "mainChunkKb": 640.75,
+  "reason": "640.75 kB: the size of master at f73c4d96, measured while #688 was built"
+}
