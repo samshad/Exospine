@@ -12,6 +12,8 @@ const LOAN_REFUSED_BODIES: Partial<Record<LoanRestoreReason, string>> = {
   'amount-invalid': LOAN_MISFIT,
   'needs-loan':
     "This entry can't be kept without its loan. Restore the loan first, or delete this entry.",
+  'interest-no-account':
+    'This entry has interest in it, but the loan no longer goes through an account. It can come back once the loan does again.',
   'other-plan-both':
     "This entry and the loan's own installments together are more than is left on the loan. Restore the loan on its own.",
 };
