@@ -130,6 +130,9 @@ export function interestViewOf(
   if (ctx.accounts.some((a) => a.id === core.core.accountId && a.isClosed)) return null;
   const info = ctx.currencyByCode(one.loan.currency);
   if (info.code !== one.loan.currency) return null;
+  // An old payment stored in another currency takes no interest; a new link has the form's currency.
+  const paidIn = isSavedLoanRow(slice) ? stored?.currency : ctx.currency.code;
+  if (paidIn !== one.loan.currency) return null;
   // What fits is what is left, plus the Loan part this posted payment has already paid.
   const own =
     isSavedLoanRow(slice) && stored?.status === 'posted'
@@ -180,7 +183,10 @@ function linkPatch(slice: LoanSlice, core: SectionCore, ctx: SectionContext) {
       loanInterestAmount: stored.loanInterestAmount,
     };
     const changes =
-      stored.kind === 'loan-payment' && !isLockedRow(stored) && one?.loan.startMode === 'account';
+      stored.kind === 'loan-payment' &&
+      !isLockedRow(stored) &&
+      one?.loan.startMode === 'account' &&
+      one.loan.currency === stored.currency;
     return changes ? { ...kept, loanInterestAmount, ...paid(one.loan) } : kept;
   }
   if (slice.loanId !== null && form !== null && loanKindOf(slice) !== null) {
@@ -256,7 +262,7 @@ export const loanSection: SectionModel<
     return errors;
   },
   patch: (slice, core, _answer, ctx) => linkPatch(slice, core, ctx),
-  writes: (slice, built, stored, ctx) => loanWrites(slice, built, stored, ctx.today),
+  writes: (slice, built, stored, ctx) => loanWrites(slice, built, stored, ctx),
   react(slice, before, after, ctx) {
     if (isSavedLoanRow(slice) || slice.loanId === null) return slice;
     const one = linkedLoan(slice, ctx);

@@ -99,17 +99,21 @@ export function linkMessage(
   return paymentCapText(left, one.loan.name, left);
 }
 
-/** What a saved link asks of its Loan, so that the waiting Installments follow the row. */
+/**
+ * What a saved link asks of its Loan, so that the waiting Installments follow the row. A saved row
+ * whose Loan is in Recently Deleted asks nothing: no Installment waits, and it saves as any edit.
+ */
 export function loanWrites(
   link: { loanId: string | null; interestCategoryId: CategoryId | null },
   built: Entry,
   stored: Entry | null,
-  today: CivilDate,
+  { today, binnedLoanIds }: Pick<SectionContext, 'today' | 'binnedLoanIds'>,
 ): LoanWriteRequest[] {
   const id = link.loanId === null ? null : parseLoanId(link.loanId);
   if (id === null || !id.ok || !isLoanKind(built.kind)) return [];
   const { interestCategoryId } = link;
   if (stored !== null && isLoanKind(stored.kind)) {
+    if (binnedLoanIds?.has(id.value)) return [];
     // A saved payment or forgiveness: its waiting Installments follow the amount.
     const { amount, loanInterestAmount } = stored;
     return [
