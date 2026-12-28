@@ -5,7 +5,7 @@ import type { CivilDate } from '../dates/civil-date';
 import { mainCategoryOf } from '../entries/category-breakdown';
 import type { MonthTotalsGroup } from '../entries/filter-totals';
 import { compareCurrencyCodes, type CurrencyCode } from '../money/currency-code';
-import { isTooLarge } from '../money/total-amount';
+import { isTooLarge, type TotalAmount } from '../money/total-amount';
 import type { TaxRate } from '../tax/tax-rate';
 import { taxLabelOf } from '../tax/tax-return';
 import { calendarSpanOf, spanStart } from './report-span';
@@ -130,11 +130,12 @@ function isNone(key: BreakdownRowKey): boolean {
   }
 }
 
-/** Money moved: Income plus Expense; a too-large row counts as the most. */
-function moved(totals: ReportTotals): number {
-  return isTooLarge(totals.income) || isTooLarge(totals.expense)
-    ? Number.POSITIVE_INFINITY
-    : Math.abs(totals.income) + Math.abs(totals.expense);
+/** Money moved: the amounts without their signs, added; a too-large one counts as the most. */
+export function moneyMoved(amounts: readonly TotalAmount[]): number {
+  return amounts.reduce<number>(
+    (sum, amount) => sum + (isTooLarge(amount) ? Number.POSITIVE_INFINITY : Math.abs(amount)),
+    0,
+  );
 }
 
 /**
@@ -154,7 +155,7 @@ export function compareMoneyMoved(
 function sortRows(rows: ReportBreakdownRow[], keys: BreakdownKeys): ReportBreakdownRow[] {
   const ranked = ({ key, totals }: ReportBreakdownRow) => ({
     last: isNone(key) || keys.deleted(key),
-    moved: moved(totals),
+    moved: moneyMoved([totals.income, totals.expense]),
     label: keys.label(key),
   });
   return rows.sort((a, b) => {

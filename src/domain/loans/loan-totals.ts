@@ -1,5 +1,5 @@
 import { compareCivilDates, type CivilDate } from '../dates/civil-date';
-import type { CurrencyCode } from '../money/currency-code';
+import { compareCurrencyCodes, type CurrencyCode } from '../money/currency-code';
 import { addTotalAmounts, type TotalAmount } from '../money/total-amount';
 import { isSettled } from './loan-amounts';
 import type { Loan } from './loan';
@@ -56,5 +56,5 @@ export function loanTotals(loans: readonly LoanTotalsInput[]): LoanCurrencyTotal
           : row.soonestDue,
     });
   }
-  return [...byCurrency.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1));
+  return [...byCurrency.values()].sort((a, b) => compareCurrencyCodes(a.currency, b.currency));
 }

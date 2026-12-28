@@ -1,5 +1,6 @@
 import type { Category, CategoryId } from '../categories/category';
 import { type TotalAmount, totalFromBigInt } from '../money/total-amount';
+import { bySortOrder } from '../sort-order';
 import { countedAmount } from './counted-amount';
 import { toCountableEntry, type Entry } from './entry';
 import type { CategoryKind } from './entry-facts';
@@ -19,7 +20,7 @@ export function mainCategoryOf(own: Category, byId: ReadonlyMap<CategoryId, Cate
   return own.parentId === null ? own : (byId.get(own.parentId) ?? own);
 }
 
-/** Per main Category of one side, largest first; Posted Standard Entries only, Refunds subtract. */
+/** Per main Category of one side, largest first; Posted Entries that count as Income or Expense (`sideOf`), Refunds subtract. */
 export function categoryBreakdown(
   entries: readonly Entry[],
   categories: readonly Category[],
@@ -53,8 +54,7 @@ export function rankBreakdown(sums: ReadonlyMap<Category, bigint>): BreakdownRow
     ([a, x], [b, y]) =>
       Number(y > 0n) - Number(x > 0n) ||
       (x === y ? 0 : size(x) > size(y) ? -1 : 1) ||
-      a.sortOrder - b.sortOrder ||
-      a.id.localeCompare(b.id),
+      bySortOrder(a, b),
   );
   // The rows above zero lead, so their shares keep the same places.
   const percents = sharePercents(rows.flatMap(([, amount]) => (amount > 0n ? [amount] : [])));

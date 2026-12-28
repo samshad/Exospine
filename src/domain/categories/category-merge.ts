@@ -1,7 +1,7 @@
 import { nameKey } from '../name-key';
 import { err, ok, type Result } from '../result';
+import { bySortOrder } from '../sort-order';
 import { type Category, type CategoryId, isSubcategory, subcategoriesOf } from './category';
-import { bySortOrder } from './category-choices';
 import type { CategoryRemap } from './category-id-rewrite';
 import type { PairRewrite } from './level-move';
 
