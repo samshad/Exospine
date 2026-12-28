@@ -1,11 +1,13 @@
 import type { Statement } from '@/db';
 import { accountStatement, testAccount } from '@/db/testing';
 import { type AccountId, CSV_LIMITS } from '@/domain';
+import { moneyText } from '@/test/money-text';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { openSchedule, startClock } from './helpers/schedule-app';
 
 function seedAccount(id: string, name: string, closed = false): Statement {
   return accountStatement(testAccount({ id: id as AccountId, name, isClosed: closed }));
@@ -35,6 +37,17 @@ const BANK_SPLIT_CSV = [
 function makeCsvFile(name: string, content: string): File {
   return new File([content], name, { type: 'text/csv' });
 }
+
+/** The card of the named Account on the Accounts screen. */
+async function accountCard(name: string): Promise<HTMLElement> {
+  const card = (await screen.findByRole('heading', { name })).closest('li');
+  if (card === null) throw new Error('card not found');
+  return card;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('CSV import pick & bank mapping flows', () => {
   it('navigates from Data & Backup to /settings/data-backup/import', async () => {
@@ -164,21 +177,17 @@ describe('CSV import pick & bank mapping flows', () => {
   });
 
   it('reviews v1 Import Check with (Closed) account badge, remaps account, saves atomically, and updates Entries and Account Balances', async () => {
-    const user = userEvent.setup();
+    startClock();
     const v1ClosedCsv = [
       'id,account,account_last4,account_type,amount,currency,title,note,date,time,kind,direction,status,category name,subcategory name,category_kind,color,icon,emoji,book,tax_label,tax_rate,tax_amount,tax_manual,pre_tax_amount,equivalent_amount,equivalent_currency,pair_id,loan_id,goal_id,budget_id,excluded_budget_ids,schedule_kind,due_date,repeat_every,repeat_unit,repeat_end,next_created,series_id,series_date,series_day,attachments',
       'v1-e1,Old Card,,checking,12.50,CAD,Lunch,,2026-12-01,,standard,outflow,posted,Dining,,expense,,,,,No tax,,,,,,,,,,,,,,,',
       'v1-e2,Old Card,,checking,25.00,CAD,Bonus,,2026-12-02,,standard,inflow,posted,Salary,,income,,,,,No tax,,,,,,,,,,,,,,,',
     ].join('\n');
 
-    renderApp({
-      path: '/settings/data-backup/import',
-      seed: [
-        ...ONBOARDED,
-        seedAccount('acc-old', 'Old Card', true),
-        seedAccount('acc-chq', 'Chequing'),
-      ],
-    });
+    const { user, query } = openSchedule('/settings/data-backup/import', [
+      seedAccount('acc-old', 'Old Card', true),
+      seedAccount('acc-chq', 'Chequing'),
+    ]);
     await screen.findByRole('heading', { name: 'Import CSV' });
 
     await user.upload(
@@ -205,20 +214,30 @@ describe('CSV import pick & bank mapping flows', () => {
     expect(screen.getByText('Bonus')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Accounts' }));
-    expect(await screen.findByText('Chequing')).toBeInTheDocument();
-    expect(screen.getAllByText(/12\.50/).length).toBeGreaterThan(0);
+    expect(within(await accountCard('Chequing')).getByText('$12.50 CAD')).toBeInTheDocument();
+    expect(within(await accountCard('Old Card')).getByText('$0.00 CAD')).toBeInTheDocument();
+
+    expect(
+      await query(
+        "SELECT account_id, direction, amount FROM entries WHERE account_id IN ('acc-chq', 'acc-old') ORDER BY amount",
+      ),
+    ).toEqual([
+      { account_id: 'acc-chq', direction: 'outflow', amount: 1250 },
+      { account_id: 'acc-chq', direction: 'inflow', amount: 2500 },
+    ]);
   });
 
   it('imports pre-v1 owner CSV, flips new Category Kind propagating to new Subcategories, creates Business Book, and persists balances', async () => {
-    const user = userEvent.setup();
+    startClock();
     const preV1FullCsv = [
-      'date,title,amount,currency,type,category_name,subcategory_name,account,book,hst_rate,hst_amount,cad_value,paid,pair_id',
-      '2026-12-03,Flight Ticket,-113.00,CAD,,Consulting,Equipment,Cash,business,13,13.00,113.00,yes,',
-      '2026-12-04,Move Funds,-50.00,CAD,,,,Cash,personal,,,,yes,pair-1',
-      '2026-12-04,Move Funds,50.00,CAD,,,,Savings,personal,,,,yes,pair-1',
+      'id,date,title,amount,currency,type,category_name,subcategory_name,account,book,hst_rate,hst_amount,cad_value,paid,pair_id',
+      'o1,2026-12-03,Flight Ticket,-113.00,CAD,,Consulting,Equipment,Cash,business,13,13.00,113.00,yes,',
+      // An old file links a Transfer from one side only: pair_id is the other row's id.
+      'o2,2026-12-04,Move Funds,-50.00,CAD,,,,Cash,personal,,,,yes,o3',
+      'o3,2026-12-04,Move Funds,50.00,CAD,,,,Savings,personal,,,,yes,',
     ].join('\n');
 
-    renderApp({ path: '/settings/data-backup/import', seed: ONBOARDED });
+    const { user, query } = openSchedule('/settings/data-backup/import');
     await screen.findByRole('heading', { name: 'Import CSV' });
 
     await user.upload(
@@ -246,8 +265,38 @@ describe('CSV import pick & bank mapping flows', () => {
     expect(await screen.findByText('Flight Ticket')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Accounts' }));
-    expect(await screen.findByText('Savings')).toBeInTheDocument();
-    expect(screen.getAllByText(/50\.00/).length).toBeGreaterThan(0);
+    expect(
+      within(await accountCard('Cash')).getByText(moneyText('−$163.00 CAD')),
+    ).toBeInTheDocument();
+    expect(within(await accountCard('Savings')).getByText('$50.00 CAD')).toBeInTheDocument();
+
+    expect(
+      await query(
+        `SELECT e.tax_amount, b.name AS book, b.id = 'home' AS is_home
+          FROM entries e JOIN books b ON b.id = e.book_id WHERE e.amount = 11300`,
+      ),
+    ).toEqual([{ tax_amount: 1300, book: 'Business', is_home: 0 }]);
+    expect(
+      await query(
+        `SELECT c.name, c.kind, p.name AS parent FROM categories c
+          LEFT JOIN categories p ON p.id = c.parent_id
+          WHERE c.name IN ('Consulting', 'Equipment') ORDER BY c.name`,
+      ),
+    ).toEqual([
+      { name: 'Consulting', kind: 'income', parent: null },
+      { name: 'Equipment', kind: 'income', parent: 'Consulting' },
+    ]);
+    const halves = await query(
+      `SELECT a.name AS account, e.direction, e.amount, e.transfer_group
+        FROM entries e JOIN accounts a ON a.id = e.account_id
+        WHERE e.kind = 'transfer' ORDER BY e.direction DESC`,
+    );
+    expect(halves).toMatchObject([
+      { account: 'Cash', direction: 'outflow', amount: 5000 },
+      { account: 'Savings', direction: 'inflow', amount: 5000 },
+    ]);
+    expect(halves[0]?.transfer_group).toEqual(expect.any(String));
+    expect(halves[1]?.transfer_group).toBe(halves[0]?.transfer_group);
   });
 
   it('shows bank default-category note, single target selector for unmapped rows, expandable skip list, and discards on Cancel', async () => {

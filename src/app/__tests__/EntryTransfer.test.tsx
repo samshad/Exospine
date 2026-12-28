@@ -88,12 +88,12 @@ describe('Transfer form', () => {
   });
 
   it('asks for To and an amount above zero', async () => {
-    const { user, dialog } = await open('/entries/new?mode=transfer&from=chq');
+    const { user, dialog, rows } = await open('/entries/new?mode=transfer&from=chq');
     await within(dialog).findByLabelText('Amount');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByText('Choose an account to move the money to')).toBeVisible();
     expect(within(dialog).getByText('Enter an amount above zero')).toBeVisible();
-    expect(await (await open('/entries/new?mode=transfer')).rows()).toEqual([]);
+    expect(await rows()).toEqual([]);
   });
 
   it('asks for a From Account when none is picked', async () => {
@@ -139,6 +139,7 @@ describe('Transfer form', () => {
       expect(out?.[key]).toBe(into?.[key]);
     }
     expect(out?.transfer_group).toEqual(expect.any(String));
+    expect(out?.occurred_on).toBe('2026-12-12');
     expect(out?.time_of_day).not.toBeNull();
   });
 
