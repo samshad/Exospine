@@ -6,6 +6,7 @@ import {
   type CurrencyCode,
   type Loan,
   type LoanId,
+  type LoanSums,
   type TouchedField,
 } from '@/domain';
 import { useMemo, useState } from 'react';
@@ -23,6 +24,7 @@ export interface HarnessOptions {
   initial?: Partial<LoanForm>;
   stored?: Loan | null;
   hasPayments?: boolean;
+  sums?: LoanSums;
   currencies?: CurrencyCode[];
   suggestions?: { source: string[]; product: string[] };
   onData?: (data: LoanEditorData) => void;
@@ -36,6 +38,7 @@ export function LoanEditorHarness(options: HarnessOptions) {
   );
   const [raw, setRaw] = useState<LoanForm>(start);
   const [touched, setTouched] = useState<ReadonlySet<TouchedField>>(new Set());
+  const [leftPayEach, setLeftPayEach] = useState(false);
   const stored = options.stored ?? null;
   const info = FORMATTING.findCurrency(usd);
   const built = buildLoan(raw, {
@@ -46,14 +49,29 @@ export function LoanEditorHarness(options: HarnessOptions) {
     settings: FORMATTING.settings,
     accounts: options.accounts ?? [],
     books: options.books ?? [book()],
+    sums: options.sums ?? null,
   });
+  const quietPayment =
+    raw.startMode === 'account' && !leftPayEach && built.form.payEachText !== start.payEachText;
+  const worded = {
+    'payment-below-share': built.payEachText,
+    'interest-category-required': built.interestCategoryText,
+  };
   const noop = () => undefined;
   const data = {
     title: 'New loan',
     loadFailed: false,
     status: 'ready',
     form: built.form,
-    errors: loanFormErrors(built.problems, touched, built.form, built.floorText),
+    errors: loanFormErrors(
+      built.problems,
+      touched,
+      built.form,
+      built.floorText,
+      options.sums?.paymentsMade ?? 0,
+      worded,
+      quietPayment,
+    ),
     currency: info,
     currencies: options.currencies ?? [usd],
     accounts: options.accounts ?? [],
@@ -73,6 +91,9 @@ export function LoanEditorHarness(options: HarnessOptions) {
     },
     touch: (field: TouchedField) => {
       setTouched((current) => new Set(current).add(field));
+    },
+    leavePayEach: () => {
+      setLeftPayEach(true);
     },
     save: noop,
     saving: false,

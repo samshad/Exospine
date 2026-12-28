@@ -1,0 +1,189 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { AccountId, CategoryId, MinorUnits } from '@/domain';
+
+import { type HarnessOptions, LoanEditorHarness } from './loan-editor-harness';
+import { monthlyPlan, openedLoan } from './loan-editor-fixtures';
+import { account, category } from './loan-fixtures';
+
+import type { LoanForm } from '../model/loan-form';
+
+const PAY = 'You pay each time';
+const NEEDS = 'This loan has interest or fees, so it needs a category.';
+
+/** A saved Account Loan that pays $880.00 each time, with no payment made. */
+const savedPlan = () => {
+  const { form, ctx } = openedLoan({
+    ...monthlyPlan(12, '2027-01-12'),
+    direction: 'borrowed',
+    startMode: 'account',
+    accountId: 'chq' as AccountId,
+    countedCategoryId: null,
+    principal: 1000000 as MinorUnits,
+    installmentPaymentAmount: 88000 as MinorUnits,
+    interestCategoryId: 'exp' as CategoryId,
+  });
+  if (ctx.stored === null || !ctx.sums) throw new Error('fixture');
+  return { form, stored: ctx.stored, sums: ctx.sums };
+};
+
+const pay = () => screen.getByLabelText<HTMLInputElement>(PAY);
+
+const C = [category('exp', 'Fees', 'expense')];
+const A = [account('chq', 'Chequing')];
+const BORROWED: Partial<LoanForm> = {
+  name: 'Car',
+  direction: 'borrowed',
+  accountId: 'chq' as never,
+  amountText: '10000',
+  planKind: 'installments',
+  countText: '12',
+};
+
+const seen = (options: HarnessOptions) => {
+  const last: { form?: LoanForm; invalid?: boolean } = {};
+  render(
+    <LoanEditorHarness
+      accounts={A}
+      categories={C}
+      {...options}
+      onData={(data) => {
+        last.form = data.form;
+        last.invalid = data.invalid;
+      }}
+    />,
+  );
+  return last;
+};
+const type = async (text: string) => {
+  await userEvent.clear(pay());
+  await userEvent.type(pay(), text);
+};
+const preview = () => screen.queryByTestId('installment-preview');
+const radio = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
+
+describe('the field "You pay each time" (#744)', () => {
+  it('is "They pay you each time" on a Lent Loan (35)', () => {
+    seen({ initial: { ...BORROWED, direction: 'lent' } });
+    expect(screen.getByLabelText('They pay you each time')).toBeTruthy();
+    expect(screen.queryByLabelText(PAY)).toBeNull();
+  });
+
+  it('with no interest Category says "Choose a category" and stops Save (40)', async () => {
+    const last = seen({ initial: BORROWED });
+    await type('880');
+    expect(screen.getByText('Choose a category')).toBeTruthy();
+    expect(last.invalid).toBe(true);
+  });
+
+  it('asks for the Category with the "needs" text when the saved Loan had one (24)', () => {
+    const { form, stored, sums } = savedPlan();
+    const last = seen({
+      stored,
+      sums,
+      initial: { ...form, interestCategoryId: null },
+    });
+    expect(screen.getByText(NEEDS)).toBeTruthy();
+    expect(last.invalid).toBe(true);
+  });
+
+  it('too small: Save is off at once, the text waits until the field is left (41)', async () => {
+    const last = seen({ initial: { ...BORROWED, interestCategoryId: 'exp' as CategoryId } });
+    const text = 'Each payment must be at least $833.37 USD to pay back the loan.';
+    await type('833.36');
+    expect(last.invalid).toBe(true);
+    expect(screen.queryByText(text)).toBeNull();
+    expect(preview()).toBeNull();
+    await userEvent.tab();
+    expect(screen.getByText(text)).toBeTruthy();
+    await type('880');
+    expect(screen.queryByText(text)).toBeNull();
+    expect(last.invalid).toBe(false);
+    expect(preview()).not.toBeNull();
+  });
+
+  it.each([
+    ['0', 'Enter an amount above zero'],
+    ['1+', 'Enter a number, or a sum like 12.50+3.20'],
+  ])('"%s" gives today’s amount text and no preview', async (typed, text) => {
+    const last = seen({ initial: { ...BORROWED, interestCategoryId: 'exp' as CategoryId } });
+    await type(typed);
+    await userEvent.tab();
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(last.invalid).toBe(true);
+    expect(preview()).toBeNull();
+  });
+
+  it('a saved $880.00 too small for 6 payments says so at once', async () => {
+    const { form, stored, sums } = savedPlan();
+    const last = seen({ stored, sums, initial: form });
+    expect(last.invalid).toBe(false);
+    const count = screen.getByLabelText('Number of payments');
+    // Typed over the 12, so the field is never left or changed itself.
+    await userEvent.type(count, '6', { initialSelectionStart: 0, initialSelectionEnd: 2 });
+    expect(
+      screen.getByText('Each payment must be at least $1,666.67 USD to pay back the loan.'),
+    ).toBeTruthy();
+    expect(last.invalid).toBe(true);
+  });
+
+  it('a 0 left in the old field does not block an Account Loan', async () => {
+    const last = seen({
+      initial: {
+        ...BORROWED,
+        startMode: 'none',
+        countedCategoryId: 'exp' as CategoryId,
+      },
+    });
+    const old = screen.getByLabelText('Monthly payment');
+    await userEvent.type(old, '0', { initialSelectionStart: 0, initialSelectionEnd: 99 });
+    expect(last.invalid).toBe(true);
+    await radio('Into one of my accounts');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Account' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Chequing · USD' }));
+    expect(screen.queryByText('Enter an amount above zero')).toBeNull();
+    expect(preview()).not.toBeNull();
+    expect(last.invalid).toBe(false);
+  });
+});
+
+describe('what empties "You pay each time" (#744 stories 28, 57)', () => {
+  const filled = {
+    ...BORROWED,
+    interestCategoryId: 'exp' as CategoryId,
+    payEachText: '880',
+  };
+
+  it('a change of Lent or Borrowed, not refilled on the way back', async () => {
+    const last = seen({ initial: filled });
+    await radio('Lent');
+    expect(last.form?.payEachText).toBe('');
+    await radio('Borrowed');
+    expect(pay().value).toBe('');
+  });
+
+  it('not the side already chosen', async () => {
+    seen({ initial: filled });
+    await radio('Borrowed');
+    expect(pay().value).toBe('880');
+  });
+
+  it('"not from my accounts", not refilled on the way back', async () => {
+    const last = seen({ initial: filled });
+    await radio('Straight to a purchase (e.g. store financing)');
+    expect(last.form?.payEachText).toBe('');
+    await radio('Into one of my accounts');
+    expect(pay().value).toBe('');
+  });
+
+  it('Flexible, which keeps the interest Category', async () => {
+    const last = seen({ initial: filled });
+    await radio('Flexible');
+    expect(last.form?.payEachText).toBe('');
+    expect(last.form?.interestCategoryId).toBe('exp');
+    await radio('Installments');
+    expect(pay().value).toBe('');
+  });
+});
