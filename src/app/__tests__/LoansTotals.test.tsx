@@ -1,5 +1,5 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
-import type { CurrencyCode, LoanId } from '@/domain';
+import { type CurrencyCode, DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -67,5 +67,44 @@ describe('Loans totals card (stories 55, 56)', () => {
       ]),
     );
     expect(await screen.findByText('Nothing owed either way')).toBeVisible();
+  });
+});
+
+describe('Loans totals with interest (#813)', () => {
+  it('says "You owe $9,166.67" while 11 Installments of 880.00 wait', async () => {
+    const car = testLoan({
+      ...CAR,
+      principal: 1000000 as never,
+      startMode: 'account',
+      accountId: DEFAULT_ACCOUNT_ID,
+      interestCategoryId: 'cat-other-expense' as never,
+    });
+    const waiting = Array.from({ length: 11 }, (_, i) =>
+      loanRow(`w${String(i).padStart(2, '0')}`, car.id, 'loan-payment', 88000, {
+        status: 'scheduled',
+        scheduleKind: 'upcoming',
+        occurredOn: '2027-01-12' as never,
+        loanInterestAmount: 4663 as never,
+        categoryId: 'cat-other-expense' as never,
+      }),
+    );
+    open(
+      [car],
+      entrySeed([
+        loanRow('p1', car.id, 'loan-principal', 1000000),
+        loanRow('pay1', car.id, 'loan-payment', 88000, {
+          loanInterestAmount: 4667 as never,
+          categoryId: 'cat-other-expense' as never,
+        }),
+        ...waiting,
+      ]),
+    );
+    expect(
+      await screen.findByText(
+        (_, node) =>
+          node?.tagName === 'P' &&
+          node.textContent === "You owe $9,166.67 CAD · You're owed $0.00 CAD",
+      ),
+    ).toBeVisible();
   });
 });

@@ -8,6 +8,7 @@ import {
   type Loan,
   loanActionsOffered,
   type LoanFault,
+  loanPartOf,
   loanRemaining,
   type LoanSums,
   paymentDirection,
@@ -61,7 +62,7 @@ interface Mixed {
 function readMixed(state: LoanFaultState, payments: readonly Entry[]): Mixed {
   const { loan, paid } = state;
   const counted = payments.filter((row) => row.currency === loan.currency);
-  const wrong = sumTotals(counted.map((row) => row.amount));
+  const wrong = sumTotals(counted.map(loanPartOf));
   const matching = isTooLarge(paid) || isTooLarge(wrong) ? paid : paid - wrong;
   const [first, ...more] = new Set(payments.map((row) => row.currency));
   const oneCurrency = first !== undefined && more.length === 0;
@@ -93,7 +94,7 @@ function leftByNumber({ loan, payments, room }: Mixed, words: MoneyWords) {
   const scaled = (amount: number, code: CurrencyCode) =>
     BigInt(amount) * 10n ** BigInt(most - exponentOf(code));
   const start = scaled(room, loan.currency);
-  const left = payments.reduce((sum, row) => sum - scaled(row.amount, row.currency), start);
+  const left = payments.reduce((sum, row) => sum - scaled(loanPartOf(row), row.currency), start);
   return { start, left, scaled };
 }
 

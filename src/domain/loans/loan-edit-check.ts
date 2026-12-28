@@ -142,9 +142,16 @@ const taxAfter = (
 };
 
 /**
+ * An Account Loan with Installments has no payment field, so an edit leaves its stored
+ * `monthlyPayment` and `monthlyPaymentIsManual` as they are. Ask it about the Loan being saved.
+ */
+export const keepsStoredPayment = (loan: Pick<Loan, 'startMode' | 'planKind'>): boolean =>
+  loan.startMode === 'account' && loan.planKind === 'installments';
+
+/**
  * Checks an edit on the Loan as it is `now` (null when it is gone), before every plan, the first
  * one too. Gives the Loan to write: the one the person saved, its payment worked out again unless
- * it was typed.
+ * it was typed, or the stored one where `keepsStoredPayment` says so.
  */
 export function checkLoanEdit(
   wish: LoanEditWish,
@@ -166,6 +173,10 @@ export function checkLoanEdit(
   const problems = loanEditProblems(wish, sums, storedStart, waiting.length, lists, now.moreOn);
   if (problems.length > 0) return err({ reason: 'invalid', problems });
   if (!taxAfter(wish, sums, now.startRow, lists).ok) return err({ reason: 'tax-exceeds-amount' });
+  if (keepsStoredPayment(wish.loan)) {
+    const { monthlyPayment, monthlyPaymentIsManual } = stored;
+    return ok({ ...wish.loan, monthlyPayment, monthlyPaymentIsManual });
+  }
   const plan = editedInstallments(sums, wish.loan, waiting);
   return ok({ ...wish.loan, monthlyPayment: loanMonthlyPayment(wish.loan, plan) });
 }

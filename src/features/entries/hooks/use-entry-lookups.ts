@@ -105,7 +105,9 @@ export function sectionContexts(input: {
       ...(input.loans && input.binnedLoanIds
         ? { loans: input.loans, binnedLoanIds: input.binnedLoanIds }
         : {}),
-      ...(input.categories === undefined ? {} : { categoryKind: kindOf(input.categories) }),
+      ...(input.categories === undefined
+        ? {}
+        : { categories: input.categories, categoryKind: kindOf(input.categories) }),
       ...(input.taxRates === undefined ? {} : { taxRates: input.taxRates }),
       ...(input.taxEnabled === undefined ? {} : { taxEnabled: input.taxEnabled }),
       ...(input.books === undefined ? {} : { bookKind: bookKindOf(input.books) }),

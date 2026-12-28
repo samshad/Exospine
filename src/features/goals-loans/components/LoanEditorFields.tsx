@@ -1,4 +1,5 @@
 import { AccountPicker, BookPicker, CategoryPicker } from '@/components/domain';
+import { CHOOSE_CATEGORY_TEXT, NO_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { ACCOUNT_PLACEHOLDER } from '@/domain/loans/loan-pay-text';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
@@ -6,12 +7,10 @@ import type { LoanEditorData } from '../model/loan-editor';
 import { accountPatch, startModePatch } from '../model/loan-form';
 import {
   ACCOUNT_LABEL,
-  CHOOSE_CATEGORY_TEXT,
   COUNT_UNDER_LABEL,
   CURRENCY_LABEL,
   LOCK_NOTE,
   NO_ACCOUNT_NOTE,
-  NO_CATEGORY_TEXT,
   START_QUESTION,
   STAYS_IN_ACCOUNT_NOTE,
   countsAsText,

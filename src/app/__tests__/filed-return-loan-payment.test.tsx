@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installmentInterestStatements } from '@/db/testing';
 import type { CivilDate } from '@/domain';
 
 import { openFiled } from './helpers/filed-app';
@@ -140,5 +141,25 @@ describe('an Installment paid into a filed period asks too (story 109)', () => {
       expect(editor).toBeInTheDocument();
       return Promise.resolve(markPaid);
     });
+  });
+});
+
+describe('a payment with interest on an Account Loan (#811)', () => {
+  it('asks, and saves the row with its interest and Category', async () => {
+    const { user, pay, rows } = await openPayment([
+      ...loanSeed(),
+      ...installmentInterestStatements('l1', 'i2'),
+    ]);
+    await user.click(pay);
+    expect(await question()).toHaveTextContent('Saving changes that return.');
+    expect(await paid(rows)).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    expect(await screen.findByText('Payment recorded')).toBeVisible();
+    expect(
+      await rows(
+        `SELECT amount, loan_interest_amount, category_id FROM entries
+         WHERE kind = 'loan-payment' AND status = 'posted'`,
+      ),
+    ).toEqual([{ amount: 10000, loan_interest_amount: 4667, category_id: 'cat-other-expense' }]);
   });
 });
