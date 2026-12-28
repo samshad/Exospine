@@ -12,6 +12,7 @@ import {
 } from '@/domain';
 
 import type { ReadClient, Statement } from '../client/db-client';
+import { lostLinks } from './lost-links';
 import { getBinItem, listAllBinItems } from './recently-deleted-repository';
 import {
   nothingLeftToAsk,
@@ -88,11 +89,12 @@ async function comesBack(
 ): Promise<Planned> {
   const { items, trims } = await withinPlans(client, [item], now, { linked });
   if (items.length === 0) return { statements: [], outcome: nothingLeftToAsk, ...NO_ROWS };
+  const lost = await lostLinks(client, items, linked);
   return {
     statements: isLedgerItem(item)
       ? guardedRestoreStatements(items, now, { loans, linked, trims })
       : restoreStatements(item, now),
-    outcome: { kind: 'restored' },
+    outcome: { kind: 'restored', ...(lost && { lost }) },
     ...restoredRows(linked === undefined ? [item] : [item, linked]),
   };
 }
