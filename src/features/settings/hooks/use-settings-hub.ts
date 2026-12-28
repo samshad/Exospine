@@ -9,7 +9,6 @@ import {
   useSetAutoAddTitles,
   useStoragePersistence,
 } from '@/db';
-import { useHeldHistory } from '@/shared/hooks/use-discard-blocker';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { APP_VERSION } from '@/shared/lib/app-version';
 import { COPY_FAILED_TEXT, copyText } from '@/shared/lib/copy-text';
@@ -57,6 +56,8 @@ export interface SettingsHubState {
   readonly onToggleGoalTotal: (next: boolean) => void;
   readonly clearDialogOpen: boolean;
   readonly isClearing: boolean;
+  /** Asked at each press of Back, as `isClearing` comes a moment after the press. */
+  readonly isClearRunning: () => boolean;
   readonly isExportingBackup: boolean;
   readonly onDownloadBackup: () => void;
   readonly version: string;
@@ -113,9 +114,8 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
   };
 
   const clearOnce = useWriteOnce();
-  // Back does not leave the page while the Device is being cleared under it.
+  // Read by the page, which holds Back while the Device is being cleared.
   const clearing = useRef(false);
-  useHeldHistory(() => clearing.current);
   const onConfirmClearDevice = () => {
     if (clearDeviceMutation.isPending) return;
     // A failed clear keeps the dialog open, to be pressed again.
@@ -152,6 +152,7 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
     onToggleGoalTotal: planToggle(setGoalDisplay, goalDisplayForSwitch, 'goal'),
     clearDialogOpen,
     isClearing: clearDeviceMutation.isPending,
+    isClearRunning: () => clearing.current,
     isExportingBackup,
     onDownloadBackup: () => {
       void downloadBackupOrSay(downloadBackup);
