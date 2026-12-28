@@ -85,6 +85,12 @@ const formOf = (sums: LoanSums) => formFromLoan(sums.loan, START, USD, marks);
 describe('a save of something else (#794)', () => {
   it('keeps the interest Category and the amount paid each time', () => {
     const loan = saved({
+      // A Flexible Loan can store no amount paid each time (plan 3.4), so this one has a plan.
+      planKind: 'installments',
+      installmentCount: 6,
+      intervalCount: 1,
+      intervalUnit: 'monthly',
+      firstDueDate: '2026-11-12' as CivilDate,
       interestCategoryId: 'c9' as CategoryId,
       installmentPaymentAmount: 25000 as MinorUnits,
     });
@@ -98,8 +104,15 @@ describe('a save of something else (#794)', () => {
   });
 });
 
+// The old payment field is a No-account Loan's: an Account Loan has "You pay each time".
+const NO_ACCOUNT: Partial<Loan> = {
+  startMode: 'none',
+  accountId: null,
+  countedCategoryId: 'c1' as CategoryId,
+};
+
 describe('editing a saved Loan: total payments, the stored plan and the preview', () => {
-  const flexible = sumsOf(saved({}), 2, 20000);
+  const flexible = sumsOf(saved(NO_ACCOUNT), 2, 20000);
 
   it('Flexible with 2 payments switched to 5 installments previews the 3 still waiting', () => {
     const form = { ...formOf(flexible), planKind: 'installments' as const, countText: '5' };
@@ -134,6 +147,7 @@ describe('editing a saved Loan: total payments, the stored plan and the preview'
 
 describe('the filled-in payment of a saved plan whose count was not changed (#690)', () => {
   const plan = saved({
+    ...NO_ACCOUNT,
     planKind: 'installments',
     installmentCount: 4,
     intervalCount: 1,
@@ -168,14 +182,14 @@ describe('the filled-in payment of a saved plan whose count was not changed (#69
 describe('editing with a lend-more row (P1) and the start lock (S2)', () => {
   // A Flexible Loan of 1,000 with 500 more lent and 300 collected.
   const more: LoanSums = {
-    loan: saved({}),
+    loan: saved(NO_ACCOUNT),
     started: 150000,
     paid: 30000,
     forgiven: 0,
     paymentsMade: 1,
     otherRows: 2,
   };
-  const loan = saved({ principal: 100000 as MinorUnits });
+  const loan = saved({ ...NO_ACCOUNT, principal: 100000 as MinorUnits });
   const sums = { ...more, loan };
 
   it('switching it to 12 installments: the filled-in payment equals the preview and the saved plan', () => {
@@ -210,7 +224,8 @@ describe('the typed payment hint (S10, text 37)', () => {
     ...newLoanForm({ currency: USD.code, bookId: 'home' as BookId, today: START }),
     name: 'Bike',
     amountText: '1200',
-    accountId: 'a1' as AccountId,
+    startMode: 'none' as const,
+    countedCategoryId: 'c1' as CategoryId,
     planKind: 'installments' as const,
     countText: '12',
     paymentManual: true,
@@ -259,5 +274,32 @@ describe('count-below-done text and the first-due slot', () => {
     expect(loanLocks(plan, false).firstDue).toBe(false);
     expect(loanLocks(saved({}), true).firstDue).toBe(false);
     expect(loanLocks(null, false).firstDue).toBe(false);
+  });
+});
+
+describe('a saved plan of an Account Loan that is uneven (#744 story 42)', () => {
+  const loan = saved({
+    principal: 1000000 as MinorUnits,
+    planKind: 'installments',
+    installmentCount: 4,
+    intervalCount: 1,
+    intervalUnit: 'monthly',
+    firstDueDate: '2026-11-12' as CivilDate,
+    interestCategoryId: 'c9' as CategoryId,
+    // Under the share of 2,500.00, so a check of it would refuse the save.
+    installmentPaymentAmount: 88000 as MinorUnits,
+  });
+  const waiting = ['2026-11-12', '2026-12-12', '2027-01-12', '2027-02-12'].map((dueOn, i) => ({
+    id: `w${String(i)}` as EntryId,
+    dueOn: dueOn as CivilDate,
+    amount: (i === 3 ? 91337 : 88000) as MinorUnits,
+    interest: 100 as MinorUnits,
+  }));
+
+  it('saves a new name without the check', () => {
+    const sums = sumsOf(loan, 0);
+    const built = buildLoan({ ...formOf(sums), name: 'Car' }, { ...ctxFor(sums), waiting });
+    expect(built.problems).toEqual([]);
+    expect(built.loan).toMatchObject({ name: 'Car', installmentPaymentAmount: 88000 });
   });
 });

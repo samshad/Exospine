@@ -92,7 +92,7 @@ describe('Loan editor fields', () => {
     render(
       <LoanEditorHarness
         accounts={A}
-        initial={{ amountText: '1200', name: 'Bike', direction: 'borrowed' }}
+        initial={{ amountText: '1200', name: 'Bike', direction: 'borrowed', startMode: 'none' }}
       />,
     );
     await userEvent.click(screen.getByRole('radio', { name: 'Installments' }));
@@ -130,22 +130,46 @@ describe('Loan editor fields', () => {
           planKind: 'installments',
           countText: '12',
           direction: 'borrowed',
+          startMode: 'none',
         }}
       />,
     );
     const pay = screen.getByLabelText<HTMLInputElement>('Monthly payment');
     await userEvent.clear(pay);
     await userEvent.type(pay, '90');
+    // Typed over the whole share, as a person who selects it first.
+    await userEvent.type(pay, '90', { initialSelectionStart: 0, initialSelectionEnd: 99 });
+    expect(
+      screen.getByText('Each installment is $100.00 USD, set by the number of payments.'),
+    ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
     expect(screen.getByLabelText<HTMLInputElement>('Monthly payment').value).toBe('100.00');
   });
 
   it('a Lent plan calls the payment expected; a non-monthly unit drops "monthly"', async () => {
-    render(<LoanEditorHarness initial={{ planKind: 'installments', direction: 'lent' }} />);
+    render(
+      <LoanEditorHarness
+        initial={{ planKind: 'installments', direction: 'lent', startMode: 'none' }}
+      />,
+    );
     expect(screen.getByLabelText('Expected monthly payment')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: 'Weeks' }));
     expect(screen.getByLabelText('Expected payment each time')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '12 months' })).toBeNull();
+  });
+
+  it.each([
+    ['account' as const, 'You pay each time', 'Monthly payment'],
+    ['none' as const, 'Monthly payment', 'You pay each time'],
+  ])('an Installments plan with start mode %s has the field %s alone', (startMode, has, not) => {
+    render(
+      <LoanEditorHarness
+        accounts={A}
+        initial={{ startMode, planKind: 'installments', direction: 'borrowed' }}
+      />,
+    );
+    expect(screen.getByLabelText(has)).toBeTruthy();
+    expect(screen.queryByLabelText(not)).toBeNull();
   });
 
   it('a Loan with payments locks the start mode and says why', () => {
