@@ -1,10 +1,16 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
 import type { LoanId } from '@/domain';
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loanRow } from './helpers/loan-seed';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const lid = 'l1' as LoanId;
 const INSTALLMENTS = { planKind: 'installments', installmentCount: 4, intervalCount: 1 } as const;

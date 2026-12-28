@@ -3,9 +3,15 @@ import { entrySeed } from '@/db/testing';
 import { buildDeleteBundle, type Entry, type EntryId, type MinorUnits, utcMillis } from '@/domain';
 import { deleteBundleStatements } from '@/db/repositories/recently-deleted-repository';
 import { screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { itemRow, NOW, renderBin, transferTarget } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const [OUT, IN] = transferTarget('Chequing', 'Cash', 'chq', 'default').halves;
 const as = (row: Entry, id: string, amount: number): Entry => ({

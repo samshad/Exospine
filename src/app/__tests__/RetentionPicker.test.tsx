@@ -1,10 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DAY, entryTarget, lunch, renderBin } from './helpers/bin-app';
 import { controlledStart } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const BIN_PATH = '/settings/recently-deleted';
 /** Every "Keep for" save fails (it is an upsert), so the change keeps retrying. */

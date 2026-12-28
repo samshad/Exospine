@@ -10,9 +10,10 @@ import type {
   MinorUnits,
 } from '@/domain';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { account, itemRow, lunch, NOW, renderBin } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
 
 const goal = testGoal({ id: 'g1' as GoalId, name: 'Holiday' });
 const loan = testLoan({ id: 'l1' as LoanId, name: 'Loan to Sam' });
@@ -42,9 +43,11 @@ const IDS = 'SELECT id FROM recently_deleted';
 
 const width = window.innerWidth;
 beforeEach(() => {
+  startClock();
   window.innerWidth = 360;
 });
 afterEach(() => {
+  vi.useRealTimers();
   window.innerWidth = width;
 });
 
