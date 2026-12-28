@@ -130,6 +130,13 @@ export function useBudgetEditor(
       ...patch,
       ...followUps({ ...start, ...current }, patch, lookups),
     }));
+    // An amount the new currency cannot take says so at once.
+    const next = { ...form, ...changed };
+    if (next.currency !== form.currency && next.amountText.trim() !== '') touch('amount');
+  };
+
+  const touch = (field: TouchedField) => {
+    setTouched((current) => new Set(current).add(field));
   };
 
   const save = () => {
@@ -197,9 +204,7 @@ export function useBudgetEditor(
       }
       apply(patch);
     },
-    touch: (field) => {
-      setTouched((current) => new Set(current).add(field));
-    },
+    touch,
     pickPreset: (preset) => {
       setEdits((current) => ({ ...current, ...presetPatch({ ...start, ...current }, preset) }));
     },
