@@ -1,4 +1,4 @@
-import type { Account } from '../accounts/account';
+import type { Account, AccountId } from '../accounts/account';
 import { isOnClosedAccount } from '../accounts/account-guards';
 import type { Book } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
@@ -47,11 +47,17 @@ export const loanStartLocked = (has: {
  * The amount of a saved Account Loan is fixed while its Account is closed: a new amount rewrites
  * the first Entry there, and a Closed Account is read-only (ADR 0015). Ask it about the Loan as
  * STORED, so that moving the Loan off the Account in the same save does not get past it.
+ * Both Accounts count: a close can move the Loan and leave that Entry on the Closed Account, and
+ * the save writes the Loan's Account on the Entry.
  */
 export const loanAmountLocked = (
   loan: Pick<Loan, 'startMode' | 'accountId'>,
+  startRow: Pick<LoanStartRow, 'accountId'> | null,
   accounts: readonly Account[],
-): boolean => loan.startMode === 'account' && isOnClosedAccount(loan, accounts);
+): boolean =>
+  loan.startMode === 'account' &&
+  (isOnClosedAccount(loan, accounts) ||
+    isOnClosedAccount({ accountId: startRow?.accountId ?? null }, accounts));
 
 /** The first Principal row's amount and date: a Loan edit writes them with the Loan. */
 export interface LoanStartRow {
@@ -60,6 +66,8 @@ export interface LoanStartRow {
   readonly occurredOn: CivilDate;
   /** Its stored tax; left out reads as none. */
   readonly tax?: StartTax;
+  /** Where the row is stored, not always the Loan's Account; left out, only that one is asked. */
+  readonly accountId?: AccountId | null;
 }
 
 /** A saved Loan as one read found it: all that a Loan edit rests on. */
@@ -184,7 +192,10 @@ export function checkLoanEdit(
     otherMoney: sums.otherRows > 0,
   });
   if (locked && changesStart(wish.loan, stored)) return err({ reason: 'start-locked' });
-  if (wish.loan.principal !== stored.principal && loanAmountLocked(stored, lists.accounts)) {
+  if (
+    wish.loan.principal !== stored.principal &&
+    loanAmountLocked(stored, now.startRow, lists.accounts)
+  ) {
     return err({ reason: 'account-closed' });
   }
   const storedStart = now.startRow?.occurredOn ?? null;
