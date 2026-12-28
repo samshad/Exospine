@@ -76,9 +76,9 @@ export interface PayLoanInput extends SeenLoan {
    */
   readonly exact?: boolean;
   /**
-   * With `exact`: pay it only while it still is `amount`, its `interest` included, and due on `dueOn`, the day it was read
-   * with (Auto-pay, where no person said an amount or a day). Changed meanwhile, nothing is
-   * written and it stays waiting.
+   * With `exact`: pay it only while it still is `amount`, its `interest` included, and due on
+   * `dueOn`, the day it was read with (Auto-pay, where no person said an amount or a day). Changed
+   * meanwhile, nothing is written and it stays waiting.
    */
   readonly onlyAsRead?: { readonly dueOn: CivilDate };
 }

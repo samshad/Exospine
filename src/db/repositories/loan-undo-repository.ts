@@ -67,8 +67,8 @@ function restoredRows(undo: LoanUndo): { changed: Entry[]; removed: Entry[] } {
 }
 
 /**
- * Puts changed Installments back to their amounts, interest and Categories, and removed ones back stamped after their
- * Delete Marker. The caller adds the guard of its own Undo to each (see `gated`).
+ * Puts changed Installments back to their amounts, interest and Categories, and removed ones back
+ * stamped after their Delete Marker. The caller adds the guard of its own Undo to each (see `gated`).
  */
 export async function installmentsBackStatements(
   client: ReadClient,

@@ -238,8 +238,8 @@ export interface SeenLoan {
 }
 
 /**
- * The very Installment a payment must pay, with its amount, interest and Due date as read when it may pay
- * it only unchanged (Auto-pay).
+ * The very Installment a payment must pay, with its amount, interest and Due date as read when it
+ * may pay it only unchanged (Auto-pay).
  */
 interface OnlyInstallment {
   readonly id: EntryId;
@@ -261,8 +261,9 @@ const stillDue = (row: Entry | undefined, { asRead }: OnlyInstallment): boolean 
 /**
  * Reads the Loan and its waiting Installments, plans on them, and finishes; `gone` when the Loan is.
  * An exact payment (`only`) writes only while its Installment still waits, for Auto-pay with the
- * amount, interest and Due date it had: otherwise the action writes nothing. `actionStatements` holds the same again at
- * the write. What the guard rests on is read first, so a change during the reads counts too.
+ * amount, interest and Due date it had: otherwise the action writes nothing. `actionStatements`
+ * holds the same again at the write. What the guard rests on is read first, so a change during the
+ * reads counts too.
  * A Loan that is not as `seen` is never planned on, so no other refusal is said of it.
  */
 export async function runAction(
