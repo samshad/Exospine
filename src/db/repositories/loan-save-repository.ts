@@ -61,7 +61,7 @@ export async function readTaxedLoanRows(
   const rows: LoanRows =
     found.first === null || start === undefined
       ? found
-      : { ...found, first: { ...found.first, tax: start } };
+      : { ...found, first: { ...found.first, tax: start, accountId: start.accountId } };
   return { rows, principals };
 }
 
