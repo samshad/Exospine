@@ -5,6 +5,7 @@ import {
   copyTargets,
   defaultCopyTarget,
   type Entry,
+  newEntryBook,
   parseEntryId,
   upcomingDate,
   viewedBookOf,
@@ -21,7 +22,6 @@ import {
   type FormErrors,
   formFromEntry,
   initialNewForm,
-  newEntryBook,
 } from '../model/entry-form';
 import { isFormDirty, openStoredAccount } from '../model/entry-form-edits';
 import { editorView } from '../model/entry-editor-mode';

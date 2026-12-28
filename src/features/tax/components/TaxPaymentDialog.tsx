@@ -10,6 +10,7 @@ import { KeptLine } from '@/components/domain/KeptLine';
 import { useKeptFocus } from '@/shared/hooks/use-kept-focus';
 import {
   type Account,
+  ACCOUNT_PLACEHOLDER,
   type AccountId,
   type Book,
   type BookId,
@@ -90,7 +91,7 @@ export function TaxPaymentDialog({
         <AccountPicker
           accounts={data.accounts}
           value={data.accountId}
-          {...(data.accountMissing ? { error: 'Choose an account' } : {})}
+          {...(data.accountMissing ? { error: ACCOUNT_PLACEHOLDER } : {})}
           onChange={(accountId) => {
             data.change({ accountId });
           }}

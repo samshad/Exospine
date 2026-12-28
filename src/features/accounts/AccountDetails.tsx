@@ -5,7 +5,7 @@ import {
   MergePickerDialog,
   MoneyAmount,
 } from '@/components/domain';
-import { type Account, checkAccountAction } from '@/domain';
+import { type Account, canMergeAway, checkAccountClose } from '@/domain';
 import { mergeConfirmTitle, mergePickerTitle } from '@/shared/lib/merge-texts';
 
 import { CloseAccountDialog } from './CloseAccountDialog';
@@ -49,8 +49,8 @@ function AccountDetailsLoaded({
         actions={buildCantDeleteActions({
           accountId: account.id,
           copy,
-          canClose: checkAccountAction(account, 'close').ok,
-          canMerge: !account.isClosed && !account.isDefault,
+          canClose: checkAccountClose(account).ok,
+          canMerge: canMergeAway(account),
           onClose: data.onCloseCantDelete,
           onPurge: data.onPurgeDeleted,
           onCloseAccount: data.onCloseAccount,

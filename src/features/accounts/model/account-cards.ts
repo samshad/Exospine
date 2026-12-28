@@ -11,6 +11,8 @@ import {
   type TotalAmount,
 } from '@/domain';
 
+import { lastFourText } from './last-four';
+
 /** The slice of an Account's stored totals a card shows. */
 interface CardSummary {
   readonly balance: TotalAmount;
@@ -65,7 +67,7 @@ function toCard(
     name: account.name,
     currency: account.currency,
     colour: account.colour === null ? null : argbToCss(account.colour),
-    lastFour: account.last4 === null ? 'Direct' : `•••• ${account.last4}`,
+    lastFour: account.last4 === null ? 'Direct' : lastFourText(account.last4),
     balance: summary?.balance ?? 0,
     entryLabel: entryCountLabel(summary?.entryCount ?? 0),
     isDefault: account.isDefault,
