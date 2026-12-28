@@ -36,13 +36,13 @@ import {
 } from './loan-statements';
 import type { LoanWithAmounts } from './loan-totals-sql';
 import { reorderStatements } from './reorder-statements';
-import { placeholders, updateRowStatement } from './sql-fragment';
+import { placeholders, POSTED, updateRowStatement } from './sql-fragment';
 
 /** The paid payments of a Loan, the rows a new counted Category moves. */
 export async function readLoanPaidRows(client: ReadClient, loanId: LoanId): Promise<Entry[]> {
   const rows = await client.query<EntryRow>(
     `SELECT ${ENTRY_SELECT} FROM entries
-     WHERE loan_id = ? AND kind = 'loan-payment' AND status = 'posted'`,
+     WHERE loan_id = ? AND kind = 'loan-payment' AND ${POSTED}`,
     [loanId],
   );
   return rows.flatMap((row) => rowToEntry(row) ?? []);
