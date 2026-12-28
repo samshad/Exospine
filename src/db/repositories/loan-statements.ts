@@ -281,15 +281,3 @@ export function updateInstallmentsStatement(loan: Loan, now: UtcMillis): Stateme
     ],
   };
 }
-
-/**
- * A changed counted Category moves every payment of a No-account Loan (waiting Installments
- * included) to it, in the same write (ADR 0036). A Subcategory link is dropped with it.
- */
-export function countedCategoryStatement(loan: Loan, now: UtcMillis): Statement {
-  return {
-    sql: `UPDATE entries SET category_id = ?, subcategory_id = NULL, ${SET_STAMP}
-      WHERE loan_id = ? AND kind = 'loan-payment'`,
-    params: [countedCategoryFor(loan), now, loan.id],
-  };
-}

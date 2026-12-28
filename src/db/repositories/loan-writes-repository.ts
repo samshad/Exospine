@@ -1,7 +1,6 @@
 import {
   type CivilDate,
   type EntryId,
-  countedCategoryFor,
   type Entry,
   NO_TAX_FIELDS,
   type StartTax,
@@ -25,10 +24,10 @@ import {
 import type { ReadClient, Statement } from '../client/db-client';
 import { ENTRY_SELECT } from './entry-columns';
 import { type EntryRow, rowToEntry } from './entry-row';
+import { categoryStatements } from './loan-category-statements';
 import { LOAN_EDIT_COLUMNS, loanEditParams } from './loan-row';
 import type { LoanRows } from './loan-rows-read';
 import {
-  countedCategoryStatement,
   installmentStatements,
   newLoanRowStatements,
   removeInstallmentStatements,
@@ -48,9 +47,6 @@ export async function readLoanPaidRows(client: ReadClient, loanId: LoanId): Prom
   );
   return rows.flatMap((row) => rowToEntry(row) ?? []);
 }
-
-export const countedCategoryChanged = (before: Loan, loan: Loan): boolean =>
-  countedCategoryFor(loan) !== countedCategoryFor(before);
 
 /** The new Loan lands last in Plan order, whatever `sortOrder` it carries; it starts open. */
 export function createLoanStatement(loan: Loan, now: UtcMillis): Statement {
@@ -101,16 +97,16 @@ export interface LoanEditRows {
   readonly changed: readonly Statement[];
   /** The new waiting Installments. */
   readonly created: readonly Installment[];
-  /** A changed counted Category, on every payment that stays. */
-  readonly category: Statement | null;
-  /** The waiting Installments that stay follow the Loan. After `category`, which stamps them too. */
+  /** A changed counted or interest Category, on the payments that stay. */
+  readonly categories: readonly Statement[];
+  /** The waiting Installments that stay follow the Loan. After `categories`, which stamp them too. */
   readonly follow: Statement | null;
 }
 
 /**
  * The rows of an edited Loan (stories 61 to 74, plan §3 rule 5): the first Principal row's amount
  * and date; the waiting Installments (respread when the plan or amount changed, else following the
- * Loan's side, account and name); and a changed counted Category on every No-account payment.
+ * Loan's side, account and name); and a changed counted or interest Category on its payments.
  * `startOn` is the form's Start date.
  */
 export function loanEditRows(
@@ -161,7 +157,7 @@ export function loanEditRows(
   return {
     changed,
     created: plan ?? [],
-    category: countedCategoryChanged(before, loan) ? countedCategoryStatement(loan, now) : null,
+    categories: categoryStatements(before, loan, now),
     follow: plan === null && sideChanged ? updateInstallmentsStatement(loan, now) : null,
   };
 }
@@ -174,12 +170,13 @@ export function saveLoanStatements(
   now: UtcMillis,
 ): Statement[] {
   const { loan } = input;
-  const { changed, created, category, follow } = loanEditRows(input, groupId, now);
+  const { changed, created, categories, follow } = loanEditRows(input, groupId, now);
   return [
     updateRowStatement('loans', LOAN_EDIT_COLUMNS, loanEditParams(loan), loan.id, now),
     ...changed,
     ...installmentStatements(loan, created, nextId, now),
-    ...[category, follow].filter((statement) => statement !== null),
+    ...categories,
+    ...(follow === null ? [] : [follow]),
   ];
 }
 

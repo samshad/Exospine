@@ -85,6 +85,16 @@ const payment = (amount: number, over = {}) =>
   });
 
 describe('Loan bin item (story 94)', () => {
+  it('names the interest Category of the Loan, also with no Entry', () => {
+    const interest = { ...loan, interestCategoryId: 'bank' as never };
+    const [made] = buildDeleteBundle(
+      [{ type: 'loan', loan: interest, entries: [] }],
+      NOW,
+      'g1',
+    ).items;
+    expect(made?.categoryIds).toEqual(['bank']);
+  });
+
   it('is one item holding the Loan and its rows, naming what they use', () => {
     const made = item();
     expect(made).toMatchObject({

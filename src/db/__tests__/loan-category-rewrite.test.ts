@@ -18,6 +18,7 @@ import { getLoan } from '../repositories/loans-repository';
 import { migrate } from '../schema/migrate';
 import { loanRow, testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
+import { openInterestLoan } from './loan-action-setup';
 
 let client: DbClient;
 afterEach(async () => {
@@ -156,5 +157,49 @@ describe('saving a Loan rewrites its rows', () => {
     await open(testLoan(PLAN));
     await save({ planKind: 'flexible', installmentCount: null, firstDueDate: null });
     expect((await loanRows()).filter((row) => row.status === 'scheduled')).toHaveLength(0);
+  });
+});
+
+const payments = () =>
+  client.query(
+    `SELECT status, loan_interest_amount IS NULL AS none, category_id AS category, COUNT(*) AS n
+     FROM entries WHERE kind = 'loan-payment' GROUP BY 1, 2, 3 ORDER BY 1, 2`,
+  );
+
+describe('saving a Loan with interest', () => {
+  it('moves every payment with interest to the new interest Category, and no other', async () => {
+    client = await openInterestLoan();
+    await client.transaction([
+      {
+        sql: `UPDATE entries SET status = 'posted'
+          WHERE status = 'scheduled' AND occurred_on IN ('2027-01-10', '2027-02-10')`,
+      },
+      {
+        sql: `UPDATE entries SET loan_interest_amount = NULL, category_id = NULL
+          WHERE occurred_on IN ('2027-02-10', '2027-03-10')`,
+      },
+    ]);
+    await save({ interestCategoryId: category('fees') });
+    expect(await payments()).toEqual([
+      { status: 'posted', none: 0, category: 'fees', n: 1 },
+      { status: 'posted', none: 1, category: null, n: 1 },
+      { status: 'scheduled', none: 0, category: 'fees', n: 9 },
+      { status: 'scheduled', none: 1, category: null, n: 1 },
+    ]);
+  });
+
+  it('a new counted Category never touches a payment with interest', async () => {
+    await open(testLoan(PLAN));
+    await client.transaction([
+      {
+        sql: `UPDATE entries SET loan_interest_amount = 100, category_id = 'bank'
+          WHERE id = 'paid'`,
+      },
+    ]);
+    await save({ countedCategoryId: category('new') });
+    expect(await payments()).toEqual([
+      { status: 'posted', none: 0, category: 'bank', n: 1 },
+      { status: 'scheduled', none: 1, category: 'new', n: 4 },
+    ]);
   });
 });

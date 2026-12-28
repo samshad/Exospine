@@ -231,6 +231,33 @@ describe('Category merge write', () => {
     expect(item?.categoryIds).toEqual(['food']);
   });
 
+  it('moves a Loan interest Category, its payments and a binned Loan with it', async () => {
+    await open();
+    const live = testLoan({ id: 'l1' as LoanId, interestCategoryId: cid('groceries') });
+    const binned = testLoan({ id: 'l2' as LoanId, interestCategoryId: cid('groceries') });
+    await client.transaction([
+      loanStatement(live),
+      createEntryStatement(entry('e-int', 'groceries')),
+      {
+        sql: `UPDATE entries SET kind = 'loan-payment', loan_id = 'l1', loan_interest_amount = 1
+          WHERE id = 'e-int'`,
+      },
+      ...deleteBundleStatements(
+        buildDeleteBundle([{ type: 'loan', loan: binned, entries: [] }], utcMillis(5000), 'g-int'),
+      ),
+    ]);
+
+    await run(source, target);
+
+    expect((await getLoan(client, live.id))?.loan.interestCategoryId).toBe('food');
+    expect(await client.query("SELECT category_id FROM entries WHERE id = 'e-int'")).toEqual([
+      { category_id: 'food' },
+    ]);
+    const item = (await listAllBinItems(client)).find((i) => i.itemType === 'loan');
+    expect(item?.payload).toMatchObject({ loan: { interestCategoryId: 'food' } });
+    expect(item?.categoryIds).toEqual(['food']);
+  });
+
   it('rewrites Recently Deleted Entries without adding an item', async () => {
     await open();
     const binned = entry('e9', 'groceries', 's-dairy');

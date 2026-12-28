@@ -21,6 +21,7 @@ import { ENTRY_SELECT } from './entry-columns';
 import { type EntryRow, rowToEntry } from './entry-row';
 import { gated } from './guarded-delete-statements';
 import type { LoanActionEnv } from './loan-action-core';
+import { countedCategoryChanged, interestCategoryChanged } from './loan-category-statements';
 import { type LoanAsRead, notDeleted, readUnchanged } from './loan-guards';
 import { LOAN_EDIT_COLUMNS, loanEditParams } from './loan-row';
 import { type LoanRows, readLoanRows } from './loan-rows-read';
@@ -160,16 +161,25 @@ export function loanEditStatements(
         AND ${columns.map((column) => `${column} IS ?`).join(' AND ')})`,
     params: [loan.id, nextStamp(now, read.updatedAt), ...values],
   };
-  const { changed, created, category, follow } = loanEditRows(
+  const { changed, created, categories, follow } = loanEditRows(
     { current: read.sums, loan, startOn, rows, books: lists.books, ...(tax && { tax }) },
     groupId,
     now,
   );
   const untouched = wherePart(landed, entryAsRead(asRead.stamps, { sql: 'k.value', params: [] }));
-  // The Category statement stamped the waiting Installments just before.
-  const stampedOnce = { sql: 'MAX(?, k.value + 1)', params: [now] };
-  const beforeFollow =
-    category === null ? untouched : wherePart(landed, entryAsRead(asRead.stamps, stampedOnce));
+  // A Category statement may have stamped a waiting Installment just before: the counted one a row
+  // without interest, the interest one a row with it.
+  const stampAfter = (ran: boolean): SqlFragment =>
+    ran ? { sql: 'MAX(?, k.value + 1)', params: [now] } : { sql: 'k.value', params: [] };
+  const counted = stampAfter(countedCategoryChanged(read.sums.loan, loan));
+  const interest = stampAfter(interestCategoryChanged(read.sums.loan, loan));
+  const beforeFollow = wherePart(
+    landed,
+    entryAsRead(asRead.stamps, {
+      sql: `CASE WHEN entries.loan_interest_amount IS NULL THEN ${counted.sql} ELSE ${interest.sql} END`,
+      params: [...counted.params, ...interest.params],
+    }),
+  );
   return [
     gated(updateRowStatement('loans', columns, values, loan.id, now), asRead.unchanged),
     ...changed.map((statement) => gated(statement, untouched)),
@@ -177,7 +187,7 @@ export function loanEditStatements(
       const entry = installmentEntry(loan, nextId(), installment, now);
       return insertEntryWhenStatement(entry, wherePart(landed, notDeleted(entry)));
     }),
-    ...(category === null ? [] : [gated(category, untouched)]),
+    ...categories.map((statement) => gated(statement, untouched)),
     ...(follow === null ? [] : [gated(follow, beforeFollow)]),
   ];
 }

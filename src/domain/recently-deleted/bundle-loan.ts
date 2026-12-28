@@ -23,6 +23,10 @@ export function describeLoan(target: LoanDeleteTarget): BinShape {
       title: loan.name,
     },
     entries,
-    { accountId: loan.accountId, categoryId: loan.countedCategoryId, bookId: loan.bookId },
+    {
+      accountId: loan.accountId,
+      categoryIds: [loan.countedCategoryId, loan.interestCategoryId],
+      bookId: loan.bookId,
+    },
   );
 }

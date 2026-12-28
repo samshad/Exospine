@@ -8,12 +8,15 @@ const REWRITTEN_TABLES = ['entries', 'saved_titles'] as const;
 const columnOf = (column: 'category' | 'subcategory'): string =>
   column === 'category' ? 'category_id' : 'subcategory_id';
 
-/** A Loan names a main Category only (its counted Category); it has no `category_id` column. */
-function loanCategoryStatement(from: CategoryId, to: CategoryId, now: UtcMillis): Statement {
-  return {
-    sql: `UPDATE loans SET counted_category_id = ?, ${SET_STAMP} WHERE counted_category_id = ?`,
+/**
+ * A Loan names main Categories only, the counted and the interest one; it has no `category_id`
+ * column.
+ */
+function loanCategoryStatements(from: CategoryId, to: CategoryId, now: UtcMillis): Statement[] {
+  return ['counted_category_id', 'interest_category_id'].map((column) => ({
+    sql: `UPDATE loans SET ${column} = ?, ${SET_STAMP} WHERE ${column} = ?`,
     params: [to, now, from],
-  };
+  }));
 }
 
 /**
@@ -29,7 +32,7 @@ export function pairRewriteStatements(rewrite: PairRewrite, now: UtcMillis): Sta
     params: [rewrite.to.categoryId, rewrite.to.subcategoryId, now, rewrite.match.id],
   }));
   if (rewrite.match.column !== 'category') return statements;
-  return [...statements, loanCategoryStatement(rewrite.match.id, rewrite.to.categoryId, now)];
+  return [...statements, ...loanCategoryStatements(rewrite.match.id, rewrite.to.categoryId, now)];
 }
 
 /** Points one Category column of every Entry and Saved Title from `remap.from` to `remap.to`. */
@@ -40,5 +43,5 @@ export function remapCategoryColumnStatements(remap: CategoryRemap, now: UtcMill
     params: [remap.to, now, remap.from],
   }));
   if (remap.column !== 'category') return statements;
-  return [...statements, loanCategoryStatement(remap.from, remap.to, now)];
+  return [...statements, ...loanCategoryStatements(remap.from, remap.to, now)];
 }

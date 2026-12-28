@@ -140,7 +140,7 @@ function refUsage(ref: UsageRef): RefUsage {
       sql: `(${listHas('b', 'included_category_ids')} OR ${listHas('b', 'excluded_category_ids')})`,
       params: [id, id],
     },
-    loans: { sql: 'l.counted_category_id = ?', params: [id] },
+    loans: { sql: '(l.counted_category_id = ? OR l.interest_category_id = ?)', params: [id, id] },
     taxFilings: { sql: '0', params: [] },
     bin: binListHas('category_ids', id),
   };
