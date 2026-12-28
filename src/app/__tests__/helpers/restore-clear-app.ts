@@ -37,7 +37,10 @@ export function faultyApp() {
 
 export const names = (statements: readonly Statement[], word: string) =>
   statements.some((s) => s.sql.includes(word) || s.params?.includes(word) === true);
-export const isRestore = (statements: readonly Statement[]) => names(statements, 'fk_check');
+/** A Restore empties the tables but only Clear This Device empties every preference. */
+export const isRestore = (statements: readonly Statement[]) =>
+  names(statements, 'DELETE FROM books') &&
+  !statements.some((s) => s.sql === 'DELETE FROM device_preferences');
 export const isClear = (statements: readonly Statement[]) => names(statements, 'DELETE FROM books');
 export const refuse = () => {
   throw new Error('disk full');
