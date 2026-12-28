@@ -1,10 +1,16 @@
 import { entrySeed, testEntry } from '@/db/testing';
 import type { EntryId } from '@/domain';
 import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { controlledStart } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 vi.mock('@/features/budgets', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
