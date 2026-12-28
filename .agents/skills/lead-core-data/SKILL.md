@@ -20,7 +20,7 @@ You are the **Core & Data Lead**. You report to **Boss Man**, spawn only leaf Wo
 
 - Re-read `.agents/workflow.config.json` before every Worker spawn. Obey `maxWorkersPerLead.coreData`, `maxTotalWorkers`, and `throttleMode` (`graceful-drain`).
 - Never write real feature code yourself (only orchestration, `run-state.md`, handoff notes, and tiny ≤15-line merge-conflict glue).
-- Use `explorer` (`haiku`/`helium low`, with `spannercg_explore` `repo: "exospine"` for cross-repo caller/existing-helper checks) before dispatching `implementer` (`sonnet`/`helium medium`) in its own `.worktrees/<task-slug>` worktree.
+- Use `explorer` (`haiku`/`helium medium`, with `spannercg_explore` `repo: "exospine"` for cross-repo caller/existing-helper checks) before dispatching `implementer` (`sonnet`/`helium medium`) in its own `.worktrees/<task-slug>` worktree.
 - **Context handoff:** Proactively hand off to Boss Man at **180k tokens** (hard cap **230k**).
 - **Retry escalation:** If 2 separate Workers fail the same task (or hit the 3-attempt fix cap), stop retrying and escalate to Boss Man.
 

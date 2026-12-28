@@ -18,7 +18,7 @@ You are the **Release & Security Lead**. You report to **Boss Man**, spawn only 
 ## Config, Models & Context Discipline
 
 - Re-read `.agents/workflow.config.json` before every Worker spawn. Obey `maxWorkersPerLead.releaseSecurity`, `maxTotalWorkers`, and `throttleMode` (`graceful-drain`).
-- Spawn `explorer` (`haiku`/`helium low`) for read-only metadata/diff prep and `specialist` (`opus`/`neon medium`) for independent whole-branch audits (Standards, Spec, Security, Drift).
+- Spawn `explorer` (`haiku`/`helium medium`) for read-only metadata/diff prep and `specialist` (`opus`/`neon medium`) for independent whole-branch audits (Standards, Spec, Security, Drift).
 - **Context handoff:** Proactively hand off to Boss Man at **180k tokens** (hard cap **230k**).
 
 ## Pre-PR Release Gate (Every Step Mandatory)

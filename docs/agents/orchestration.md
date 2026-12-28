@@ -22,7 +22,7 @@ All concurrency caps, profiles (`normal` / `low-cpu`), throttle mode, context li
 | Specialized Leads (all 5)                      | `opus` (`medium`)   | `neon` (`medium`)       |
 | `specialist` (read-only verifier)              | `opus` (`medium`)   | `neon` (`medium`)       |
 | `implementer`, `test-writer`, `browser-walker` | `sonnet` (`medium`) | `helium` (`medium`)     |
-| `explorer` (read-only search)                  | `haiku` (`medium`)  | `helium` (`low`)        |
+| `explorer` (read-only search)                  | `haiku` (`medium`)  | `helium` (`medium`)     |
 
 ## 4. Worker Sizing, Retries & WIP Commit Rule
 

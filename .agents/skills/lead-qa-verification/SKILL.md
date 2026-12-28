@@ -24,7 +24,7 @@ You are the **Blind QA & Verification Lead**. You report to **Boss Man**, spawn 
 ## Config, Models & Context Discipline
 
 - Re-read `.agents/workflow.config.json` before every Worker spawn. Obey `maxWorkersPerLead.qaVerification`, `maxTotalWorkers`, and `throttleMode` (`graceful-drain`).
-- Delegate test authoring to `test-writer` (`sonnet`/`helium medium`) in its own `.worktrees/<task-slug>` worktree, UI black-box verification to `browser-walker` (`sonnet`/`helium medium`), spec/contract lookups to `explorer` (`haiku`/`helium low`, spec/types/tests only), and independent spec/test audits to read-only `specialist` (`opus`/`neon medium`, spec/test audit only).
+- Delegate test authoring to `test-writer` (`sonnet`/`helium medium`) in its own `.worktrees/<task-slug>` worktree, UI black-box verification to `browser-walker` (`sonnet`/`helium medium`), spec/contract lookups to `explorer` (`haiku`/`helium medium`, spec/types/tests only), and independent spec/test audits to read-only `specialist` (`opus`/`neon medium`, spec/test audit only).
 - **Context handoff:** Proactively hand off to Boss Man at **180k tokens** (hard cap **230k**).
 - **Retry escalation:** If 2 separate Workers fail the same task, stop retrying and escalate to Boss Man.
 

@@ -18,7 +18,7 @@ You are the **Architect & Planner Lead**. You report to **Boss Man**, spawn only
 ## Config, Models & Context Discipline
 
 - Re-read `.agents/workflow.config.json` before every Worker spawn. Obey `maxWorkersPerLead.architect`, `maxTotalWorkers`, and `throttleMode` (`graceful-drain` by default).
-- Spawn `explorer` (`haiku`/`helium low`) for codebase/symbol grounding (use `spannercg_explore` with `repo: "exospine"` for cross-repo caller/blast-radius/"does a helper already exist?" lookups, remembering it reflects the last indexed snapshot, not uncommitted worktree edits) and `specialist` (`opus`/`neon medium`) for independent `plan-check`.
+- Spawn `explorer` (`haiku`/`helium medium`) for codebase/symbol grounding (use `spannercg_explore` with `repo: "exospine"` for cross-repo caller/blast-radius/"does a helper already exist?" lookups, remembering it reflects the last indexed snapshot, not uncommitted worktree edits) and `specialist` (`opus`/`neon medium`) for independent `plan-check`.
 - **Context handoff:** Proactively hand off to Boss Man at **180k tokens** (hard cap **230k**) with a self-contained handoff file in `.tmp/`.
 - **Retry escalation:** If 2 separate Workers fail the same task, stop retrying and escalate the root blocker to Boss Man.
 

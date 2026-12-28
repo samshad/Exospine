@@ -65,7 +65,7 @@
       "workerImplementer": { "model": "helium", "effort": "medium" },
       "workerTestWriter": { "model": "helium", "effort": "medium" },
       "workerBrowserWalker": { "model": "helium", "effort": "medium" },
-      "workerExplorer": { "model": "helium", "effort": "low" }
+      "workerExplorer": { "model": "helium", "effort": "medium" }
     }
   }
 }
