@@ -16,6 +16,8 @@ const LOAN_REFUSED_BODIES: Partial<Record<LoanRestoreReason, string>> = {
     'This entry has interest in it, but the loan no longer goes through an account. It can come back once the loan does again.',
   'other-plan-both':
     "This entry and the loan's own installments together are more than is left on the loan. Restore the loan on its own.",
+  'tax-not-counted':
+    'If this entry came back, the tax on this loan would no longer count. Remove the tax or change the start date in the loan first, then restore this entry.',
 };
 
 /** The Loan was changed since: what it is now, what the entry is, and when it can come back. */

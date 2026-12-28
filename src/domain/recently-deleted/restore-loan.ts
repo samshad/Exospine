@@ -20,7 +20,8 @@ import type { ItemPayload, RecentlyDeletedItem } from './item';
  * is gone for good, restored without its Loan the row would not be a valid Standard Entry, it has
  * interest and the Loan no longer goes through an Account (`interest-no-account`), or it is
  * an Installment of another payment plan than the one that waits (`otherPlanRows`), live
- * (`other-plan`) or coming back with its Loan in the same Restore (`other-plan-both`).
+ * (`other-plan`) or coming back with its Loan in the same Restore (`other-plan-both`). Or, back,
+ * it would leave the Loan with a tax that does not count (`tax-not-counted`).
  */
 export type LoanRestoreReason =
   | LoanRowRefusal['reason']
@@ -28,7 +29,8 @@ export type LoanRestoreReason =
   | 'needs-loan'
   | 'interest-no-account'
   | 'other-plan'
-  | 'other-plan-both';
+  | 'other-plan-both'
+  | 'tax-not-counted';
 
 /** The Loan's currency or side changed since the row was deleted, with what the sentence names. */
 export type LoanMismatch =
@@ -76,16 +78,27 @@ export interface LoanRestoreFacts {
     Pick<Entry, 'createdAt' | 'updatedAt'>)[];
 }
 
+type LoanStart = NonNullable<LoanRestoreFacts['start']>;
+
+/** A Principal row as the start of its Loan. */
+export function startOf(entry: Entry): LoanStart {
+  const { id: rowId, occurredOn: date, amount, createdAt } = entry;
+  const hasTax = entry.taxRate !== null || entry.taxAmount !== null;
+  return { rowId, date, amount, createdAt, hasTax };
+}
+
+/** The first of two Principal rows is the start: by date, then when it was made, then id. */
+export const compareStarts = (a: LoanStart, b: LoanStart): number =>
+  a.date.localeCompare(b.date) ||
+  a.createdAt - b.createdAt ||
+  (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0);
+
 /** The facts of a Loan that is in Recently Deleted with its rows, for the check that runs once it is restored too. */
 export function binnedLoanFacts(payload: Extract<ItemPayload, { type: 'loan' }>): LoanRestoreFacts {
   const [first] = payload.entries
     .filter((entry) => entry.kind === 'loan-principal' && entry.status === 'posted')
-    .sort(
-      (a, b) =>
-        a.occurredOn.localeCompare(b.occurredOn) ||
-        a.createdAt - b.createdAt ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    );
+    .map(startOf)
+    .sort(compareStarts);
   const { loan, entries } = payload;
   const started = loanStarted(loan, entries);
   const paid = loanPaid(loan, entries);
@@ -96,16 +109,7 @@ export function binnedLoanFacts(payload: Extract<ItemPayload, { type: 'loan' }>)
     started,
     paid,
     forgiven,
-    start:
-      first === undefined
-        ? null
-        : {
-            rowId: first.id,
-            date: first.occurredOn,
-            amount: first.amount,
-            createdAt: first.createdAt,
-            hasTax: first.taxRate !== null || first.taxAmount !== null,
-          },
+    start: first ?? null,
     waiting: entries.filter(isWaitingInstallment).map((row) => ({
       amount: row.amount,
       interest: row.loanInterestAmount,
@@ -164,11 +168,22 @@ function isOwnStartRow(entry: Entry, facts: LoanRestoreFacts): boolean {
 }
 
 /**
+ * A Loan's tax counts only on its start. True when, with `entry` back, the Principal row that is
+ * not the start carries a tax: the start now, if `entry` comes before it, else `entry` itself.
+ */
+export function stopsLoanTax(entry: Entry, facts: LoanRestoreFacts): boolean {
+  const { start } = facts;
+  if (entry.kind !== 'loan-principal' || entry.status !== 'posted' || start === null) return false;
+  const back = startOf(entry);
+  return compareStarts(back, start) < 0 ? start.hasTax : back.hasTax;
+}
+
+/**
  * What stops a Loan row (a payment, forgiveness, lend or borrow more row, or a waiting
  * Installment) from coming back, or null: the Loan is gone for good, now in another currency or on
  * the other side, archived or settled, or the amount would push Paid above Started (02 §4.8.7,
  * §4.8.11). `lent` is what all lend or borrow more rows of the Loan that come back in the same
- * write lend, `entry` among them.
+ * write lend, `entry` among them. Last, a row that would leave a tax uncounted (`stopsLoanTax`).
  */
 export function loanRestoreRefusal(
   entry: Entry,
@@ -176,6 +191,17 @@ export function loanRestoreRefusal(
   lent: TotalAmount = entry.amount,
 ): LoanRestoreStop | null {
   if (facts === undefined) return 'gone';
+  const stop = loanRuleRefusal(entry, facts, lent);
+  if (stop !== null) return stop;
+  return stopsLoanTax(entry, facts) ? 'tax-not-counted' : null;
+}
+
+/** `loanRestoreRefusal` without the tax check, which a group of rows asks on its own. */
+export function loanRuleRefusal(
+  entry: Entry,
+  facts: LoanRestoreFacts,
+  lent: TotalAmount,
+): LoanRestoreStop | null {
   const mismatch = loanMismatch(entry, facts.loan);
   if (mismatch !== null) return mismatch;
   if (entry.loanInterestAmount !== null && facts.loan.startMode === 'none') {
