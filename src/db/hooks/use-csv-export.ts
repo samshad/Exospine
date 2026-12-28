@@ -44,7 +44,7 @@ async function encodeRows(
   return { csv: encodeEntriesCsv(rows, registryWithFallback(custom)), count: rows.length };
 }
 
-/** Runs full or filtered CSV export queries and encodes 42-column v1 CSV. */
+/** Runs full or filtered CSV export queries and encodes 43-column v1 CSV. */
 export function useCsvExport(): CsvExportHandle {
   const { client } = useDatabase();
   const marks = useTypedMarks();

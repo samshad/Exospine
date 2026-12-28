@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { MinorUnits } from '../../money/money';
 import { CSV_V1_HEADERS, encodeEntriesCsv, parseCsvText, type CsvExportRow } from '../index';
 import {
   bizBook,
@@ -14,7 +15,7 @@ import {
   wallet,
 } from './csv-roundtrip-fixtures';
 
-describe('encodeEntriesCsv (42-column v1)', () => {
+describe('encodeEntriesCsv (43-column v1)', () => {
   it('encodes oldest first with canonical tokens, tax snapshots, equivalents, scheduled/skipped fields, and empty attachments', () => {
     const rows: CsvExportRow[] = [
       {
@@ -53,6 +54,7 @@ describe('encodeEntriesCsv (42-column v1)', () => {
     expect(row1[10]).toBe('transfer');
     expect(row1[27]).toBe('tg-1');
     expect(row1[41]).toBe('');
+    expect(row1[42]).toBe('');
 
     expect(row2[0]).toBe('e-2');
     expect(row2[3]).toBe('credit-card');
@@ -76,6 +78,7 @@ describe('encodeEntriesCsv (42-column v1)', () => {
     expect(row2[30]).toBe('b-1');
     expect(row2[31]).toBe('b-2,b-3');
     expect(row2[41]).toBe('');
+    expect(row2[42]).toBe('');
 
     expect(row3[0]).toBe('e-3');
     expect(row3[10]).toBe('balance-correction');
@@ -89,5 +92,21 @@ describe('encodeEntriesCsv (42-column v1)', () => {
     expect(row3[38]).toBe('ser-1');
     expect(row3[39]).toBe('2026-12-10');
     expect(row3[40]).toBe('10');
+    expect(row3[42]).toBe('');
+  });
+
+  it('writes the interest of a Loan Payment last and keeps the full amount', () => {
+    const entry = {
+      ...newerStandard,
+      kind: 'loan-payment' as const,
+      amount: 88_000 as MinorUnits,
+      loanInterestAmount: 4_667 as MinorUnits,
+    };
+    const rows = [{ entry, account: checking, category: null, subcategory: null, book: homeBook }];
+    const cells = mustOk(parseCsvText(encodeEntriesCsv(rows))).rows[0]?.cells ?? [];
+
+    expect(cells).toHaveLength(43);
+    expect(cells[4]).toBe('-880.00');
+    expect(cells[42]).toBe('46.67');
   });
 });
