@@ -1,5 +1,6 @@
 import { DateField, EditorDialog, SelectField, TouchedAmountField } from '@/components/domain';
 import { KeptLine } from '@/components/domain/KeptLine';
+import { LoanInterestFields, OverLeftButton } from '@/components/domain/LoanInterestFields';
 import { ACCOUNT_PLACEHOLDER, LOAN_LOAD_FAILED_TEXT } from '@/domain/loans/loan-pay-text';
 import { SelectItem } from '@/components/ui/select';
 import { useRef } from 'react';
@@ -20,11 +21,16 @@ function pickerValue({ accountId, offered }: NonNullable<LoanActionData['view']>
 /**
  * The one dialog behind Collect payment, Pay loan, Lend more and Borrow more (03 §2.5.9), in the
  * editor shell. The fields stack full width and the footer buttons stack below the small
- * breakpoint; nothing is hidden.
+ * breakpoint; nothing is hidden. A payment on an Account Loan also asks for its interest.
  */
 export function LoanActionDialog({ data }: { data: LoanActionData }) {
   const { words, view, form } = data;
   const formRef = useRef<HTMLFormElement>(null);
+  const interestRef = useRef<HTMLInputElement>(null);
+  const interest = view?.interest?.shown === true ? view.interest : null;
+  const changeInterest = (interestText: string) => {
+    data.change({ interestText });
+  };
   return (
     <EditorDialog
       title={words.title}
@@ -48,6 +54,31 @@ export function LoanActionDialog({ data }: { data: LoanActionData }) {
             }}
             onTouch={data.touch}
           />
+          {interest !== null && (
+            <>
+              {interest.question !== null && (
+                <OverLeftButton
+                  fill={interest.question.fill}
+                  inputRef={interestRef}
+                  disabled={data.saving || data.held}
+                  onFill={changeInterest}
+                />
+              )}
+              <LoanInterestFields
+                id="loan-action-interest"
+                inputRef={interestRef}
+                view={interest}
+                text={form.interestText}
+                currency={data.info}
+                categories={data.categories}
+                onTextChange={changeInterest}
+                onCategoryChange={(interestCategoryId) => {
+                  data.change({ interestCategoryId });
+                }}
+                onTouch={data.touch}
+              />
+            </>
+          )}
           <SelectField
             label={words.accountLabel}
             placeholder={ACCOUNT_PLACEHOLDER}

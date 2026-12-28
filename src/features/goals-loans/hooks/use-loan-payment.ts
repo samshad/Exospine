@@ -1,9 +1,18 @@
 import { useFormatting, useOpenedOnToday } from '@/components/domain';
 import { announceLatePayment } from '@/components/domain/announce-loan-payment';
 import { heldLoanActions } from '@/components/domain/held-loan-actions';
-import { useAccounts, useSaveState } from '@/db';
+import { useAccounts, useCategories, useSaveState } from '@/db';
 import { type PaymentResult, useLoan, useLoanEditorRows, usePayLoan } from '@/db/loans';
-import { type AccountId, type CivilDate, installmentPaid, type Loan, paymentSide } from '@/domain';
+import {
+  type AccountId,
+  type CategoryId,
+  type CivilDate,
+  formatAmount,
+  installmentPaid,
+  type Loan,
+  type MinorUnits,
+  paymentSide,
+} from '@/domain';
 import { leftText, refusalText } from '@/domain/loans/loan-pay-text';
 import { useEditorSession } from '@/shared/hooks/use-editor-session';
 import { useHoldsAny } from '@/shared/hooks/use-held-saves';
@@ -23,22 +32,28 @@ import {
 } from '../model/loan-payment-form';
 import { useLoanUndoToast } from './use-loan-undo';
 
-/** What one dialog writes: the amount in Minor Units, the date, the device's today and the Account (null: none). */
+/**
+ * What one dialog writes: the amount in Minor Units, the date, the device's today and the Account
+ * (null: none). A payment adds its interest and the Category asked for it (null: none was asked).
+ */
 export interface LoanActionWrite {
   readonly amount: number;
   readonly date: CivilDate;
   readonly today: CivilDate;
   readonly accountId: AccountId | null;
+  readonly interest?: number;
+  readonly interestCategoryId?: CategoryId | null;
 }
 
 /**
- * The container both Loan amount dialogs share: reads the live Loan and the Accounts, owns the
- * form and runs one write. A refused action writes nothing and keeps the dialog open with its
+ * The container both Loan amount dialogs share: reads the live Loan, the Accounts and, for a
+ * payment, the Categories, owns the form and runs one write. A refused action writes nothing and keeps the dialog open with its
  * reason under the amount; a done one closes it and says so. Until the write is settled, Save is
  * off in every dialog of this action of this Loan, so a second press records nothing twice; once
  * it is saved the dialog that pressed closes, and Save works again. A payment made in Scheduled or
  * in the Entry editor turns it off too. `needs` are further reads the write depends on: Save is off
- * until they have loaded.
+ * until they have loaded. The interest field opens with `plannedInterest` and follows it until the
+ * person types in it.
  */
 export function useLoanActionDialog(
   mode: LoanActionMode,
@@ -46,10 +61,12 @@ export function useLoanActionDialog(
   onClose: () => void,
   write: (input: LoanActionWrite) => Promise<PaymentResult>,
   needs: readonly QueryFlags[] = [],
+  plannedInterest: MinorUnits | null = null,
 ): LoanActionData {
   const { findCurrency, marks, settings } = useFormatting();
   const live = useLoan(loan.id);
   const accounts = useAccounts();
+  const categories = useCategories();
   const { today, openedOn } = useOpenedOnToday();
   const [edits, setEdits] = useState<Partial<LoanActionForm>>({});
   const [touched, setTouched] = useState(false);
@@ -64,10 +81,18 @@ export function useLoanActionDialog(
   const info = findCurrency(loan.currency);
   const words = loanActionWords(mode, loan.direction);
   const current = live.data ?? null;
-  const base = foldQueryStatus([live, accounts, ...needs]);
+  // Only a payment asks for a Category, so only it waits for them.
+  const asksCategory = mode === 'pay';
+  const offeredFrom = asksCategory ? (categories.data ?? []) : [];
+  const base = foldQueryStatus([live, accounts, ...(asksCategory ? [categories] : []), ...needs]);
   // A Loan that no longer exists cannot take an action.
   const status: LoadStatus = base === 'ready' && current === null ? 'error' : base;
-  const opening = newLoanActionForm(loan, accounts.data ?? [], openedOn);
+  const opening = newLoanActionForm(
+    loan,
+    accounts.data ?? [],
+    openedOn,
+    plannedInterest === null ? '' : formatAmount(plannedInterest, info, marks),
+  );
   // The opening Account is fixed once the Accounts load: one that closes later stays chosen (and
   // is refused), never swapped silently for No account.
   if (accounts.data !== undefined && edits.accountId === undefined) {
@@ -84,6 +109,7 @@ export function useLoanActionDialog(
             started: current.started,
             remaining: current.remaining,
             accounts: accounts.data ?? [],
+            categories: offeredFrom,
             info,
             marks,
             settings,
@@ -99,13 +125,21 @@ export function useLoanActionDialog(
   const save = () => {
     if (!view?.canSave || view.amount === null || session.submitting.current) return;
     if (heldLoanActions.holdsAny(heldIds)) return;
-    const { amount } = view;
+    const { amount, interest } = view;
+    const { date } = form;
+    const interestWrite =
+      interest === null
+        ? {}
+        : {
+            interest: interest.interest ?? 0,
+            interestCategoryId: interest.category?.value ?? null,
+          };
     setSaveError(null);
     session.run(
       () =>
         heldLoanActions.hold(
           heldIds,
-          write({ amount, date: form.date, today, accountId: view.accountId }),
+          write({ amount, date, today, accountId: view.accountId, ...interestWrite }),
         ),
       (result) => {
         if (result.kind === 'refused') {
@@ -138,6 +172,7 @@ export function useLoanActionDialog(
     info,
     today,
     form,
+    categories: offeredFrom,
     view,
     saving: session.controls.saving,
     held,
@@ -168,6 +203,8 @@ export function useLoanActionDialog(
 export function useLoanPayment(loan: Loan, onClose: () => void): LoanActionData {
   const pay = usePayLoan(announceLatePayment);
   const rows = useLoanEditorRows(loan.id);
+  const waiting = rows.data?.waiting ?? [];
+  const paying = installmentPaid(waiting);
   return useLoanActionDialog(
     'pay',
     loan,
@@ -177,8 +214,9 @@ export function useLoanPayment(loan: Loan, onClose: () => void): LoanActionData 
         loanId: loan.id,
         seen: paymentSide(loan),
         ...input,
-        paying: installmentPaid(rows.data?.waiting ?? []),
+        paying,
       }),
     [rows],
+    waiting.find((row) => row.id === paying)?.interest ?? null,
   );
 }
