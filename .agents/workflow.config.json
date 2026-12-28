@@ -1,5 +1,5 @@
 {
-  "activeProfile": "normal",
+  "activeProfile": "low-cpu",
   "leadAndWorkerPlatform": "claude",
   "profiles": {
     "normal": {
