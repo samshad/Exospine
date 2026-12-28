@@ -333,10 +333,10 @@ const kept = (app: KeptApp) =>
     `SELECT title, amount, loan_interest_amount AS interest, category_id AS category
       FROM entries WHERE id = 'p1'`,
   );
-const KEPT = [{ title: 'Car, December', amount: 88000, interest: 4667, category: INTEREST }];
+const KEPT = [{ title: 'Car payment', amount: 88000, interest: 4667, category: INTEREST }];
 
-it('The Loan is in Recently Deleted: no field, a new title is saved, interest and Category stay', async () => {
-  // The Loan goes to Recently Deleted with its start row; a payment that names it is still there.
+it('The Loan is in Recently Deleted: no field, a new title is refused, the payment stays as it was', async () => {
+  // The app never deletes a Loan that has a payment, so this row is made by hand. It must lose nothing.
   const app = await openApp(
     [
       loanStatement(carLoan()),
@@ -348,6 +348,7 @@ it('The Loan is in Recently Deleted: no field, a new title is saved, interest an
   );
   expect(queryInterest()).toBeNull();
   await renameAndSave(app);
+  expect(await screen.findByText('Your change to this payment was not saved.')).toBeVisible();
   expect(await kept(app)).toEqual(KEPT);
 });
 
@@ -365,7 +366,7 @@ it('An Entry of a Closed Account: no field, nothing to save, interest and Catego
   // The editor of a Closed Account is read-only history: there is no other field to save.
   expect(inEditor().getByDisplayValue('Car payment')).toBeDisabled();
   expect(inEditor().queryByRole('button', { name: 'Save' })).toBeNull();
-  expect(await kept(app)).toEqual([{ ...KEPT[0], title: 'Car payment' }]);
+  expect(await kept(app)).toEqual(KEPT);
 });
 
 it('An Entry linked with interest to a Loan whose interest Category is archived is saved under it (27)', async () => {

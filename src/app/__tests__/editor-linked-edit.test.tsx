@@ -199,22 +199,25 @@ const DELETE_PAYMENT = deleteBundleStatements(
 );
 
 it.each([
-  ['the payment', DELETE_PAYMENT, []],
+  ['the payment', DELETE_PAYMENT, [], 0],
   [
     'its Loan',
     [{ sql: 'DELETE FROM loans' }, marker('loans', 'l-car')],
     [{ id: 'p1', interest: 500 }],
+    1,
   ],
 ])(
   'Interest edit, and %s is deleted before the retry: nothing is written',
-  async (_, gone, left) => {
+  async (_, gone, left, told) => {
     const app = await openInterest('8');
     app.refuse();
     await press(app);
     await app.meanwhile(gone);
     await app.mend();
     expect(await payments(app)).toEqual(left);
-    expect(screen.queryAllByText('Your change to this payment was not saved.')).toHaveLength(1);
+    expect(app.unsaved()).toBe(0);
+    // A person who deleted the payment itself gets no message about it.
+    expect(screen.queryAllByText('Your change to this payment was not saved.')).toHaveLength(told);
   },
 );
 
