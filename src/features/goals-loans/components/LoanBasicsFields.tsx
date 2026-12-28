@@ -2,11 +2,13 @@ import { TouchedAmountField } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { cn } from 'cn';
 
 import type { LoanEditorData } from '../model/loan-editor';
 import { suggestionPills } from '../model/loan-form';
 import {
-  AMOUNT_LOCKED_TEXT,
+  AMOUNT_CLOSED_TEXT,
+  BORROW_MORE_NOTE,
   DIRECTION_LABEL,
   DIRECTION_OPTIONS,
   LOAN_AMOUNT_LABEL,
@@ -66,6 +68,24 @@ function TextWithPills(props: {
   );
 }
 
+/**
+ * The read-only amount where `loanAmountLocked` holds, with why it cannot be changed. An error on
+ * the amount only colours that reason: its own text would ask for another amount.
+ */
+function LockedAmount({ text, invalid }: { text: string; invalid: boolean }) {
+  return (
+    <>
+      <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
+      <p className="text-base" data-testid="loan-amount-readonly">
+        {text}
+      </p>
+      <p className={cn('text-sm', invalid ? 'text-destructive' : 'text-muted-foreground')}>
+        {AMOUNT_CLOSED_TEXT}
+      </p>
+    </>
+  );
+}
+
 /** Direction, name, amount, Source and Product (stories 61, 72). */
 export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
   const { form, change, errors, currency } = data;
@@ -75,7 +95,7 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
         label={DIRECTION_LABEL}
         options={DIRECTION_OPTIONS}
         value={form.direction}
-        disabled={data.locks.start}
+        disabled={data.locks.start || data.rowLocked}
         onChange={(direction) => {
           // Each Category's kind follows the direction, so an old pick no longer fits. The side
           // already chosen calls this too, and keeps the interest Category and "You pay each time".
@@ -113,30 +133,30 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
           </p>
         )}
       </div>
-      {currency !== null &&
-        (data.locks.amount ? (
-          <div className="space-y-1.5">
-            <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
-            <p className="text-base" data-testid="loan-amount-readonly">
-              {form.amountText}
-            </p>
-            <p className="text-sm text-muted-foreground">{AMOUNT_LOCKED_TEXT}</p>
-          </div>
-        ) : (
-          <TouchedAmountField
-            id="loan-amount"
-            label={LOAN_AMOUNT_LABEL}
-            value={form.amountText}
-            currency={currency}
-            error={errors.amount}
-            onChange={(amountText) => {
-              change({ amountText });
-            }}
-            onTouch={() => {
-              data.touch('amount');
-            }}
-          />
-        ))}
+      {currency !== null && (
+        <div className="space-y-1.5">
+          {data.amountLocked ? (
+            <LockedAmount text={form.amountText} invalid={errors.amount !== undefined} />
+          ) : (
+            <TouchedAmountField
+              id="loan-amount"
+              label={LOAN_AMOUNT_LABEL}
+              value={form.amountText}
+              currency={currency}
+              error={errors.amount}
+              onChange={(amountText) => {
+                change({ amountText });
+              }}
+              onTouch={() => {
+                data.touch('amount');
+              }}
+            />
+          )}
+          {data.editing && form.startMode === 'account' && (
+            <p className="text-sm text-muted-foreground">{BORROW_MORE_NOTE}</p>
+          )}
+        </div>
+      )}
       <TextWithPills
         id="loan-source"
         label={SOURCE_LABEL}

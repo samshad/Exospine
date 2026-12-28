@@ -1,4 +1,5 @@
 import {
+  type AccountId,
   type CivilDate,
   type Entry,
   type EntryId,
@@ -226,11 +227,12 @@ export function installmentChangeStatements(
 
 /**
  * The Principal row follows the Loan: its amount (only when the form changed it), its date, and
- * the Loan's side, account, currency, Book and name. Other columns stay as stored.
+ * the Loan's side, currency, Book and name. Its account is `row.accountId` (`startRowAccount`).
+ * Other columns stay as stored.
  */
 export function updatePrincipalStatement(
   loan: Loan,
-  row: { id: string; amount: MinorUnits },
+  row: { id: string; amount: MinorUnits; accountId: AccountId | null },
   startOn: CivilDate,
   now: UtcMillis,
   tax?: StartTax,
@@ -247,7 +249,7 @@ export function updatePrincipalStatement(
         ? [tax.taxRateId, tax.taxLabel, tax.taxRate, tax.taxAmount, tax.taxIsManual ? 1 : 0]
         : []),
       principalDirection(loan),
-      loan.accountId,
+      row.accountId,
       loan.currency,
       loan.bookId,
       loan.name,
