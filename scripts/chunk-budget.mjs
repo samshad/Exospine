@@ -64,7 +64,7 @@ export function chunkBudgetProblems(root) {
     reason.slice(prefix.length).trim() === ''
   ) {
     problems.push(
-      'build-strict: scripts/chunk-baseline.json needs a "reason" that starts with "<n> kB: " and says why the main chunk has this size.',
+      `build-strict: scripts/chunk-baseline.json needs a "reason" that starts with "${String(mainChunkKb)} kB: " and says why the main chunk has this size.`,
     );
   }
   const limit = mainChunkKb + BUDGET_KB;
