@@ -22,7 +22,7 @@ import { useKeptFocus } from '@/shared/hooks/use-kept-focus';
 import type { KeptState } from '@/shared/lib/kept-state';
 import { useId, useRef } from 'react';
 
-import { missingChoiceText } from '../model/import-saved-text';
+import { confirmNoteText } from '../model/import-saved-text';
 import { ImportCheckDetails } from './ImportCheckDetails';
 import { ImportDuplicates } from './ImportDuplicates';
 
@@ -95,7 +95,8 @@ export function ImportCheckStep({
 }: ImportCheckStepProps) {
   const baseId = useId();
   const missing = plan === null ? 0 : missingDuplicateChoices(plan.possibleDuplicates);
-  const missingId = `${baseId}-missing`;
+  const note = plan === null ? null : confirmNoteText(missing, plan.counts.entriesToSave);
+  const noteId = `${baseId}-note`;
   const confirm = useRef<HTMLButtonElement>(null);
   // Confirm goes off under the focus: the kept line takes it, and Confirm gets it back.
   const keptLine = useKeptFocus(isSaving || isHeld || isReadingAgain, kept.kept, () => {
@@ -148,7 +149,7 @@ export function ImportCheckStep({
                         htmlFor={selectId}
                         className="flex flex-wrap items-center gap-2 text-sm font-medium"
                       >
-                        <span>{item.label}</span>
+                        <span className="min-w-0 wrap-anywhere">{item.label}</span>
                         <span className="text-xs text-muted-foreground">
                           ({accountLabel({ name: item.currency, last4: item.last4 })} ·{' '}
                           {item.rowCount} {item.rowCount === 1 ? 'row' : 'rows'})
@@ -216,9 +217,9 @@ export function ImportCheckStep({
             )}
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
-            {missing > 0 && (
-              <p id={missingId} className="text-sm text-muted-foreground">
-                {missingChoiceText(missing)}
+            {note !== null && (
+              <p id={noteId} className="text-sm text-muted-foreground">
+                {note}
               </p>
             )}
             <Button
@@ -234,7 +235,7 @@ export function ImportCheckStep({
                 plan.counts.entriesToSave === 0
               }
               onClick={onConfirmImport}
-              aria-describedby={missing > 0 ? missingId : undefined}
+              aria-describedby={note === null ? undefined : noteId}
             >
               {isSaving ? 'Importing…' : 'Confirm Import'}
             </Button>

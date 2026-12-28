@@ -50,8 +50,9 @@ export async function openImport() {
   /** "Import Complete" with the counts of the Confirm that was stored. */
   const done = async (added: number, skipped = 0) => {
     await screen.findByRole('heading', { name: 'Import Complete' });
+    const noun = added === 1 ? 'entry' : 'entries';
     expect(
-      screen.getByText(`Saved ${String(added)} entries (${String(skipped)} skipped).`),
+      screen.getByText(`Saved ${String(added)} ${noun} (${String(skipped)} skipped).`),
     ).toBeVisible();
   };
   /** The kept line of the page itself, beside the one of the banner. */
