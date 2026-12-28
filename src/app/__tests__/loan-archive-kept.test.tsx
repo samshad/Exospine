@@ -1,10 +1,8 @@
 /** Archive and Restore of a Loan beside a write that waits, or whose answer was lost (#663). */
 import type { Statement } from '@/db';
+import { realRestore } from '@/db/__tests__/loan-real-writes';
 import { readLoanRows } from '@/db/repositories/loan-rows-read';
-import {
-  archiveLoanStatements,
-  restoreLoanStatements,
-} from '@/db/repositories/loan-writes-repository';
+import { archiveLoanStatements } from '@/db/repositories/loan-writes-repository';
 import { getLoan } from '@/db/repositories/loans-repository';
 import type { CivilDate, EntryId, LoanId } from '@/domain';
 import { utcMillis } from '@/domain';
@@ -66,11 +64,8 @@ async function open(seed: readonly Statement[]) {
       const nextId = () => `r${String((row += 1))}` as EntryId;
       const input = { firstOn: '2027-01-05' as CivilDate, withPlan: true };
       const now = utcMillis(Date.now());
-      const stored = {
-        current: await current(),
-        rows: await readLoanRows({ query: app.query }, L1),
-      };
-      await app.meanwhile(restoreLoanStatements(stored, input, 'other', nextId, now));
+      const env = { groupId: 'other', nextId, now };
+      await app.meanwhile(await realRestore({ query: app.query }, L1, input, env));
     },
     failures: () => app.said().filter((text) => text.startsWith('Couldn')),
   };

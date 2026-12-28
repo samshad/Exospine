@@ -8,13 +8,12 @@ import type { Statement } from '../client/db-client';
 import { payInstallment } from '../hooks/pay-installment';
 import { usePayLoan } from '../hooks/use-loan-actions';
 import { payLoan, readWaitingEntries } from '../repositories/loan-actions-repository';
-import { readLoanRows } from '../repositories/loan-rows-read';
-import { createLoanStatements, saveLoanStatements } from '../repositories/loan-writes-repository';
-import { getLoan } from '../repositories/loans-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
 import type { Database } from '../startup/start-database';
 import { openBinDatabase } from '../testing/bin-fixture';
 import { testLoan } from '../testing/loan-fixture';
 import { date, INSTALLMENTS, LOAN } from './loan-action-setup';
+import { realEdit } from './loan-real-writes';
 
 const TODAY = date('2027-02-20');
 const START = date('2026-12-01');
@@ -67,14 +66,8 @@ async function pay(database: Database, paying: EntryId | null, at: number, loanI
 
 /** Another tab edits the Loan to 5 Installments, which replaces those that wait. */
 async function edit(database: Database, at: number) {
-  const current = await getLoan(database.client, LOAN);
-  if (current === null) throw new Error('fixture');
-  const loan = { ...current.loan, installmentCount: 5 };
-  const rows = await readLoanRows(database.client, LOAN);
-  await store(
-    database,
-    saveLoanStatements({ current, loan, startOn: START, rows }, 'edit', nextId, utcMillis(at)),
-  );
+  const env = { groupId: 'edit', nextId, now: utcMillis(at) };
+  await store(database, await realEdit(database.client, LOAN, { installmentCount: 5 }, env, START));
 }
 
 const change = (database: Database, sql: string) => store(database, [{ sql }]);
