@@ -22,9 +22,15 @@ import { m } from '@/domain/loans/__tests__/loan-fixtures';
 import { moneyText } from '@/test/money-text';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const REPAID = testCategory({
   id: 'repaid' as CategoryId,

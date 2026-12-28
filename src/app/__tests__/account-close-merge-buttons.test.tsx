@@ -1,10 +1,16 @@
 /** A8 (#696): which Close and Merge buttons an open, a closed and the built-in Account offer. */
 import { DEFAULT_ACCOUNT_ID } from '@/domain';
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { account } from './helpers/bin-app';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const SEED = [...ONBOARDED, account('chq', 'Chequing'), account('old', 'Old card', true)];
 const WATCHED = ['Close', 'Close account', 'Merge into…', 'Delete', "Why can't I delete?"];

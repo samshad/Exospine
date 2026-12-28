@@ -10,10 +10,16 @@ import {
   utcMillis,
 } from '@/domain';
 import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entryTarget, itemRow, lunch, NOW, renderBin } from './helpers/bin-app';
 import { openKeptApp } from './helpers/kept-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const EUR = 'EUR' as CurrencyCode;
 const LOAN = 'l1' as LoanId;
@@ -81,11 +87,6 @@ describe('Recently Deleted: a payment whose Loan changed currency or side (#663)
   });
 
   it('"Restore without loan" whose answer is lost brings the row back once', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
-    vi.setSystemTime(NOW);
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
     const bundle = buildDeleteBundle([entryTarget(countedPayment)], utcMillis(NOW - 1000), 'e');
     const app = await openKeptApp('/settings/recently-deleted', [
       loanStatement(countedLoan),
