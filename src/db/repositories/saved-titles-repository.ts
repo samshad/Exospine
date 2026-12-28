@@ -16,7 +16,7 @@ import { SET_STAMP } from './sql-fragment';
 import { SAVED_TITLE_COLUMNS } from './table-columns';
 
 /** A rule whose pattern matches the bound pattern, case and outer spaces ignored (`nameKey`). */
-export const SAME_PATTERN = 'lower(trim(pattern)) = lower(trim(?))';
+export const SAME_PATTERN = 'name_key(pattern) = name_key(?)';
 
 interface SavedTitleRow extends Record<string, string | number | null> {
   id: string;
