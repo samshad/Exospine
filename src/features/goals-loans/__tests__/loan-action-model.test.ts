@@ -1,7 +1,16 @@
+import { testAccount, testLoan } from '@/db/testing';
+import {
+  type CivilDate,
+  type CurrencyCode,
+  currencyInfoFor,
+  DEFAULT_FORMATTING_SETTINGS,
+  type MinorUnits,
+} from '@/domain';
 import { refusalText } from '@/domain/loans/loan-pay-text';
 import { describe, expect, it } from 'vitest';
 
 import { loanActionWords } from '../model/loan-action-text';
+import { loanActionView, newLoanActionForm } from '../model/loan-payment-form';
 
 const pay = loanActionWords('pay', 'lent');
 const more = loanActionWords('more', 'lent');
@@ -56,5 +65,56 @@ describe('loanActionWords', () => {
       accountLabel: 'Put into',
       saved: 'Borrowed more recorded',
     });
+  });
+});
+
+/** The view of a yen Account Loan of 100000 with `amount` and `interest` typed, comma as decimal mark. */
+function yenView(mode: 'pay' | 'more', amountText: string, interestText: string) {
+  const currency = 'JPY' as CurrencyCode;
+  const loan = testLoan({
+    currency,
+    startMode: 'account',
+    accountId: 'acc-yen' as never,
+    principal: 100000 as MinorUnits,
+  });
+  const accounts = [testAccount({ id: 'acc-yen' as never, currency })];
+  const today = '2026-12-12' as CivilDate;
+  const form = { ...newLoanActionForm(loan, accounts, today, interestText), amountText };
+  return loanActionView(
+    form,
+    {
+      mode,
+      loan,
+      started: 100000,
+      remaining: 100000,
+      accounts,
+      categories: [],
+      info: currencyInfoFor(currency),
+      marks: { decimal: ',', thousands: '.' },
+      settings: {
+        ...DEFAULT_FORMATTING_SETTINGS,
+        customNumberFormat: true,
+        decimalSeparator: ',',
+        thousandsSeparator: '.',
+      },
+      today,
+      startDate: null,
+    },
+    loanActionWords(mode, 'lent'),
+    false,
+  );
+}
+
+describe('the interest of a payment in the view (#811)', () => {
+  it('reads yen without decimals, with a comma as decimal mark', () => {
+    expect(yenView('pay', '8800', '1.000').interest).toMatchObject({ shown: true, interest: 1000 });
+    expect(yenView('pay', '8800', '10,5').interest).toMatchObject({
+      interest: null,
+      blocked: true,
+    });
+  });
+
+  it('has no interest when lending or borrowing more', () => {
+    expect(yenView('more', '8800', '1000').interest).toBeNull();
   });
 });

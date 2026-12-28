@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installments, lent, openLoanDialog, paidRow } from './loan-dialog-host';
+import { accountLoan, installments, lent, openLoanDialog, paidRow } from './loan-dialog-host';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -112,5 +112,43 @@ describe('Recording on an Installments Loan (02 §4.8.7)', () => {
     await user.click(submit());
     await screen.findByText('Payment recorded');
     expect((await rows()).filter((row) => row.status === 'scheduled')).toHaveLength(0);
+  });
+});
+
+const INTEREST = 'Interest or fees in this payment';
+const COUNT_IT = 'Yes, count it as interest or fees';
+/** $320.00 left of a $1,000.00 Loan. */
+const nearly = (over: Parameters<typeof accountLoan>[0] = {}) =>
+  accountLoan({ principal: 100000 as never, direction: 'lent', ...over });
+
+describe('interest and what is left (#811)', () => {
+  it('a No-account Loan has no interest field and no button, only "Only $320.00 left"', async () => {
+    const loan = lent();
+    const { user } = await openLoanDialog('pay', loan, { after: paidRow(loan, 68000) });
+    await user.type(await screen.findByLabelText('Amount'), '880');
+    expect(await screen.findByText(/^Only \$320\.00 CAD left$/)).toBeVisible();
+    expect(screen.queryByLabelText(INTEREST)).toBeNull();
+    expect(screen.queryByRole('button', { name: COUNT_IT })).toBeNull();
+  });
+
+  it('an Account Loan reads the question', async () => {
+    const loan = nearly();
+    const { user } = await openLoanDialog('pay', loan, { after: paidRow(loan, 68000) });
+    await user.type(await screen.findByLabelText('Amount'), '880');
+    expect(
+      await screen.findByText('Only $320.00 CAD left. Is the other $560.00 CAD interest or fees?'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: COUNT_IT })).toBeEnabled();
+    expect(submit()).toBeDisabled();
+  });
+
+  it('a settled Account Loan says so, asks nothing and keeps Collect off', async () => {
+    const loan = nearly();
+    const { user } = await openLoanDialog('pay', loan, { after: paidRow(loan, 100000) });
+    expect(await screen.findByText('This loan is already settled.')).toBeVisible();
+    await user.type(amountField(), '880');
+    expect(screen.queryByText(/interest or fees\?$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: COUNT_IT })).toBeNull();
+    expect(submit()).toBeDisabled();
   });
 });

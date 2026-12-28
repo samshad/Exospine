@@ -78,7 +78,11 @@ export function shownForm(
 }
 
 /** Splits what is left by the form's plan; null when the plan is not complete or cannot split. */
-export function planInstallments(form: LoanForm, remaining: number): Installment[] | null {
+export function planInstallments(
+  form: LoanForm,
+  remaining: number,
+  payEach: MinorUnits | null,
+): Installment[] | null {
   const count = parseWhole(form.countText);
   const every = parseWhole(form.everyText);
   if (count === null || every === null) return null;
@@ -88,7 +92,7 @@ export function planInstallments(form: LoanForm, remaining: number): Installment
     every,
     unit: form.unit,
     firstOn: form.firstDueDate,
-    payEach: null,
+    payEach,
   });
   return split.ok ? split.value : null;
 }

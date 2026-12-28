@@ -29,7 +29,7 @@ export interface DetailHeroProps {
   readonly onToggle: () => void;
 }
 
-/** Three columns from 360 px wide. */
+/** Three figures stand in one row; four stand two by two below `sm`. */
 function DetailMetrics({
   metrics,
   currency,
@@ -38,7 +38,13 @@ function DetailMetrics({
   currency: CurrencyCode;
 }) {
   return (
-    <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+    <dl
+      className={
+        metrics.length > 3
+          ? 'grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3'
+          : 'grid grid-cols-3 gap-2 sm:gap-3'
+      }
+    >
       {metrics.map((metric) => (
         <div
           key={metric.key}

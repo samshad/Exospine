@@ -8,15 +8,16 @@ import {
   type TouchedField,
 } from '@/domain';
 
+import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { ACCOUNT_PLACEHOLDER } from '@/domain/loans/loan-pay-text';
 
 import type { LoanForm } from './loan-form';
 import {
   BOOK_PLACEHOLDER,
-  CHOOSE_CATEGORY_TEXT,
   COUNT_ERROR,
   EVERY_HINT,
   FIRST_DUE_BEFORE_START_TEXT,
+  INTEREST_NEEDS_CATEGORY_TEXT,
   LOAN_NAME_ERROR,
   TARGET_BEFORE_START_TEXT,
   TERM_ERROR,
@@ -92,6 +93,7 @@ const SLOT_TEXT: Partial<Record<ErrorSlot, string>> = {
 /** A problem's own text, where its slot's text would be wrong or there is none. */
 const problemText = (problem: string, done: number): string | undefined => {
   if (problem === 'count-below-done') return countBelowDoneText(done);
+  if (problem === 'interest-category-in-use') return INTEREST_NEEDS_CATEGORY_TEXT;
   return problem === 'first-due-before-start' ? FIRST_DUE_BEFORE_START_TEXT : undefined;
 };
 
@@ -99,7 +101,7 @@ const problemText = (problem: string, done: number): string | undefined => {
  * The texts to show for `problems`, each under its field. Name and amount wait for `touched`; the
  * payment count waits until typed or Save was blocked; every other problem shows at once. `done` is
  * the payments already made, for the count that is not above them. `worded` holds the texts the
- * caller words itself, by problem.
+ * caller words itself, by problem. `quietPayment` holds back the payment's text while it is typed.
  */
 export function loanFormErrors(
   problems: readonly string[],
@@ -108,12 +110,14 @@ export function loanFormErrors(
   floorText: string | null,
   done = 0,
   worded: Readonly<Record<string, string | null>> = {},
+  quietPayment = false,
 ): LoanFormErrors {
   const errors: LoanFormErrors = {};
   for (const problem of problems) {
     const slot = slotOf(problem);
     const text = worded[problem] ?? problemText(problem, done) ?? SLOT_TEXT[slot];
     if (text === undefined) continue;
+    if (slot === 'payment' && quietPayment) continue;
     if ((slot === 'name' || slot === 'amount') && !touched.has(slot)) continue;
     if (slot === 'count' && !touched.has('amount') && form.countText.trim() === '') continue;
     errors[slot] = text;

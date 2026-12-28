@@ -64,6 +64,16 @@ export const installments = (over: Partial<Loan> = {}): Loan =>
     ...over,
   });
 
+/** A Borrowed Flexible Account Loan of 10,000.00 from Chequing, with no interest Category yet. */
+export const accountLoan = (over: Partial<Loan> = {}): Loan =>
+  testLoan({
+    direction: 'borrowed',
+    principal: 1000000 as MinorUnits,
+    startMode: 'account',
+    accountId: CHEQUING,
+    ...over,
+  });
+
 /** A posted payment already on the Loan. */
 export const paidRow = (loan: Loan, amount: number): Statement[] =>
   entrySeed([
@@ -183,18 +193,27 @@ export async function openLoanDialog(
     },
     /** The Loan is archived behind the dialog's back: only the write reads it again. */
     archiveUnseen: () => saveRaw('UPDATE loans SET is_archived = 1 WHERE id = ?', [loan.id]),
+    /** The interest Category the Loan has stored. */
+    loanCategory: async () => {
+      const [row] = await database.client.query<{ interest_category_id: string | null }>(
+        'SELECT interest_category_id FROM loans WHERE id = ?',
+        [loan.id],
+      );
+      return row?.interest_category_id;
+    },
     /** Every row of the Loan, oldest first. */
     rows: () =>
       database.client.query<{
         kind: string;
         status: string;
         amount: number;
+        loan_interest_amount: number | null;
         occurred_on: string;
         account_id: string | null;
         category_id: string | null;
         book_id: string;
       }>(
-        `SELECT kind, status, amount, occurred_on, account_id, category_id, book_id FROM entries
+        `SELECT kind, status, amount, loan_interest_amount, occurred_on, account_id, category_id, book_id FROM entries
          WHERE loan_id = ? ORDER BY occurred_on, id`,
         [loan.id],
       ),

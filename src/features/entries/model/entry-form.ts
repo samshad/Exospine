@@ -67,8 +67,8 @@ export interface EntryBuildContext {
   categories: readonly Category[];
   /** Every Budget; with it the Manual link is checked (02 §4.1.5). */
   budgets?: readonly Budget[];
-  /** Every Loan, once loaded: a loan row's Category is checked against its Loan's start mode (ADR 0036). */
-  loans?: readonly Pick<Loan, 'id' | 'startMode'>[];
+  /** Every Loan, once loaded: a loan row's Category is checked against its Loan's start mode (ADR 0036) and interest Category. */
+  loans?: readonly (Pick<Loan, 'id' | 'startMode'> & Partial<Pick<Loan, 'interestCategoryId'>>)[];
   books: readonly Book[];
   /** Used for the amount when no Account is chosen yet. */
   fallbackCurrency: CurrencyInfo;

@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { type HarnessOptions, LoanEditorHarness } from './loan-editor-harness';
-import { account, book } from './loan-fixtures';
+import { account, book, BOOK, TODAY, usd } from './loan-fixtures';
 
-import type { LoanFormErrors } from '../model/loan-editor';
+import { type LoanFormErrors, loanFormErrors, slotOf } from '../model/loan-editor';
+import { newLoanForm } from '../model/loan-form';
 
 describe('Loan editor field errors', () => {
   it('the name error waits for blur', async () => {
@@ -122,5 +123,19 @@ describe('Loan editor start-mode errors from validateLoan', () => {
     });
     expect(errors.book).toBe('Choose a book');
     expect(errors.account).toBeUndefined();
+  });
+});
+
+describe('Loan editor Category problems (#744)', () => {
+  const form = newLoanForm({ currency: usd, bookId: BOOK, today: TODAY });
+  const worded = { 'interest-category-required': 'Choose a category' };
+
+  it.each([
+    ['category-required', 'Choose a category'],
+    ['interest-category-required', 'Choose a category'],
+    ['interest-category-in-use', 'This loan has interest or fees, so it needs a category.'],
+  ])('%s shows its text under the Category', (problem, text) => {
+    expect(slotOf(problem)).toBe('category');
+    expect(loanFormErrors([problem], new Set(), form, null, 0, worded)).toEqual({ category: text });
   });
 });
