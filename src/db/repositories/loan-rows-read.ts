@@ -1,4 +1,5 @@
 import {
+  type AccountId,
   type CivilDate,
   type Entry,
   type LoanId,
@@ -26,6 +27,7 @@ export interface LoanRows {
     readonly createdAt: UtcMillis;
     readonly hasTax: boolean;
     readonly tax?: StartTax;
+    readonly accountId?: AccountId | null;
   } | null;
   /** See `StoredPlan.moreOn`. */
   readonly moreOn: CivilDate | null;

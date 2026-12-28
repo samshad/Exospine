@@ -61,7 +61,7 @@ export async function readTaxedLoanRows(
   const rows: LoanRows =
     found.first === null || start === undefined
       ? found
-      : { ...found, first: { ...found.first, tax: start } };
+      : { ...found, first: { ...found.first, tax: start, accountId: start.accountId } };
   return { rows, principals };
 }
 
@@ -162,7 +162,15 @@ export function loanEditStatements(
     params: [loan.id, nextStamp(now, read.updatedAt), ...values],
   };
   const { changed, created, categories, follow } = loanEditRows(
-    { current: read.sums, loan, startOn, rows, books: lists.books, ...(tax && { tax }) },
+    {
+      current: read.sums,
+      loan,
+      startOn,
+      rows,
+      books: lists.books,
+      accounts: lists.accounts,
+      ...(tax && { tax }),
+    },
     groupId,
     now,
   );

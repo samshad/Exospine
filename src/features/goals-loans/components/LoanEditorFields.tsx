@@ -1,4 +1,5 @@
 import { AccountPicker, BookPicker, CategoryPicker } from '@/components/domain';
+import type { Account } from '@/domain';
 import { CHOOSE_CATEGORY_TEXT, NO_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { ACCOUNT_PLACEHOLDER } from '@/domain/loans/loan-pay-text';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -11,6 +12,7 @@ import {
   CURRENCY_LABEL,
   LOCK_NOTE,
   NO_ACCOUNT_NOTE,
+  ROW_LOCK_NOTE,
   START_QUESTION,
   STAYS_IN_ACCOUNT_NOTE,
   countsAsText,
@@ -25,29 +27,38 @@ import { LoanTaxGoneLine } from './LoanTaxGoneLine';
 
 const errorProp = (error: string | undefined) => (error === undefined ? {} : { error });
 
+/** The Loan's Account where no other one can be picked, with why when there is a note. */
+function ReadOnlyAccount({ account, note }: { account: Account; note?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <span className="text-sm font-medium">{ACCOUNT_LABEL}</span>
+      <p className="text-base" data-testid="loan-account-readonly">
+        {account.name} · {account.currency}
+      </p>
+      {note !== undefined && <p className="text-sm text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
 /**
  * The Account the money went into or came from; picking one sets the Loan's currency (03 §2.5.15
  * field 6: an account picker or Currency pills). Once the Loan has payments it shows read-only.
  */
 function LoanAccountField({ data }: { data: LoanEditorData }) {
   const { form, change, locks, errors } = data;
-  // Open Accounts only; once the start is locked, only those in the Loan's currency.
+  // Open Accounts only; where the currency is fixed, only those in the Loan's currency.
+  const oneCurrency = locks.start || data.rowLocked;
   const open = data.accounts.filter(
-    (account) => !account.isClosed && (!locks.start || account.currency === form.currency),
+    (account) => !account.isClosed && (!oneCurrency || account.currency === form.currency),
   );
   const chosen = data.accounts.find((account) => account.id === form.accountId);
   if (locks.start && chosen !== undefined) {
-    return (
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium">{ACCOUNT_LABEL}</span>
-        <p className="text-base" data-testid="loan-account-readonly">
-          {chosen.name} · {chosen.currency}
-        </p>
-        <p className="text-sm text-muted-foreground">{STAYS_IN_ACCOUNT_NOTE}</p>
-      </div>
-    );
+    return <ReadOnlyAccount account={chosen} note={STAYS_IN_ACCOUNT_NOTE} />;
   }
-  if (open.length === 0) return <p className="text-sm text-muted-foreground">{NO_ACCOUNT_NOTE}</p>;
+  if (open.length === 0) {
+    if (data.rowLocked && chosen !== undefined) return <ReadOnlyAccount account={chosen} />;
+    return <p className="text-sm text-muted-foreground">{NO_ACCOUNT_NOTE}</p>;
+  }
   return (
     <AccountPicker
       accounts={open}
@@ -74,7 +85,7 @@ function LoanCountedFields({ data }: { data: LoanEditorData }) {
           label={CURRENCY_LABEL}
           options={data.currencies.map((code) => ({ value: code, label: code }))}
           value={current}
-          disabled={locks.start}
+          disabled={locks.start || data.rowLocked}
           onChange={(currency) => {
             change({ currency });
           }}
@@ -120,7 +131,7 @@ function LoanOriginFields({ data }: { data: LoanEditorData }) {
           { value: 'none', label: question.none },
         ]}
         value={form.startMode}
-        disabled={locks.start}
+        disabled={locks.start || data.rowLocked}
         onChange={(startMode) => {
           change(startModePatch(data.accounts, form, startMode));
         }}
@@ -143,7 +154,9 @@ function LoanOriginFields({ data }: { data: LoanEditorData }) {
         />
       )}
       <LoanTaxGoneLine data={data} under="bookId" />
-      {locks.start && <p className="text-sm text-muted-foreground">{LOCK_NOTE}</p>}
+      {(locks.start || data.rowLocked) && (
+        <p className="text-sm text-muted-foreground">{locks.start ? LOCK_NOTE : ROW_LOCK_NOTE}</p>
+      )}
     </>
   );
 }
