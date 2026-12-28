@@ -376,10 +376,10 @@ describe('the opening period of a Tax Report', () => {
         maxAmount: '',
       }),
     );
-    // The only tax of last quarter is on Business Chequing; the filter keeps Cash alone.
-    const app = open('/reports/tax', [sale('Sale')]);
+    // The only tax of last year is on Business Chequing; the filter keeps Cash alone.
+    const app = open('/reports/tax', [sale('Sale', { occurredOn: '2025-08-10' as CivilDate })]);
     await waitFor(() => {
-      expect(app.query().get('period')).toBe('2026-Q3');
+      expect(app.query().get('period')).toBe('2025');
     });
     expect(await badge(1)).toBeInTheDocument();
   });

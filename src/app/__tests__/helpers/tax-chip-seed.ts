@@ -8,14 +8,14 @@ import {
   type MinorUnits,
   type TaxFiling,
 } from '@/domain';
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
 
 import { useBookScopeStore } from '../../state/book-scope-store';
 import { memoryStart, renderApp } from './render-app';
 import { purchase, sale, SHOP, taxSeed } from './tax-entry-seed';
-import { CONSULTING, filed } from './tax-filing-screen';
+import { CONSULTING, filed, report } from './tax-filing-screen';
 
 /** Halifax noon of the day every person stands on unless a test says otherwise. */
 const TODAY = '2026-10-10T15:00:00Z';
@@ -187,5 +187,16 @@ export async function chipReads(text: string): Promise<HTMLElement> {
   if (chip === undefined) throw new Error('no chip');
   return chip;
 }
+
+/** The amount line of the report's Net tax tile. */
+export const netTax = async () => {
+  const section = await within(await report()).findByRole('region', { name: 'CAD' });
+  return within(section).getByText('Net tax', { selector: 'p' }).nextElementSibling?.textContent;
+};
+/** The path and query the app stands on. */
+export const address = (app: Pick<ChipApp, 'router'>) => {
+  const { pathname, search } = app.router.state.location;
+  return `${pathname}${search}`;
+};
 
 export const balances = () => screen.findByRole('heading', { name: 'Balances' });

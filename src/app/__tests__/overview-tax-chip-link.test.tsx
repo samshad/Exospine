@@ -3,9 +3,10 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  type ChipApp,
+  address,
   chipReads,
   endChipTest,
+  netTax,
   openChip,
   PERSONS,
   startChipTest,
@@ -19,19 +20,10 @@ vi.mock('@/shared/lib/device-clock', async () =>
 beforeEach(startChipTest);
 afterEach(endChipTest);
 
-/** The amount line of the Net tax tile. */
-const netTax = async () => {
-  const section = await within(await report()).findByRole('region', { name: 'CAD' });
-  return within(section).getByText('Net tax', { selector: 'p' }).nextElementSibling?.textContent;
-};
 const pressedTile = async () =>
   (await within(await report()).findAllByRole('button', { pressed: true }))
     .map((button) => button.getAttribute('aria-label') ?? '')
     .find((name) => /^Q[1-4] 2026/.test(name));
-const address = (app: ChipApp) => {
-  const { pathname, search } = app.router.state.location;
-  return `${pathname}${search}`;
-};
 const amountIn = (chip: HTMLElement) => /\$[\d,.]+ CAD/.exec(chip.textContent)?.[0];
 
 describe('the press on the Tax Chip', () => {
