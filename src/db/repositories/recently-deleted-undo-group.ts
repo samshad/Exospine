@@ -1,7 +1,9 @@
 import { type RecentlyDeletedItem, restoreStamp, type UtcMillis } from '@/domain';
+import type { LostLinks } from '@/domain/recently-deleted/lost-link-text';
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { StorageError } from '../client/storage-error';
+import { lostLinks } from './lost-links';
 import { getGroupItems } from './recently-deleted-repository';
 import { restoreItemsStatements, undoableItems } from './recently-deleted-restore';
 import {
@@ -53,6 +55,8 @@ export interface UndoGroupPlan {
   readonly guarded: readonly RecentlyDeletedItem[];
   /** When it was planned: its stamps tell that it was written (`countCameBack`). */
   readonly now: UtcMillis;
+  /** The links the rows come back without. */
+  readonly lost?: LostLinks;
 }
 
 async function planItems(
@@ -82,10 +86,12 @@ async function planItems(
   const { items: back, stays, trims } = await withinPlans(client, undoable, now, { only });
   if (stays.length > 0) throw new LoanRowUndoError('above-limit', items.length);
   const fits = wherePart(...loans.values(), there, allInBin(back), extra?.guard ?? null);
+  const lost = await lostLinks(client, back);
   return {
     statements: guardedBackStatements(back, now, fits, [...(extra?.statements ?? []), ...trims]),
     guarded: back,
     now,
+    ...(lost && { lost }),
   };
 }
 
