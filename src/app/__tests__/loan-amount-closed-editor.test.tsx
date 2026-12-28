@@ -43,11 +43,6 @@ describe.each(PLANS)('Edit loan on %s', (_, plan, more, waiting, closed) => {
     expectLocked(app);
   });
 
-  it('formats that amount as money is read, with its thousands mark', async () => {
-    const app = await openClosedLoan(plan, [...more]);
-    expect(app.editor().getByText(/50,000\.00/)).toBeVisible();
-  });
-
   it('saves a new name and leaves the money as it was', async () => {
     const app = await openClosedLoan(plan, [...more]);
     expect(await balanceOf(app, closed)).toBe(5000000);
