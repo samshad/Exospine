@@ -33,6 +33,8 @@ export interface LoanFaultState extends LoanSums {
   readonly waiting: TotalAmount;
   /** The Loan's amount is read-only (`loanAmountLocked`); left out reads as false. */
   readonly amountLocked?: boolean;
+  /** Its side and currency are read-only (`startRowOnClosedAccount`); left out reads as false. */
+  readonly rowLocked?: boolean;
 }
 
 /** How amounts read; the hook fills it in from `useFormatting` and `totalAmountText`. */
@@ -57,7 +59,10 @@ interface Mixed {
   readonly old: CurrencyCode | null;
   /** Started less the payments that match, less Forgiven. */
   readonly room: TotalAmount;
-  /** Lent or Borrowed and the currency are open once the wrong payments are off the Loan. */
+  /**
+   * Lent or Borrowed and the currency are open once the wrong payments are off the Loan; never
+   * where `LoanFaultState.rowLocked` holds.
+   */
   readonly startOpen: boolean;
   /** See `LoanFaultState.amountLocked`. */
   readonly amountLocked: boolean;
@@ -79,7 +84,7 @@ function readMixed(state: LoanFaultState, payments: readonly Entry[]): Mixed {
     counted: counted.length,
     old: oneCurrency && rightSide ? first : null,
     room: loanRemaining(state.started, matching, state.forgiven),
-    startOpen: !loanLocks(loan, others, others).start,
+    startOpen: !loanLocks(loan, others, others).start && state.rowLocked !== true,
     amountLocked: state.amountLocked === true,
   };
 }

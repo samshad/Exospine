@@ -162,7 +162,15 @@ export function loanEditStatements(
     params: [loan.id, nextStamp(now, read.updatedAt), ...values],
   };
   const { changed, created, categories, follow } = loanEditRows(
-    { current: read.sums, loan, startOn, rows, books: lists.books, ...(tax && { tax }) },
+    {
+      current: read.sums,
+      loan,
+      startOn,
+      rows,
+      books: lists.books,
+      accounts: lists.accounts,
+      ...(tax && { tax }),
+    },
     groupId,
     now,
   );

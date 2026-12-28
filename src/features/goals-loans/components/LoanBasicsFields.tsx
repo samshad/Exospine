@@ -69,8 +69,8 @@ function TextWithPills(props: {
 }
 
 /**
- * The amount of a Loan on a Closed Account, with why it cannot be changed. An error on the amount
- * only colours that reason: its own text would ask for another amount.
+ * The read-only amount where `loanAmountLocked` holds, with why it cannot be changed. An error on
+ * the amount only colours that reason: its own text would ask for another amount.
  */
 function LockedAmount({ text, invalid }: { text: string; invalid: boolean }) {
   return (
@@ -95,7 +95,7 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
         label={DIRECTION_LABEL}
         options={DIRECTION_OPTIONS}
         value={form.direction}
-        disabled={data.locks.start}
+        disabled={data.locks.start || data.rowLocked}
         onChange={(direction) => {
           // Each Category's kind follows the direction, so an old pick no longer fits. The side
           // already chosen calls this too, and keeps the interest Category and "You pay each time".

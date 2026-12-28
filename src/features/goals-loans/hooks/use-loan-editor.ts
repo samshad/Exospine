@@ -22,6 +22,7 @@ import {
   type LoanId,
   parseLoanId,
   pickableBooks,
+  startRowOnClosedAccount,
   sumsOfFirstRow,
   type WaitingInstallment,
 } from '@/domain';
@@ -39,15 +40,12 @@ import {
   newLoanForm,
   pinStartRow,
   withLockedAmount,
+  withLockedStart,
 } from '../model/loan-form';
 import { EDIT_LOAN_TEXT, NEW_LOAN_TEXT } from '../model/loan-text';
 import { loanTax, withTaxToCheck } from '../model/loan-tax';
-import {
-  loanFailedText,
-  savedOrThrow,
-  sayLateLoanSave,
-  sayLoanSaveUnchecked,
-} from './say-loan-save';
+import { loanSaveRequest } from './loan-save-request';
+import { sayLateLoanSave, sayLoanSaveUnchecked } from './say-loan-save';
 import { useItemEditor } from './use-item-editor';
 import { useLoanArchive } from './use-loan-archive';
 import { useLoanDelete } from './use-loan-delete';
@@ -109,14 +107,17 @@ export function useLoanEditor(
       : newLoanForm({ currency: startCurrency, bookId: defaultBook?.id ?? null, today });
   const amountLocked =
     stored !== null && loanAmountLocked(stored, firstRow, accounts.data ?? NO_ACCOUNTS);
-  const counted = (typed: typeof start) => withLockedAmount(typed, amountLocked, start.amountText);
+  const rowLocked =
+    stored !== null && startRowOnClosedAccount(stored, firstRow, accounts.data ?? NO_ACCOUNTS);
+  const counted = (typed: typeof start) =>
+    withLockedStart(withLockedAmount(typed, amountLocked, start.amountText), rowLocked, start);
   const tax = useLoanTax(rowsQuery.data?.first ?? null, startInfo, marks);
   const editor = useItemEditor({
     start,
     isDirty: (typed, initial) => isLoanFormDirty(counted(typed), initial, tax.start),
     onClose,
   });
-  // What the screen shows and a save writes: a locked amount counts as stored.
+  // What the screen shows and a save writes: a locked field counts as stored.
   const form = counted(editor.form);
   const info = form.currency === null ? null : findCurrency(form.currency);
   // The form stays closed until what it checks against has loaded, so a Save cannot skip a lock.
@@ -212,6 +213,7 @@ export function useLoanEditor(
     locks: loanLocks(stored, paymentsMade > 0, (sums?.otherRows ?? 0) > 0),
     editing: stored !== null,
     amountLocked,
+    rowLocked,
     preview: built.preview,
     paymentHint: built.paymentHint,
     invalid,
@@ -227,28 +229,17 @@ export function useLoanEditor(
         request:
           loan === null || invalid
             ? null
-            : {
-                write: () => {
-                  const input = {
-                    loan,
-                    startOn: built.startOn,
-                    ...(taxed.wished && { tax: taxed.wished }),
-                  };
-                  return stored === null
-                    ? create.mutateAsync(input)
-                    : savedOrThrow(
-                        save.mutateAsync({
-                          ...input,
-                          // Undefined: the form still follows the row now first.
-                          startRowId:
-                            form.startRowId === undefined
-                              ? (firstRow?.id ?? null)
-                              : form.startRowId,
-                        }),
-                      );
+            : loanSaveRequest(
+                { loan, startOn: built.startOn, ...(taxed.wished && { tax: taxed.wished }) },
+                {
+                  isNew: stored === null,
+                  create,
+                  save,
+                  // Undefined: the form still follows the row now first.
+                  startRowId:
+                    form.startRowId === undefined ? (firstRow?.id ?? null) : form.startRowId,
                 },
-                failedText: loanFailedText(loan.name),
-              },
+              ),
       });
     },
     ...editor.shared,
@@ -258,7 +249,10 @@ export function useLoanEditor(
     change: (patch) => {
       tax.press(patch);
       const checked = withTaxToCheck(form, patch);
-      editor.shared.change(pinStartRow(form, checked, firstRow?.id ?? null));
+      const sent = pinStartRow(form, checked, firstRow?.id ?? null);
+      // A locked start that was typed is put right in the raw form too, else it comes back.
+      const putBack = withLockedStart(editor.form, rowLocked, start) !== editor.form;
+      editor.shared.change(putBack ? { ...form, ...sent } : sent);
     },
   };
 }

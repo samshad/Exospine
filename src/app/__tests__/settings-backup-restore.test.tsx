@@ -244,6 +244,28 @@ describe('Data & Backup page (/settings/data-backup)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('says a Backup file could not be read, and reads the same file chosen again (#700)', async () => {
+    const user = userEvent.setup();
+    renderApp({ path: '/settings/data-backup', seed: LEDGER_SEED });
+    const file = new File([await makeValidBackupJson(ONBOARDED)], 'usb.json', {
+      type: 'application/json',
+    });
+    vi.spyOn(file, 'text').mockRejectedValueOnce(new DOMException('gone', 'NotReadableError'));
+    const input = await screen.findByLabelText<HTMLInputElement>('Restore backup file');
+
+    await user.upload(input, file);
+
+    expect(
+      await within(screen.getByRole('main')).findByText(
+        "Couldn't restore backup: the file could not be read. Choose it again.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.upload(input, file);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('requires typed RESTORE, honors Safety Backup abort-on-failure, and resets cache and Book switcher on success', async () => {
     const user = userEvent.setup();
     const bizBook = testBook({ id: 'book-biz' as BookId, name: 'Studio' });

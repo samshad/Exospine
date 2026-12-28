@@ -16,6 +16,7 @@ import {
   loanPartOf,
   moneyOf,
   parseLoanId,
+  startRowOnClosedAccount,
   sumTotals,
   type TotalAmount,
 } from '@/domain';
@@ -64,10 +65,11 @@ function useFaultNotice(item: LoanItem, rows: ReturnType<typeof useLoanEditorRow
     totalAmountText(amount, findCurrency(code), { settings });
   const waiting = sumTotals(rows.data.waiting.map((row) => loanPartOf(moneyOf(row))));
   const amountLocked = loanAmountLocked(loan, rows.data.first, accounts.data);
+  const rowLocked = startRowOnClosedAccount(loan, rows.data.first, accounts.data);
   return {
     notice: loanFaultNotice(
       fault.data,
-      { ...item, waiting, amountLocked },
+      { ...item, waiting, amountLocked, rowLocked },
       { findCurrency, money },
     ),
     repair:

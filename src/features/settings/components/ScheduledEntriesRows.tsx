@@ -1,6 +1,7 @@
 import { Switch } from '@/components/ui/switch';
 
 import type { ScheduledSettingsState } from '../model/scheduled-settings';
+import { SETTINGS_SWITCH_CLASS } from './settings-switch-class';
 
 export interface SettingSwitchRowProps {
   readonly id: string;
@@ -47,7 +48,7 @@ export function SettingSwitchRow({
             disabled={disabled}
             onCheckedChange={onCheckedChange}
             aria-label={label}
-            className="h-7 w-12 p-0.5 [&_[data-slot=switch-thumb]]:size-6"
+            className={SETTINGS_SWITCH_CLASS}
           />
         </label>
       </div>

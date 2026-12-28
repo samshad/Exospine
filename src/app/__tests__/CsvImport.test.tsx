@@ -324,7 +324,7 @@ describe('CSV import pick & bank mapping flows', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirm Import' }));
     expect(await screen.findByRole('heading', { name: 'Import Complete' })).toBeInTheDocument();
-    expect(screen.getByText(/Saved 1 entries \(1 skipped\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/Saved 1 entry \(1 skipped\)\./)).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'View Entries' }));
     expect(await screen.findByText('Receipt Item')).toBeInTheDocument();
