@@ -16,10 +16,9 @@ const OTHER = 'src/features/other.ts';
 const ADDED = 'src/features/added.ts';
 
 // A hook or worktree must not point git at the real repository.
-const env = { ...process.env };
-delete env.GIT_DIR;
-delete env.GIT_WORK_TREE;
-delete env.GIT_INDEX_FILE;
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+);
 
 let root = '';
 
@@ -57,6 +56,7 @@ beforeEach(() => {
   git('config', 'commit.gpgsign', 'false');
   git('config', 'core.autocrlf', 'false');
   git('config', 'core.hooksPath', 'no-hooks');
+  git('config', 'core.excludesFile', 'no-excludes');
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
