@@ -1,15 +1,21 @@
-import type { Account, AccountId } from '../accounts/account';
-import { isOnClosedAccount } from '../accounts/account-guards';
+import type { Account } from '../accounts/account';
 import type { Book } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
-import type { MinorUnits } from '../money/money';
 import { type StartTax, startRowTax } from '../tax/financed-start';
 import { err, ok, type Result } from '../result';
 import type { WaitingInstallment } from './installment-changes';
 import { countedPlanOf } from './installment-count';
 import { type Loan, type LoanProblem, type StoredPlan, validateLoan } from './loan';
 import { editedInstallments, loanFloor, loanMonthlyPayment, type LoanSums } from './loan-edit-plan';
+import {
+  loanAmountLocked,
+  type LoanStartRow,
+  startRowAmount,
+  startRowOnClosedAccount,
+} from './loan-start-row';
+
+export * from './loan-start-row';
 
 /** What the saved Loan says about its plan, for the checks of an edit. */
 export const storedPlanOf = (
@@ -34,6 +40,9 @@ const START_FIELDS = ['direction', 'startMode', 'accountId', 'currency'] as cons
 const changesStart = (wished: Loan, stored: Loan): boolean =>
   START_FIELDS.some((field) => wished[field] !== stored[field]);
 
+/** Fields that would rewrite a first Entry on a Closed Account. */
+const CLOSED_ROW_FIELDS = ['direction', 'currency', 'startMode'] as const;
+
 /**
  * The start lock (story 72): side, where the money started, Account and currency are fixed once
  * the saved Loan has a payment or any other money besides its first Principal row.
@@ -42,32 +51,6 @@ export const loanStartLocked = (has: {
   readonly payments: boolean;
   readonly otherMoney: boolean;
 }): boolean => has.payments || has.otherMoney;
-
-/**
- * The amount of a saved Account Loan is fixed while its Account is closed: a new amount rewrites
- * the first Entry there, and a Closed Account is read-only (ADR 0015). Ask it about the Loan as
- * STORED, so that moving the Loan off the Account in the same save does not get past it.
- * Both Accounts count: a close can move the Loan and leave that Entry on the Closed Account.
- */
-export const loanAmountLocked = (
-  loan: Pick<Loan, 'startMode' | 'accountId'>,
-  startRow: Pick<LoanStartRow, 'accountId'> | null,
-  accounts: readonly Account[],
-): boolean =>
-  loan.startMode === 'account' &&
-  (isOnClosedAccount(loan, accounts) ||
-    isOnClosedAccount({ accountId: startRow?.accountId ?? null }, accounts));
-
-/** The first Principal row's amount and date: a Loan edit writes them with the Loan. */
-export interface LoanStartRow {
-  readonly id?: string;
-  readonly amount: MinorUnits;
-  readonly occurredOn: CivilDate;
-  /** Its stored tax; left out reads as none. */
-  readonly tax?: StartTax;
-  /** Where the row is stored, not always the Loan's Account; left out, only that one is asked. */
-  readonly accountId?: AccountId | null;
-}
 
 /** A saved Loan as one read found it: all that a Loan edit rests on. */
 export interface LoanEditRead {
@@ -102,7 +85,8 @@ export interface LoanEditLists {
  * Why a Loan edit is not written. `gone`: the Loan is not there. `changed`: it was changed since
  * the edit was first planned, or another row is first than the one the form spoke of.
  * `start-locked`: it has money now and the edit changes its side, start, Account or currency.
- * `account-closed`: the edit changes the amount and `loanAmountLocked` holds.
+ * `account-closed`: the edit changes the amount and `loanAmountLocked` holds, or the side, currency
+ * or start mode and `startRowOnClosedAccount` holds.
  * `invalid`: `validateLoan` finds problems on the Loan as it is now.
  */
 export type LoanEditRefusal =
@@ -135,32 +119,6 @@ export const loanEditProblems = (
     storedBookId: sums.loan.bookId,
     stored: storedPlanOf(sums, storedStart, waiting, moreOn),
   });
-
-/**
- * The amount the start row has after a save: the new Principal when it changed, else its own,
- * which can differ from the Loan's. The row's tax is taken from this amount.
- */
-export const startRowAmount = (
-  wished: MinorUnits,
-  stored: MinorUnits,
-  rowAmount: MinorUnits,
-): MinorUnits => (wished !== stored ? wished : rowAmount);
-
-/**
- * The Account the start row has after a save: it follows the Loan's new one, unless it stands on a
- * Closed Account, where it stays (ADR 0015). `accountId` left out: it stands on the stored Loan's.
- */
-export const startRowAccount = (
-  wished: Pick<Loan, 'accountId'>,
-  stored: Pick<Loan, 'accountId'>,
-  startRow: Pick<LoanStartRow, 'accountId'>,
-  accounts: readonly Account[],
-): AccountId | null => {
-  const at = startRow.accountId === undefined ? stored.accountId : startRow.accountId;
-  const stays =
-    isOnClosedAccount({ accountId: at }, accounts) || wished.accountId === stored.accountId;
-  return stays ? at : wished.accountId;
-};
 
 /** The tax the start row has after this edit. */
 const taxAfter = (
@@ -207,10 +165,13 @@ export function checkLoanEdit(
     otherMoney: sums.otherRows > 0,
   });
   if (locked && changesStart(wish.loan, stored)) return err({ reason: 'start-locked' });
-  if (
+  const amountRefused =
     wish.loan.principal !== stored.principal &&
-    loanAmountLocked(stored, now.startRow, lists.accounts)
-  ) {
+    loanAmountLocked(stored, now.startRow, lists.accounts);
+  const rowRefused =
+    CLOSED_ROW_FIELDS.some((field) => wish.loan[field] !== stored[field]) &&
+    startRowOnClosedAccount(stored, now.startRow, lists.accounts);
+  if (amountRefused || rowRefused) {
     return err({ reason: 'account-closed' });
   }
   const storedStart = now.startRow?.occurredOn ?? null;
