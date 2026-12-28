@@ -7,7 +7,7 @@ import {
   loanStatement,
   testCategory,
 } from '@/db/testing';
-import type { CategoryId, Entry, Loan } from '@/domain';
+import { type CategoryId, DEFAULT_ACCOUNT_ID, type Entry, type Loan } from '@/domain';
 import { planLoan, planOf, principal, STORED } from '@/domain/loans/__tests__/loan-fault-fixtures';
 import { moneyText } from '@/test/money-text';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -31,7 +31,8 @@ function open(
   const seed = [
     ...ONBOARDED,
     ...categorySeed([REPAID]),
-    loanStatement({ ...loan, countedCategoryId: REPAID.id }),
+    // An Account Loan has no counted Category.
+    loanStatement(loan.startMode === 'account' ? loan : { ...loan, countedCategoryId: REPAID.id }),
     ...entrySeed([...rows]),
   ];
   return renderApp({
@@ -140,4 +141,30 @@ it('shows no notice when what waits cannot be read', async () => {
   await loaded();
   expect(screen.getByRole('alert')).toBeInTheDocument();
   expect(screen.queryByText(/doesn't count toward the loan/)).toBeNull();
+});
+
+it('does not name Respread when the Loan parts that wait add up to what is left', async () => {
+  const { loan, rows } = STORED.mixedCurrency;
+  const waiting = planOf(1, ['02-10', '03-10', '04-10'], {
+    currency: loan.currency,
+    amount: 29667 as never,
+    loanInterestAmount: 4667 as never,
+    categoryId: REPAID.id,
+  });
+  open({
+    loan: {
+      ...loan,
+      startMode: 'account',
+      accountId: DEFAULT_ACCOUNT_ID,
+      interestCategoryId: REPAID.id,
+    },
+    rows: [...rows.filter((row) => row.status === 'posted'), ...waiting],
+  });
+  const notice = await screen.findByRole('status', { name: /^A payment of/ });
+  await loaded();
+  expect(notice).toHaveTextContent("It doesn't count toward the loan.");
+  // The step for a Loan in CAD ends at "Edit loan": 750.00 of Loan parts is what will be left.
+  expect(
+    within(notice).getByText('If the loan is in CAD, change it back in Edit loan.'),
+  ).toBeVisible();
 });
