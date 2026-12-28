@@ -95,6 +95,7 @@ export function payInstallmentFromEditor(
         loanId: step.loanId,
         seen: step.seen,
         amount: step.amount,
+        interest: step.interest,
         date: step.paidOn,
         today: loan.today,
         accountId: edited.accountId,

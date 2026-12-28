@@ -4,7 +4,17 @@ import { utcMillis } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
+import { payLoan } from '../repositories/loan-actions-repository';
 import { undoLanded, undoLoanAction } from '../repositories/loan-undo-repository';
+import {
+  ACCOUNT,
+  BANK,
+  envAt,
+  lastWaiting,
+  LOAN,
+  openInterestLoan,
+  TODAY,
+} from './loan-action-setup';
 import {
   everything,
   held,
@@ -13,6 +23,7 @@ import {
   planUndo,
   runUndo,
   waits,
+  write,
 } from './loan-undo-trim-setup';
 
 let client: DbClient;
@@ -109,5 +120,32 @@ describe('an Undo that trims a row it did not write', () => {
       { amount: 25000, due_on: APRIL },
       { amount: 3000, due_on: APRIL },
     ]);
+  });
+});
+
+describe('an Undo of a payment that trimmed an Installment with interest', () => {
+  it('brings back its amount and interest, so its Loan part too (#800)', async () => {
+    client = await openInterestLoan();
+    const paid = await write(
+      client,
+      await payLoan(
+        client,
+        {
+          loanId: LOAN,
+          seen: null,
+          amount: 120000,
+          interest: 0,
+          date: TODAY,
+          today: TODAY,
+          accountId: ACCOUNT,
+          paying: null,
+        },
+        envAt(100),
+      ),
+    );
+    expect(await lastWaiting(client)).toEqual({ amount: 56000, interest: 9330, category: BANK });
+    await runUndo(client, paid);
+    // 833.37 of the Loan, as before the payment.
+    expect(await lastWaiting(client)).toEqual({ amount: 88000, interest: 4663, category: BANK });
   });
 });

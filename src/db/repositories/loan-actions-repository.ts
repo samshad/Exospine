@@ -28,6 +28,7 @@ import {
   runAction,
   type SeenLoan,
 } from './loan-action-core';
+import { interestCategoryOnce } from './loan-category-statements';
 import { categoryExists, entryLanded, holds } from './loan-guards';
 import { draftEntry, installmentEntry } from './loan-statements';
 
@@ -54,6 +55,10 @@ const rowOf = (loan: Loan, draft: LoanRowDraft, env: LoanActionEnv) => [
 
 export interface PayLoanInput extends SeenLoan {
   readonly amount: number;
+  /** The interest and fees inside the amount; left out or zero: none. */
+  readonly interest?: number;
+  /** The interest Category chosen with this payment, for a Loan that has none yet. */
+  readonly interestCategoryId?: CategoryId | null;
   readonly date: CivilDate;
   /** The device's today: the paid date may not be after it. */
   readonly today: CivilDate;
@@ -71,19 +76,22 @@ export interface PayLoanInput extends SeenLoan {
    */
   readonly exact?: boolean;
   /**
-   * With `exact`: pay it only while it still is `amount` and due on `dueOn`, the day it was read
-   * with (Auto-pay, where no person said an amount or a day). Changed meanwhile, nothing is
-   * written and it stays waiting.
+   * With `exact`: pay it only while it still is `amount`, its `interest` included, and due on
+   * `dueOn`, the day it was read with (Auto-pay, where no person said an amount or a day). Changed
+   * meanwhile, nothing is written and it stays waiting.
    */
   readonly onlyAsRead?: { readonly dueOn: CivilDate };
 }
 
 /**
  * Collect or Pay (stories 82 to 84): one Posted payment row; the paid Installment goes, and the
- * other waiting ones take the shortfall or are trimmed, or all go when the Loan settles.
+ * other waiting ones take the shortfall or are trimmed, or all go when the Loan settles. The first
+ * interest of a Loan with no interest Category gives it the chosen one in the same write.
  */
-export const payLoan: LoanAction<PayLoanInput> = (client, input, env) =>
-  runAction(
+export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
+  const chosen = input.interestCategoryId ?? null;
+  const chosenGone = chosen !== null && !(await holds(client, categoryExists(chosen)));
+  return runAction(
     client,
     input,
     env,
@@ -93,6 +101,8 @@ export const payLoan: LoanAction<PayLoanInput> = (client, input, env) =>
         ...basisOf(current, waiting),
         accounts,
         amount: input.amount,
+        interest: input.interest,
+        interestCategoryId: chosenGone ? null : chosen,
         date: input.date,
         today: input.today,
         accountId: input.accountId,
@@ -100,20 +110,33 @@ export const payLoan: LoanAction<PayLoanInput> = (client, input, env) =>
         startDate: current.startDate,
       });
       if (!plan.ok) return plan;
+      const { row, changes, settles } = plan.value;
+      // With interest on a Loan with no interest Category, the row has the chosen one.
+      const first =
+        current.loan.interestCategoryId === null && row.loanInterestAmount !== null
+          ? row.categoryId
+          : null;
       return ok({
-        created: rowOf(current.loan, plan.value.row, env),
-        changes: removingPaid(plan.value.changes, paying),
-        settles: plan.value.settles,
+        created: rowOf(current.loan, row, env),
+        changes: removingPaid(changes, paying),
+        settles,
         paying,
+        ...(first !== null && {
+          needs: categoryExists(first),
+          after: [interestCategoryOnce(current.loan.id, first, env.now)],
+        }),
       });
     },
     input.exact === true && input.paying !== null
       ? {
           id: input.paying,
-          asRead: input.onlyAsRead ? { amount: input.amount, ...input.onlyAsRead } : null,
+          asRead: input.onlyAsRead
+            ? { amount: input.amount, interest: input.interest ?? 0, ...input.onlyAsRead }
+            : null,
         }
       : null,
   );
+};
 
 /**
  * After a payment's write: true when its row was written, false when the Loan or one of its

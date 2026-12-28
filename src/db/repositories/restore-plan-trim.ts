@@ -4,7 +4,7 @@ import {
   isWaitingInstallment,
   type Loan,
   type LoanId,
-  type MinorUnits,
+  paymentCategoryFor,
   type RecentlyDeletedItem,
   restoreStamp,
   trimmedInstallments,
@@ -14,13 +14,14 @@ import { newId } from '@/shared/lib/new-id';
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { changesWhileAsRead } from './loan-action-core';
+import { interestCategoryOnce } from './loan-category-statements';
 import { listUnusedLoanEntries } from './loan-delete-repository';
 import { getLoan } from './loans-repository';
 import { loanRowsOf } from './recently-deleted-undo-loans';
 
 /** Items from Recently Deleted as they may come back beside the payment plans of their Loans. */
 export interface WithinPlans {
-  /** What comes back; the amount of an Installment can be lower than it was. */
+  /** What comes back; an Installment can be lower, with other interest. */
   readonly items: readonly RecentlyDeletedItem[];
   /** Installments with nothing left to ask for: they stay in Recently Deleted. */
   readonly stays: readonly RecentlyDeletedItem[];
@@ -51,8 +52,21 @@ function comingLoan(linked: RecentlyDeletedItem | undefined, now: UtcMillis): Lo
   return { loan, rows: entries.map((row) => ({ ...row, updatedAt })) };
 }
 
+/** What a trim changes of a row that comes back. */
+type Fitted = Pick<Entry, 'amount' | 'loanInterestAmount' | 'categoryId'>;
+
 /**
- * What the plan of one Loan loses when `coming` comes back: new amounts by Entry id, null for none.
+ * The Category an Account Loan takes back with the first coming row that has interest, when its own
+ * was cleared while that row was deleted.
+ */
+function categoryComingBack(loan: Loan, coming: readonly Entry[]) {
+  if (loan.startMode === 'none' || loan.interestCategoryId !== null) return null;
+  return coming.find((row) => row.loanInterestAmount !== null && row.categoryId !== null)
+    ?.categoryId;
+}
+
+/**
+ * What the plan of one Loan loses when `coming` comes back: new figures by Entry id, null for none.
  * A Loan with two plans has its own repair, so there the coming Installments count as there already:
  * they come back whole and take nothing from the others. One plan has one `createdAt`, as in
  * `otherPlanRows`.
@@ -66,20 +80,34 @@ function trimOneLoan({ loan, rows }: LoanBefore, coming: readonly Entry[], now: 
   const plans = new Set(after.filter(isWaitingInstallment).map((row) => row.createdAt));
   const before =
     plans.size > 1 ? after.filter((row) => live.has(row.id) || isWaitingInstallment(row)) : rows;
-  const changes = trimmedInstallments(loan, before, after);
+  const category = categoryComingBack(
+    loan,
+    coming.filter(({ id }) => !live.has(id)),
+  );
+  const planned = category ? { ...loan, interestCategoryId: category } : loan;
+  const changes = trimmedInstallments(planned, before, after);
   const waiting = changes.filter(({ id }) => live.has(id));
+  const fitted = changes.flatMap((change): (readonly [EntryId, Fitted | null])[] => {
+    if (live.has(change.id)) return [];
+    if (change.amount === null) return [[change.id, null]];
+    const { id, amount, interest } = change;
+    const categoryId = paymentCategoryFor(planned, interest);
+    return [[id, { amount, loanInterestAmount: interest, categoryId }]];
+  });
+  const trims = changesWhileAsRead(planned, live, waiting, newId(), now);
   return {
-    amounts: changes
-      .filter(({ id }) => !live.has(id))
-      .map(({ id, amount }) => [id, amount] as const),
-    trims: changesWhileAsRead(loan.id, live, waiting, newId(), now),
+    fitted,
+    trims: category ? [...trims, interestCategoryOnce(loan.id, category, now)] : trims,
   };
 }
 
-const withAmount = (item: RecentlyDeletedItem, amount: MinorUnits): RecentlyDeletedItem =>
-  item.payload.type === 'entry'
-    ? { ...item, payload: { type: 'entry', entry: { ...item.payload.entry, amount } } }
-    : item;
+/** The item with its new figures; the Subcategory stays only under the same Category. */
+function withFitted(item: RecentlyDeletedItem, fitted: Fitted): RecentlyDeletedItem {
+  if (item.payload.type !== 'entry') return item;
+  const { entry } = item.payload;
+  const subcategoryId = fitted.categoryId === entry.categoryId ? entry.subcategoryId : null;
+  return { ...item, payload: { type: 'entry', entry: { ...entry, ...fitted, subcategoryId } } };
+}
 
 /**
  * What may come back of `items`, so that no payment plan asks for more beyond what is left than it
@@ -103,19 +131,17 @@ export async function withinPlans(
       const before =
         withThem?.loan.id === loanId ? withThem : await liveLoan(client, loanId as LoanId);
       const coming = rows.filter((row) => row.loanId === loanId);
-      return before === null ? { amounts: [], trims: [] } : trimOneLoan(before, coming, now);
+      return before === null ? { fitted: [], trims: [] } : trimOneLoan(before, coming, now);
     }),
   );
-  const amounts = new Map<string, MinorUnits | null>(
-    perLoan.flatMap((one): (readonly [EntryId, MinorUnits | null])[] => one.amounts),
-  );
+  const figures = new Map<string, Fitted | null>(perLoan.flatMap((one) => one.fitted));
   return {
     items: items.flatMap((item) => {
-      const amount = amounts.get(item.itemId);
-      if (amount === undefined) return [item];
-      return amount === null ? [] : [withAmount(item, amount)];
+      const fitted = figures.get(item.itemId);
+      if (fitted === undefined) return [item];
+      return fitted === null ? [] : [withFitted(item, fitted)];
     }),
-    stays: items.filter((item) => amounts.get(item.itemId) === null),
+    stays: items.filter((item) => figures.get(item.itemId) === null),
     trims: perLoan.flatMap(({ trims }) => trims),
   };
 }

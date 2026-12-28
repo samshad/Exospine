@@ -1,5 +1,6 @@
 import {
   type AccountId,
+  type CategoryId,
   type CivilDate,
   type EntryId,
   loanStepOf,
@@ -16,6 +17,7 @@ import { accountStatement, testAccount, wrapperFor } from '@/db/testing';
 import { useAutoPayRun } from '../hooks/use-auto-pay-run';
 import { usePayLoan } from '../hooks/use-loan-actions';
 import { useResolve } from '../hooks/use-resolution-writes';
+import { listAccounts } from '../repositories/accounts-repository';
 import { payLoan } from '../repositories/loan-actions-repository';
 import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { listWaitingEntries } from '../repositories/schedule-queries';
@@ -207,6 +209,71 @@ describe('payLoan on an Installment already paid', () => {
     const two = await payLoan(database.client, input, { ...env, nextId: () => 'p2' as EntryId });
     expect(two.ok && two.value.statements).toEqual([]);
     expect(await payments(database)).toHaveLength(1);
+  });
+});
+
+/** 260.00 a month from an Account: 250.00 of the Loan and 10.00 of interest, the last one no other. */
+async function openWithInterest(): Promise<Database> {
+  const database = await openBinDatabase();
+  const account = 'acc-1' as AccountId;
+  let n = 0;
+  await database.tracker.write('entry:seed-loan', [
+    accountStatement(testAccount({ id: account })),
+    ...createLoanStatements(
+      testLoan({
+        ...INSTALLMENTS,
+        startMode: 'account',
+        accountId: account,
+        installmentPaymentAmount: 26000 as MinorUnits,
+        interestCategoryId: 'bank' as CategoryId,
+      }),
+      date('2026-12-01'),
+      () => `s${String((n += 1))}` as EntryId,
+      utcMillis(1),
+    ),
+  ]);
+  // Its own interest on the second one, so that no row can take another's.
+  await database.tracker.write('entry:other-interest', [
+    {
+      sql: "UPDATE entries SET loan_interest_amount = 700 WHERE due_on = '2027-02-10'",
+      params: [],
+    },
+  ]);
+  return database;
+}
+
+const interests = async (database: Database) =>
+  (
+    await database.client.query<{ interest: number | null }>(
+      `SELECT loan_interest_amount AS interest FROM entries
+       WHERE kind = 'loan-payment' AND status = 'posted' ORDER BY created_at, id`,
+    )
+  ).map((row) => row.interest);
+
+describe('paying Installments with interest', () => {
+  it('Pay all posts each row with its own interest', async () => {
+    const database = await openWithInterest();
+    const { loans } = planBatchPay(await waitingRows(database), {
+      accounts: await listAccounts(database.client),
+      books: [],
+      categories: [],
+      newId: () => 'x' as EntryId,
+      now: NOW,
+      today: TODAY,
+      kinds: ['upcoming'],
+    });
+    const run = {
+      steps: loans,
+      today: TODAY,
+      ...ALL_DUE,
+      originalDay: false,
+      eligible: () => true,
+    };
+    const { result } = renderHook(() => useResolve(), { wrapper: wrapperFor(database) });
+    await act(() =>
+      result.current.mutateAsync({ plans: [], fields: RESOLUTION_FIELDS, loans: run }),
+    );
+    expect((await interests(database)).sort()).toEqual([1000, 700].sort());
   });
 });
 
