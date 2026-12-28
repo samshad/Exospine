@@ -6,6 +6,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { LoanEditorData } from '../model/loan-editor';
 import { suggestionPills } from '../model/loan-form';
 import {
+  AMOUNT_CLOSED_TEXT,
   BORROW_MORE_NOTE,
   DIRECTION_LABEL,
   DIRECTION_OPTIONS,
@@ -66,6 +67,20 @@ function TextWithPills(props: {
   );
 }
 
+/** The amount of a Loan on a Closed Account, with why it cannot be changed. */
+function LockedAmount({ text, error }: { text: string; error: string | undefined }) {
+  return (
+    <>
+      <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
+      <p className="text-base" data-testid="loan-amount-readonly">
+        {text}
+      </p>
+      <p className="text-sm text-muted-foreground">{AMOUNT_CLOSED_TEXT}</p>
+      {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
+    </>
+  );
+}
+
 /** Direction, name, amount, Source and Product (stories 61, 72). */
 export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
   const { form, change, errors, currency } = data;
@@ -115,19 +130,23 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
       </div>
       {currency !== null && (
         <div className="space-y-1.5">
-          <TouchedAmountField
-            id="loan-amount"
-            label={LOAN_AMOUNT_LABEL}
-            value={form.amountText}
-            currency={currency}
-            error={errors.amount}
-            onChange={(amountText) => {
-              change({ amountText });
-            }}
-            onTouch={() => {
-              data.touch('amount');
-            }}
-          />
+          {data.amountLocked ? (
+            <LockedAmount text={form.amountText} error={errors.amount} />
+          ) : (
+            <TouchedAmountField
+              id="loan-amount"
+              label={LOAN_AMOUNT_LABEL}
+              value={form.amountText}
+              currency={currency}
+              error={errors.amount}
+              onChange={(amountText) => {
+                change({ amountText });
+              }}
+              onTouch={() => {
+                data.touch('amount');
+              }}
+            />
+          )}
           {data.editing && form.startMode === 'account' && (
             <p className="text-sm text-muted-foreground">{BORROW_MORE_NOTE}</p>
           )}

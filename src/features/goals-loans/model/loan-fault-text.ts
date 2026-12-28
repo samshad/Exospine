@@ -31,6 +31,8 @@ export interface LoanFaultNoticeText {
 export interface LoanFaultState extends LoanSums {
   readonly settled: boolean;
   readonly waiting: TotalAmount;
+  /** The Loan's amount is read-only (`loanAmountLocked`); left out reads as false. */
+  readonly amountLocked?: boolean;
 }
 
 /** How amounts read; the hook fills it in from `useFormatting` and `totalAmountText`. */
@@ -57,6 +59,8 @@ interface Mixed {
   readonly room: TotalAmount;
   /** Lent or Borrowed and the currency are open once the wrong payments are off the Loan. */
   readonly startOpen: boolean;
+  /** See `LoanFaultState.amountLocked`. */
+  readonly amountLocked: boolean;
 }
 
 function readMixed(state: LoanFaultState, payments: readonly Entry[]): Mixed {
@@ -76,6 +80,7 @@ function readMixed(state: LoanFaultState, payments: readonly Entry[]): Mixed {
     old: oneCurrency && rightSide ? first : null,
     room: loanRemaining(state.started, matching, state.forgiven),
     startOpen: !loanLocks(loan, others, others).start,
+    amountLocked: state.amountLocked === true,
   };
 }
 
@@ -117,9 +122,13 @@ const nothingLeftText = (one: boolean): string =>
 
 function tooMuchText(mixed: Mixed): string {
   const { loan, one } = mixed;
-  const look = one
-    ? "This payment is more than this loan can take. Don't delete it: you couldn't put it back. Check the amount of the payment and the amount of the loan."
-    : "These payments are more than this loan can take. Don't delete them: you couldn't put them back. Check the amounts of the payments and the amount of the loan.";
+  const check = one
+    ? "This payment is more than this loan can take. Don't delete it: you couldn't put it back. Check the amount of the payment"
+    : "These payments are more than this loan can take. Don't delete them: you couldn't put them back. Check the amounts of the payments";
+  if (mixed.amountLocked) {
+    return `${check}. The loan's account is closed, so the loan amount can't be changed.`;
+  }
+  const look = `${check} and the amount of the loan.`;
   // With the currency in the same save, the Installments would add up to more than is left.
   return hasForeign(mixed) && loan.planKind === 'installments'
     ? `${look} If the loan is for more, change only its amount in ${EDIT_LOAN_TEXT} first.`
@@ -136,6 +145,8 @@ function currencyBackText(
   const { loan } = mixed;
   const decimals = words.findCurrency(loan.currency).exponent;
   const oldDecimals = words.findCurrency(old).exponent;
+  // With other decimals the same number is another stored amount, which a locked save refuses.
+  if (mixed.amountLocked && oldDecimals !== decimals) return null;
   const back = `If the loan is in ${old}, change it back in ${EDIT_LOAN_TEXT}`;
   const sums = leftByNumber(mixed, words);
   if (loan.planKind !== 'installments' || sums === null || isTooLarge(waiting)) return `${back}.`;
