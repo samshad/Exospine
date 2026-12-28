@@ -28,7 +28,7 @@ import {
   runAction,
   type SeenLoan,
 } from './loan-action-core';
-import { interestCategoryOnce } from './loan-category-statements';
+import { stillThere, withFirstCategory } from './loan-category-statements';
 import { categoryExists, entryLanded, holds } from './loan-guards';
 import { draftEntry, installmentEntry } from './loan-statements';
 
@@ -89,8 +89,7 @@ export interface PayLoanInput extends SeenLoan {
  * interest of a Loan with no interest Category gives it the chosen one in the same write.
  */
 export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
-  const chosen = input.interestCategoryId ?? null;
-  const chosenGone = chosen !== null && !(await holds(client, categoryExists(chosen)));
+  const chosen = await stillThere(client, input.interestCategoryId);
   return runAction(
     client,
     input,
@@ -102,7 +101,7 @@ export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
         accounts,
         amount: input.amount,
         interest: input.interest,
-        interestCategoryId: chosenGone ? null : chosen,
+        interestCategoryId: chosen,
         date: input.date,
         today: input.today,
         accountId: input.accountId,
@@ -111,20 +110,13 @@ export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
       });
       if (!plan.ok) return plan;
       const { row, changes, settles } = plan.value;
-      // With interest on a Loan with no interest Category, the row has the chosen one.
-      const first =
-        current.loan.interestCategoryId === null && row.loanInterestAmount !== null
-          ? row.categoryId
-          : null;
       return ok({
         created: rowOf(current.loan, row, env),
         changes: removingPaid(changes, paying),
         settles,
         paying,
-        ...(first !== null && {
-          needs: categoryExists(first),
-          after: [interestCategoryOnce(current.loan.id, first, env.now)],
-        }),
+        // With interest on a Loan with no interest Category, the row has the chosen one.
+        ...withFirstCategory(current.loan, row, null, env.now),
       });
     },
     input.exact === true && input.paying !== null

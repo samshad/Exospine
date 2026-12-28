@@ -124,6 +124,31 @@ describe('an Undo that trims a row it did not write', () => {
 });
 
 describe('an Undo of a payment that trimmed an Installment with interest', () => {
+  it('gives back the interest and Category of one that had lost both', async () => {
+    client = await openInterestLoan();
+    const paid = await write(
+      client,
+      await payLoan(
+        client,
+        {
+          loanId: LOAN,
+          seen: null,
+          amount: 80000,
+          interest: 4667,
+          date: TODAY,
+          today: TODAY,
+          accountId: ACCOUNT,
+          paying: null,
+        },
+        envAt(100),
+      ),
+    );
+    // 80.00 of the Loan short: the last one is all Loan part now.
+    expect(await lastWaiting(client)).toEqual({ amount: 91337, interest: null, category: null });
+    await runUndo(client, paid);
+    expect(await lastWaiting(client)).toEqual({ amount: 88000, interest: 4663, category: BANK });
+  });
+
   it('brings back its amount and interest, so its Loan part too (#800)', async () => {
     client = await openInterestLoan();
     const paid = await write(
