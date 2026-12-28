@@ -160,5 +160,11 @@ export function useGoalEditor(onClose: () => void, editId?: string): GoalEditorD
       else runs.archive(session.run, stored);
     },
     ...shared,
+    change: (patch) => {
+      shared.change(patch);
+      // An amount the new currency cannot take says so at once.
+      const next = { ...form, ...patch };
+      if (next.currency !== form.currency && next.targetText.trim() !== '') shared.touch('amount');
+    },
   };
 }

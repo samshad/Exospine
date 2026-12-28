@@ -13,18 +13,21 @@ import {
 import {
   type CurrencyCode,
   loanAmountLocked,
-  loanPartOf,
-  moneyOf,
   parseLoanId,
   startRowOnClosedAccount,
-  sumTotals,
   type TotalAmount,
 } from '@/domain';
 import { useRowRun } from '@/shared/hooks/use-row-run';
 import { loadState } from '@/shared/lib/load-status';
 import { useMemo } from 'react';
 
-import { type LoanDetailBody, loanDetailBody, ranOut } from '../model/loan-detail';
+import {
+  type LoanDetailBody,
+  loanDetailBody,
+  ranOut,
+  undatedLeft,
+  waitingSum,
+} from '../model/loan-detail';
 import { loanFaultNotice, type LoanFaultNoticeText } from '../model/loan-fault-text';
 import { type LoanRepairText, loanRepairText } from '../model/loan-repair-text';
 import { type ItemLookup, useItemLookup } from './use-item-page';
@@ -63,7 +66,7 @@ function useFaultNotice(item: LoanItem, rows: ReturnType<typeof useLoanEditorRow
   if (doubled && (choice.isPending || choice.data === null)) return NO_FAULT;
   const money = (amount: TotalAmount, code: CurrencyCode) =>
     totalAmountText(amount, findCurrency(code), { settings });
-  const waiting = sumTotals(rows.data.waiting.map((row) => loanPartOf(moneyOf(row))));
+  const waiting = waitingSum(rows.data.waiting);
   const amountLocked = loanAmountLocked(loan, rows.data.first, accounts.data);
   const rowLocked = startRowOnClosedAccount(loan, rows.data.first, accounts.data);
   return {
@@ -108,6 +111,10 @@ export function useLoanPage(item: LoanItem) {
     // Off until the waiting Installments are read, so the banner never flashes.
     // The notice says what to do first, so it takes the place of the banner.
     ranOut: faultNotice === null && waiting !== null && ranOut(item, waiting),
+    undated:
+      faultNotice === null && rows.data
+        ? undatedLeft(item, rows.data.waiting.length, waitingSum(rows.data.waiting))
+        : null,
     faultNotice,
     repair: repair && { text: repair, saving: press.saving, onRemove: press.remove },
     onToggle: () => {

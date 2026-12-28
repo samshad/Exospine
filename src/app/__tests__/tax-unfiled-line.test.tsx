@@ -31,6 +31,8 @@ afterEach(() => {
 
 const LINE = /^Tax payments with no filed period:/;
 const LINK = 'See all tax payments';
+const HINT = 'If you unmarked a period, mark it as filed again to put its payments back.';
+const hints = () => screen.queryAllByText(HINT);
 const lines = () => screen.queryAllByText(LINE).map((one) => one.textContent);
 const links = () => screen.queryAllByRole('link', { name: LINK });
 const line = (amount: string) => `Tax payments with no filed period: ${amount}`;
@@ -39,6 +41,7 @@ const shows = (...amounts: string[]) =>
     expect(lines()).toEqual(amounts.map(line));
     // One link under the lines, however many there are, and none without a line.
     expect(links()).toHaveLength(amounts.length === 0 ? 0 : 1);
+    expect(hints()).toHaveLength(amounts.length === 0 ? 0 : 1);
   });
 
 type Seed = Parameters<typeof settled>;
@@ -51,6 +54,7 @@ const none = async (app: ReturnType<typeof openWith>) => {
   await settle();
   expect(lines()).toEqual([]);
   expect(links()).toEqual([]);
+  expect(hints()).toEqual([]);
   return app;
 };
 const unmark = async (app: App) => {
@@ -98,9 +102,51 @@ describe('which payments the line counts', () => {
     await shows('$120.00 CAD');
   });
 
+  const loose = { taxFilingId: null };
+  const dollars = { ...loose, currency: 'USD' as CurrencyCode, bookId: HOME_BOOK_ID };
+
+  it.each([
+    [
+      'a larger refund',
+      [
+        [12000, loose],
+        [-20000, loose],
+      ] satisfies Seed[],
+      '$120.00 CAD',
+    ],
+    [
+      'a smaller refund',
+      [
+        [5000, loose],
+        [-2000, loose],
+      ] satisfies Seed[],
+      '$50.00 CAD',
+    ],
+    [
+      'a refund in dollars',
+      [
+        [12000, loose],
+        [-20000, dollars],
+      ] satisfies Seed[],
+      '$120.00 CAD',
+    ],
+    [
+      'a refund in another one',
+      [
+        [500, dollars],
+        [-20000, loose],
+      ] satisfies Seed[],
+      '$5.00 USD',
+    ],
+  ])('shows what was paid with no filing beside %s (#700)', async (_, payments, amount) => {
+    openWith(payments);
+    await shows(amount);
+  });
+
   it.each([
     ['a scheduled payment', [[900, { status: 'scheduled' as const }, 'gone']] satisfies Seed[]],
     ['a refund alone', [[-900, {}, 'gone']] satisfies Seed[]],
+    ['refunds alone with no filing', [[-900, { taxFilingId: null }]] satisfies Seed[]],
   ])('has no line for %s', async (_, payments) => {
     await none(openWith(payments));
   });
@@ -148,6 +194,20 @@ describe('the link under the lines', () => {
     // jsdom lays nothing out: these classes let a long amount break, and a finger hit the link.
     expect(amount).toHaveClass('wrap-anywhere');
     expect(links()[0]).toHaveClass('min-h-11');
+  });
+
+  it('comes after the sums and what to do about them (#700)', async () => {
+    openWith([
+      [12000, { taxFilingId: null }],
+      [500, { currency: 'USD' as CurrencyCode, bookId: HOME_BOOK_ID, taxFilingId: null }],
+    ]);
+    await shows('$120.00 CAD', '$5.00 USD');
+    const [hint, link] = [screen.getByText(HINT), screen.getByRole('link', { name: LINK })];
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    for (const sum of screen.getAllByText(LINE)) {
+      expect(sum.compareDocumentPosition(hint) & follows).toBeTruthy();
+    }
+    expect(hint.compareDocumentPosition(link) & follows).toBeTruthy();
   });
 
   it('opens every tax payment, whatever Entries was narrowed to before', async () => {

@@ -1,6 +1,6 @@
-import { DeleteAction, DetailHeader, LoadError } from '@/components/domain';
+import { DeleteAction, DetailHeader, LoadError, MoneyAmount } from '@/components/domain';
 import { Button } from '@/components/ui/button';
-import type { Loan } from '@/domain';
+import type { Loan, TotalAmount } from '@/domain';
 import { LOAN_LOAD_FAILED_TEXT } from '@/domain/loans/loan-pay-text';
 import type { LoadState } from '@/shared/lib/load-status';
 import { LOAN_TEXT } from '@/shared/lib/common-texts';
@@ -11,7 +11,12 @@ import type { LoanDetailBody } from '../model/loan-detail';
 import type { LoanFaultNoticeText } from '../model/loan-fault-text';
 import { FORGIVE_TITLE_TEXT } from '../model/forgive-form';
 import { loanActionWords } from '../model/loan-action-text';
-import { NO_ENTRIES_TEXT, ORIGINAL_LOAN_TEXT, RECORD_PAYMENT_TEXT } from '../model/loan-text';
+import {
+  NO_ENTRIES_TEXT,
+  ORIGINAL_LOAN_TEXT,
+  RECORD_PAYMENT_TEXT,
+  UNDATED_TEXT,
+} from '../model/loan-text';
 import { DetailHero } from './DetailHero';
 import { ArchiveToggleButton } from './EditorTopActions';
 import { LinkedEntries, type LinkedEntriesData } from './LinkedEntries';
@@ -33,6 +38,8 @@ function ForgiveButton({ onClick }: { onClick: () => void }) {
 export interface LoanDetailData extends LoadState {
   readonly body: LoanDetailBody;
   readonly ranOut: boolean;
+  /** What is left that no waiting Installment plans; null for none. */
+  readonly undated: TotalAmount | null;
   /** What is stored wrong on the Loan; null for nothing, or while that is not read. */
   readonly faultNotice: LoanFaultNoticeText | null;
   /** The ways out of a doubled Loan; null when none is safe. */
@@ -54,7 +61,7 @@ export interface LoanDetailData extends LoadState {
   readonly remove: LoanDeleteData;
 }
 
-/** One Loan: title and Edit, hero with metrics, the ran-out banner and the Entries linked to it (stories 77 to 80). */
+/** One Loan: title and Edit, hero with metrics, the ran-out banner or the line for a part with no due date, and the Entries linked to it (stories 77 to 80). */
 export function LoanDetailView({ loan, data }: { loan: Loan; data: LoanDetailData }) {
   const { body, archive, remove } = data;
   // srs 03 §2.5.8: "Restore" leads the header; Delete and Archive close it, as in the editor.
@@ -115,6 +122,12 @@ export function LoanDetailView({ loan, data }: { loan: Loan; data: LoanDetailDat
           onAddPayment={data.onPay}
           actions={data.canForgive && <ForgiveButton onClick={data.onForgive} />}
         />
+      )}
+      {data.undated !== null && (
+        <p className="min-w-0 text-sm wrap-anywhere">
+          <MoneyAmount value={data.undated} currency={loan.currency} />
+          {UNDATED_TEXT}
+        </p>
       )}
       <DetailHero
         name={loan.name}
