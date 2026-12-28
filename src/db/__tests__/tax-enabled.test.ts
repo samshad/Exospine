@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { type MinorUnits, type TaxRate, type TaxRateId, utcMillis } from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -45,13 +46,15 @@ describe('Tax switch setting', () => {
   it('any stored value other than "true" reads off', async () => {
     const database = await openBinDatabase();
     for (const value of ['TRUE', '1', 'yes', '']) {
-      await database.tracker.write(saveKeys.taxEnabled, [
-        {
-          sql: `INSERT INTO synced_settings (key, value, updated_at) VALUES ('taxEnabled', ?, 1)
+      await seedSaved(
+        database.tracker.write(saveKeys.taxEnabled, [
+          {
+            sql: `INSERT INTO synced_settings (key, value, updated_at) VALUES ('taxEnabled', ?, 1)
                 ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-          params: [value],
-        },
-      ]);
+            params: [value],
+          },
+        ]),
+      );
       expect(await getTaxEnabled(database.client)).toBe(false);
     }
   });
@@ -70,17 +73,21 @@ describe('Tax switch setting', () => {
   it('turning it on and off keeps every Entry tax value, Tax Rate and the default mark', async () => {
     const database = await openBinDatabase();
     const hst = { id: 'hst' as TaxRateId, name: 'HST', label: 'HST', rate: 14_000 as TaxRate };
-    await database.tracker.write(
-      saveKeys.taxRate(hst.id),
-      createTaxRateStatements(
-        { ...hst, isDefault: true, isArchived: false, sortOrder: 0, ...stamps },
-        utcMillis(3),
+    await seedSaved(
+      database.tracker.write(
+        saveKeys.taxRate(hst.id),
+        createTaxRateStatements(
+          { ...hst, isDefault: true, isArchived: false, sortOrder: 0, ...stamps },
+          utcMillis(3),
+        ),
       ),
     );
     const taxed = testEntry({ taxRateId: hst.id, taxLabel: 'HST', taxRate: hst.rate });
-    await database.tracker.write(saveKeys.entry(taxed.id), [
-      createEntryStatement({ ...taxed, taxAmount: 148 as MinorUnits }),
-    ]);
+    await seedSaved(
+      database.tracker.write(saveKeys.entry(taxed.id), [
+        createEntryStatement({ ...taxed, taxAmount: 148 as MinorUnits }),
+      ]),
+    );
     const { synced_settings: _before, ...before } = (await buildBackupSnapshot(database.client))
       .data;
     await put(database, true, 9);

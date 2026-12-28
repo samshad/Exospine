@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { seedSaved } from '@/test/seed-saved';
 import { type EntryId, type GoalId, type LoanId, utcMillis } from '@/domain';
 import { expect, it } from 'vitest';
 
@@ -29,20 +30,24 @@ it('a Backup with a Goal and a Loan restores them whole, with their Entries and 
     status: 'scheduled',
     categoryId: null,
   });
-  await db.tracker.write(saveKeys.backupRestore, [
-    goalStatement(goal),
-    goalStatement(binGoal),
-    loanStatement(loan),
-    loanStatement(binLoan),
-    createEntryStatement(contribution),
-    createEntryStatement(principal),
-    createEntryStatement(binPrincipal),
-    createEntryStatement(scheduled),
-  ]);
-  await db.tracker.write(saveKeys.backupRestore, [
-    ...deleteGoalStatements(binGoal, [scheduled], utcMillis(9000), 'g-goal'),
-    ...deleteLoanStatements(binLoan, [binPrincipal], utcMillis(9000), 'g-loan'),
-  ]);
+  await seedSaved(
+    db.tracker.write(saveKeys.backupRestore, [
+      goalStatement(goal),
+      goalStatement(binGoal),
+      loanStatement(loan),
+      loanStatement(binLoan),
+      createEntryStatement(contribution),
+      createEntryStatement(principal),
+      createEntryStatement(binPrincipal),
+      createEntryStatement(scheduled),
+    ]),
+  );
+  await seedSaved(
+    db.tracker.write(saveKeys.backupRestore, [
+      ...deleteGoalStatements(binGoal, [scheduled], utcMillis(9000), 'g-goal'),
+      ...deleteLoanStatements(binLoan, [binPrincipal], utcMillis(9000), 'g-loan'),
+    ]),
+  );
 
   const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
   expect(snapshot.data.goals.map((row) => row.id)).toEqual(['goal-live']);
@@ -50,14 +55,16 @@ it('a Backup with a Goal and a Loan restores them whole, with their Entries and 
   const binBefore = await listAllBinItems(db.client);
   expect(binBefore.map((item) => item.itemType).sort()).toEqual(['goal', 'loan']);
 
-  await db.tracker.write(saveKeys.backupRestore, [
-    { sql: 'DELETE FROM recently_deleted' },
-    { sql: 'DELETE FROM delete_markers' },
-    { sql: 'DELETE FROM entries' },
-    { sql: 'DELETE FROM goals' },
-    { sql: 'DELETE FROM loans' },
-    goalStatement(testGoal({ id: 'stale' as GoalId, name: 'Stale' })),
-  ]);
+  await seedSaved(
+    db.tracker.write(saveKeys.backupRestore, [
+      { sql: 'DELETE FROM recently_deleted' },
+      { sql: 'DELETE FROM delete_markers' },
+      { sql: 'DELETE FROM entries' },
+      { sql: 'DELETE FROM goals' },
+      { sql: 'DELETE FROM loans' },
+      goalStatement(testGoal({ id: 'stale' as GoalId, name: 'Stale' })),
+    ]),
+  );
   const result = await restoreBackupSnapshot(db, { rawText: JSON.stringify(snapshot) });
   expect(result.ok).toBe(true);
 

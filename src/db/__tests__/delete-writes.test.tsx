@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { buildDeleteBundle, DEFAULT_ACCOUNT_ID, type Entry, utcMillis } from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -187,10 +188,12 @@ describe('useUndoGroup', () => {
       utcMillis(5000),
       'grp',
     );
-    await database.tracker.write('entry:bulk', deleteBundleStatements(bundle));
-    await database.tracker.write('entry:drop', [
-      { sql: 'DELETE FROM recently_deleted WHERE id = ?', params: ['grp:e2'] },
-    ]);
+    await seedSaved(database.tracker.write('entry:bulk', deleteBundleStatements(bundle)));
+    await seedSaved(
+      database.tracker.write('entry:drop', [
+        { sql: 'DELETE FROM recently_deleted WHERE id = ?', params: ['grp:e2'] },
+      ]),
+    );
     const { result } = renderHook(() => useUndoGroup(), { wrapper: wrapperFor(database) });
 
     await act(() => result.current.mutateAsync('grp'));
@@ -223,7 +226,7 @@ describe('listRecentlyDeleted and useRecentlyDeleted', () => {
         utcMillis(times[index] ?? 0),
         `g${String(index)}`,
       );
-      await database.tracker.write(`entry:${row.id}`, deleteBundleStatements(bundle));
+      await seedSaved(database.tracker.write(`entry:${row.id}`, deleteBundleStatements(bundle)));
     }
 
     const listed = await listRecentlyDeleted(database.client, now, 30);

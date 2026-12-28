@@ -4,6 +4,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { seedSaved } from '@/test/seed-saved';
 import { ONBOARDING_DONE, renderApp } from './helpers/render-app';
 
 type MemoryClient = Awaited<ReturnType<typeof createMemoryClient>>;
@@ -26,17 +27,19 @@ describe('a save that succeeds on a background retry', () => {
           const real = await createMemoryClient();
           return {
             ...real,
-            transaction: (statements) =>
+            transaction: (statements, options) =>
               control.failing
                 ? Promise.reject(new Error('disk full'))
-                : real.transaction(statements),
+                : real.transaction(statements, options),
           };
         },
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
       });
       if (result.kind === 'ready')
-        await result.database.tracker.write(saveKeys.preference('seed'), ONBOARDING_DONE);
+        await seedSaved(
+          result.database.tracker.write(saveKeys.preference('seed'), ONBOARDING_DONE),
+        );
       return result;
     };
     renderApp({ start });

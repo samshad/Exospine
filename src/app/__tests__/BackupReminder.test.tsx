@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { type Database, saveKeys, type Statement, startDatabase } from '@/db';
 import {
   createMemoryClient,
@@ -73,7 +74,7 @@ async function openAt(at: number, seed: readonly Statement[], path = '/overview'
       });
       if (result.kind !== 'ready') return result;
       held.database = result.database;
-      await result.database.tracker.write(saveKeys.preference('seed'), seed);
+      await seedSaved(result.database.tracker.write(saveKeys.preference('seed'), seed));
       return result;
     },
   });
@@ -169,10 +170,14 @@ describe('the Backup Reminder banner', () => {
     jumpTo(at + 20 * DAY);
     expect(screen.queryByText(/Your data lives only on this device/)).not.toBeInTheDocument();
 
+    const { database } = held;
+    if (database === undefined) throw new Error('The app is not open yet.');
     await act(async () => {
-      await held.database?.tracker.write(saveKeys.preference('change'), [
-        { sql: 'UPDATE entries SET updated_at = ? WHERE id = ?', params: [at + 20 * DAY, 'e1'] },
-      ]);
+      await seedSaved(
+        database.tracker.write(saveKeys.preference('change'), [
+          { sql: 'UPDATE entries SET updated_at = ? WHERE id = ?', params: [at + 20 * DAY, 'e1'] },
+        ]),
+      );
     });
     expect(await screen.findByText(lastBackup(20))).toBeInTheDocument();
   });

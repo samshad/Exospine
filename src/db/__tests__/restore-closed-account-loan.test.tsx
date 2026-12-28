@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { type AccountId, DEFAULT_ACCOUNT_ID, type Entry } from '@/domain';
 import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -28,13 +29,15 @@ const closeDefault = (app: LoanApp) =>
 /** A Loan of 1,000.00 with `row` in Recently Deleted; the Account "Old" is closed. */
 async function deletedRow(row: Entry) {
   const app = await openLoanApp([]);
-  await app.tracker.write('recently-deleted:test', [
-    {
-      sql: `INSERT INTO accounts (id, name, account_type, currency, is_closed, created_at, updated_at)
+  await seedSaved(
+    app.tracker.write('recently-deleted:test', [
+      {
+        sql: `INSERT INTO accounts (id, name, account_type, currency, is_closed, created_at, updated_at)
         VALUES (?, 'Old', 'checking', 'CAD', 1, 0, 0)`,
-      params: [CLOSED],
-    },
-  ]);
+        params: [CLOSED],
+      },
+    ]),
+  );
   await app.add(row);
   await app.remove(row);
   return app;
