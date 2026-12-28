@@ -1,6 +1,6 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
 import { DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -58,8 +58,20 @@ describe('Loan page (stories 77 to 80)', () => {
 
   it('switches the headline on tap and remembers it (story 79)', async () => {
     const user = userEvent.setup();
-    open();
+    const view = open();
     await user.click(await screen.findByRole('button', { name: /Balance Left/ }));
+    expect(await screen.findByRole('button', { name: /Collected/ })).toHaveTextContent(
+      '$250.00 CAD',
+    );
+    const title = screen.getByRole('heading', { name: 'Loan to Sam' });
+
+    await act(async () => {
+      await view.router.navigate('/plan/loans');
+    });
+    expect(title).not.toBeInTheDocument();
+    await act(async () => {
+      await view.router.navigate(`/plan/loans/${lid}`);
+    });
     expect(await screen.findByRole('button', { name: /Collected/ })).toHaveTextContent(
       '$250.00 CAD',
     );
