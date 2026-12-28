@@ -159,6 +159,81 @@ describe('taxPeriodTotals figures', () => {
     ]);
   });
 
+  it('keeps the tax of each currency in its own block', () => {
+    const blocks = totals([
+      g({ ...income, amount: 11_300, tax: 1_300, taxLabel: 'HST' }),
+      g({ bookId: studio.id, amount: 5_650, tax: 650, taxLabel: 'PST' }),
+      g({ ...income, currency: EUR, amount: 22_600, tax: 2_600, taxLabel: 'VAT' }),
+      g({
+        currency: EUR,
+        bookId: studio.id,
+        categoryId: categoryId('office'),
+        amount: 3_390,
+        tax: 390,
+        taxLabel: 'MwSt',
+      }),
+    ]);
+    expect(blocks.map((b) => b.currency)).toEqual(['EUR', 'USD']);
+    const [eur, usd] = blocks;
+
+    expect(eur?.figures).toEqual({
+      taxedIncome: 20_000,
+      nonTaxedIncome: 0,
+      totalIncome: 22_600,
+      expensesPreTax: 3_000,
+      totalExpenses: 3_390,
+      taxCollected: 2_600,
+      taxPaid: 390,
+      netTax: 2_210,
+    });
+    expect(usd?.figures).toEqual({
+      taxedIncome: 10_000,
+      nonTaxedIncome: 0,
+      totalIncome: 11_300,
+      expensesPreTax: 5_000,
+      totalExpenses: 5_650,
+      taxCollected: 1_300,
+      taxPaid: 650,
+      netTax: 650,
+    });
+
+    expect(eur?.labels).toEqual([
+      { label: 'MwSt', taxCollected: 0, taxPaid: 390, netTax: -390 },
+      { label: 'VAT', taxCollected: 2_600, taxPaid: 0, netTax: 2_600 },
+    ]);
+    expect(usd?.labels).toEqual([
+      { label: 'HST', taxCollected: 1_300, taxPaid: 0, netTax: 1_300 },
+      { label: 'PST', taxCollected: 0, taxPaid: 650, netTax: -650 },
+    ]);
+
+    expect(eur?.books).toEqual([
+      { bookId: shop.id, count: 1, taxCollected: 2_600, taxPaid: 0, netTax: 2_600 },
+      { bookId: studio.id, count: 1, taxCollected: 0, taxPaid: 390, netTax: -390 },
+      { bookId: home.id, count: 0, taxCollected: 0, taxPaid: 0, netTax: null },
+    ]);
+    expect(usd?.books).toEqual([
+      { bookId: shop.id, count: 1, taxCollected: 1_300, taxPaid: 0, netTax: 1_300 },
+      { bookId: studio.id, count: 1, taxCollected: 0, taxPaid: 650, netTax: -650 },
+      { bookId: home.id, count: 0, taxCollected: 0, taxPaid: 0, netTax: null },
+    ]);
+
+    const row = { taxedIncome: 0, nonTaxedIncome: 0, expensesPreTax: 0, taxPaid: 0 };
+    expect(eur?.categories).toHaveLength(2);
+    expect(eur?.categories).toEqual(
+      expect.arrayContaining([
+        { ...row, categoryId: categoryId('sales'), taxedIncome: 20_000 },
+        { ...row, categoryId: categoryId('office'), expensesPreTax: 3_000, taxPaid: 390 },
+      ]),
+    );
+    expect(usd?.categories).toHaveLength(2);
+    expect(usd?.categories).toEqual(
+      expect.arrayContaining([
+        { ...row, categoryId: categoryId('sales'), taxedIncome: 10_000 },
+        { ...row, categoryId: categoryId('supplies'), expensesPreTax: 5_000, taxPaid: 650 },
+      ]),
+    );
+  });
+
   it('keeps Home tax apart from the return', () => {
     const block = only([
       g({ amount: 565, tax: 65 }),
