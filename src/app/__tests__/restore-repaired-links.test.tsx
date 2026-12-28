@@ -115,20 +115,39 @@ function open() {
 }
 
 /**
- * The app over a database that answers each read a moment later, as the browser's does from its
- * worker. Answering at once, as the in-memory database does, never makes the screen again.
+ * The app over a database whose reads wait, from the moment a Restore is written until
+ * `release`, as a slow worker's would. Answering at once never makes the screen again.
  */
-const lateReads = () =>
-  memoryStart(ONBOARDED, undefined, async () => {
+function heldAfterRestore() {
+  let held: Promise<unknown> = Promise.resolve();
+  let release = (): void => undefined;
+  const start = memoryStart(ONBOARDED, undefined, async () => {
     const real = await createMemoryClient();
     return {
       ...real,
       query: async (sql, params) => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await held;
         return real.query(sql, params);
+      },
+      transaction: async (statements, options) => {
+        await real.transaction(statements, options);
+        if (isRestore(statements)) {
+          held = new Promise((resolve) => {
+            release = () => {
+              resolve(undefined);
+            };
+          });
+        }
       },
     };
   });
+  return {
+    start,
+    release: () => {
+      release();
+    },
+  };
+}
 
 async function expectRepairedEntry() {
   const row = (await screen.findByText('Restored Lunch')).closest('button');
@@ -170,10 +189,21 @@ describe('Restore of a Backup with broken links (#695)', () => {
 
   it('keeps the status line when the Restore makes the screen again', async () => {
     const user = userEvent.setup();
-    renderApp({ path: DATA, start: lateReads() });
+    const app = heldAfterRestore();
+    renderApp({ path: DATA, start: app.start });
     const before = await screen.findByRole('heading', { name: 'Data & Backup' });
 
-    await restore(user, await backupFile(threeBroken));
+    try {
+      await restore(user, await backupFile(threeBroken));
+      await waitFor(
+        () => {
+          expect(before).not.toBeInTheDocument();
+        },
+        { timeout: 4000 },
+      );
+    } finally {
+      app.release();
+    }
 
     // The toast comes when the Restore has finished; the line is there by then or never.
     await waitFor(
@@ -182,7 +212,6 @@ describe('Restore of a Backup with broken links (#695)', () => {
       },
       { timeout: 4000 },
     );
-    expect(before).not.toBeInTheDocument();
     expect(notices()).toEqual({ line: [THREE], toast: [THREE] });
   });
 
