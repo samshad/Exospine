@@ -3,11 +3,14 @@
 // 1. Module check (the real guard): the main chunk may not hold a feature
 //    component, model or hook (src/features/*/{components,model,hooks}/) or a
 //    repository (src/db/repositories/) that is not in the shrink-only
-//    scripts/main-modules-baseline.json; a baseline entry no longer in the main
-//    chunk fails as stale. The module list comes from dist/main-modules.json,
-//    written by scripts/main-modules-plugin.ts.
+//    scripts/main-modules-baseline.json (scripts/check-baseline-growth.mjs
+//    enforces that); a baseline entry no longer in the main chunk fails as stale.
+//    The module list comes from dist/main-modules.json, written by
+//    scripts/main-modules-plugin.ts.
 // 2. Size check (a backstop): the chunk may grow at most BUDGET_KB over
-//    scripts/chunk-baseline.json. Sizes are kB as Vite prints them (1 kB = 1000 bytes).
+//    scripts/chunk-baseline.json, whose "reason" starts with "<n> kB: " and says
+//    why the chunk has that size. Sizes are kB as Vite prints them (1 kB = 1000
+//    bytes).
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -51,9 +54,19 @@ export function chunkBudgetProblems(root) {
   );
   const problems = mainModuleProblems(modules, baseline, importers);
   const kb = statSync(join(root, 'dist', entry)).size / 1000;
-  const { mainChunkKb } = JSON.parse(
+  const { mainChunkKb, reason } = JSON.parse(
     readFileSync(join(root, 'scripts', 'chunk-baseline.json'), 'utf8'),
   );
+  const prefix = `${String(mainChunkKb)} kB: `;
+  if (
+    typeof reason !== 'string' ||
+    !reason.startsWith(prefix) ||
+    reason.slice(prefix.length).trim() === ''
+  ) {
+    problems.push(
+      'build-strict: scripts/chunk-baseline.json needs a "reason" that starts with "<n> kB: " and says why the main chunk has this size.',
+    );
+  }
   const limit = mainChunkKb + BUDGET_KB;
   if (kb > limit) {
     problems.push(
@@ -61,7 +74,7 @@ export function chunkBudgetProblems(root) {
         `build-strict: the main chunk ${entry} is ${kb.toFixed(2)} kB, over its budget of ${limit.toFixed(2)} kB`,
         `(baseline ${mainChunkKb} kB + ${BUDGET_KB} kB). Lazy-load what is not needed at start. Only when the`,
         `module check above is clean and the growth is wanted, set mainChunkKb in scripts/chunk-baseline.json to the`,
-        `measured size (${kb.toFixed(2)}), not the measured size minus the budget, once per slice at slice end, in its own commit, with the reason, for review.`,
+        `measured size (${kb.toFixed(2)}), not the measured size minus the budget, once per slice at slice end, in its own commit, and say why in its \`reason\`, for review.`,
       ].join('\n'),
     );
   }
