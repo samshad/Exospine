@@ -1,5 +1,6 @@
 /** Mark paid on a waiting Installment in the real editor, while its payment is kept: what is stored and what is said. */
 import type { Statement } from '@/db';
+import { installmentInterestStatements } from '@/db/testing';
 import {
   lateRefusalText,
   PAYMENT_ALREADY_PAID_TEXT,
@@ -37,8 +38,8 @@ async function openInstallment(app: KeptApp) {
 }
 
 /** The editor of the Installment `i2`, over the Entries page, ready to be paid from Cash. */
-async function open() {
-  const app = await openKeptApp('/entries', installmentLoanSeed());
+async function open(more: Statement[] = []) {
+  const app = await openKeptApp('/entries', [...installmentLoanSeed(), ...more]);
   opened = app;
   await screen.findByRole('navigation', { name: 'Workspaces' });
   await openInstallment(app);
@@ -195,6 +196,19 @@ describe('Mark paid on an Installment whose payment is kept', () => {
       expect(said()).toEqual({ [PAYMENT_RECORDED_TEXT]: 1 });
       expect(queryEditor()).toBeNull();
     });
+  });
+});
+
+describe('Mark paid on an Installment with interest', () => {
+  it('stores the interest and its Category with the payment (#800)', async () => {
+    const app = await open(installmentInterestStatements('l1', 'i2'));
+    await press(app, 'Mark paid');
+    expect(queryEditor()).toBeNull();
+    expect(
+      await app.query(
+        "SELECT amount, loan_interest_amount AS interest, category_id AS category FROM entries WHERE loan_id = 'l1' AND status = 'posted' AND id <> 'i1'",
+      ),
+    ).toEqual([{ amount: 29667, interest: 4667, category: 'cat-other-expense' }]);
   });
 });
 
