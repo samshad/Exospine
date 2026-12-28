@@ -230,7 +230,9 @@ describe('Breakdown card states (stories 97, 108; plan §3)', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     open(GROCERIES_AND_DINING, [], FOOD, start);
     const region = await card();
-    expect(within(region).getByRole('alert')).toHaveTextContent('Could not load the budget.');
+    expect(await within(region).findByRole('alert')).toHaveTextContent(
+      'Could not load the budget.',
+    );
     control.failReads = null;
     await user.click(within(region).getByRole('button', { name: 'Retry' }));
     expect(await within(region).findByRole('group', { name: 'Category breakdown' })).toBeVisible();
