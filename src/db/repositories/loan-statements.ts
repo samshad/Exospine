@@ -255,16 +255,21 @@ export function updatePrincipalStatement(
   };
 }
 
-/** The waiting Installments follow the Loan's side, account, currency, Book, name and counted Category. */
+/**
+ * The waiting Installments follow the Loan's side, account, currency, Book, name and Category: with
+ * interest the interest one, else the counted one.
+ */
 export function updateInstallmentsStatement(loan: Loan, now: UtcMillis): Statement {
   return {
-    sql: `UPDATE entries SET direction = ?, account_id = ?, category_id = ?, currency = ?,
+    sql: `UPDATE entries SET direction = ?, account_id = ?,
+        category_id = CASE WHEN loan_interest_amount IS NULL THEN ? ELSE ? END, currency = ?,
         book_id = ?, title = ?, ${SET_STAMP}
       WHERE ${WAITING_OF_LOAN}`,
     params: [
       paymentDirection(loan),
       loan.accountId,
       countedCategoryFor(loan),
+      loan.interestCategoryId,
       loan.currency,
       loan.bookId,
       loan.name,

@@ -89,16 +89,19 @@ export const AT_880: Partial<Loan> = {
   interestCategoryId: BANK,
 };
 
-/** `openLoan` with its Account and two Categories, "bank" and "fees". */
+/** The Account of `AT_880` and two Categories, "bank" and "fees". */
+export const interestSeed = () => [
+  accountStatement(testAccount({ id: ACCOUNT })),
+  ...categorySeed([
+    testCategory({ id: BANK, name: 'Bank costs' }),
+    testCategory({ id: 'fees' as CategoryId, name: 'Fees' }),
+  ]),
+];
+
+/** `openLoan` with `interestSeed`. */
 export async function openInterestLoan(overrides: Partial<Loan> = AT_880): Promise<DbClient> {
   const client = await openLoan(overrides);
-  await client.transaction([
-    accountStatement(testAccount({ id: ACCOUNT })),
-    ...categorySeed([
-      testCategory({ id: BANK, name: 'Bank costs' }),
-      testCategory({ id: 'fees' as CategoryId, name: 'Fees' }),
-    ]),
-  ]);
+  await client.transaction(interestSeed());
   return client;
 }
 

@@ -4,7 +4,7 @@ import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
 import type { Entry } from '../entries/entry';
 import { type EntryProblem, validateStandardEntry } from '../entries/entry-validation';
-import { isWaitingInstallment } from '../loans/installment-changes';
+import { isWaitingInstallment, type WaitingInstallment } from '../loans/installment-changes';
 import type { Loan } from '../loans/loan';
 import { principalDirection } from '../loans/loan-actions';
 import { checkLoanRowEdit, type LoanRowRefusal } from '../loans/loan-edit-rules';
@@ -63,7 +63,8 @@ export interface LoanRestoreFacts {
     readonly hasTax: boolean;
   } | null;
   /** The Installments that wait now; the same `createdAt` is the same payment plan. */
-  readonly waiting: readonly Pick<Entry, 'amount' | 'createdAt' | 'updatedAt'>[];
+  readonly waiting: readonly (Pick<WaitingInstallment, 'amount' | 'interest'> &
+    Pick<Entry, 'createdAt' | 'updatedAt'>)[];
 }
 
 /** The facts of a Loan that is in Recently Deleted with its rows, for the check that runs once it is restored too. */
@@ -96,7 +97,12 @@ export function binnedLoanFacts(payload: Extract<ItemPayload, { type: 'loan' }>)
             createdAt: first.createdAt,
             hasTax: first.taxRate !== null || first.taxAmount !== null,
           },
-    waiting: entries.filter(isWaitingInstallment),
+    waiting: entries.filter(isWaitingInstallment).map((row) => ({
+      amount: row.amount,
+      interest: row.loanInterestAmount,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    })),
   };
 }
 
@@ -196,7 +202,7 @@ export function loanRowWithoutLoan(
   entry: Entry,
   ctx: { readonly accounts: readonly Account[]; readonly categories: readonly Category[] },
 ): Entry | null {
-  const standard: Entry = { ...entry, loanId: null, kind: 'standard' };
+  const standard: Entry = { ...entry, loanId: null, kind: 'standard', loanInterestAmount: null };
   // `stored` is the row itself: a closed Account or archived Category it already uses stays fine.
   const checked = validateStandardEntry(standard, { ...ctx, books: [], stored: standard }); // its own Book is never refused
   if (checked.ok) return standard;

@@ -121,7 +121,8 @@ describe('two payment plans in one Restore (S5, #663)', () => {
 
   it('old rows come back beside another plan while all of it fits what is left, not a cent more', () => {
     const time = (at: number) => at as Entry['createdAt'];
-    const live = { amount: 25000 as MinorUnits, createdAt: time(2), updatedAt: time(2) };
+    const amounts = { amount: 25000 as MinorUnits, interest: null };
+    const live = { ...amounts, createdAt: time(2), updatedAt: time(2) };
     const old = (amount: number) => pay('old', amount, { status: 'scheduled', createdAt: time(1) });
     const back = (amount: number) =>
       Object.fromEntries(loanRowsRefused([old(amount)], [facts({ waiting: [live] })], 'restore'));
