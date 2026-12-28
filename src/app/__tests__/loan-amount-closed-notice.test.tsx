@@ -9,9 +9,12 @@ import { describe, expect, it } from 'vitest';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 const ACC = 'acc-1' as AccountId;
+const OLD = 'acc-old' as AccountId;
 
-/** A Borrowed Loan of 1,000.00 CAD into an Account, with 1,200.00 that came in: too much. */
-async function notice(isClosed: boolean) {
+/** A Borrowed Loan of 1,000.00 CAD into an Account, with 1,200.00 that came in: too much.
+ * `closed` is the Closed Account, if any; with `OLD` the first Entry alone stands there. */
+async function notice(closed: AccountId | null) {
+  const startOn = closed === OLD ? OLD : ACC;
   const loan = planLoan({
     currency: CAD,
     direction: 'borrowed',
@@ -20,10 +23,11 @@ async function notice(isClosed: boolean) {
   });
   const seed = [
     ...ONBOARDED,
-    accountStatement(testAccount({ id: ACC, isClosed })),
+    accountStatement(testAccount({ id: ACC, isClosed: closed === ACC })),
+    accountStatement(testAccount({ id: OLD, name: 'Old', isClosed: closed === OLD })),
     loanStatement(loan),
     ...entrySeed([
-      principal({ currency: CAD, direction: 'inflow', accountId: ACC }),
+      principal({ currency: CAD, direction: 'inflow', accountId: startOn }),
       paid('wrong', { currency: CAD, amount: m(120000) }),
     ]),
   ];
@@ -38,15 +42,18 @@ async function notice(isClosed: boolean) {
 const ADVICE = /change (only )?(its|the) amount/i;
 
 describe('the notice on the page of an Account Loan that is stored wrong', () => {
-  it('on a Closed Account does not say to change the Loan amount', async () => {
-    const lines = await notice(true);
+  it.each([
+    ['the Loan’s Account is closed', ACC],
+    ['only the first Entry’s Account is closed', OLD],
+  ])('does not say to change the Loan amount when %s', async (_, closed) => {
+    const lines = await notice(closed);
     expect(lines[0]).toContain('went the wrong way for this loan');
     expect(lines.join(' ')).toContain("Don't delete it");
     expect(lines.filter((line) => ADVICE.test(line))).toEqual([]);
   });
 
   it('on an open Account says it', async () => {
-    const lines = await notice(false);
+    const lines = await notice(null);
     expect(lines.join(' ')).toContain('change its amount in Edit loan');
   });
 });
