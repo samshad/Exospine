@@ -105,6 +105,34 @@ describe('Loan rows that come back together never pay too much (S2, #663)', () =
   });
 });
 
+describe('rows with interest take only their Loan part of what is left', () => {
+  const owed = () => facts({ started: 1_000_000, paid: 0, start: null });
+  const interest = (value: number) => ({
+    loanInterestAmount: value as Entry['loanInterestAmount'],
+  });
+
+  it('brings 12 payments of 880.00 for 10,000.00 back together', () => {
+    const rows = Array.from({ length: 12 }, (_, n) =>
+      pay(`p${String(n)}`, 88000, interest(n === 11 ? 4663 : 4667)),
+    );
+    expect(refused(rows, owed())).toEqual({});
+  });
+
+  it('six waiting and six older ones are not another plan', () => {
+    const time = (at: number) => at as Entry['createdAt'];
+    const planned = { status: 'scheduled' as const, createdAt: time(1), ...interest(4667) };
+    const old = Array.from({ length: 6 }, (_, n) => pay(`old${String(n)}`, 88000, planned));
+    const live = Array.from({ length: 6 }, () => ({
+      amount: 88000 as MinorUnits,
+      interest: 4667 as MinorUnits,
+      createdAt: time(2),
+      updatedAt: time(2),
+    }));
+    const loan = { ...owed(), waiting: live };
+    expect(Object.fromEntries(loanRowsRefused(old, [loan], 'restore'))).toEqual({});
+  });
+});
+
 describe('two payment plans in one Restore (S5, #663)', () => {
   it('a row that cannot come back neither counts nor decides which plan is the newest', () => {
     const at = (createdAt: number, over: Partial<Entry> = {}) => ({
