@@ -1,14 +1,19 @@
 # Exospine — Agent Rules
 
 Behavioural rules for any agent or sub-agent working in this repo. System
-design lives elsewhere; read it before writing code.
+design lives elsewhere; read it before writing code. All workflow caps,
+profiles, context limits, retries, Away Mode flags, and model routing live in
+one central file: [`.agents/workflow.config.json`](.agents/workflow.config.json).
 
 ## Read first
 
+- [`.agents/workflow.config.json`](.agents/workflow.config.json): single source
+  of truth for concurrency profiles (`normal` / `low-cpu`), context limits,
+  watchdog timers, Away Mode, and Claude/Gemini model + effort routing.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, patterns, directory
   map and the non-negotiable domain invariants.
-- [`docs/DELIVERY.md`](docs/DELIVERY.md): lanes, folder ownership, the
-  contract-first rule and the step-by-step build workflow.
+- [`docs/DELIVERY.md`](docs/DELIVERY.md): 5-Lead ownership, the contract-first
+  rule and the step-by-step build workflow.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): milestones, specs, their seed issues
   and the contract map (the single home of every shared rule, table and UI
   block). Check it before writing anything reusable.
@@ -18,14 +23,55 @@ design lives elsewhere; read it before writing code.
   has a default.
 - Write all code for this repo; never paste code from another project.
 
+## HARD RULE — Workflow Governance Lock (Owner + Boss Man ONLY)
+
+Only the **Owner** and **Boss Man** (executing explicit Owner direction) may
+edit, create, rename, move, or delete any file in these protected paths:
+
+- `AGENTS.md`, `CLAUDE.md`, `skills-lock.json`
+- `.agents/**` (`.agents/workflow.config.json`, `.agents/skills/**`, `.agents/agents/**`)
+- `.claude/**` (`.claude/settings.json`, `.claude/hooks/**`)
+- `docs/DELIVERY.md`, `docs/agents/**`, `docs/release-checklist.md`
+- `scripts/check-app-only.mjs`, `scripts/check-app-only.test.mjs`,
+  `scripts/check-trailers.mjs`, `scripts/check-trailers.test.mjs`,
+  `scripts/check-domain-contract-map.mjs`, `scripts/contract-map-homes.mjs`,
+  `scripts/contract-map-shared.mjs`, `scripts/contract-map-baseline.json`,
+  `scripts/contract-map.test.mjs`, `scripts/worktree.ps1`,
+  `scripts/*-hook*.test.mjs`
+
+Every Specialized Lead and every Worker is **strictly read-only** on all
+protected paths. Proposals from `/retro` or escalations are submitted in
+writing to Boss Man. In Claude Code, `.claude/hooks/protect-workflow-files.mjs`
+adds defense-in-depth; across all platforms (Claude Code and Antigravity CLI),
+`lead-release-security` and Boss Man audit `git diff` on every branch/PR and
+reject any unauthorized change to protected paths.
+
+## 3-Tier Hierarchy & Strict Tree
+
+- **Tier 1 — Boss Man (`/bossman`, Depth 0):** talks directly to the Owner;
+  spawns **only** Tier 2 Specialized Leads; never edits `src/` or reads raw
+  implementation diffs unless resolving an escalation.
+- **Tier 2 — 5 Specialized Leads (Depth 1):** `lead-architect`,
+  `lead-core-data`, `lead-frontend-ux`, `lead-qa-verification` (100% blind),
+  and `lead-release-security`. Zero folder overlap. Spawn **only** Tier 3 leaf
+  Workers; never spawn other Leads or command peer Leads directly (all
+  cross-Lead handoffs route through Boss Man).
+- **Tier 3 — 5 Leaf Workers (Depth 2):** `explorer`, `implementer` (writes and
+  runs **zero tests**), `test-writer` (100% blind), `browser-walker` (100%
+  blind), and `specialist` (strictly read-only; never merges). Workers never
+  spawn subagents.
+
+See [`docs/agents/orchestration.md`](docs/agents/orchestration.md) for live
+config reloading, model routing, context caps, and Orca handoff hygiene.
+
 ## Real-world product lens
 
 Every design, spec and implementation choice must reflect how real people
 handle money day to day. Optimise for comfort, clarity and real-world financial
 workflows (logging receipts, matching bank statements, separating Home and
-Business, filing tax), never theoretical or fantasy abstractions. During
-grilling and reviews, challenge any flow that adds friction or feels unnatural
-in real life.
+Business, organizing records for tax), never theoretical or fantasy
+abstractions. During grilling and reviews, challenge any flow that adds
+friction or feels unnatural in real life.
 
 ## Working-directory boundary
 
@@ -38,153 +84,162 @@ in real life.
   Shell text Claude Code cannot parse waits for a person's approval, and the
   `no-stuck-prompts` hook refuses it.
 
-## Sub-agent rules
+## Worker rules
 
 1. **Stay in scope.** Create or change only files inside the paths your ticket
-   allows. Do not touch unrelated files or reformat untouched code. Work only
-   in your assigned worktree (see the Git workflow below).
-2. **Locked areas.** Unless your ticket grants it, do not modify `src/domain/`,
-   `src/db/`, `src/components/ui/`, `package.json` or config files. If you
-   need a missing domain helper or database query, stop and report it.
+   and Lead role allow. Do not touch unrelated files or reformat untouched code.
+   Work only in your assigned worktree (see the Git workflow below).
+2. **Locked areas.** Respect Lead ownership (`docs/DELIVERY.md` §1). Implementers
+   never write, edit, or run tests (`**/__tests__/`, `*.test.ts(x)`, `src/test/`,
+   `e2e/`). If a missing domain helper or database query blocks Frontend, stop
+   and escalate to Boss Man.
 3. **Write everything once.** Before writing any formatter, parser, validator
    or guard, message, calculation or database query, search `src/domain/`,
-   `src/shared/`, `src/components/domain/` and `src/db/` and call what exists.
-   Business rules live once, in `src/domain/`; each query or write lives once,
-   in one `src/db/repositories/` function. If the existing one almost fits,
-   extend it; never copy it.
-4. **Keep changes modular.** Split by Container (`hooks/`), ViewModel (`model/`) and View (`components/`). Mechanical guardrails (250-line cap, no `any`/`@ts-ignore`/`eslint-disable`, layer/cross-feature boundaries) are enforced by `npm run check` (`docs/ARCHITECTURE.md` §8).
+   `src/shared/`, `src/components/domain/` and `src/db/` (or query
+   `spannercg_explore` with `repo: "exospine"`) and call what exists. Business
+   rules live once, in `src/domain/`; each query or write lives once, in one
+   `src/db/repositories/` function. If the existing one almost fits, extend it;
+   never copy it.
+4. **Keep changes modular.** Split by Container (`hooks/`), ViewModel (`model/`)
+   and View (`components/`). Mechanical guardrails (250-line cap, no
+   `any`/`@ts-ignore`/`eslint-disable`, layer/cross-feature boundaries) are
+   enforced by `npm run check` (`docs/ARCHITECTURE.md` §8).
 
 ## Verification gate
 
-Before reporting any task as done, run this and make sure it passes with zero
-errors and zero warnings:
+### Builders (`lead-core-data`, `lead-frontend-ux`, `implementer`)
+
+Builders write and run **zero tests**. On each task branch and intermediate
+merge into `spec/<slug>`, run the fast static gate:
+
+- `npm run typecheck`
+- `npx eslint <changed files>`
+- `npx prettier --check <changed files>`
+- `npm run check:text-once`
+- `npm run check:sql` (when SQL changed)
+- `npm run dupes`
+- `npm run build:strict`
+
+**Test-file-only `tsc` handoff:** when an intentional spec signature change
+causes `npm run typecheck` to fail **strictly inside test files** with **zero
+errors in non-test `src/` files**, the Implementer does not edit test files. It
+records the exact test-file `tsc` errors; its Lead merges the branch to
+`spec/<slug>` and reports those breaks to Boss Man so `lead-qa-verification`
+updates them blindly against the spec/public types.
+
+### Blind QA & Release (`lead-qa-verification`, `lead-release-security`)
+
+Before opening a pull request (and after any `origin/master` merge or review
+fix), run the full gate in the code worktree and confirm zero errors and zero
+warnings:
 
 ```bash
 npm run check
 ```
 
-If it fails, fix the cause. Never report success on a failing gate.
+If it fails, fix the cause. Never report success on a failing gate. Never run
+`npm run check`, `npm run format`, or `npm run lint:fix` in the main checkout
+on `dev`: there Prettier and ESLint would also read docs and skills.
 
-Run it in a code worktree, never in the main checkout: there Prettier and ESLint
-would also read the docs and skills. For the same reason never run
-`npm run format` or `npm run lint:fix` in the main checkout.
+### Checks that run on `dev` (main checkout)
 
-Two checks live only on `dev`, so `npm run check` does not run them. Run them from
-the main checkout:
-
-- `node scripts/check-trailers.mjs .worktrees/<slug>`: the co-author lines of a code
-  branch, once committed. Without a path it checks `dev` itself. CI does not check them.
-- `node scripts/check-domain-contract-map.mjs`: the contract map in `docs/ROADMAP.md`
-  against `src/`. Run it after each merge of `origin/master` into `dev` and when
-  `docs/ROADMAP.md` or `scripts/contract-map-*` changed.
+- `node scripts/check-trailers.mjs .worktrees/<slug>`: co-author lines of a
+  code branch once committed (without a path, checks `dev`). CI does not check
+  them. Also inspect `git log --format='%h %(trailers:key=Co-authored-by,valueonly,separator=%x2C)' origin/master..HEAD`
+  to confirm zero empty-trailer agent commits.
+- `node scripts/check-domain-contract-map.mjs`: contract map in
+  `docs/ROADMAP.md` against `src/`. Run after each `origin/master` merge into
+  `dev` and when `docs/ROADMAP.md` or `scripts/contract-map-*` changed.
+- `node --test scripts/context-size-hook.test.mjs` and
+  `node --test .claude/hooks/protect-workflow-files.test.mjs` (plus any other
+  changed `dev` script/hook tests).
 
 Exception on `dev`: a change to docs, rules or skills runs only
 `npx prettier --check <changed files>` (never for `docs/srs/`, `.agents/` or
-`.claude/hooks/`), plus the contract map check as above, `node --test <test file>`
-when a script or hook that `dev` adds changed, and, once committed, the trailer check.
+`.claude/hooks/`), plus the contract map check and hook/script tests as above,
+and, once committed, the trailer check.
 
-Exception on a code branch: when every changed file is Markdown or a workflow YAML
-file, run only `npx prettier --check <changed files>`, a YAML parse for a workflow
-file, and, once committed, the trailer check. Anything under `src/`
-or `scripts/`, tests, `package*.json`, config or baselines, and the final check (plus
-any `origin/master` merge) before a pull request run the full `npm run check`. Say in
-the report which check ran.
-
-Intermediate ticket merge exception (permanent guardrail): when merging an
-intermediate ticket into `spec/<slug>`, run all fast checks instead of the full test
-suite: `npm run typecheck`, `npx eslint <changed files>`,
-`npx prettier --check <changed files>`, `npm run check:text-once`, `npm run dupes`,
-`npm run build:strict`, and targeted Vitest tests (`npx vitest related --run` plus
-any tests covering the touched areas). Keep `--no-ff` merge commits and record each
-ticket's touched areas and targeted tests in `run-state.md` so any later failure can
-be traced or `git bisect`ed quickly. Run the full `npm run check` once on
-`spec/<slug>` after the last ticket merges (and after any whole-branch review fixes
-or `origin/master` merge) before opening the pull request. CI also runs the full gate.
+Exception on a code branch: when every changed file is Markdown or a workflow
+YAML file, run only `npx prettier --check <changed files>`, a YAML parse for a
+workflow file, and, once committed, the trailer check.
 
 Version-only exception: when a pull request changes only the app version in
 `package.json` and `package-lock.json`, its new sample under
 `src/db/__tests__/fixtures/format-1/` and Markdown docs, run only
-`npx vitest run src/db/__tests__/format-1-fixtures.test.ts`, which writes the sample,
-`npx prettier --check` on the changed JSON and Markdown files and, once committed,
-the trailer check. CI runs the full gate before the merge.
+`npx vitest run src/db/__tests__/format-1-fixtures.test.ts`,
+`npx prettier --check` on the changed JSON and Markdown files, and the trailer
+check. CI runs the full gate before the merge.
 
 ## Two branches: `master` and `dev`
 
-- `master` holds only the app, and it goes live. `dev` is `master` plus the docs,
-  rules and skills: `docs/`, `GLOSSARY.md`, `AGENTS.md`, `CLAUDE.md`, `.agents/`,
-  `.claude/`, `skills-lock.json` and their scripts and tests in `scripts/`. `dev`
-  only adds files; it never changes a file that `master` has.
+- `master` holds only the app, and it goes live. `dev` is `master` plus the
+  docs, rules and skills: `docs/`, `GLOSSARY.md`, `AGENTS.md`, `CLAUDE.md`,
+  `.agents/`, `.claude/`, `skills-lock.json` and their scripts and tests in
+  `scripts/`. `dev` only adds files; it never changes a file that `master` has.
 - The main checkout stands on `dev`. Start every session there: a worktree from
   `master` holds no rules, hooks or skills of its own. Work on code in its
   worktree, and read the docs in the main checkout.
-- **Code** goes through a `spec/<slug>` branch and a Pull Request to `master`
-  (see below). It holds none of the `dev` files.
-- **Docs, ADRs, the glossary, the contract map, rules and skills** are a commit on
-  `dev`, made in the main checkout and pushed without a Pull Request (leads and Boss
-  Man may commit and push these directly to `dev`). Never merge `dev` into `master`,
-  and never open a Pull Request from it.
-- CI refuses a Pull Request to `master` that holds a `dev` file
-  (`scripts/check-app-only.mjs`). When you add a script that only `dev` has, add its
-  name to the list there, through a Pull Request.
-- Specs and build plans go on `dev` before the code. The ADRs, glossary terms and
-  contract map lines of a spec go on `dev` right after its code is merged: the
-  contract map check fails on a name that `src/` does not have yet. Until then keep
-  the words in the spec issue or the build plan.
-- After every merge to `master`: merge `origin/master` into `dev` with the
-  co-author lines, run the contract map check, add the docs lines of that merge, and
-  push `dev`.
-- Everything on `dev` is public. Never commit secrets, private data or local settings.
+- **Code** goes through a `spec/<slug>` branch and a Pull Request to `master`.
+  It holds none of the `dev` files (`scripts/check-app-only.mjs`).
+- **Docs, ADRs, the glossary, the contract map, rules and skills** are a commit
+  on `dev`, made in the main checkout and pushed without a Pull Request (Boss
+  Man and `lead-architect` — within its allowed doc paths — may commit and push
+  to `dev`). Never merge `dev` into `master`, and never open a Pull Request
+  from it.
+- After every merge to `master`: `lead-release-security` merges `origin/master`
+  into `dev` with the co-author lines and runs the contract map check; then
+  `lead-architect` lands the drafted ADRs, glossary terms, and contract map
+  rows and pushes `dev`.
+- Everything on `dev` is public. Never commit secrets, private data or local
+  settings.
 
 ## Git, worktree and PR workflow
 
-- `master` is the default branch. Never commit directly to `master` (except the
-  one-time initial bootstrap commit).
-- All worktrees live inside `.worktrees/` (git-ignored) so everything stays
-  inside the repository working directory. On Windows, use [`docs/agents/worktrees.md`](docs/agents/worktrees.md) for `node_modules` junction setup, teardown, and sandbox handling.
+- `master` is the default branch. Never commit directly to `master`.
+- All worktrees live inside `.worktrees/` (git-ignored). On Windows, use
+  [`docs/agents/worktrees.md`](docs/agents/worktrees.md) for `node_modules`
+  junction setup, teardown, and sandbox handling.
 - For every spec or milestone slice:
-  1. Create a `spec/<slug>` branch from `origin/master`, in its own worktree
-     `.worktrees/<slug>-int`.
-  2. Every implementation task, and every subagent that edits files, runs in
-     its own Git worktree under `.worktrees/<task-slug>`, branched from
-     `spec/<slug>`. Read-only subagents work from the current checkout.
-  3. The Reviewer subagent (Opus in Claude Code; Neon in Antigravity CLI)
-     reviews each subagent worktree, merges approved work into `spec/<slug>`
-     (never directly into `master`), and hands off to the Main Orchestrator.
-  4. The Main Orchestrator verifies the handoff, pushes `spec/<slug>`, and
-     opens a Pull Request targeting `master`, without waiting for owner
-     approval. It never pushes to `master`.
-- Small exception: for a very simple, one-step change (a workflow tweak, a
-  README line), the Main Orchestrator may make it itself, directly on a
-  `spec/<slug>` branch, without a separate task branch or an Opus review. It
-  still goes to `master` only through a Pull Request.
-- Only the owner or the OpenBot agent "PR Merger" merges PRs into `master`. PR
-  Merger may merge only when Code Reviewer and Security Reviewer both passed the
-  PR's newest commit, CI passed on that commit, and the branch contains the
-  current `origin/master`. It never merges a draft, or a PR whose text says to
-  wait. No other agent merges a PR into `master`.
-- An ASK OWNER from a reviewer, on any commit, leaves that PR to the owner until
-  Boss Man clears it. Boss Man may clear one that is not major: a PR comment that
-  starts with "BOSS MAN OVERRIDE" and gives the question, the decision and the
-  evidence. Both reviewers then still have to pass the newest commit. In doubt,
-  it is major. Always major, so only the owner decides: deleting or rewriting
-  users' saved data, a breaking change to the Backup format, sending user data to
-  a server or a new outside service, sign-in, secrets, and who may merge. An
-  override never replaces a failed CI check, a FIX or an outdated branch: those
-  get fixed.
-- Once GitHub shows a PR as merged, whoever merged it, remove leftover
-  worktrees, delete merged local branches, fast-forward local `master` from
-  `origin/master` (`git fetch origin master:master`), and bring `dev` up to date as
-  above.
-
-## Orchestrator and subagent model routing
-
-See [`docs/agents/orchestration.md`](docs/agents/orchestration.md) for Claude Code and Antigravity CLI (`agy`) model routing and effort rules.
+  1. Cut `spec/<slug>` from `origin/master` in `.worktrees/<slug>-int`.
+  2. Every writing Worker (`implementer`, `test-writer`) runs in its own
+     worktree `.worktrees/<task-slug>` branched from `spec/<slug>`. Read-only
+     Workers (`explorer`, `browser-walker`, `specialist`) share the target
+     worktree without editing it.
+  3. After a read-only `specialist` returns `PASS`, the owning writing Lead
+     trial-merges in a detached worktree, merges `--no-ff` into `spec/<slug>`,
+     and removes the task worktree.
+  4. `lead-release-security` completes the pre-PR release gate, pushes
+     `spec/<slug>`, and opens a Pull Request targeting `master`. Neither Leads
+     nor Workers merge into `master`.
+- **Who merges PRs into `master`:**
+  - **Default Mode (Owner Present):** Only the Owner or OpenBot "PR Merger"
+    merges PRs into `master`. PR Merger merges only when Code Reviewer and
+    Security Reviewer both passed the PR's newest commit, CI passed on that
+    commit, and the branch contains current `origin/master` (never a draft or a
+    PR saying to wait).
+  - **Away / Overnight Mode (Explicitly activated by Owner):** When OpenBot
+    reports reviews & CI are 100% green but PR Merger cannot merge
+    (owner-only), Boss Man may clear non-major blockers and merge via
+    `gh pr merge` **only if zero Hard Red Lines trigger**.
+  - **Unbreakable Hard Red Lines (ALWAYS wait for Owner, even in Away Mode,
+    unless that exact PR number is in `awayMode.preApprovedPrs`):**
+    1. Deleting or rewriting users' saved financial data, or breaking Backup
+       format v1.
+    2. Sending user data to a new server / outside service, or changing sign-in
+       or secrets.
+    3. Merging any PR with failed/missing CI or failed/missing Code/Security
+       Review on the newest commit, or weakening CI/lint/tests.
+    4. Changing merge permissions or repository security policies.
+- An `ASK OWNER` from a reviewer leaves that PR to the Owner until Boss Man
+  clears a non-major question with a PR comment starting `"BOSS MAN OVERRIDE"`
+  stating the question, decision, and evidence (both reviewers must still pass
+  the newest commit). In doubt, it is major.
 
 ## Replies
 
-Write to the owner in short, plain, simple words: the result first, then the
-one decision needed, with an example when options differ. Subagents and helpers
-save long reports and PR text to files.
+Write to the Owner in short, plain, simple words: the result first, then the
+one decision needed, with an example when options differ. Leads and Workers
+save long reports and PR text to `.tmp/` files.
 
 ## Commit co-authors
 
@@ -197,10 +252,9 @@ Co-authored-by: Antigravity for GitHub <334007313+antigravity-for-github[bot]@us
 Co-authored-by: Claude <noreply@anthropic.com>
 ```
 
-These three lines only: no model-named trailer (such as
-`Co-Authored-By: Claude <model>`) and no "Generated with" line in commits or
-pull requests. `.claude/settings.json` sets Claude Code's commit attribution
-to exactly these three lines and turns off its PR attribution.
+These three lines only: no model-named trailer and no "Generated with" line in
+commits or pull requests. `.claude/settings.json` sets Claude Code's commit
+attribution to exactly these three lines and turns off its PR attribution.
 
 ## Agent skills
 

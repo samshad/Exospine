@@ -1,0 +1,71 @@
+{
+  "activeProfile": "normal",
+  "profiles": {
+    "normal": {
+      "maxConcurrentLeads": 3,
+      "maxTotalWorkers": 8,
+      "maxWorkersPerLead": {
+        "architect": 3,
+        "coreData": 3,
+        "frontendUx": 3,
+        "qaVerification": 3,
+        "releaseSecurity": 2
+      }
+    },
+    "low-cpu": {
+      "maxConcurrentLeads": 1,
+      "maxTotalWorkers": 3,
+      "maxWorkersPerLead": {
+        "architect": 2,
+        "coreData": 2,
+        "frontendUx": 2,
+        "qaVerification": 2,
+        "releaseSecurity": 1
+      }
+    }
+  },
+  "throttleMode": "graceful-drain",
+  "contextLimits": {
+    "warningStepsK": [120, 150, 180, 200, 230, 250, 300],
+    "bossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
+    "lead": { "proactiveHandoffK": 180, "hardCapK": 230 },
+    "worker": { "targetBudgetK": 120, "hardCapK": 200 }
+  },
+  "retries": {
+    "workerFixAttempts": 3,
+    "leadEscalateAfterWorkerFails": 2
+  },
+  "watchdog": {
+    "checkIntervalMinutes": 25,
+    "leadStallTimeoutMinutes": 20,
+    "workerStallTimeoutMinutes": 15
+  },
+  "awayMode": {
+    "enabled": false,
+    "allowAutoMergeGreenPr": false,
+    "allowNonMajorDecisions": false,
+    "preApprovedPrs": [],
+    "queuedIssues": [],
+    "expiresAt": null
+  },
+  "models": {
+    "claude": {
+      "bossManDefault": { "model": "opus", "effort": "medium" },
+      "lead": { "model": "opus", "effort": "medium" },
+      "workerSpecialist": { "model": "opus", "effort": "medium" },
+      "workerImplementer": { "model": "sonnet", "effort": "medium" },
+      "workerTestWriter": { "model": "sonnet", "effort": "medium" },
+      "workerBrowserWalker": { "model": "sonnet", "effort": "medium" },
+      "workerExplorer": { "model": "haiku", "effort": "medium" }
+    },
+    "gemini": {
+      "bossManDefault": { "model": "neon", "effort": "medium" },
+      "lead": { "model": "neon", "effort": "medium" },
+      "workerSpecialist": { "model": "neon", "effort": "medium" },
+      "workerImplementer": { "model": "helium", "effort": "medium" },
+      "workerTestWriter": { "model": "helium", "effort": "medium" },
+      "workerBrowserWalker": { "model": "helium", "effort": "medium" },
+      "workerExplorer": { "model": "helium", "effort": "low" }
+    }
+  }
+}

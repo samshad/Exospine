@@ -7,8 +7,21 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-workflow-files.mjs\""
+          }
+        ]
+      },
+      {
         "matcher": "Bash|PowerShell",
         "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-workflow-files.mjs\""
+          },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-git-stash.mjs\""
@@ -39,11 +52,16 @@
   "permissions": {
     "allow": [
       "Bash(npx vitest run:*)",
+      "Bash(npx vitest related:*)",
       "Bash(npx prettier --check:*)",
       "Bash(npx eslint:*)",
       "Bash(npm run typecheck)",
       "Bash(npm run check:*)",
       "Bash(npm run check)",
+      "Bash(npm run dupes)",
+      "Bash(npm run build:strict)",
+      "Bash(npm run check:text-once)",
+      "Bash(npm run check:sql)",
       "Bash(orca tab:*)",
       "Bash(orca goto:*)",
       "Bash(orca snapshot:*)",

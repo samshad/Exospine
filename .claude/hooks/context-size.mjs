@@ -1,7 +1,8 @@
 // PostToolUse hook (every tool): tells an agent its measured context size when it crosses a step.
 // Agents guess their own size far too low. The size comes from the last model reply in the agent's
-// own transcript; a subagent has its own file beside the session's. It only informs: any problem
-// ends in no output and exit 0.
+// own transcript; a subagent has its own file beside the session's. Warning steps are read from
+// .agents/workflow.config.json relative to this hook (worktree-safe), with safe fallback defaults.
+// It only informs: any problem ends in no output and exit 0.
 import {
   closeSync,
   existsSync,
@@ -15,9 +16,25 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-const FIRST_STEPS = [120, 150, 170];
+const DEFAULT_STEPS = [120, 150, 180, 200, 230, 250, 300];
 /** Bytes read from the end; the next size is tried only when a huge tool result hides the reply. */
 const TAILS = [256 * 1024, 4 * 1024 * 1024];
+
+function loadWarningSteps() {
+  try {
+    const configUrl = new URL('../../.agents/workflow.config.json', import.meta.url);
+    const parsed = JSON.parse(readFileSync(configUrl, 'utf8'));
+    const steps = parsed?.contextLimits?.warningStepsK;
+    if (Array.isArray(steps) && steps.length > 0 && steps.every((n) => typeof n === 'number')) {
+      return [...steps].sort((a, b) => a - b);
+    }
+  } catch {
+    // Worktree without .agents/ or unreadable config: fall back safely.
+  }
+  return DEFAULT_STEPS;
+}
+
+const WARNING_STEPS = loadWarningSteps();
 
 function transcriptOf({ transcript_path: main, agent_id: agent }) {
   if (!agent) return main;
@@ -58,8 +75,7 @@ function lastSize(file, agent) {
 }
 
 function stepOf(thousands) {
-  if (thousands >= 200) return Math.floor(thousands / 10) * 10;
-  return FIRST_STEPS.findLast((step) => thousands >= step);
+  return WARNING_STEPS.findLast((step) => thousands >= step);
 }
 
 try {

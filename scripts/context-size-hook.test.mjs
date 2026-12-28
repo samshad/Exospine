@@ -63,18 +63,31 @@ async function told(extra = {}) {
 describe('context-size hook', () => {
   it('tells a main session its size at each step, once per step', async () => {
     const said = [];
-    for (const size of [119, 121, 149, 152, 171, 199, 200, 209, 213]) {
+    for (const size of [119, 121, 149, 152, 179, 181, 199, 200, 229, 231, 250, 305]) {
       writeFileSync(main, reply(size));
       said.push((await told()).match(/\d+k/)?.[0] ?? '');
     }
-    assert.deepEqual(said, ['', '121k', '', '152k', '171k', '', '200k', '', '213k']);
+    assert.deepEqual(said, [
+      '',
+      '121k',
+      '',
+      '152k',
+      '',
+      '181k',
+      '',
+      '200k',
+      '',
+      '231k',
+      '250k',
+      '305k',
+    ]);
   });
 
   it('points to the limit in the brief', async () => {
-    writeFileSync(main, reply(173));
+    writeFileSync(main, reply(183));
     assert.equal(
       await told(),
-      'Measured context size: 173k tokens. Follow the limit in your brief.',
+      'Measured context size: 183k tokens. Follow the limit in your brief.',
     );
   });
 

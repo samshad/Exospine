@@ -25,4 +25,4 @@ For each browser, tick every check:
 - [ ] The error page: the page error and the whole-app error show the version, "Technical details", Reload and Copy details.
 - [ ] A too-large total: two Entries that add past the limit show "Too large to show" and the notice linking to Entries by Largest amount.
 
-When every line is ticked or crossed out, tell the orchestrator "release". It tags `v0.1.0` on that master commit and publishes the GitHub Release, with notes you approve first.
+When every line is ticked or crossed out, tell Boss Man "release". It tags `v0.1.0` on that master commit and publishes the GitHub Release, with notes you approve first.
