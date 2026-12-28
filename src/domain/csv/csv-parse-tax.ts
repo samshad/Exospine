@@ -207,6 +207,11 @@ export function parseBankAmountAndDirection(input: {
   if (marked && dirRes.value && marked !== dirRes.value) {
     return err(`Unreadable direction: ${rawAmount}`);
   }
+  // A blank cell beside a plain amount does not say which way the money went.
+  const unsigned = !marked && !parsed.value.isNegative && !parsed.value.isZero;
+  if (bankMap.directionColumn !== null && dirRes.value === null && unsigned) {
+    return err('The direction is blank and the amount has no minus sign');
+  }
   // "Money out" turns both signs. It never turns a row of a Direction column, or a zero.
   const turned =
     bankMap.directionColumn === null && bankMap.unsignedAs === 'outflow' && !parsed.value.isZero;
