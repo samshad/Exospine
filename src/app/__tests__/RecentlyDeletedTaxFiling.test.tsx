@@ -13,10 +13,16 @@ import {
   utcMillis,
 } from '@/domain';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { itemRow, NOW, renderBin } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
 import { taxFiling } from './helpers/tax-filing-seed';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const studio: Book = {
   id: 'studio' as BookId,

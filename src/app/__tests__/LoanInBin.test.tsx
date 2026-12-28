@@ -10,9 +10,15 @@ import {
   type MinorUnits,
 } from '@/domain';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entryTarget, itemRow, lunch, NOW, renderBin } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const loan = testLoan({ id: 'l1' as LoanId, name: 'Loan to Sam' });
 const row = (id: string, over: Partial<Entry>): Entry =>

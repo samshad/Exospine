@@ -4,9 +4,15 @@ import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import { openBinDatabase } from '@/db/testing/bin-fixture';
 import type { AccountId, BudgetId, DeleteTarget, EntryId } from '@/domain';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { account, entryTarget, itemRow, NOW, renderBin } from './helpers/bin-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const bid = 'bud' as BudgetId;
 const entry = (id: string, over = {}) => testEntry({ id: id as EntryId, ...over });

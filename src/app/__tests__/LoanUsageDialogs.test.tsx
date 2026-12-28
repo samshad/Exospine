@@ -19,18 +19,21 @@ import {
 } from '@/domain';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entryTarget, lunch } from './helpers/bin-app';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
 
 const travel = 'travel' as AccountId;
 
 const width = window.innerWidth;
 beforeEach(() => {
+  startClock();
   window.innerWidth = 360;
 });
 afterEach(() => {
+  vi.useRealTimers();
   window.innerWidth = width;
 });
 
