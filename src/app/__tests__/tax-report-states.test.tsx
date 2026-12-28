@@ -123,7 +123,7 @@ describe('the Tax Report while it reads', () => {
     expect(app.router.state.location.search).toBe('');
     await app.resume();
     await netShown();
-    expect(app.router.state.location.search).toBe('?period=2026-Q3&book=all');
+    expect(app.router.state.location.search).toBe('?period=2026&book=all');
   });
 
   it('keeps the tapped tile focused and the toolbar there while its period is read', async () => {
@@ -249,7 +249,7 @@ describe('a Tax Report read that fails', () => {
       expect(app.router.state.location.search).toBe('');
       await retry(app);
       await netShown();
-      expect(app.router.state.location.search).toBe('?period=2026-Q3&book=all');
+      expect(app.router.state.location.search).toBe('?period=2026&book=all');
     },
   );
 });
