@@ -44,5 +44,5 @@ Once GitHub shows the PR as merged into `master`:
 1. Remove the integration worktree (`pwsh scripts/worktree.ps1 remove <slug>-int master`) and delete local/remote `spec/<slug>` branches.
 2. Fast-forward local `master` (`git fetch origin master:master --prune`).
 3. In the main checkout on `dev`, merge `origin/master` into `dev` (`--no-ff` with the exact 3 `Co-authored-by:` trailers) and run `node scripts/check-domain-contract-map.mjs` to list any new shared domain exports.
-4. If local `spannercg` is installed, refresh the `exospine` code graph index.
+4. **Mandatory SpannerCG auto-sync:** Refresh the `exospine` code graph index immediately after merging `origin/master` into `dev` using `SPANNERCG_REGISTRY_REPO_ID=exospine` and `spannercg sync --no-local-state` (on Windows PowerShell: `$env:SPANNERCG_REGISTRY_REPO_ID='exospine'; spannercg.cmd sync --no-local-state`) so zero `.spannercg/` state is left in the repo, and confirm the updated commit SHA in your report to Boss Man.
 5. Reopen the spec issue labelled `needs-triage` only if `OPEN:` follow-ups remain; otherwise report clean merge + `dev` sync to Boss Man so Boss Man can dispatch `lead-architect` to land drafted ADRs, `GLOSSARY.md`, and `docs/ROADMAP.md` contract-map updates.
