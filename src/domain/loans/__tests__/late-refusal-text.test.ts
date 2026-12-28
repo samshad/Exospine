@@ -6,6 +6,7 @@ import {
   lateRefusalText,
   moreNotRecordedText,
   PAYMENT_NOT_RECORDED_TEXT,
+  refusalText,
 } from '../loan-pay-text';
 
 describe('moreNotRecordedText', () => {
@@ -13,6 +14,13 @@ describe('moreNotRecordedText', () => {
     expect(moreNotRecordedText(direction)).toBe(
       `The money you ${direction} was not recorded. Look at this loan before you record it again.`,
     );
+  });
+});
+
+describe('refusalText', () => {
+  it('asks for a Category when the interest has none', () => {
+    const words = { failed: "Couldn't record the payment. Nothing was changed." };
+    expect(refusalText(words, 'interest-category-required', null)).toBe('Choose a category');
   });
 });
 
