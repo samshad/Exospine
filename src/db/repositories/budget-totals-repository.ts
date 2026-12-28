@@ -8,7 +8,7 @@ import type {
 } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
-import { budgetCountWhere } from './budget-count-sql';
+import { budgetCountWhere, oncePerEntryWhere } from './budget-count-sql';
 import { BUDGET_COUNT_JOINS, BUDGET_SIGNED_AMOUNT } from './budget-side-sql';
 import { budgetSliceWhere } from './budget-slice-sql';
 import { scopeOnlyContext } from './entry-filter-sql';
@@ -63,9 +63,9 @@ export async function listCountedPage(
   slice: BreakdownSlice | null = null,
 ): Promise<FilteredPage> {
   const sort = sortSql('newest', scopeOnlyContext({ kind: 'one', bookId: budget.bookId }));
-  const where = wherePart(
+  const counted = wherePart(
     budgetCountWhere(budget, period, 'realized'),
     slice === null ? null : budgetSliceWhere(slice),
   );
-  return keysetPage(client, BUDGET_COUNT_JOINS, where, sort, cursor);
+  return keysetPage(client, '', oncePerEntryWhere(period, counted), sort, cursor);
 }
