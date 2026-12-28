@@ -1,4 +1,4 @@
-import { type AccountId, type CategoryId, loanStepOf, type MinorUnits, utcMillis } from '@/domain';
+import { loanStepOf, type MinorUnits, utcMillis } from '@/domain';
 import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
@@ -14,7 +14,7 @@ import { accountStatement, testAccount } from '../testing/account-fixture';
 import { failReads, PAYMENT_CHECK } from '../testing/fail-reads';
 import { wrapperFor } from '../testing/query-wrapper';
 import { keptThenSaved, payer, setUp, TODAY, undoable } from './installment-race-setup';
-import { date, INSTALLMENTS, LOAN } from './loan-action-setup';
+import { ACCOUNT, BANK, date, INSTALLMENTS, LOAN } from './loan-action-setup';
 
 const UNCHECKED = 'Saved, but the check after it failed.';
 /** Two Installments (10 Jan and 10 Feb) are due. */
@@ -24,14 +24,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ACCOUNT = 'acc-1' as AccountId;
 /** 260.00 each month: 250.00 of the Loan and 10.00 of interest. */
 const WITH_INTEREST = {
   ...INSTALLMENTS,
   startMode: 'account' as const,
   accountId: ACCOUNT,
   installmentPaymentAmount: 26000 as MinorUnits,
-  interestCategoryId: 'bank' as CategoryId,
+  interestCategoryId: BANK,
 };
 
 /** Pay all due with both Installments due: its press. */

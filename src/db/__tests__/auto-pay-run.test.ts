@@ -1,10 +1,7 @@
 import {
-  type AccountId,
-  type CategoryId,
   DEFAULT_AUTO_PAY_SETTINGS,
   type Entry,
   type EntryId,
-  type MinorUnits,
   planAutoPay,
   RESOLUTION_FIELDS,
   utcMillis,
@@ -20,7 +17,7 @@ import { accountStatement, testAccount } from '../testing/account-fixture';
 import { testLoan } from '../testing/loan-fixture';
 import { payLoan } from '../repositories/loan-actions-repository';
 import { createLoanStatements } from '../repositories/loan-writes-repository';
-import { date, LOAN } from './loan-action-setup';
+import { ACCOUNT, AT_880, date, LOAN } from './loan-action-setup';
 import { listAccounts } from '../repositories/accounts-repository';
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { listWaitingEntries } from '../repositories/schedule-queries';
@@ -146,23 +143,11 @@ describe('the auto-pay run (story 111)', () => {
 /** 880.00 a month from 10 Jan 2027, 46.67 of it interest, from an Account; the Upcoming switch on. */
 async function seededLoan(): Promise<Database> {
   const database = await openBinDatabase();
-  const account = 'acc-1' as AccountId;
   let n = 0;
   await database.tracker.write('entry:seed-loan', [
-    accountStatement(testAccount({ id: account })),
+    accountStatement(testAccount({ id: ACCOUNT })),
     ...createLoanStatements(
-      testLoan({
-        startMode: 'account',
-        accountId: account,
-        principal: 1_000_000 as MinorUnits,
-        planKind: 'installments',
-        installmentCount: 12,
-        intervalCount: 1,
-        intervalUnit: 'monthly',
-        firstDueDate: date('2027-01-10'),
-        installmentPaymentAmount: 88000 as MinorUnits,
-        interestCategoryId: 'bank' as CategoryId,
-      }),
+      testLoan(AT_880),
       date('2026-12-01'),
       () => `s${String((n += 1))}` as EntryId,
       utcMillis(1),

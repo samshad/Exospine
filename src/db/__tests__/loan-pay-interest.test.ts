@@ -20,6 +20,7 @@ afterEach(async () => {
   await client.close();
 });
 
+const FEES = 'fees' as CategoryId;
 /** The same Loan before its first interest: no Category, and even Installments of 833.33. */
 const NO_CATEGORY: Partial<Loan> = {
   ...AT_880,
@@ -147,6 +148,17 @@ describe('the first interest of a Loan with no interest Category', () => {
     expect(await figures()).toEqual({ left: 916667, paid: 83333, interest: 4667, category: BANK });
   });
 
+  it('sent again, leaves the Category the Loan was given since', async () => {
+    await open(NO_CATEGORY);
+    const outcome = await pay({ interestCategoryId: BANK });
+    await write(outcome);
+    await client.transaction([
+      { sql: 'UPDATE loans SET interest_category_id = ? WHERE id = ?', params: [FEES, LOAN] },
+    ]);
+    await write(outcome);
+    expect((await figures()).category).toBe(FEES);
+  });
+
   it('leaves the Loan without a Category when the payment has no interest', async () => {
     await open(NO_CATEGORY);
     await write(await pay({ interest: 0, interestCategoryId: BANK }));
@@ -176,7 +188,8 @@ describe('the first interest of a Loan with no interest Category', () => {
     await open(NO_CATEGORY);
     await write(await pay({ interestCategoryId: BANK }));
     await write(await pay({ interestCategoryId: 'gone' as CategoryId }, 200));
-    expect((await rows('posted')).map((row) => row.category)).toEqual([BANK, BANK]);
+    await write(await pay({ interestCategoryId: FEES }, 300));
+    expect((await rows('posted')).map((row) => row.category)).toEqual([BANK, BANK, BANK]);
     expect((await figures()).category).toBe(BANK);
   });
 });

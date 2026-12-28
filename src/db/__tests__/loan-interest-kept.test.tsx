@@ -1,5 +1,5 @@
 /** A payment with interest that is kept: all of it is written once, or nothing (#800, plan 7.4). */
-import type { AccountId, CategoryId, EntryId, MinorUnits } from '@/domain';
+import type { EntryId } from '@/domain';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -9,23 +9,16 @@ import { accountStatement, testAccount } from '../testing/account-fixture';
 import { categorySeed, testCategory } from '../testing/catalog-fixtures';
 import { wrapperFor } from '../testing/query-wrapper';
 import { setUp } from './installment-race-setup';
-import { date, LOAN } from './loan-action-setup';
+import { ACCOUNT, AT_880, BANK, date, LOAN } from './loan-action-setup';
 
-const ACCOUNT = 'acc-1' as AccountId;
-const BANK = 'bank' as CategoryId;
 const TODAY = date('2027-02-20');
 
 /** 10,000.00 over 12 months from an Account, with no interest Category and no payment yet. */
 async function open() {
   const setup = await setUp(undefined, {
-    startMode: 'account',
-    accountId: ACCOUNT,
-    principal: 1_000_000 as MinorUnits,
-    planKind: 'installments',
-    installmentCount: 12,
-    intervalCount: 1,
-    intervalUnit: 'monthly',
-    firstDueDate: date('2027-01-10'),
+    ...AT_880,
+    installmentPaymentAmount: null,
+    interestCategoryId: null,
   });
   const { db, database, disk, first } = setup;
   await db.transaction([
