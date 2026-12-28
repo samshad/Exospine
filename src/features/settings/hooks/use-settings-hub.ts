@@ -4,6 +4,7 @@ import {
   AnswerLostError,
   StoppedTabClearError,
   useAutoAddTitles,
+  useBackupRestore,
   useClearDevice,
   useSetAutoAddTitles,
   useStoragePersistence,
@@ -11,6 +12,7 @@ import {
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { APP_VERSION } from '@/shared/lib/app-version';
 import { COPY_FAILED_TEXT, copyText } from '@/shared/lib/copy-text';
+import { downloadBackupOrSay } from '@/shared/lib/download-backup-or-say';
 import {
   CLEAR_ANSWER_LOST_TEXT,
   CLEAR_FAILED_TEXT,
@@ -54,6 +56,8 @@ export interface SettingsHubState {
   readonly onToggleGoalTotal: (next: boolean) => void;
   readonly clearDialogOpen: boolean;
   readonly isClearing: boolean;
+  readonly isExportingBackup: boolean;
+  readonly onDownloadBackup: () => void;
   readonly version: string;
   readonly onCopyVersion: () => void;
   readonly onToggleAutoAddTitles: (next: boolean) => void;
@@ -69,6 +73,7 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
   const setAutoAddMutation = useSetAutoAddTitles();
   const scheduled = useScheduledSettings();
   const { persisted, supported } = useStoragePersistence();
+  const { isExporting: isExportingBackup, downloadBackup } = useBackupRestore();
   const clearDeviceMutation = useClearDevice({
     onResetBookScope: () => {
       // Runs just before the welcome page replaces this screen, which is before the clear resolves.
@@ -138,6 +143,10 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
     onToggleGoalTotal: planToggle(setGoalDisplay, goalDisplayForSwitch, 'goal'),
     clearDialogOpen,
     isClearing: clearDeviceMutation.isPending,
+    isExportingBackup,
+    onDownloadBackup: () => {
+      void downloadBackupOrSay(downloadBackup);
+    },
     version: APP_VERSION,
     onCopyVersion: () => {
       void copyText(APP_VERSION).then((ok) => {

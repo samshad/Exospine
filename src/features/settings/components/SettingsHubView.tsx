@@ -66,6 +66,8 @@ export interface SettingsHubViewProps {
   readonly onToggleBudgetTotal: (next: boolean) => void;
   readonly clearDialogOpen: boolean;
   readonly isClearing: boolean;
+  readonly isExportingBackup: boolean;
+  readonly onDownloadBackup: () => void;
   readonly version: string;
   readonly onCopyVersion: () => void;
   readonly onToggleAutoAddTitles: (next: boolean) => void;
@@ -114,6 +116,8 @@ export function SettingsHubView({
   onToggleGoalTotal,
   clearDialogOpen,
   isClearing,
+  isExportingBackup,
+  onDownloadBackup,
   version,
   onCopyVersion,
   onToggleAutoAddTitles,
@@ -247,6 +251,8 @@ export function SettingsHubView({
       <ClearDeviceDialog
         open={clearDialogOpen}
         isPending={isClearing}
+        isExportingBackup={isExportingBackup}
+        onDownloadBackup={onDownloadBackup}
         onOpenChange={onClearDialogOpenChange}
         onConfirm={onConfirmClearDevice}
       />

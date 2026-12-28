@@ -6,6 +6,7 @@ import { AlertTriangleIcon, DownloadIcon, UploadIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { Link } from 'react-router';
 
+import { CREATING_BACKUP_TEXT, DOWNLOAD_BACKUP_TEXT } from './backup-download-texts';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 
 const DATA_STAYS_TEXT =
@@ -96,7 +97,7 @@ export function DataBackupView({
               className="w-full sm:w-auto"
             >
               <DownloadIcon aria-hidden="true" />
-              {isExportingBackup ? 'Creating Backup…' : 'Download Backup now'}
+              {isExportingBackup ? CREATING_BACKUP_TEXT : DOWNLOAD_BACKUP_TEXT}
             </Button>
             <input
               ref={fileInputRef}
