@@ -47,8 +47,7 @@ export const loanStartLocked = (has: {
  * The amount of a saved Account Loan is fixed while its Account is closed: a new amount rewrites
  * the first Entry there, and a Closed Account is read-only (ADR 0015). Ask it about the Loan as
  * STORED, so that moving the Loan off the Account in the same save does not get past it.
- * Both Accounts count: a close can move the Loan and leave that Entry on the Closed Account, and
- * the save writes the Loan's Account on the Entry.
+ * Both Accounts count: a close can move the Loan and leave that Entry on the Closed Account.
  */
 export const loanAmountLocked = (
   loan: Pick<Loan, 'startMode' | 'accountId'>,
@@ -146,6 +145,22 @@ export const startRowAmount = (
   stored: MinorUnits,
   rowAmount: MinorUnits,
 ): MinorUnits => (wished !== stored ? wished : rowAmount);
+
+/**
+ * The Account the start row has after a save: it follows the Loan's new one, unless it stands on a
+ * Closed Account, where it stays (ADR 0015). `accountId` left out: it stands on the stored Loan's.
+ */
+export const startRowAccount = (
+  wished: Pick<Loan, 'accountId'>,
+  stored: Pick<Loan, 'accountId'>,
+  startRow: Pick<LoanStartRow, 'accountId'>,
+  accounts: readonly Account[],
+): AccountId | null => {
+  const at = startRow.accountId === undefined ? stored.accountId : startRow.accountId;
+  const stays =
+    isOnClosedAccount({ accountId: at }, accounts) || wished.accountId === stored.accountId;
+  return stays ? at : wished.accountId;
+};
 
 /** The tax the start row has after this edit. */
 const taxAfter = (
