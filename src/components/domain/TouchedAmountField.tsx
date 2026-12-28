@@ -10,7 +10,7 @@ interface TouchedAmountFieldProps {
   currency: CurrencyInfo;
   /** Defaults to the AmountInput label ("Amount"). */
   label?: string;
-  /** Gives way to the reason when the field was left with text that is no amount. */
+  /** Gives way to the reason when the text is no amount. */
   error?: string | undefined;
   onChange: (text: string) => void;
   /** Called when focus leaves the field, so the editor can start showing its error. */
@@ -20,7 +20,8 @@ interface TouchedAmountFieldProps {
 
 /**
  * An editor's amount field that reports when it was left (blur), with the label and error as props.
- * Once left, it says itself why its text is no amount; empty and zero stay the editor's to explain.
+ * Once left, or once the editor gives an error, it says itself why its text is no amount; empty and
+ * zero stay the editor's to explain.
  */
 export function TouchedAmountField({
   id,
@@ -36,7 +37,10 @@ export function TouchedAmountField({
   const [wasLeft, setWasLeft] = useState(false);
   const read = evaluateAmountExpression(value, currency, marks);
   const isUnreadable = !read.ok && read.error !== 'empty' && read.error !== 'not-above-zero';
-  const shown = wasLeft && isUnreadable ? amountMessage(read.error, currency, marks) : error;
+  const shown =
+    (wasLeft || error !== undefined) && isUnreadable
+      ? amountMessage(read.error, currency, marks)
+      : error;
   return (
     <div
       onBlur={() => {
