@@ -155,7 +155,7 @@ describe('account writes', () => {
     const stamp = await client.query<{ updated_at: number }>(
       "SELECT updated_at FROM accounts WHERE id = 'a'",
     );
-    expect(stamp[0]?.updated_at).toBeGreaterThan(1);
+    expect(stamp[0]?.updated_at).toBe(3);
   });
 
   it('keeps a Primary picked during the Undo window', async () => {
@@ -188,8 +188,13 @@ describe('account writes', () => {
   it('leaves Primary unset when none was set before the close', async () => {
     await open();
     await client.transaction(createAccountStatements(newAccount('a'), null, now(1)));
+    const a = (await listAccounts(client)).find((x) => x.id === 'a');
+    if (a === undefined) throw new Error('missing');
+    await client.transaction(closeAccountStatements(a, null, EMPTY_CLOSE_PLAN, now(2), 'g'));
+    expect((await listAccounts(client)).find((x) => x.id === 'a')?.isClosed).toBe(true);
     await client.transaction(undoCloseStatements(aid('a'), null, EMPTY_CLOSE_PLAN, [], now(9)));
     expect(await getDevicePreference(client, 'primaryAccountId')).toBeNull();
+    expect((await listAccounts(client)).find((x) => x.id === 'a')?.isClosed).toBe(false);
   });
 
   it('never closes the Default Account', async () => {
