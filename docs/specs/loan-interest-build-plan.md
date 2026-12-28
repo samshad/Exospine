@@ -345,7 +345,7 @@ The example: a Loan of $10,000.00 at $880.00, no payment yet, no interest Catego
 
 ### 7.6 Paths and tests
 
-**C3a, Paid in SQL (6 files).** In `src/db/repositories/`: `loan-part-sql.ts` (new), `loan-totals-sql.ts`. Tests and literals: `src/db/__tests__/loan-totals-parity.test.ts`, `src/db/__tests__/loan-totals-as-of.test.ts`, `loan-editor-fixtures.ts` and `loan-editor-edit.test.ts` in `src/features/goals-loans/__tests__/`.
+**C3a, Paid in SQL (6 files).** In `src/db/repositories/`: `loan-part-sql.ts` (new), `loan-totals-sql.ts`. Tests and literals: `src/db/__tests__/loan-totals-parity.test.ts`, `src/db/__tests__/loan-totals-as-of.test.ts`, `loan-editor-fixtures.ts` and `loan-editor-edit.test.ts` in `src/features/goals-loans/__tests__/`. Built in 4 files: the last two needed no change. `loan-totals-parity.test.ts` also tests that a real save refuses to clear the interest Category of a posted payment.
 
 **C3b, payments, Auto-pay and Undo (20 files).** In `src/db/repositories/`: `loan-category-statements.ts` (new), `loan-statements.ts`, `loan-action-core.ts`, `loan-actions-repository.ts`, `loan-undo-repository.ts`, `loan-plan-trim.ts`, `restore-plan-trim.ts`. Also `src/domain/schedule/resolution.ts`, `src/features/scheduled/hooks/use-row-resolution.ts`, `src/features/entries/hooks/resolve-loan.ts`, and the ten tests below.
 
