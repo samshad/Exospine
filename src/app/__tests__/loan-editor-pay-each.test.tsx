@@ -119,6 +119,44 @@ function savedAccount() {
   return [accountStatement(testAccount({ id: 'acc-main' as AccountId, name: 'Main' }))];
 }
 
+describe('when the too small text shows, in the real editor (#744 story 41)', () => {
+  const text = (amount: string) =>
+    `Each payment must be at least ${amount} CAD to pay back the loan.`;
+
+  it('waits until the field is left while the person types; Save is off at once', async () => {
+    const app = await openKeptApp('/plan/loans/new', savedAccount());
+    await fillExample(app.user);
+    await app.user.type(pay(), '833.36');
+    expect(save()).toBeDisabled();
+    expect(screen.queryByText(text('$833.37'))).toBeNull();
+    // The Category's text does not wait: only the payment's does.
+    expect(screen.getByText('Choose a category')).toBeVisible();
+    await app.user.tab();
+    expect(screen.getByText(text('$833.37'))).toBeVisible();
+    expect(screen.getByText('Choose a category')).toBeVisible();
+    expect(save()).toBeDisabled();
+  });
+
+  it('shows at once on a saved $880.00 when 12 payments become 6', async () => {
+    const { user } = openLoanEditor('/plan/loans/loan-1/edit', [
+      ...SEED,
+      ...savedLoan({
+        ...accountPlan,
+        installmentPaymentAmount: 88000 as MinorUnits,
+        interestCategoryId: FEES.id,
+      }),
+    ]);
+    await dialog('Edit loan');
+    await screen.findByDisplayValue('Loan to Sam');
+    await user.type(screen.getByLabelText('Number of payments'), '6', {
+      initialSelectionStart: 0,
+      initialSelectionEnd: 2,
+    });
+    expect(screen.getByText(text('$1,666.67'))).toBeVisible();
+    expect(save()).toBeDisabled();
+  });
+});
+
 describe('A saved Account Loan (#744)', () => {
   it('keeps a typed $900.00 of the old field, stored and nowhere on screen (36)', async () => {
     const { user, loans } = openLoanEditor('/plan/loans/loan-1/edit', [

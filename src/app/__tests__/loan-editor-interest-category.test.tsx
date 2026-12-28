@@ -67,12 +67,11 @@ describe('the interest Category of a saved Loan (#744)', () => {
     });
   });
 
-  it('pressed again is cleared and saved as null', async () => {
-    const app = await open(seed(null));
-    await app.user.click(fee());
-    await app.user.click(fee());
-    expect(fee().getAttribute('aria-pressed')).toBe('false');
-    await app.user.type(screen.getByLabelText('Loan name'), ' 2');
+  it('a stored one pressed again is cleared and saved as null', async () => {
+    const app = await open(seed(fees.id));
+    const chip = screen.getByRole('button', { name: 'Bank fees' });
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    await app.user.click(chip);
     await app.user.click(saveButton());
     await screen.findByText('Saved.');
     expect(await app.query(stored)).toEqual([{ id: null }]);

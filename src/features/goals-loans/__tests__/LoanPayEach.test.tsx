@@ -2,26 +2,31 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import type { CategoryId, CivilDate, Loan, LoanSums, MinorUnits } from '@/domain';
+import type { AccountId, CategoryId, MinorUnits } from '@/domain';
 
 import { type HarnessOptions, LoanEditorHarness } from './loan-editor-harness';
-import { account, category, FORMATTING, TODAY, usd } from './loan-fixtures';
+import { monthlyPlan, openedLoan } from './loan-editor-fixtures';
+import { account, category } from './loan-fixtures';
 
-import { formFromLoan, type LoanForm } from '../model/loan-form';
+import type { LoanForm } from '../model/loan-form';
 
 const PAY = 'You pay each time';
 const NEEDS = 'This loan has interest or fees, so it needs a category.';
 
-const accountPlan: Partial<Loan> = {
-  direction: 'borrowed',
-  startMode: 'account',
-  countedCategoryId: null,
-  principal: 1000000 as MinorUnits,
-  planKind: 'installments',
-  installmentCount: 12,
-  intervalCount: 1,
-  intervalUnit: 'monthly',
-  firstDueDate: '2027-01-12' as CivilDate,
+/** A saved Account Loan that pays $880.00 each time, with no payment made. */
+const savedPlan = () => {
+  const { form, ctx } = openedLoan({
+    ...monthlyPlan(12, '2027-01-12'),
+    direction: 'borrowed',
+    startMode: 'account',
+    accountId: 'chq' as AccountId,
+    countedCategoryId: null,
+    principal: 1000000 as MinorUnits,
+    installmentPaymentAmount: 88000 as MinorUnits,
+    interestCategoryId: 'exp' as CategoryId,
+  });
+  if (ctx.stored === null || !ctx.sums) throw new Error('fixture');
+  return { form, stored: ctx.stored, sums: ctx.sums };
 };
 
 const pay = () => screen.getByLabelText<HTMLInputElement>(PAY);
@@ -74,11 +79,11 @@ describe('the field "You pay each time" (#744)', () => {
   });
 
   it('asks for the Category with the "needs" text when the saved Loan had one (24)', () => {
-    const { stored, sums } = savedSums({ interestCategoryId: 'exp' as CategoryId });
+    const { form, stored, sums } = savedPlan();
     const last = seen({
       stored,
       sums,
-      initial: { ...formOf(stored), interestCategoryId: null },
+      initial: { ...form, interestCategoryId: null },
     });
     expect(screen.getByText(NEEDS)).toBeTruthy();
     expect(last.invalid).toBe(true);
@@ -112,8 +117,8 @@ describe('the field "You pay each time" (#744)', () => {
   });
 
   it('a saved $880.00 too small for 6 payments says so at once', async () => {
-    const { stored, sums } = savedSums({ interestCategoryId: 'exp' as CategoryId });
-    const last = seen({ stored, sums, initial: formOf(stored) });
+    const { form, stored, sums } = savedPlan();
+    const last = seen({ stored, sums, initial: form });
     expect(last.invalid).toBe(false);
     const count = screen.getByLabelText('Number of payments');
     // Typed over the 12, so the field is never left or changed itself.
@@ -182,44 +187,3 @@ describe('what empties "You pay each time" (#744 stories 28, 57)', () => {
     expect(pay().value).toBe('');
   });
 });
-
-/** A saved Account Loan that pays $880.00 each time, with no payment made. */
-function savedSums(over: Partial<Loan>): { stored: Loan; sums: LoanSums } {
-  const stored: Loan = {
-    ...(accountPlan as Loan),
-    id: 'l1' as Loan['id'],
-    name: 'Car',
-    currency: usd,
-    bookId: 'home' as Loan['bookId'],
-    accountId: 'chq' as Loan['accountId'],
-    installmentPaymentAmount: 88000 as MinorUnits,
-    monthlyPayment: null,
-    monthlyPaymentIsManual: false,
-    interestCategoryId: null,
-    source: null,
-    product: null,
-    note: null,
-    targetDate: null,
-    colour: null,
-    icon: null,
-    emoji: null,
-    archivedInstallmentCount: null,
-    isPinned: true,
-    isArchived: false,
-    sortOrder: 0,
-    ...over,
-  };
-  const sums = {
-    loan: stored,
-    started: stored.principal,
-    paid: 0,
-    forgiven: 0,
-    paymentsMade: 0,
-    otherRows: 0,
-  };
-  return { stored, sums };
-}
-
-function formOf(loan: Loan): LoanForm {
-  return formFromLoan(loan, TODAY, FORMATTING.findCurrency(usd), FORMATTING.marks);
-}
