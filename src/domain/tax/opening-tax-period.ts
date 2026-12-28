@@ -9,18 +9,12 @@ import {
   type CivilDate,
 } from '../dates/civil-date';
 import { monthsBetween } from '../dates/date-steps';
-import { quarterOf, shiftPeriod, type DateRange, type Period } from '../dates/period';
+import { periodOf, quarterOf, shiftPeriod, type DateRange, type Period } from '../dates/period';
 import { countedBooks, taxedUpTo } from './books-in-period';
 import { filingCoversBook, type TaxFiling } from './tax-filing';
 import { taxPeriodOf } from './tax-period-name';
 import { taxPeriodStatus } from './tax-period-status';
 import { returnBooks, taxLabelOf, type TaxBookPick } from './tax-return';
-
-/** The calendar quarter before today's: the last one that has ended. */
-export function lastFinishedQuarter(today: CivilDate): Period {
-  // A quarter step takes no Cycle start day; 1 is never read.
-  return shiftPeriod(quarterOf(today), -1, 1);
-}
 
 /** As many whole months again, from the day after a range of whole months. */
 function following({ from, to }: DateRange): Period {
@@ -95,18 +89,16 @@ export function openingTaxPeriod(input: {
   const { filings, taxed, books, today } = input;
   const orderOf = (id: BookId) => books.find((book) => book.id === id)?.sortOrder ?? 0;
   const inView = returnBooks(input.pick, books);
-  const lastQuarter = lastFinishedQuarter(today);
-  const hadTaxLastQuarter = (id: BookId) =>
-    lastQuarter.from !== null &&
-    taxed.some((g) => g.bookId === id && isWithin(g.month, lastQuarter.from, lastQuarter.to));
+  const thisYear = periodOf('year', today);
+  // A year step takes no Cycle start day; 1 is never read.
+  const lastYear = shiftPeriod(thisYear, -1, 1);
+  const hadTaxLastYear = (id: BookId) =>
+    lastYear.from !== null &&
+    taxed.some((g) => g.bookId === id && isWithin(g.month, lastYear.from, lastYear.to));
   const perBook = inView.flatMap((id): (BookOpening & { bookId: BookId })[] => {
     const latest = latestOf(filings.filter((f) => filingCoversBook(f, id)));
     const next =
-      latest !== undefined
-        ? periodAfter(latest, today)
-        : hadTaxLastQuarter(id)
-          ? lastQuarter
-          : quarterOf(today);
+      latest !== undefined ? periodAfter(latest, today) : hadTaxLastYear(id) ? lastYear : thisYear;
     const period = firstCounted(next, today, (at) =>
       countedBooks({ period: at, inView, filings, taxed: taxedUpTo(taxed, at.to) }).includes(id),
     );
@@ -122,7 +114,7 @@ export function openingTaxPeriod(input: {
       orderOf(a.bookId) - orderOf(b.bookId),
   );
   if (first === undefined) {
-    return { period: quarterOf(today), bookId: null, filed: false, differs: false };
+    return { period: thisYear, bookId: null, filed: false, differs: false };
   }
   const differs = perBook.some(
     ({ period, filed }) =>

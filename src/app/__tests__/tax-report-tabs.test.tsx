@@ -61,9 +61,9 @@ async function visitTax(app: ReturnType<typeof open>) {
   await waitFor(() => {
     expect(app.query().get('period')).not.toBeNull();
   });
-  await app.user.click(await tile('Feb 2026'));
+  await app.user.click(await tile('Feb 2025'));
   await waitFor(() => {
-    expect(app.query().get('period')).toBe('2026-02');
+    expect(app.query().get('period')).toBe('2025-02');
   });
 }
 
