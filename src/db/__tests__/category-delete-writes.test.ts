@@ -2,7 +2,9 @@
 import {
   type Category,
   type CategoryId,
+  buildDeleteBundle,
   type EntryId,
+  type LoanId,
   type SavedTitleId,
   utcMillis,
 } from '@/domain';
@@ -16,7 +18,11 @@ import {
   getCategoryUsage,
 } from '../repositories/category-delete-repository';
 import { createEntryStatement } from '../repositories/entries-repository';
-import { getBinItem, listAllBinItems } from '../repositories/recently-deleted-repository';
+import {
+  deleteBundleStatements,
+  getBinItem,
+  listAllBinItems,
+} from '../repositories/recently-deleted-repository';
 import { restoreStatements } from '../repositories/recently-deleted-restore';
 import { listSavedTitles } from '../repositories/saved-titles-repository';
 import { migrate } from '../schema/migrate';
@@ -28,6 +34,7 @@ import {
 } from '../testing/catalog-fixtures';
 import { markerRows } from '../testing/bin-fixture';
 import { testEntry } from '../testing/entry-fixture';
+import { loanStatement, testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 
 let client: DbClient;
@@ -203,5 +210,27 @@ describe('Category delete writes', () => {
     );
     await client.transaction(deleteCategoryStatements(target, utcMillis(9000), 'g1'));
     expect((await getCategoryUsage(client, cid('snacks'))).deletedItems).toBe(1);
+  });
+});
+
+describe('a Category that only a Loan holds as its interest Category', () => {
+  const loan = testLoan({ id: 'l1' as LoanId, interestCategoryId: cid('food') });
+  const unused = { entries: 0, budgets: 0, loans: 0, deletedItems: 0 };
+
+  it('is in use, once, also when it is archived', async () => {
+    await open([{ ...main, isArchived: true }]);
+    await client.transaction([loanStatement(loan)]);
+    expect(await getCategoryUsage(client, cid('food'))).toEqual({ ...unused, loans: 1 });
+  });
+
+  it('is in use by a deleted Loan', async () => {
+    await open([main]);
+    await client.transaction([loanStatement(loan)]);
+    await client.transaction(
+      deleteBundleStatements(
+        buildDeleteBundle([{ type: 'loan', loan, entries: [] }], utcMillis(9000), 'g1'),
+      ),
+    );
+    expect(await getCategoryUsage(client, cid('food'))).toEqual({ ...unused, deletedItems: 1 });
   });
 });

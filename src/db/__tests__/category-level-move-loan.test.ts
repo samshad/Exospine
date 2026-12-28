@@ -103,6 +103,29 @@ describe('a Category moves under another one: the Loan that counts under it', ()
     expect((await loanRows()).slice(1)).toEqual(others);
   });
 
+  it('takes a live and a deleted Loan along by their interest Category', async () => {
+    const interest = (id: string) => testLoan({ id: lid(id), interestCategoryId: cid('car') });
+    await writeBin(database, [loanStatement(interest('l-live'))]);
+    await writeBin(
+      database,
+      deleteBundleStatements(
+        buildDeleteBundle(
+          [{ type: 'loan', loan: interest('l-bin'), entries: [] }],
+          utcMillis(50),
+          'g-int',
+        ),
+      ),
+    );
+
+    await writeBin(database, await moveTo('car', 'travel'));
+
+    const live = await getLoan(database.client, lid('l-live'));
+    expect(live?.loan.interestCategoryId).toBe('travel');
+    expect((await listAllBinItems(database.client))[0]?.payload).toMatchObject({
+      loan: { interestCategoryId: 'travel' },
+    });
+  });
+
   it.each(['level move', 'merge'])('ends under the Category above after a %s', async (write) => {
     await writeBin(database, [loanStatement(loanUnder('l-car', 'car'))]);
     await binLoan('l-bin', 'car');
