@@ -51,6 +51,8 @@ export const NO_ENTRIES_TEXT = 'No entries found';
 export const RECORD_PAYMENT_TEXT = 'Record Payment';
 export const ADD_PAYMENT_TEXT = 'Add payment';
 export const RAN_OUT_TEXT = ' left, nothing scheduled';
+/** After the amount, while Installments wait that do not plan all that is left. */
+export const UNDATED_TEXT = ` of what is left has no due date. ${RESPREAD_TEXT} plans all of it.`;
 export const EDIT_TEXT = 'Edit';
 /** The Loan editor address. */
 export const loanEditPath = (id: LoanId): string => `${loanPath(id)}/edit`;
