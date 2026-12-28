@@ -60,6 +60,21 @@ describe('incomeExpenseTotals', () => {
     expect(t).toEqual({ income: 900, expense: 450, net: 450, incomeTax: 0, expenseTax: 0 });
   });
 
+  it('counts only the interest of a loan payment on either Side, and moves the balance by all of it', () => {
+    const borrowed = entry({
+      kind: 'loan-payment',
+      amount: 88000,
+      loanInterestAmount: 4667,
+      categoryKind: 'expense',
+    });
+    const lent = entry({ ...borrowed, amount: 88000, loanInterestAmount: 4667, tax: null });
+    expect(realized([borrowed])).toMatchObject({ income: 0, expense: 4667, net: -4667 });
+    expect(
+      realized([{ ...lent, direction: 'inflow', categoryKind: 'income' as const }]),
+    ).toMatchObject({ income: 4667, expense: 0, net: 4667 });
+    expect(balanceMovement([borrowed]).get(USD)).toBe(-88000);
+  });
+
   it('applies the Counting Policies to status', () => {
     const es = [
       entry({ amount: 100 }),

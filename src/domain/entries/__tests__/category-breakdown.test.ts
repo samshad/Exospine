@@ -141,6 +141,15 @@ describe('categoryBreakdown with loan rows', () => {
     );
     expect(rows.map((r) => [r.category.id, r.amount])).toEqual([['food', 700]]);
   });
+  it('counts only the interest of a payment under its interest Category', () => {
+    const payment = {
+      ...spend(food, 88000),
+      kind: 'loan-payment' as const,
+      loanInterestAmount: m(4667),
+    };
+    const rows = categoryBreakdown([payment], cats, 'expense');
+    expect(rows.map((r) => [r.category.id, r.amount])).toEqual([['food', 4667]]);
+  });
   it('leaves loan rows without a Category out', () => {
     const none = { ...loan('loan-payment', food), categoryId: null };
     const gone = { ...loan('loan-forgiveness', food), categoryId: null };

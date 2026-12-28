@@ -11,6 +11,7 @@ import { parseCivilDate } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
 import { ENTRY_BOOK_SQL } from './book-scope-sql';
+import { COUNTED_AMOUNT_SQL } from './counted-amount-sql';
 import { type FilterSqlContext, filterWhere, type TotalsOptions } from './entry-filter-sql';
 import {
   DUE_DATE,
@@ -43,7 +44,9 @@ const TAX_OF_ROW = `CASE WHEN ${ENTRY_HAS_TAX_SQL} THEN MAX(COALESCE(e.tax_amoun
 const FINANCED = 'fl.id IS NOT NULL';
 const FINANCED_JOINS = `LEFT JOIN loans fl ON fl.id = e.loan_id AND ${FINANCED_START_SQL}
   LEFT JOIN categories fc ON fc.id = fl.counted_category_id`;
-const AMOUNT_OF_ROW = `CASE WHEN ${FINANCED} THEN 0 ELSE e.amount END`;
+/** What one row adds to the amount sum: its counted amount, or with `'full'` all that moved. */
+const amountOfRow = (amounts: TotalsOptions['amounts']): string =>
+  `CASE WHEN ${FINANCED} THEN 0 ELSE ${amounts === 'full' ? 'e.amount' : COUNTED_AMOUNT_SQL} END`;
 const CATEGORY_KIND_OF_ROW = `CASE WHEN ${FINANCED} THEN 'expense' ELSE c.kind END`;
 const CATEGORY_OF_ROW = `CASE WHEN ${FINANCED} THEN COALESCE(fc.parent_id, fc.id) ELSE e.category_id END`;
 const SUBCATEGORY_OF_ROW = `CASE WHEN ${FINANCED}
@@ -221,7 +224,7 @@ async function groupedTotals(
   const condition = wherePart(...statusParts(options), filtered);
   const columns = SPLIT_COLUMNS[split];
   const sql = `SELECT e.currency AS currency, e.kind AS kind, ${CATEGORY_KIND_OF_ROW} AS category_kind,
-      e.direction AS direction, ${safeSum(AMOUNT_OF_ROW, 'total')},
+      e.direction AS direction, ${safeSum(amountOfRow(options.amounts), 'total')},
       ${safeSum(TAX_OF_ROW, 'tax')}, ${FINANCED} AS purchase_tax${columns.select}
     FROM entries e ${joins} ${FINANCED_JOINS} WHERE ${condition.sql}
     GROUP BY e.currency, e.kind, ${CATEGORY_KIND_OF_ROW}, e.direction, ${FINANCED}${columns.groupBy}
