@@ -258,7 +258,7 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly locks: LoanLocks;
   /** A saved Loan: the note that past payments stay shows with its plan. */
   readonly editing: boolean;
-  /** "Loan amount" is read-only: a saved Loan on a Closed Account. */
+  /** "Loan amount" is read-only: `loanAmountLocked` holds for the saved Loan. */
   readonly amountLocked: boolean;
   /** The Installment preview line, or null. */
   readonly preview: string | null;

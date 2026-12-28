@@ -2,6 +2,7 @@ import { TouchedAmountField } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { cn } from 'cn';
 
 import type { LoanEditorData } from '../model/loan-editor';
 import { suggestionPills } from '../model/loan-form';
@@ -67,16 +68,20 @@ function TextWithPills(props: {
   );
 }
 
-/** The amount of a Loan on a Closed Account, with why it cannot be changed. */
-function LockedAmount({ text, error }: { text: string; error: string | undefined }) {
+/**
+ * The amount of a Loan on a Closed Account, with why it cannot be changed. An error on the amount
+ * only colours that reason: its own text would ask for another amount.
+ */
+function LockedAmount({ text, invalid }: { text: string; invalid: boolean }) {
   return (
     <>
       <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
       <p className="text-base" data-testid="loan-amount-readonly">
         {text}
       </p>
-      <p className="text-sm text-muted-foreground">{AMOUNT_CLOSED_TEXT}</p>
-      {error !== undefined && <p className="text-sm text-destructive">{error}</p>}
+      <p className={cn('text-sm', invalid ? 'text-destructive' : 'text-muted-foreground')}>
+        {AMOUNT_CLOSED_TEXT}
+      </p>
     </>
   );
 }
@@ -131,7 +136,7 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
       {currency !== null && (
         <div className="space-y-1.5">
           {data.amountLocked ? (
-            <LockedAmount text={form.amountText} error={errors.amount} />
+            <LockedAmount text={form.amountText} invalid={errors.amount !== undefined} />
           ) : (
             <TouchedAmountField
               id="loan-amount"
