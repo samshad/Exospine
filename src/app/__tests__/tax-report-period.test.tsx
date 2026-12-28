@@ -150,30 +150,30 @@ describe('the opening Tax Period', () => {
     return [app.query().get('period'), app.query().get('book')];
   };
 
-  it('is last quarter when a business Entry there has tax, even at 0%', async () => {
+  it('is last year when a business Entry there has tax, even at 0%', async () => {
     const zero = { taxRate: 0 as TaxRate, taxAmount: 0 as MinorUnits };
-    expect(await opened('/reports/tax', [sale('Zero', '2026-09-30', zero)])).toEqual([
-      '2026-Q3',
+    expect(await opened('/reports/tax', [sale('Zero', '2025-12-31', zero)])).toEqual([
+      '2025',
       'all',
     ]);
-    expect(await tile(/^Q3 2026/)).toHaveAttribute('aria-pressed', 'true');
+    expect(await tile('Full Year 2025')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it("is today's quarter when last quarter has no taxed business Entry", async () => {
-    const entries = [sale('Plain', '2026-08-10', untaxed), sale('Older', '2026-05-10')];
-    expect(await opened('/reports/tax', entries)).toEqual(['2026-Q4', 'all']);
+  it("is today's year when last year has no taxed business Entry", async () => {
+    const entries = [sale('Plain', '2025-08-10', untaxed), sale('Older', '2024-05-10')];
+    expect(await opened('/reports/tax', entries)).toEqual(['2026', 'all']);
   });
 
-  it("takes the top bar's Book, and Home opens on today's quarter", async () => {
+  it("takes the top bar's Book, and Home opens on today's year", async () => {
     act(() => {
       useBookScopeStore.setState({ scope: { kind: 'one', bookId: HOME_BOOK_ID } });
     });
-    expect(await opened('/reports/tax', [sale('Sale', '2026-08-10')])).toEqual(['2026-Q4', 'home']);
+    expect(await opened('/reports/tax', [sale('Sale', '2025-08-10')])).toEqual(['2026', 'home']);
   });
 
   it('keeps the Book of the address and works out only the period', async () => {
-    expect(await opened('/reports/tax?book=home', [sale('Sale', '2026-08-10')])).toEqual([
-      '2026-Q4',
+    expect(await opened('/reports/tax?book=home', [sale('Sale', '2025-08-10')])).toEqual([
+      '2026',
       'home',
     ]);
   });
@@ -181,7 +181,7 @@ describe('the opening Tax Period', () => {
   it('reads an address period it does not offer as none', async () => {
     const app = open('/reports/tax?period=all&book=all');
     await waitFor(() => {
-      expect(app.query().get('period')).toBe('2026-Q3');
+      expect(app.query().get('period')).toBe('2026');
     });
   });
 });
@@ -318,30 +318,36 @@ describe('the Tax Report address over time', () => {
       start: controlled.start,
     });
     await waitFor(() => {
-      expect(router.state.location.search).toBe('?period=2026-Q4&book=all');
+      expect(router.state.location.search).toBe('?period=2026&book=all');
     });
-    await controlled.write(entrySeed([sale('Late', '2026-08-10')]));
+    expect(await arrow('Previous year')).toHaveAttribute('aria-disabled', 'true');
+    // Tax in last year: a fresh opening would now give 2025.
+    await controlled.write(entrySeed([sale('Late', '2025-08-10')]));
     await act(async () => {
       await router.navigate('/overview');
     });
     await act(async () => {
       await router.navigate(-1);
     });
-    expect(await tile(/^Q3 2026, Net/)).toHaveAttribute('aria-pressed', 'false');
-    expect(await tile(/^Q4 2026/)).toHaveAttribute('aria-pressed', 'true');
+    // The year can be stepped back once the screen has read the Late sale.
+    await waitFor(async () => {
+      expect(await arrow('Previous year')).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(await tile('Full Year 2026')).toHaveAttribute('aria-pressed', 'true');
 
     const { key, search } = router.state.location;
     cleanup();
-    const again = open(`/reports/tax${search}`, [sale('Late', '2026-08-10')], key);
-    expect(await tile(/^Q4 2026/)).toHaveAttribute('aria-pressed', 'true');
-    expect(again.query().get('period')).toBe('2026-Q4');
+    const again = open(`/reports/tax${search}`, [sale('Late', '2025-08-10')], key);
+    expect(await tile('Full Year 2026')).toHaveAttribute('aria-pressed', 'true');
+    expect(again.query().get('period')).toBe('2026');
   });
 
   it('stays on its period over midnight on Dec 31, and the new year can be stepped to', async () => {
     vi.setSystemTime(new Date('2027-01-01T03:58:00Z')); // Dec 31, 23:58 in Halifax
-    const app = open('/reports/tax');
+    // With no tax, a report that worked out its period again on January 1 would move to 2027.
+    const app = open('/reports/tax', []);
     await waitFor(() => {
-      expect(app.query().get('period')).toBe('2026-Q3');
+      expect(app.query().get('period')).toBe('2026');
     });
     expect(await arrow('Next year')).toHaveAttribute('aria-disabled', 'true');
     act(() => {
@@ -350,10 +356,17 @@ describe('the Tax Report address over time', () => {
     await waitFor(async () => {
       expect(await arrow('Next year')).not.toHaveAttribute('aria-disabled', 'true');
     });
-    expect(app.query().get('period')).toBe('2026-Q3');
+    expect(app.query().get('period')).toBe('2026');
     await app.user.click(await arrow('Next year'));
     await shownYear(2027);
-    expect(app.query().get('period')).toBe('2027-Q3');
+    expect(app.query().get('period')).toBe('2027');
+
+    // The control: a fresh opening now does give another period than the screen stayed on.
+    cleanup();
+    const fresh = open('/reports/tax', []);
+    await waitFor(() => {
+      expect(fresh.query().get('period')).toBe('2027');
+    });
   });
 
   it('writes nothing while a dialog is open over it', async () => {

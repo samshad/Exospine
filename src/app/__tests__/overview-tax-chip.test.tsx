@@ -107,6 +107,8 @@ describe('when there is no Tax Chip', () => {
     expect(screen.queryByText('Could not load your tax status.')).toBeNull();
   };
   const CHIP = 'Q3 2026 · Not filed · To pay $300.00 CAD';
+  /** The shop with no filing opens on the year. */
+  const YEAR_CHIP = '2026 · To pay $300.00 CAD so far';
 
   it('on Home, where the Tax switch is not read', async () => {
     view(oneBook(HOME_BOOK_ID));
@@ -136,7 +138,7 @@ describe('when there is no Tax Chip', () => {
     await noChip();
     cleanup();
     openChip(shopOnly([], [Q3_SALE]));
-    await chipReads(CHIP);
+    await chipReads(YEAR_CHIP);
   });
 
   it('with an archived business Book only', async () => {
@@ -153,7 +155,7 @@ describe('when there is no Tax Chip', () => {
     await noChip();
     cleanup();
     openChip([...ONBOARDED, TAX_ON, ...bookSeed([SHOP]), ...rest]);
-    await chipReads(CHIP);
+    await chipReads(YEAR_CHIP);
   });
 
   it('with nothing taxed or filed', async () => {
@@ -164,6 +166,6 @@ describe('when there is no Tax Chip', () => {
     expect(app.answered(FILINGS_READ)).toBeGreaterThan(0);
     cleanup();
     openChip(shopOnly([], [untaxed, Q3_SALE]));
-    await chipReads(CHIP);
+    await chipReads(YEAR_CHIP);
   });
 });
