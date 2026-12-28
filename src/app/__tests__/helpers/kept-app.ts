@@ -80,14 +80,14 @@ export async function openKeptApp(path: string, seed: readonly Statement[]) {
     },
     /** Storage works, but `change` is written right before every write. */
     changeBefore: (change: Statement) => {
-      client.transaction = async (statements) => {
+      client.transaction = async (statements, options) => {
         await works([change]);
-        await works(statements);
+        await works(statements, options);
       };
     },
     /** Storage works, and `change` is part of every write from here on, at its end. */
     changeWithin: (change: Statement) => {
-      client.transaction = (statements) => works([...statements, change]);
+      client.transaction = (statements, options) => works([...statements, change], options);
     },
     /** This tab hands over: every check that waits is tried one last time. */
     finish: () => act(async () => opened[0]?.tracker.finish()),
@@ -122,16 +122,16 @@ export async function openKeptApp(path: string, seed: readonly Statement[]) {
     },
     /** Storage works, but every write with `value` among its parameters is refused. */
     refuseOnly: (value: string) => {
-      client.transaction = (statements) =>
+      client.transaction = (statements, options) =>
         statements.some(({ params }) => params?.includes(value) === true)
           ? Promise.reject(new Error('disk full'))
-          : works(statements);
+          : works(statements, options);
     },
     /** The next write is saved, but its answer is lost. */
     loseAnswer: () => {
-      client.transaction = async (statements) => {
+      client.transaction = async (statements, options) => {
         client.transaction = works;
-        await works(statements);
+        await works(statements, options);
         throw new Error('answer lost');
       };
     },
@@ -141,9 +141,9 @@ export async function openKeptApp(path: string, seed: readonly Statement[]) {
       const gate = new Promise<void>((done) => {
         open = done;
       });
-      client.transaction = async (statements) => {
+      client.transaction = async (statements, options) => {
         client.transaction = works;
-        await works(statements);
+        await works(statements, options);
         await gate;
       };
       return () => {
@@ -156,10 +156,10 @@ export async function openKeptApp(path: string, seed: readonly Statement[]) {
       const gate = new Promise<void>((done) => {
         open = done;
       });
-      client.transaction = async (statements) => {
+      client.transaction = async (statements, options) => {
         client.transaction = works;
         await gate;
-        await works(statements);
+        await works(statements, options);
       };
       return () => {
         open();
@@ -185,9 +185,9 @@ export async function openKeptApp(path: string, seed: readonly Statement[]) {
       if (database === undefined) throw new Error('The app is not open yet.');
       const reads = vi.spyOn(database.client, 'query');
       let writes = 0;
-      client.transaction = async (statements) => {
+      client.transaction = async (statements, options) => {
         writes += 1;
-        await works(statements);
+        await works(statements, options);
       };
       return () => ({ reads: reads.mock.calls.length, writes });
     },

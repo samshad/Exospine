@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import {
   newStandardEntry,
   newTransfer,
@@ -214,12 +215,14 @@ describe('a Transfer edit field list', () => {
     const pair = halves();
     const { result } = renderHook(() => useSaveTransfer(), { wrapper: wrapperFor(database) });
     await act(() => result.current.mutateAsync({ kind: 'create', next: [], halves: pair }));
-    await database.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: `UPDATE entries SET note = 'background', equivalent_amount = 5 WHERE transfer_group = ?`,
-        params: ['g-1'],
-      },
-    ]);
+    await seedSaved(
+      database.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: `UPDATE entries SET note = 'background', equivalent_amount = 5 WHERE transfer_group = ?`,
+          params: ['g-1'],
+        },
+      ]),
+    );
     const edited = pair.map((half) => ({
       ...half,
       title: 'Renamed',
