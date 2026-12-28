@@ -113,6 +113,7 @@ async function runAfterAnotherWrite(statements: Statement[]) {
   expect(statements).not.toHaveLength(0);
   await client.transaction(await editOf({ name: 'Elsewhere' }, 'other'));
   const after = await everyRow();
+  expect(after.loans).toMatchObject([{ name: 'Elsewhere' }]);
   await client.transaction(statements);
   expect(await everyRow()).toEqual(after);
 }
@@ -127,6 +128,7 @@ describe('editing a Loan after Turn plan back on', () => {
     await save({ intervalCount: 2 });
     const rows = await waiting();
     expect(rows).toHaveLength(9);
+    expect(rows[1]?.dueOn).toBe('2027-06-10');
     expect(rows.every((row) => row.amount === 10000)).toBe(true);
   });
 
@@ -137,6 +139,7 @@ describe('editing a Loan after Turn plan back on', () => {
     await save({ principal: 130000 as never });
     const rows = await waiting();
     expect(rows).toHaveLength(12);
+    expect(rows.reduce((sum, row) => sum + row.amount, 0)).toBe(130000);
     expect(rows.every((row) => row.dueOn >= '2027-06-20')).toBe(true);
   });
 });
