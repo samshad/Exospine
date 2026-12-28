@@ -5,6 +5,7 @@ import { isTooLarge, type TotalAmount } from '../money/total-amount';
 import type { LoanDirection } from './loan';
 import { BEFORE_LOAN_START_TEXT } from './loan-edit-rules';
 import type { LoanActionRefusal } from './loan-actions';
+import { CHOOSE_CATEGORY_TEXT } from './loan-interest-text';
 import { LOAN_SETTLED_TEXT, type LoanWriteRefusal } from './pay-plan';
 
 /**
@@ -40,8 +41,9 @@ export const leftText = (
 ) => (isTooLarge(remaining) ? null : formatMoneyDisplay(remaining, info, { settings }));
 
 /**
- * What a refused action says. An Account that cannot be used asks for another; a reason with no
- * text of its own (an archived Loan, a Category the Loan lacks) shares the failed-save text.
+ * What a refused action says. An Account that cannot be used, or interest with no Category, asks
+ * for a choice; a reason with no text of its own (an archived Loan, a wrong interest) shares the
+ * failed-save text.
  */
 export function refusalText(
   words: { readonly failed: string; readonly notRecorded?: string },
@@ -63,6 +65,8 @@ export function refusalText(
       return BEFORE_LOAN_START_TEXT;
     case 'account':
       return ACCOUNT_PLACEHOLDER;
+    case 'interest-category-required':
+      return CHOOSE_CATEGORY_TEXT;
     case 'gone':
       return LOAN_LOAD_FAILED_TEXT;
     default:
