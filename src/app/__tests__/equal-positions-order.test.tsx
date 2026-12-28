@@ -6,12 +6,12 @@ import type { Statement } from '@/db';
 import { bookSeed, categorySeed, entrySeed, testBook, testCategory, testEntry } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { BookId, BudgetId, CategoryId, CivilDate } from '@/domain';
-import { cleanup, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { keptStart } from './helpers/kept-start';
-import { ONBOARDED, renderApp } from './helpers/render-app';
+import { twiceOn } from './helpers/read-twice';
+import { ONBOARDED } from './helpers/render-app';
 
 const category = (id: string, name: string, overrides = {}) =>
   testCategory({ id: id as CategoryId, name, sortOrder: 20, ...overrides });
@@ -63,28 +63,13 @@ const SUMMARY_CATEGORIES = ['Zulu Pets', 'Alpha Pets', 'Zulu Bonus', 'Alpha Bonu
 const SUBS = ['Zulu Treats', 'Alpha Treats'];
 const BOOKS = ['Zulu Books', 'Alpha Books'];
 
-type User = ReturnType<typeof userEvent.setup>;
-
 /** The two seeded names in the order the screen lists them. */
 async function order(scope: HTMLElement, kind: 'Pets' | 'Books') {
   const found = await within(scope).findAllByText(new RegExp(`^(Zulu|Alpha) ${kind}$`));
   return found.map((element) => element.textContent);
 }
 
-/** Renders `path`, reads with `read`, then again after a reload of the same database. */
-async function twice(
-  path: string,
-  read: (user: User) => Promise<unknown>,
-  expected: unknown,
-  seed: readonly Statement[] = SEED,
-) {
-  const app = keptStart(seed);
-  for (const load of ['first load', 'reload']) {
-    renderApp({ path, start: app.start });
-    expect(await read(userEvent.setup()), load).toEqual(expected);
-    cleanup();
-  }
-}
+const twice = twiceOn(SEED);
 
 const inDialog = async (name: string) => within(await screen.findByRole('dialog', { name }));
 
