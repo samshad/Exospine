@@ -8,16 +8,8 @@
     "src/domain/index.ts",
     "**/*.css",
     "src/components/ui/**",
-    "src/db/dev/demo-entries.ts",
-    "src/domain/accounts/account-colours.ts",
-    "src/domain/categories/starter-categories.ts",
-    "src/domain/csv/csv-columns.ts",
-    "src/domain/csv/csv-currency-symbols.ts",
-    "src/domain/csv/csv-date.ts",
-    "src/domain/money/iso-currencies.ts",
     "src/domain/snapshot/backup-row-schemas.ts",
-    "src/components/domain/CategoryIcon.tsx",
-    "src/components/domain/icon-choices.ts"
+    "src/components/domain/CategoryIcon.tsx"
   ],
   "minTokens": 60,
   "ignoreIdentifiers": "consistent",
