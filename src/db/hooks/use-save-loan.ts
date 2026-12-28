@@ -5,6 +5,7 @@ import {
   type Entry,
   financedStarts,
   startRowTax,
+  startRowAccount,
   startRowAmount,
   type Loan,
   type LoanEditRefusal,
@@ -87,7 +88,7 @@ function principalsAfter(
       ...(after.ok ? after.value : {}),
       amount,
       occurredOn: startOn,
-      accountId: loan.accountId,
+      accountId: startRowAccount(loan, read.sums.loan, rows.first, lists.accounts),
       currency: loan.currency,
       bookId: loan.bookId,
     };

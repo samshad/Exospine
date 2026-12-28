@@ -16,7 +16,8 @@ export const LOAN_AMOUNT_LABEL = 'Loan amount';
 export const AMOUNT_BELOW_SETTLED_TEXT = 'Enter at least what was already paid or forgiven';
 /** The same, once more was lent or borrowed later: what the first amount must reach. */
 export const amountAtLeastText = (amount: string): string => `Enter at least ${amount}`;
-export const AMOUNT_LOCKED_TEXT = 'To borrow or lend more, use the loan page.';
+export const BORROW_MORE_NOTE = 'To borrow or lend more, use the loan page.';
+export const AMOUNT_CLOSED_TEXT = "This account is closed, so the amount can't be changed.";
 export const SOURCE_LABEL = 'Source';
 export const SOURCE_HINT = 'Who it came from or went to (optional)';
 export const PRODUCT_LABEL = 'Product';
@@ -52,6 +53,10 @@ export const COUNT_UNDER_LABEL = 'Count payments under';
 
 export const countsAsText = (direction: LoanDirection): string =>
   direction === 'lent' ? 'These payments count as Income.' : 'These payments count as Expense.';
+
+/** In place of `LOCK_NOTE` when only the first Entry's Closed Account locks these. */
+export const ROW_LOCK_NOTE =
+  "This loan started in a closed account, so lent or borrowed, where the money started and the currency can't be changed.";
 
 /** Under the interest Category, once it is cleared and a payment has interest. */
 export const INTEREST_NEEDS_CATEGORY_TEXT =

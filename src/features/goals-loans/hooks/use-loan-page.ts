@@ -1,5 +1,5 @@
 import { totalAmountText, useFormatting } from '@/components/domain';
-import { useBooks } from '@/db';
+import { useAccounts, useBooks } from '@/db';
 import {
   type LoanWithAmounts,
   useLoan,
@@ -12,9 +12,11 @@ import {
 } from '@/db/loans';
 import {
   type CurrencyCode,
+  loanAmountLocked,
   loanPartOf,
   moneyOf,
   parseLoanId,
+  startRowOnClosedAccount,
   sumTotals,
   type TotalAmount,
 } from '@/domain';
@@ -55,14 +57,21 @@ function useFaultNotice(item: LoanItem, rows: ReturnType<typeof useLoanEditorRow
   const fault = useLoanFault(loan.id);
   const doubled = fault.data?.kind === 'doubled';
   const choice = useLoanRepairChoice(doubled ? loan.id : null);
-  if (!fault.isSuccess || !rows.isSuccess || !fault.data) return NO_FAULT;
+  const accounts = useAccounts();
+  if (!fault.isSuccess || !rows.isSuccess || !accounts.isSuccess || !fault.data) return NO_FAULT;
   // Null: the later of the two reads found the Loan whole.
   if (doubled && (choice.isPending || choice.data === null)) return NO_FAULT;
   const money = (amount: TotalAmount, code: CurrencyCode) =>
     totalAmountText(amount, findCurrency(code), { settings });
   const waiting = sumTotals(rows.data.waiting.map((row) => loanPartOf(moneyOf(row))));
+  const amountLocked = loanAmountLocked(loan, rows.data.first, accounts.data);
+  const rowLocked = startRowOnClosedAccount(loan, rows.data.first, accounts.data);
   return {
-    notice: loanFaultNotice(fault.data, { ...item, waiting }, { findCurrency, money }),
+    notice: loanFaultNotice(
+      fault.data,
+      { ...item, waiting, amountLocked, rowLocked },
+      { findCurrency, money },
+    ),
     repair:
       doubled && choice.data
         ? loanRepairText(choice.data, loan.installmentCount, (amount) =>

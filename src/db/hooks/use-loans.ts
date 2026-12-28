@@ -92,8 +92,11 @@ export const useLoan = (id: LoanId | null): UseQueryResult<LoanWithAmounts | nul
 
 /** What the Loan editor reads beside the Loan: its Start date and its waiting Installments. */
 export interface LoanEditorRows {
-  /** The first Principal row's amount and tax; null when there is none. */
-  readonly first: Pick<NonNullable<LoanRows['first']>, 'id' | 'amount' | 'tax'> | null;
+  /** The first Principal row's amount, tax and Account; null when there is none. */
+  readonly first: Pick<
+    NonNullable<LoanRows['first']>,
+    'id' | 'amount' | 'tax' | 'accountId'
+  > | null;
   /** The date of the first Principal row (earliest date, then creation, then id, as every reader picks it); null when there is none. */
   readonly startOn: CivilDate | null;
   /** See `StoredPlan.moreOn`. */
@@ -119,6 +122,7 @@ export const useLoanEditorRows = (id: LoanId | null): UseQueryResult<LoanEditorR
               id: first.id,
               amount: first.amount,
               ...(first.tax && { tax: first.tax }),
+              ...(first.accountId !== undefined && { accountId: first.accountId }),
             },
           };
         },

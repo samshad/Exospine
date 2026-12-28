@@ -170,6 +170,33 @@ export function suggestionPills(values: readonly string[], typed: string): strin
     .slice(0, MOST_PILLS);
 }
 
+/** A read-only amount holds no unsaved text: the Account can be closed while one is typed. */
+export const withLockedAmount = (form: LoanForm, locked: boolean, stored: string): LoanForm =>
+  locked ? { ...form, amountText: stored } : form;
+
+/**
+ * The same for side, start mode and currency, which `startRowOnClosedAccount` fixes: they count as
+ * in `start`, the form as it opened, with what a change of them cleared or picked. Gives `form`
+ * itself when there is nothing to put back.
+ */
+export function withLockedStart(form: LoanForm, locked: boolean, start: LoanForm): LoanForm {
+  const sideTyped = form.direction !== start.direction;
+  const modeTyped = form.startMode !== start.startMode;
+  const currencyTyped = form.currency !== start.currency;
+  if (!locked || (!sideTyped && !modeTyped && !currencyTyped)) return form;
+  const cleared = sideTyped || modeTyped;
+  return {
+    ...form,
+    direction: start.direction,
+    startMode: start.startMode,
+    currency: start.currency,
+    accountId: modeTyped || currencyTyped ? start.accountId : form.accountId,
+    countedCategoryId: cleared ? start.countedCategoryId : form.countedCategoryId,
+    interestCategoryId: cleared ? start.interestCategoryId : form.interestCategoryId,
+    payEachText: cleared ? start.payEachText : form.payEachText,
+  };
+}
+
 /** The distinct, non-empty values of one text field over the Loans, for the suggestion pills. */
 export function earlierValues(loans: readonly Loan[], field: 'source' | 'product'): string[] {
   return [...new Set(loans.map((loan) => loan[field]).filter((v): v is string => v !== null))];

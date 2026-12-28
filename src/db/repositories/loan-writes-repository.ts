@@ -1,10 +1,12 @@
 import {
+  type Account,
   type CivilDate,
   type EntryId,
   type Entry,
   NO_TAX_FIELDS,
   type StartTax,
   startRowTax,
+  startRowAccount,
   startRowAmount,
   type Book,
   firstDueLocked,
@@ -89,6 +91,8 @@ export interface SaveLoanInput {
   readonly books?: readonly Book[];
   /** Left out, the stored tax is kept. */
   readonly tax?: StartTax;
+  /** Left out, no Account counts as closed. */
+  readonly accounts?: readonly Account[];
 }
 
 /** What a Loan edit does to the Loan's Entries, in this order; the Loan's own row is not in it. */
@@ -110,7 +114,7 @@ export interface LoanEditRows {
  * `startOn` is the form's Start date.
  */
 export function loanEditRows(
-  { current, loan, startOn, rows, books, tax }: SaveLoanInput,
+  { current, loan, startOn, rows, books, tax, accounts = [] }: SaveLoanInput,
   groupId: string,
   now: UtcMillis,
 ): LoanEditRows {
@@ -139,9 +143,9 @@ export function loanEditRows(
     rows.first !== null &&
     (newAmount !== null || startOn !== rows.first.occurredOn || sideChanged || tax !== undefined)
   ) {
-    changed.push(
-      updatePrincipalStatement(loan, { id: rows.first.id, amount }, startOn, now, after?.value),
-    );
+    const accountId = startRowAccount(loan, before, rows.first, accounts);
+    const row = { id: rows.first.id, amount, accountId };
+    changed.push(updatePrincipalStatement(loan, row, startOn, now, after?.value));
   }
   const plan = planLoanEdit(
     current,

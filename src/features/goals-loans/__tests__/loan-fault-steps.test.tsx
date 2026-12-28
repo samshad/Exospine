@@ -149,7 +149,7 @@ async function open(over: Partial<Loan>, rows: readonly Entry[]) {
         screens().respread.respread();
       });
     },
-    /** The editor does not take `patch`, and "Loan amount" cannot be typed to mend it. */
+    /** The editor does not take `patch` as "Loan amount" reads: an error stands there, no save. */
     refuses: async (patch: Partial<LoanForm>) => {
       await waitFor(() => {
         expect(screens().editor.status).toBe('ready');
@@ -157,7 +157,7 @@ async function open(over: Partial<Loan>, rows: readonly Entry[]) {
       act(() => {
         screens().editor.change(patch);
       });
-      expect(screens().editor).toMatchObject({ invalid: true, locks: { amount: true } });
+      expect(screens().editor.invalid).toBe(true);
       const before = saves;
       act(() => {
         screens().editor.save();
@@ -286,10 +286,15 @@ it.each([
   },
 );
 
-it('from an Account, leaves the way back out when the old currency has fewer decimals: Save is refused', async () => {
+it('from an Account, back to a currency with fewer decimals: the amount typed again', async () => {
   const x = await fromAccount(CAD, 100000, JPY, 250);
   await x.shows({ left: 100000, waiting: 75000, currency: CAD });
+  expect(x.notice()).toContain(`${backTo('JPY')}, then press Respread.`);
   await x.refuses(pick(JPY));
-  expect(x.notice()).not.toContain('change it back');
-  expect(x.notice()).toContain('If the loan is right, delete the payment and press Respread.');
+  await x.shows({ left: 100000, waiting: 75000, currency: CAD });
+  await x.edit({ ...pick(JPY), amountText: '1,000' });
+  await x.shows({ left: 750, waiting: 1000, currency: JPY });
+  x.respread();
+  await x.shows({ left: 750, waiting: 750, currency: JPY });
+  expect(x.notice()).toBeNull();
 });
