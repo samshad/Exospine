@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { utcMillis } from '../../dates/instant';
 import {
   BACKUP_REMINDER_AFTER_MS,
-  BACKUP_SNOOZE_MS,
   backupReminder,
   type BackupReminderFacts,
   snoozeUntil,
@@ -64,7 +63,7 @@ describe('backupReminder', () => {
   it('hides until the snooze ends', () => {
     expect(run(facts({ snoozedUntil: utcMillis(NOW + 1) }))).toEqual({ show: false });
     expect(run(facts({ snoozedUntil: NOW }))).toEqual({ show: true, daysSinceBackup: null });
-    expect(snoozeUntil(NOW)).toBe(NOW + BACKUP_SNOOZE_MS);
+    expect(snoozeUntil(NOW)).toBe(NOW + 7 * DAY);
   });
 
   it('hides within 14 days', () => {
