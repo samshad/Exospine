@@ -6,11 +6,15 @@ import { saveFailedText } from './goal-messages';
 const LOOK_FIRST = 'Look at the loan before you change it again.';
 
 /**
- * Why a Loan edit was not saved. Tax above the amount says so; a deleted Loan says only that; every
- * other refusal asks the person to open the Loan again.
+ * Why a Loan edit was not saved. Tax above the amount says so; a deleted Loan says only that; a
+ * Closed Account says that the amount stays; every other refusal asks the person to open the Loan
+ * again.
  */
 export const loanNotSavedText = (name: string, { reason }: LoanEditRefusal): string => {
   if (reason === 'tax-exceeds-amount') return TAX_EXCEEDS_TEXT;
+  if (reason === 'account-closed') {
+    return `Couldn't save ${name}. Its account is closed, so the loan amount can't be changed.`;
+  }
   return reason === 'gone'
     ? saveFailedText(name)
     : `Couldn't save ${name}. The loan changed meanwhile. Open it and make your change again.`;

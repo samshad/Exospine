@@ -17,6 +17,7 @@ export const AMOUNT_BELOW_SETTLED_TEXT = 'Enter at least what was already paid o
 /** The same, once more was lent or borrowed later: what the first amount must reach. */
 export const amountAtLeastText = (amount: string): string => `Enter at least ${amount}`;
 export const BORROW_MORE_NOTE = 'To borrow or lend more, use the loan page.';
+export const AMOUNT_CLOSED_TEXT = "This account is closed, so the amount can't be changed.";
 export const SOURCE_LABEL = 'Source';
 export const SOURCE_HINT = 'Who it came from or went to (optional)';
 export const PRODUCT_LABEL = 'Product';

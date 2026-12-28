@@ -170,6 +170,10 @@ export function suggestionPills(values: readonly string[], typed: string): strin
     .slice(0, MOST_PILLS);
 }
 
+/** A read-only amount holds no unsaved text: the Account can be closed while one is typed. */
+export const withLockedAmount = (form: LoanForm, locked: boolean, stored: string): LoanForm =>
+  locked ? { ...form, amountText: stored } : form;
+
 /** The distinct, non-empty values of one text field over the Loans, for the suggestion pills. */
 export function earlierValues(loans: readonly Loan[], field: 'source' | 'product'): string[] {
   return [...new Set(loans.map((loan) => loan[field]).filter((v): v is string => v !== null))];

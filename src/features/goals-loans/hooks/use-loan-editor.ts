@@ -17,6 +17,7 @@ import {
   currencyChoices,
   isActiveBook,
   keepsStoredPayment,
+  loanAmountLocked,
   viewedBookOf,
   type LoanId,
   parseLoanId,
@@ -37,6 +38,7 @@ import {
   isLoanFormDirty,
   newLoanForm,
   pinStartRow,
+  withLockedAmount,
 } from '../model/loan-form';
 import { EDIT_LOAN_TEXT, NEW_LOAN_TEXT } from '../model/loan-text';
 import { loanTax, withTaxToCheck } from '../model/loan-tax';
@@ -105,13 +107,18 @@ export function useLoanEditor(
     stored !== null && startInfo !== null
       ? formFromLoan(stored, startOn, startInfo, marks)
       : newLoanForm({ currency: startCurrency, bookId: defaultBook?.id ?? null, today });
+  const amountLocked =
+    stored !== null && loanAmountLocked(stored, firstRow, accounts.data ?? NO_ACCOUNTS);
+  const counted = (typed: typeof start) => withLockedAmount(typed, amountLocked, start.amountText);
   const tax = useLoanTax(rowsQuery.data?.first ?? null, startInfo, marks);
   const editor = useItemEditor({
     start,
-    isDirty: (form, initial) => isLoanFormDirty(form, initial, tax.start),
+    isDirty: (typed, initial) => isLoanFormDirty(counted(typed), initial, tax.start),
     onClose,
   });
-  const info = editor.form.currency === null ? null : findCurrency(editor.form.currency);
+  // What the screen shows and a save writes: a locked amount counts as stored.
+  const form = counted(editor.form);
+  const info = form.currency === null ? null : findCurrency(form.currency);
   // The form stays closed until what it checks against has loaded, so a Save cannot skip a lock.
   const status = foldQueryStatus([
     query,
@@ -124,7 +131,7 @@ export function useLoanEditor(
     archived,
     ...tax.queries,
   ]);
-  const built = buildLoan(editor.form, {
+  const built = buildLoan(form, {
     stored,
     newId: freshId,
     info,
@@ -141,7 +148,7 @@ export function useLoanEditor(
   const { loan, problems } = built;
   const taxed = loanTax({
     pressed: tax.pressed,
-    edited: editor.form.tax,
+    edited: form.tax,
     start: tax.start,
     loan,
     stored,
@@ -159,7 +166,7 @@ export function useLoanEditor(
   const paymentsMade = sums?.paymentsMade ?? 0;
   // Text that the person did not change shows its error at once: the plan can change under it.
   const quietPayment =
-    keepsStoredPayment(built.form) && !payEachLeft && editor.form.payEachText !== start.payEachText;
+    keepsStoredPayment(built.form) && !payEachLeft && form.payEachText !== start.payEachText;
   const runner = { run: editor.session.run, busy: editor.session.controls.saving };
   const archive = useLoanArchive(runner, stored);
   const remove = useLoanDelete(runner, stored, archive, {
@@ -190,7 +197,7 @@ export function useLoanEditor(
       currencies,
       accounts.data ?? NO_ACCOUNTS,
       mainCurrency.data ?? null,
-      editor.form.currency,
+      form.currency,
     ),
     accounts: accounts.data ?? NO_ACCOUNTS,
     // Also the archived Book a saved Loan is in; the picker offers it while it is the pick.
@@ -204,6 +211,7 @@ export function useLoanEditor(
     today,
     locks: loanLocks(stored, paymentsMade > 0, (sums?.otherRows ?? 0) > 0),
     editing: stored !== null,
+    amountLocked,
     preview: built.preview,
     paymentHint: built.paymentHint,
     invalid,
@@ -233,9 +241,9 @@ export function useLoanEditor(
                           ...input,
                           // Undefined: the form still follows the row now first.
                           startRowId:
-                            editor.form.startRowId === undefined
+                            form.startRowId === undefined
                               ? (firstRow?.id ?? null)
-                              : editor.form.startRowId,
+                              : form.startRowId,
                         }),
                       );
                 },
@@ -249,8 +257,8 @@ export function useLoanEditor(
     },
     change: (patch) => {
       tax.press(patch);
-      const checked = withTaxToCheck(editor.form, patch);
-      editor.shared.change(pinStartRow(editor.form, checked, firstRow?.id ?? null));
+      const checked = withTaxToCheck(form, patch);
+      editor.shared.change(pinStartRow(form, checked, firstRow?.id ?? null));
     },
   };
 }
