@@ -1,22 +1,17 @@
 import { accountStatement, entrySeed, testAccount, testEntry, testTransfer } from '@/db/testing';
 import { goalStatement, testGoal } from '@/db/testing/goal-fixture';
 import type { StartupResult } from '@/db';
-import * as goals from '@/db/goals';
 import type { AccountId, CivilDate, EntryId, GoalId, MinorUnits } from '@/domain';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { controlledStart } from './helpers/controlled-start';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
-vi.mock('@/db/goals', async (importOriginal) => {
-  const actual = await importOriginal<typeof goals>();
-  return { ...actual, useBulkRemoveGoal: vi.fn(actual.useBulkRemoveGoal) };
-});
-
 const seed = [
   ...ONBOARDED,
   goalStatement(testGoal({ id: 'g1' as GoalId, name: 'Trip' })),
@@ -41,7 +36,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.mocked(goals.useBulkRemoveGoal).mockClear();
 });
 
 /** Two Transfers into the Goal: each is one selected row though it has two halves. */
@@ -61,9 +55,8 @@ const transfers = [
   ),
 ];
 
-function open(rows = seed) {
+function open(base = memoryStart(seed)) {
   const opened: Extract<StartupResult, { kind: 'ready' }>['database'][] = [];
-  const base = memoryStart(rows);
   const start = async () => {
     const result = await base();
     if (result.kind === 'ready') opened.push(result.database);
@@ -78,7 +71,11 @@ function open(rows = seed) {
         `SELECT goal_id FROM entries WHERE id = '${id}'`,
       )
     )?.[0]?.goal_id;
-  return { user, tick, linked };
+  const halves = async () =>
+    await opened[0]?.client.query<{ transfer_group: string; goal_id: string | null }>(
+      "SELECT transfer_group, goal_id FROM entries WHERE transfer_group IN ('t1', 't2') ORDER BY transfer_group",
+    );
+  return { user, tick, linked, halves };
 }
 const REMOVE = { name: 'Remove from this goal' };
 
@@ -104,7 +101,7 @@ describe('Remove from this goal (story 28)', () => {
   });
 
   it('selects and counts a Transfer once, though both halves are unlinked', async () => {
-    const { user } = open(transfers);
+    const { user, halves } = open(memoryStart(transfers));
     await user.click(await screen.findByRole('checkbox', { name: 'Select Move t1' }));
     await user.click(await screen.findByRole('button', { name: 'Select all' }));
     expect(await screen.findByText(/^5 selected/)).toBeVisible();
@@ -114,6 +111,12 @@ describe('Remove from this goal (story 28)', () => {
     expect(await screen.findByText(/^2 selected/)).toBeVisible();
     await user.click(await screen.findByRole('button', REMOVE));
     expect(await screen.findByText('Removed 2 entries from this goal.')).toBeVisible();
+    expect(await halves()).toEqual([
+      { transfer_group: 't1', goal_id: null },
+      { transfer_group: 't1', goal_id: null },
+      { transfer_group: 't2', goal_id: null },
+      { transfer_group: 't2', goal_id: null },
+    ]);
   });
 
   it('Select all picks every linked Entry', async () => {
@@ -147,19 +150,15 @@ describe('Remove from this goal (story 28)', () => {
   });
 
   it('shows the failure text and keeps the selection when the write is refused (ADR 0024)', async () => {
-    vi.mocked(goals.useBulkRemoveGoal).mockImplementation(
-      () =>
-        ({
-          mutateAsync: () => Promise.reject(new Error('refused')),
-          isPending: false,
-        }) as unknown as ReturnType<typeof goals.useBulkRemoveGoal>,
-    );
-    const { user, tick } = open();
+    const { start, stop } = controlledStart(seed);
+    const { user, tick, linked } = open(start);
     await user.click(await tick('a'));
+    stop();
     await user.click(await screen.findByRole('button', REMOVE));
     expect(
       await screen.findByText("Couldn't remove the entries from this goal. Nothing was changed."),
     ).toBeVisible();
     expect(screen.getByText(/^1 selected/)).toBeVisible();
+    expect(await linked('a')).toBe('g1');
   });
 });

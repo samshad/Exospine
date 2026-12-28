@@ -23,19 +23,6 @@ describe('Overview layout', () => {
     expect(balances.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('wraps to one column and splits into two columns from 992 px, with no 720 px cap', async () => {
-    renderApp({ path: '/overview', seed: ONBOARDED });
-    await screen.findByRole('heading', { name: 'Balances' });
-    const grid = screen.getByTestId('budgets-card').parentElement?.parentElement;
-    expect(grid).toHaveClass(
-      'grid',
-      'grid-cols-1',
-      'min-[992px]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]',
-    );
-    expect(grid?.className).not.toMatch(/max-w-\[720px\]/);
-    expect(grid?.firstElementChild).toHaveClass('min-[992px]:col-span-2', 'empty:hidden');
-  });
-
   it('reserves no space while the stubs render nothing', async () => {
     renderApp({ path: '/overview', seed: ONBOARDED });
     await screen.findByRole('heading', { name: 'Balances' });

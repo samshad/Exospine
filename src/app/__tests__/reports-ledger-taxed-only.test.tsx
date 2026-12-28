@@ -4,7 +4,7 @@ import { listFilteredPage } from '@/db/repositories/filtered-entries';
 import type * as FilteredEntries from '@/db/repositories/filtered-entries';
 import { getTaxEnabled } from '@/db/repositories/settings-repository';
 import type * as SettingsRepository from '@/db/repositories/settings-repository';
-import { DEFAULT_ACCOUNT_ID, type MinorUnits, type TaxRate } from '@/domain';
+import { DEFAULT_ACCOUNT_ID, type MinorUnits, parseCsvText, type TaxRate } from '@/domain';
 import * as downloadMod from '@/shared/lib/download-csv';
 import { moneyText } from '@/test/money-text';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -31,9 +31,12 @@ const read = vi.mocked(getTaxEnabled);
 const realRead = read.getMockImplementation();
 const listRead = vi.mocked(listFilteredPage);
 
-const taxed = (title: string, rate: number, tax: number) =>
-  dec(title, '2026-12-02', { taxRate: rate as TaxRate, taxAmount: tax as MinorUnits });
-const SEED = [...LEDGER_SEED, ...entrySeed([taxed('Hotel', 13000, 115), taxed('Stamps', 0, 0)])];
+const taxed = (title: string, date: string, rate: number, tax: number) =>
+  dec(title, date, { taxRate: rate as TaxRate, taxAmount: tax as MinorUnits });
+const SEED = [
+  ...LEDGER_SEED,
+  ...entrySeed([taxed('Hotel', '2026-12-04', 13000, 115), taxed('Stamps', '2026-12-02', 0, 0)]),
+];
 const MONTH = '/reports/monthly-ledger?month=2026-12';
 const CASH = `/reports/ledger/${DEFAULT_ACCOUNT_ID}?month=2026-12`;
 const STORED = JSON.stringify({ scope: null, panel: 'taxed=1', minAmount: '', maxAmount: '' });
@@ -98,6 +101,10 @@ describe('Monthly Ledger "Taxed only" with Tax on', () => {
     });
     const lines = (download.mock.calls[0]?.[1] ?? '').split('\r\n').filter((line) => line !== '');
     expect(lines).toHaveLength(3);
+    const csv = parseCsvText(download.mock.calls[0]?.[1] ?? '');
+    if (!csv.ok) throw new Error('the CSV did not parse');
+    const title = csv.value.headers.indexOf('title');
+    expect(csv.value.rows.map((row) => row.cells[title])).toEqual(['Stamps', 'Hotel']);
     await act(async () => {
       await first.router.navigate('/entries');
     });
