@@ -1,39 +1,19 @@
 import { entrySeed, testEntry } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { Budget, BudgetId, CategoryId, CivilDate, EntryId, MinorUnits } from '@/domain';
-import type * as BudgetsDb from '@/db/budgets';
 import { moneyText } from '@/test/money-text';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ONBOARDED, renderApp } from './helpers/render-app';
-
-const chartRead = vi.hoisted(() => ({ fail: false }));
+import { controlledStart } from './helpers/controlled-start';
+import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
-vi.mock('@/db/budgets', async (importOriginal) => {
-  const actual = await importOriginal<typeof BudgetsDb>();
-  return {
-    ...actual,
-    useBudgetDayTotals: (...args: Parameters<typeof actual.useBudgetDayTotals>) => {
-      const queries = actual.useBudgetDayTotals(...args);
-      return chartRead.fail
-        ? queries.map((query) => ({
-            ...query,
-            isError: true,
-            isSuccess: false,
-            data: undefined,
-          }))
-        : queries;
-    },
-  };
-});
 
 beforeEach(() => {
-  chartRead.fail = false;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-12T15:00:00Z')); // Dec 12, 11:00 in Halifax
 });
@@ -58,11 +38,18 @@ const spent = (id: string, cents: number, day: string, extra = {}) =>
 const THIS_MONTH = () =>
   entrySeed([spent('e1', 12000, '2026-12-03'), spent('e2', 4000, '2026-12-05')]);
 
-function open(entries: ReturnType<typeof entrySeed>, budget: Partial<Budget> = FOOD) {
-  return renderApp({
-    path: '/plan/budgets/food',
-    seed: [...ONBOARDED, budgetStatement(testBudget(budget)), ...entries],
-  });
+const seedOf = (entries: ReturnType<typeof entrySeed>, budget: Partial<Budget> = FOOD) => [
+  ...ONBOARDED,
+  budgetStatement(testBudget(budget)),
+  ...entries,
+];
+
+function open(
+  entries: ReturnType<typeof entrySeed>,
+  budget: Partial<Budget> = FOOD,
+  start = memoryStart(seedOf(entries, budget)),
+) {
+  return renderApp({ path: '/plan/budgets/food', start });
 }
 
 const card = (name = 'Spending trajectory') => screen.findByRole('region', { name });
@@ -251,12 +238,13 @@ describe('Trajectory toggles (story 100)', () => {
 
 describe('Trajectory card states (plan §3)', () => {
   it('shows LoadError inside the card when the read fails, and Retry loads it', async () => {
-    chartRead.fail = true;
+    const { start, control } = controlledStart(seedOf(THIS_MONTH()));
+    control.failReads = /e\.occurred_on AS day/;
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open(THIS_MONTH());
+    open(THIS_MONTH(), FOOD, start);
     const region = await card();
     expect(within(region).getByRole('alert')).toHaveTextContent('Could not load the budget.');
-    chartRead.fail = false;
+    control.failReads = null;
     await user.click(within(region).getByRole('button', { name: 'Retry' }));
     expect(await within(region).findByRole('group', { name: 'Spending trajectory' })).toBeVisible();
   });
