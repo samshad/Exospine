@@ -1,6 +1,6 @@
 import { entrySeed, testEntry } from '@/db/testing';
 import { loanStatement, testLoan } from '@/db/testing/loan-fixture';
-import { type LoanId } from '@/domain';
+import { type CategoryId, DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,26 @@ describe('Loan payment caps in the Entry editor', () => {
       ),
     ).toBeVisible();
     expect(screen.getByRole('dialog', { name: 'New entry' })).toBeVisible();
+  });
+
+  it('asks on an Account Loan whether the rest is interest, in place of the cap text (85)', async () => {
+    const { user, dialog } = await openNew([
+      loanStatement({
+        ...CAR,
+        startMode: 'account',
+        accountId: DEFAULT_ACCOUNT_ID,
+        interestCategoryId: 'cat-other-expense' as CategoryId,
+      }),
+      ...entrySeed([PAID]),
+    ]);
+    await link(user, dialog, '60');
+    expect(within(dialog).getByRole('combobox', { name: 'Loan' })).toHaveAccessibleDescription(
+      /^Only \$5\.00( CAD)? left\. Is the other \$55\.00( CAD)? interest or fees\?$/,
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Yes, count it as interest or fees' }),
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/can be at most/)).toBeNull();
   });
 
   it('leaves a settled Loan out of the picker (owner decision 9)', async () => {

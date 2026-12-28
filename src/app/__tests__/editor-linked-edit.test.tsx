@@ -1,7 +1,7 @@
 /** A stored payment on a Loan of 100.00, changed in the real editor and refused: what is stored and what is said. */
 import { entrySeed } from '@/db/testing';
 import { loanRow, loanStatement, testLoan } from '@/db/testing/loan-fixture';
-import type { LoanId } from '@/domain';
+import { DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
 import { lateChangeRefusalText } from '@/domain/loans/loan-pay-text';
 import { screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -121,6 +121,101 @@ it('Refused after its editor was left: one toast says why', async () => {
   await app.mend();
   expect(await stored(app)).toEqual([2000, 5000]);
   expect(screen.queryAllByText(TOO_MUCH)).toHaveLength(1);
+});
+
+const WITH_INTEREST = {
+  categoryId: 'cat-other-expense' as never,
+  loanInterestAmount: 500 as never,
+};
+
+/** The editor on a payment of 20.00 with 5.00 interest, of an Account Loan of 100.00. */
+async function openInterest(typed: string, others: ReturnType<typeof loanRow>[] = []) {
+  const app = await openKeptApp('/entries', [
+    loanStatement(
+      testLoan({
+        id: CAR,
+        name: 'Car loan',
+        direction: 'borrowed',
+        principal: 10000 as never,
+        startMode: 'account',
+        accountId: DEFAULT_ACCOUNT_ID,
+        interestCategoryId: 'cat-other-expense' as never,
+      }),
+    ),
+    ...entrySeed([
+      loanRow('p0', CAR, 'loan-principal', 10000, { direction: 'inflow' }),
+      loanRow('p1', CAR, 'loan-payment', 2000, WITH_INTEREST),
+      ...others,
+    ]),
+  ]);
+  opened = app;
+  await screen.findByRole('navigation', { name: 'Workspaces' });
+  await app.go('/entries/p1');
+  await screen.findByRole('dialog', { name: 'Edit entry' });
+  await inEditor().findByLabelText('Amount');
+  await app.settle();
+  const field = inEditor().getByLabelText('Interest or fees in this payment');
+  await app.user.clear(field);
+  if (typed !== '') await app.user.type(field, typed);
+  return app;
+}
+
+const payments = (app: KeptApp) =>
+  app.query(
+    `SELECT id, loan_interest_amount AS interest FROM entries
+      WHERE loan_id = 'l-car' AND kind = 'loan-payment' ORDER BY id`,
+  );
+
+it('The answer is lost after an edit of the interest only: found as saved, once', async () => {
+  const app = await openInterest('8');
+  app.loseAnswer();
+  await press(app);
+  await app.retry();
+  expect(await payments(app)).toEqual([{ id: 'p1', interest: 800 }]);
+  expect(screen.queryAllByText(NOT_SAVED)).toHaveLength(0);
+  expect(queryEditor()).toBeNull();
+  expect(app.unsaved()).toBe(0);
+});
+
+it.each([
+  ['the payment', "DELETE FROM entries WHERE id = 'p1'"],
+  ['its Loan', 'DELETE FROM loans'],
+])('Interest edit, and %s is deleted before the retry: nothing is written', async (_, sql) => {
+  const app = await openInterest('8');
+  app.refuse();
+  await press(app);
+  await app.meanwhile([
+    { sql },
+    {
+      sql: `INSERT INTO delete_markers (id, table_name, row_id, deleted_at, created_at, updated_at)
+        VALUES ('gone', 'entries', 'p1', 1, 1, 1)`,
+    },
+  ]);
+  await app.mend();
+  expect(await payments(app)).toEqual(sql.includes('loans') ? [{ id: 'p1', interest: 500 }] : []);
+  expect(screen.queryAllByText('Your change to this payment was not saved.')).toHaveLength(1);
+});
+
+it('Interest edit, and another payment lowers what fits before the retry: nothing is written', async () => {
+  // Without its interest the payment is 20.00 of loan; 85.00 paid elsewhere leaves 15.00 for it.
+  const app = await openInterest('');
+  app.refuse();
+  await press(app);
+  await app.meanwhile([
+    {
+      sql: PAID_ELSEWHERE.sql.replace('5000', '8500'),
+    },
+  ]);
+  await app.mend();
+  expect(await payments(app)).toEqual([
+    { id: 'p1', interest: 500 },
+    { id: 'p2', interest: null },
+  ]);
+  expect(
+    inEditor().getByText(
+      'Your change to this payment was not saved. It is more than what is left on this loan.',
+    ),
+  ).toHaveAttribute('role', 'alert');
 });
 
 it('Changed by somebody else since the editor opened: not overwritten, and the next press saves', async () => {
