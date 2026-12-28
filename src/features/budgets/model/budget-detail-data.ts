@@ -101,7 +101,7 @@ export function stepperOf(
 
 export interface HeroModel {
   readonly label: string;
-  /** What the big number shows; positive once over, and red (`exceeded`) only for an Expense Budget (`remainingOf`). */
+  /** What the big number shows; positive once over, and red (`exceeded`) only for an Expense Budget (`remainingFigure`). */
   readonly lead: TotalAmount;
   readonly exceeded: boolean;
   readonly toggleTo: BudgetTotalDisplay;
@@ -146,7 +146,7 @@ export const spentLabel = (side: Budget['side']): string =>
   side === 'income' ? HERO_LABEL.spentIncome : HERO_LABEL.spentExpense;
 
 /** Remaining, or Overspent / Exceeded as a positive overshoot once over (the detail's metric and the History card's line). */
-export function remainingOf(
+export function remainingFigure(
   budget: Budget,
   progress: BudgetProgress,
 ): { label: string; value: TotalAmount; red: boolean } {
@@ -206,7 +206,7 @@ function heroOf(
       toggleTo: 'remaining',
     };
   }
-  const remaining = remainingOf(budget, progress);
+  const remaining = remainingFigure(budget, progress);
   return {
     label: remaining.label,
     lead: remaining.value,
@@ -218,7 +218,7 @@ function heroOf(
 function metricsOf(budget: Budget, progress: BudgetProgress, totals: BudgetTotals): MetricModel[] {
   const metrics: MetricModel[] = [
     { key: 'spent', label: spentLabel(budget.side), value: totals.realized, red: false },
-    { key: 'remaining', ...remainingOf(budget, progress) },
+    { key: 'remaining', ...remainingFigure(budget, progress) },
     { key: 'budget', label: BUDGET_METRIC, value: budget.amount, red: false },
   ];
   // Scheduled shows only when something is waiting (03 §2.5.3).

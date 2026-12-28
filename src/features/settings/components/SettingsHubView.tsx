@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { HOME_AND_BUSINESS_BOOKS_TEXT } from '@/shared/lib/common-texts';
 import { ChevronRightIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -85,7 +86,7 @@ const WORKSPACE_TOOLS = [
   {
     to: '/settings/books',
     label: 'Books',
-    description: 'Home and business Books',
+    description: HOME_AND_BUSINESS_BOOKS_TEXT,
   },
   {
     to: '/settings/saved-titles',

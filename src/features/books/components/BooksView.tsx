@@ -1,5 +1,6 @@
 import { ArchivedRowList, LoadError, SettingsPageHeader } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { HOME_AND_BUSINESS_BOOKS_TEXT } from '@/shared/lib/common-texts';
 import { modalState } from '@/shared/lib/modal-route';
 import { Link, useLocation } from 'react-router';
 
@@ -15,7 +16,7 @@ export function BooksView({ page }: { page: BooksPageData }) {
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
         title="Books"
-        subtitle="Home and business Books"
+        subtitle={HOME_AND_BUSINESS_BOOKS_TEXT}
         actions={
           <Button asChild>
             <Link to="/settings/books/new" state={modalState(location)}>

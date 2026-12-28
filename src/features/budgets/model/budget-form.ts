@@ -14,6 +14,7 @@ import {
   formatAmount,
   namedAmountErrors,
   type NumberMarks,
+  parseWholeDigits,
   startOfMonth,
   presetOf,
   type RepeatUnit,
@@ -150,8 +151,7 @@ export function presetPatch(form: BudgetForm, preset: SchedulePreset): Partial<B
 
 /** The "Every" number; anything that is not a whole number from 1 reads as 0 (out of range). */
 function repeatLength(text: string): number {
-  const trimmed = text.trim();
-  return /^\d{1,9}$/.test(trimmed) ? Number(trimmed) : 0;
+  return parseWholeDigits(text, 9) ?? 0;
 }
 
 export interface BudgetBuildContext extends BudgetContext {

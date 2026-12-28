@@ -1,4 +1,10 @@
-import { categoryPathLabel, type Category, type CategoryKind, subcategoriesOf } from '@/domain';
+import {
+  bySortOrder,
+  categoryPathLabel,
+  type Category,
+  type CategoryKind,
+  subcategoriesOf,
+} from '@/domain';
 
 /** An active main Category with its active Subcategories, in order. */
 export interface CategoryGroup {
@@ -17,8 +23,6 @@ export interface CategoryList {
   readonly income: readonly CategoryGroup[];
   readonly archived: readonly ArchivedCategory[];
 }
-
-const bySortOrder = (a: Category, b: Category) => a.sortOrder - b.sortOrder;
 
 function groupsOf(categories: readonly Category[], kind: CategoryKind): CategoryGroup[] {
   const active = categories.filter((c) => !c.isArchived);
