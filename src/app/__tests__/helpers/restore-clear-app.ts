@@ -17,9 +17,9 @@ export function faultyApp() {
     const real = await createMemoryClient();
     return {
       ...real,
-      transaction: async (statements) => {
+      transaction: async (statements, options) => {
         await control.on(statements);
-        return real.transaction(statements);
+        return real.transaction(statements, options);
       },
     };
   });
