@@ -7,10 +7,10 @@ import { repeatsInSeries } from './reschedule';
 /**
  * The later dates of a waiting Repeating or Subscription Entry that fall inside `range`,
  * strictly after its Series anchor, by the Series rule (end date and step cap included).
- * An Upcoming or plain Entry has none (Q15).
+ * An Upcoming or plain Entry has none (Q15), and neither has one whose next Entry is already made.
  */
 export function projectSeries(waiting: Entry, range: DateRange): CivilDate[] {
-  if (!repeatsInSeries(waiting)) return [];
+  if (!repeatsInSeries(waiting) || waiting.nextOccurrenceCreated) return [];
   const anchor = seriesAnchor(waiting);
   if (anchor === null) return [];
   const dates: CivilDate[] = [];

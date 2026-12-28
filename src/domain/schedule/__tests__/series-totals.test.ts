@@ -52,6 +52,19 @@ describe('occurrencesIn12Months (story 94)', () => {
     expect(occurrencesIn12Months(series({ repeatEndOn: day('2027-04-15') }), today)).toBe(3);
   });
 
+  it('counts a bill whose next one is already made only once (#700, L307)', () => {
+    const newYear = day('2027-01-01');
+    const rent = series({ dueOn: day('2027-01-05') });
+    const switched = series({
+      dueOn: day('2027-01-31'),
+      seriesOn: day('2026-12-05'),
+      seriesDay: 5,
+      nextOccurrenceCreated: true,
+    });
+    expect(occurrencesIn12Months(rent, newYear)).toBe(12);
+    expect(occurrencesIn12Months(switched, newYear)).toBe(1);
+  });
+
   it('counts a weekly Series by its real dates', () => {
     expect(occurrencesIn12Months(series({ repeatUnit: 'weekly' }), today)).toBe(53);
   });
