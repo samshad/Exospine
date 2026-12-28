@@ -80,7 +80,7 @@ describe('Period trend (stories 101, 104, 108)', () => {
 
   it('saves the Line or Bar choice (§10 items 6, 9)', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open();
+    const view = open();
     const group = await screen.findByRole('radiogroup', { name: 'Chart type' });
     expect(within(group).getByRole('radio', { name: 'Line' })).toBeChecked();
     await user.click(within(group).getByRole('radio', { name: 'Bar' }));
@@ -88,6 +88,16 @@ describe('Period trend (stories 101, 104, 108)', () => {
       expect(within(group).getByRole('radio', { name: 'Bar' })).toBeChecked();
     });
     expect(document.querySelectorAll('rect[fill="var(--destructive)"]')).toHaveLength(1);
+
+    await act(async () => {
+      await view.router.navigate('/plan/budgets');
+    });
+    expect(screen.queryByRole('heading', { name: 'History' })).not.toBeInTheDocument();
+    await act(async () => {
+      await view.router.navigate('/plan/budgets/food/history');
+    });
+    const again = await screen.findByRole('radiogroup', { name: 'Chart type' });
+    expect(await within(again).findByRole('radio', { name: 'Bar', checked: true })).toBeVisible();
   });
 
   it('scrolls to and highlights the card of a chosen point (story 104)', async () => {
