@@ -14,6 +14,7 @@ import {
 } from './installment-changes';
 import type { Loan } from './loan';
 import { loanForgiven, loanPaid, loanRemaining, loanStarted } from './loan-amounts';
+import { loanPartOf } from './loan-part';
 
 /** The Installments of the Loan that wait, in its currency; the order of the list stays. */
 const waitingRows = (loan: Loan, entries: readonly Entry[]): Entry[] =>
@@ -29,7 +30,7 @@ function excessOf(loan: Loan, entries: readonly Entry[]): TotalAmount {
     loanForgiven(loan, entries),
   );
   const waiting = waitingRows(loan, entries).reduce<RunningSum>(
-    (sum, row) => addToSum(sum, row.amount),
+    (sum, row) => addToSum(sum, loanPartOf(row)),
     0n,
   );
   const excess = totalFromSum(addToSum(waiting, left, true));
@@ -50,5 +51,10 @@ export function trimmedInstallments(
   const was = excessOf(loan, before);
   const is = excessOf(loan, after);
   if (isTooLarge(was) || isTooLarge(is) || is <= was) return [];
-  return shiftLastInstallment(waitingOf(waitingRows(loan, after)), was - is);
+  // All of the trim is extra, so amount and Loan part fall alike.
+  return shiftLastInstallment(waitingOf(waitingRows(loan, after)), {
+    delta: was - is,
+    extra: is - was,
+    payEach: loan.installmentPaymentAmount,
+  });
 }

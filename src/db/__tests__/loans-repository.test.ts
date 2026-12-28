@@ -151,6 +151,8 @@ describe('Loan reads', () => {
       monthlyPayment: amount(16667),
       monthlyPaymentIsManual: true,
       countedCategoryId: 'cat-groceries' as Loan['countedCategoryId'],
+      interestCategoryId: 'cat-interest' as Loan['interestCategoryId'],
+      installmentPaymentAmount: amount(17000),
       source: 'Bank',
       product: 'Car',
       note: 'n',

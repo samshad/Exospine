@@ -11,7 +11,19 @@ import {
 } from '../repositories/loan-actions-repository';
 import { undoLoanAction } from '../repositories/loan-undo-repository';
 import { getLoan } from '../repositories/loans-repository';
-import { envAt, LOAN, loanRows, openLoan, TODAY, waitingAmounts } from './loan-action-setup';
+import {
+  ACCOUNT,
+  AT_880,
+  BANK,
+  envAt,
+  lastWaiting,
+  LOAN,
+  loanRows,
+  openInterestLoan,
+  openLoan,
+  TODAY,
+  waitingAmounts,
+} from './loan-action-setup';
 
 let client: DbClient;
 afterEach(async () => {
@@ -183,5 +195,67 @@ describe('undoing a Loan action', () => {
     expect(after.map((row) => row.id).sort()).toEqual(before.map((row) => row.id).sort());
     expect((await readWaitingEntries(client, LOAN)).map((row) => row.id)).toContain(second?.id);
     expect((await getLoan(client, LOAN))?.remaining).toBe(75000);
+  });
+});
+
+const payWithInterest = async (interest: number) =>
+  write(
+    await payLoan(
+      client,
+      {
+        loanId: LOAN,
+        seen: null,
+        amount: 88000,
+        interest,
+        interestCategoryId: BANK,
+        date: TODAY,
+        today: TODAY,
+        accountId: ACCOUNT,
+        paying: null,
+      },
+      envAt(100),
+    ),
+  );
+
+async function takeBack(record: LoanUndo): Promise<void> {
+  const plan = await undo(record);
+  if (!plan.ok) throw new Error(plan.error);
+  await client.transaction(plan.value);
+}
+
+describe('undoing a payment with interest', () => {
+  it('puts the interest and Category of the last Installment back (#800)', async () => {
+    client = await openInterestLoan();
+    expect(await lastWaiting(client)).toEqual({ amount: 88000, interest: 4663, category: BANK });
+    // No interest paid: 46.67 more went to the Loan, so the last Installment got more interest.
+    const record = await write(
+      await payLoan(
+        client,
+        {
+          loanId: LOAN,
+          seen: null,
+          amount: 88000,
+          interest: 0,
+          date: TODAY,
+          today: TODAY,
+          accountId: ACCOUNT,
+          paying: null,
+        },
+        envAt(100),
+      ),
+    );
+    expect(await lastWaiting(client)).toEqual({ amount: 88000, interest: 9330, category: BANK });
+    await takeBack(record);
+    expect(await lastWaiting(client)).toEqual({ amount: 88000, interest: 4663, category: BANK });
+  });
+
+  it('leaves the Loan the interest Category that the payment gave it (story 88)', async () => {
+    client = await openInterestLoan({
+      ...AT_880,
+      installmentPaymentAmount: null,
+      interestCategoryId: null,
+    });
+    await takeBack(await payWithInterest(4667));
+    expect((await getLoan(client, LOAN))?.loan.interestCategoryId).toBe(BANK);
   });
 });

@@ -38,6 +38,8 @@ export interface LoanRow extends ListRowFields {
   monthly_payment: number | null;
   monthly_payment_is_manual: number;
   counted_category_id: string | null;
+  interest_category_id: string | null;
+  installment_payment_amount: number | null;
   source: string | null;
   product: string | null;
   note: string | null;
@@ -76,21 +78,26 @@ export function rowToLoan(row: LoanRow): Loan | null {
     planKind: oneOf(PLAN_KINDS, row.plan_kind),
     accountId: optional(row.account_id, parseAccountId),
     countedCategoryId: optional(row.counted_category_id, parseCategoryId),
+    interestCategoryId: optional(row.interest_category_id, parseCategoryId),
     firstDueDate: optional(row.first_due_date, parseCivilDate),
     targetDate: optional(row.target_date, parseCivilDate),
     monthlyPayment: row.monthly_payment === null ? null : minorUnits(row.monthly_payment),
+    installmentPaymentAmount:
+      row.installment_payment_amount === null ? null : minorUnits(row.installment_payment_amount),
     intervalUnit: row.interval_unit === null ? null : oneOf(REPEAT_UNITS, row.interval_unit),
   };
   const { id, currency, principal, bookId, monthlyPayment } = parsed;
   const { direction, startMode, planKind, accountId, countedCategoryId } = parsed;
   const { firstDueDate, targetDate, intervalUnit } = parsed;
+  const { interestCategoryId, installmentPaymentAmount } = parsed;
   if (!id.ok || !currency.ok || !principal.ok || !bookId.ok) return null;
   if (direction === null || startMode === null || planKind === null) return null;
   if (accountId === undefined || countedCategoryId === undefined || firstDueDate === undefined) {
     return null;
   }
-  if (targetDate === undefined) return null;
+  if (targetDate === undefined || interestCategoryId === undefined) return null;
   if (monthlyPayment !== null && !monthlyPayment.ok) return null;
+  if (installmentPaymentAmount !== null && !installmentPaymentAmount.ok) return null;
   if (row.interval_unit !== null && intervalUnit === null) return null;
   return {
     id: id.value,
@@ -109,6 +116,9 @@ export function rowToLoan(row: LoanRow): Loan | null {
     monthlyPayment: monthlyPayment === null ? null : monthlyPayment.value,
     monthlyPaymentIsManual: row.monthly_payment_is_manual === 1,
     countedCategoryId,
+    interestCategoryId,
+    installmentPaymentAmount:
+      installmentPaymentAmount === null ? null : installmentPaymentAmount.value,
     source: row.source,
     product: row.product,
     note: row.note,
@@ -149,6 +159,8 @@ export const LOAN_EDIT_COLUMNS = [
   'emoji',
   'archived_installment_count',
   'is_pinned',
+  'interest_category_id',
+  'installment_payment_amount',
 ] as const;
 
 type EditColumn = (typeof LOAN_EDIT_COLUMNS)[number];
@@ -194,6 +206,8 @@ export const LOAN_COLUMN_KINDS: Record<keyof LoanRow, ColumnKind> = {
   note: 'text?',
   target_date: 'text?',
   archived_installment_count: 'number?',
+  interest_category_id: 'text?',
+  installment_payment_amount: 'number?',
   ...LIST_ROW_KINDS,
 };
 

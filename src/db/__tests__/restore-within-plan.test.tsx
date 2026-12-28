@@ -2,19 +2,28 @@
 import {
   type AccountId,
   type BudgetId,
+  type CategoryId,
   type CivilDate,
   DEFAULT_ACCOUNT_ID,
   type Entry,
   type EntryId,
   type Loan,
+  type MinorUnits,
   utcMillis,
 } from '@/domain';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { listCategories } from '../repositories/categories-repository';
+import {
+  deleteCategoryStatements,
+  getCategoryDeleteTarget,
+  getCategoryUsage,
+} from '../repositories/category-delete-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { accountStatement, testAccount } from '../testing/account-fixture';
 import { budgetStatement, testBudget } from '../testing/budget-fixture';
+import { categorySeed, testCategory } from '../testing/catalog-fixtures';
 import { testEntry } from '../testing/entry-fixture';
 import { loanRow } from '../testing/loan-fixture';
 import { INSTALLMENTS, LOAN } from './loan-action-setup';
@@ -263,4 +272,84 @@ it('plans a kept Restore again when the Loan changed before it was saved', async
   // 800.00 is left and 750.00 waits: the first plan would have cut an Installment that is gone.
   expect(await left(app)).toBe(80000);
   expect(await amounts(app)).toEqual([25000, 25000, 25000]);
+});
+
+const COSTS = 'costs' as CategoryId;
+/** An Account Loan whose Installments of 260.00 are 250.00 of the Loan and 10.00 of interest. */
+const WITH_INTEREST: Partial<Loan> = {
+  ...PLAN,
+  startMode: 'account',
+  accountId: DEFAULT_ACCOUNT_ID,
+  installmentPaymentAmount: 26000 as MinorUnits,
+  interestCategoryId: COSTS,
+};
+
+async function openWithInterest() {
+  const app = await openLoanApp([], WITH_INTEREST);
+  await app.storage.transaction(categorySeed([testCategory({ id: COSTS, name: 'Bank costs' })]));
+  return app;
+}
+
+const stored = (app: LoanApp, where: string) =>
+  app.storage.query<{ amount: number; interest: number | null; category: string | null }>(
+    `SELECT amount, loan_interest_amount AS interest, category_id AS category FROM entries
+     WHERE loan_id = ? AND ${where} ORDER BY occurred_on, created_at`,
+    [LOAN],
+  );
+
+describe('a row with interest comes back', () => {
+  it('trims an Installment to what is left for it, with its new interest (#800)', async () => {
+    const app = await openWithInterest();
+    await respread(app);
+    const last = (await waitingRows(app)).slice(3);
+    expect(last[0]).toMatchObject({ amount: 26000, loanInterestAmount: 1000 });
+    // Edited by hand to 300.00: only an Installment above the usual 260.00 gets other interest.
+    await app.storage.transaction([
+      {
+        sql: 'UPDATE entries SET amount = 30000, loan_interest_amount = 5000 WHERE id = ?',
+        params: [last[0]?.id ?? ''],
+      },
+    ]);
+    const edited = (await waitingRows(app)).slice(3);
+    wait();
+    await app.remove(...edited);
+    await app.add(paid('late', 2000));
+    wait();
+    expect(await app.restoreOne(last[0]?.id ?? '')).toEqual({ kind: 'restored' });
+    expect((await stored(app, "status = 'scheduled'")).at(-1)).toEqual({
+      amount: 26000,
+      interest: 3000,
+      category: COSTS,
+    });
+  });
+
+  it('gives the Loan its Category again, which could not be deleted meanwhile (#800)', async () => {
+    const app = await openWithInterest();
+    const payment = paid('back', 26000, {
+      loanInterestAmount: 1000 as MinorUnits,
+      categoryId: COSTS,
+    });
+    await app.add(payment);
+    wait();
+    await app.remove(payment);
+    await app.storage.transaction([
+      { sql: 'UPDATE loans SET interest_category_id = NULL WHERE id = ?', params: [LOAN] },
+    ]);
+    const categories = await listCategories(app.storage);
+    const costs = categories.find(({ id }) => id === COSTS);
+    if (costs === undefined) throw new Error('no Category');
+    const target = await getCategoryDeleteTarget(app.storage, costs, categories, []);
+    expect(await getCategoryUsage(app.storage, COSTS)).toMatchObject({ deletedItems: 1 });
+    // The payment in Recently Deleted still uses it, so the delete writes nothing.
+    await app.storage.transaction(
+      deleteCategoryStatements(target, utcMillis(Date.now()), 'category'),
+    );
+    expect((await listCategories(app.storage)).map(({ id }) => id)).toContain(COSTS);
+    wait();
+    expect(await app.restoreOne('back')).toEqual({ kind: 'restored' });
+    expect((await getLoan(app.storage, LOAN))?.loan.interestCategoryId).toBe(COSTS);
+    expect(await stored(app, "id = 'back'")).toEqual([
+      { amount: 26000, interest: 1000, category: COSTS },
+    ]);
+  });
 });

@@ -73,6 +73,7 @@ describe('planForgive (stories 86, 87)', () => {
       accountId: null,
       categoryId: null,
       title: 'Forgiven: Loan to Sam',
+      loanInterestAmount: null,
     });
     expect(changesOf(result.value.changes)).toEqual(['i1:x', 'i2:x']);
   });
@@ -102,6 +103,7 @@ describe('planRespread (story 90)', () => {
       every: 1,
       unit: 'monthly',
       firstOn: day('2026-03-31'),
+      payEach: null,
       waiting: plan,
     });
     if (!result.ok) throw new Error('refused');
@@ -114,7 +116,13 @@ describe('planRespread (story 90)', () => {
   });
 
   it('refuses nothing left and an impossible count', () => {
-    const base = { every: 1, unit: 'monthly', firstOn: date, waiting: plan } as const;
+    const base = {
+      every: 1,
+      unit: 'monthly',
+      firstOn: date,
+      payEach: null,
+      waiting: plan,
+    } as const;
     expect(planRespread({ ...base, remaining: m(0), count: 2 })).toEqual({
       ok: false,
       error: 'amount',

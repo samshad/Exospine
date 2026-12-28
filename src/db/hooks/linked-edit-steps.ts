@@ -5,7 +5,11 @@ import type { ReadClient } from '../client/db-client';
 import { readEdited } from '../repositories/entries-repository';
 import type { EntryEditFields } from '../repositories/entry-columns';
 import type { LoanActionEnv } from '../repositories/loan-action-core';
-import { type LinkedEdit, saveLinkedEdit } from '../repositories/loan-write-request';
+import {
+  type LinkedEdit,
+  linkedEditFields,
+  saveLinkedEdit,
+} from '../repositories/loan-write-request';
 import { newEntryId } from './new-entry-id';
 import { noteOwnWrite, ownPressBetween } from './own-entry-writes';
 import { planIfNotLanded } from './plan-if-not-landed';
@@ -26,6 +30,8 @@ type Became = 'landed' | 'held-back' | 'replaced' | 'unknown';
 export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
   let first = seen;
   let base: UtcMillis | null = null;
+  // What the last plan writes: the check after the write compares these.
+  let writes = fields;
 
   const save = (
     client: ReadClient,
@@ -33,13 +39,15 @@ export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
     env: LoanActionEnv,
   ) => {
     const { entry } = linked;
-    const restsOn = (stamp: UtcMillis): boolean => {
+    const restsOn = (stored: Entry): boolean => {
+      const stamp = stored.updatedAt;
       first ??= stamp;
       const own = { from: first, to: stamp, press };
       // An earlier edit of this page is the person's own work, not somebody else's; a later one stands.
       const other = stamp === first ? press : ownPressBetween(client, entry.id, own);
       if (other === null || other > press) return false;
       base = stamp;
+      writes = linkedEditFields(request, stored, entry, fields);
       noteOwnWrite(client, entry.id, { press, base, stamp: nextStamp(entry.updatedAt, stamp) });
       return true;
     };
@@ -47,7 +55,7 @@ export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
   };
 
   async function became(client: ReadClient, written: Entry): Promise<Became> {
-    const now = await readEdited(client, written, fields);
+    const now = await readEdited(client, written, writes);
     // Deleted since: the next plan finds it gone, and it stays so.
     if (now === null || base === null || now.stamp === base) return 'held-back';
     if (now.holds) return 'landed';

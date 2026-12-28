@@ -1,5 +1,6 @@
 import type { Entry } from '../entries/entry';
 import { loanRemaining } from '../loans/loan-amounts';
+import { loanPartOf } from '../loans/loan-part';
 import { addTotalAmounts, sumTotals, type TotalAmount } from '../money/total-amount';
 import {
   loanMismatch,
@@ -34,7 +35,7 @@ function withRow(facts: LoanRestoreFacts, entry: Entry): LoanRestoreFacts {
       const { id: rowId, occurredOn: date, amount, createdAt } = entry;
       start = { rowId, date, amount, createdAt, hasTax };
     }
-  } else if (entry.kind === 'loan-payment') paid = addTotalAmounts(paid, entry.amount);
+  } else if (entry.kind === 'loan-payment') paid = addTotalAmounts(paid, loanPartOf(entry));
   else forgiven = addTotalAmounts(forgiven, entry.amount);
   const remaining = loanRemaining(started, paid, forgiven);
   return { ...facts, started, paid, forgiven, start, remaining };

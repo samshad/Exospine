@@ -11,6 +11,7 @@ const rows = (...amounts: number[]): WaitingInstallment[] =>
     id: `w${String(i)}` as EntryId,
     dueOn: `2027-0${String(i + 2)}-26` as CivilDate,
     amount: amount as MinorUnits,
+    interest: null,
   }));
 
 function built(

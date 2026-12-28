@@ -11,6 +11,7 @@ import {
 } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
+import { LOAN_PART_SQL } from './loan-part-sql';
 import { WAITING_ROW } from './loan-statements';
 import { DUE_DATE, readSafeSum, safeSum } from './sql-fragment';
 
@@ -24,6 +25,10 @@ export interface LoanWithAmounts {
   readonly settled: boolean;
   /** How many Posted loan payments (the rows Paid sums), Installment-backed or plain. */
   readonly paymentsMade: number;
+  /** The interest of the Posted payments, which Paid leaves out. */
+  readonly interestPaid: TotalAmount;
+  /** A Posted or waiting payment has interest. */
+  readonly hasInterest: boolean;
   /** The Posted loan rows besides the first Principal row: more, payment and forgiveness rows. */
   readonly otherRows: number;
   /** The Start date: the first Principal row's date; null when the Loan has no Principal row. */
@@ -38,26 +43,36 @@ interface SumRow extends Record<string, string | number | null> {
   n: number;
   total: number | null;
   total_too_large: number;
+  interest: number | null;
+  interest_too_large: number;
   first_on: string | null;
 }
 
-interface DueRow extends Record<string, string | null> {
+interface WaitingRow extends Record<string, string | number | null> {
   loan_id: string;
   next_due: string | null;
+  has_interest: number | null;
+}
+
+/** What the waiting Installments of one Loan say. */
+interface Waiting {
+  readonly nextDue: CivilDate | null;
+  readonly hasInterest: boolean;
 }
 
 interface Sums {
   principal: { total: TotalAmount; rows: number; firstOn: CivilDate | null };
-  paid: { total: TotalAmount; rows: number };
+  paid: { total: TotalAmount; rows: number; interest: TotalAmount };
   forgiven: TotalAmount;
   /** Posted rows besides the first Principal row. */
   otherRows: number;
 }
 
 /**
- * Per Loan, the Posted rows of each kind in the Loan's currency, summed exactly in SQL (the rules
- * of `loanStarted`, `loanPaid`, `loanPaymentsMade` and `loanForgiven`). `loanId` narrows to one
- * Loan; `asOf` keeps only the rows on or before that day.
+ * Per Loan, the Posted rows of each kind in the Loan's currency, their Loan parts and their interest
+ * summed exactly in SQL (the rules of `loanPartOf`, `loanStarted`, `loanPaid`, `loanPaymentsMade`
+ * and `loanForgiven`). `loanId` narrows to one Loan; `asOf` keeps only the rows on or before that
+ * day.
  */
 async function readSums(
   client: ReadClient,
@@ -66,7 +81,8 @@ async function readSums(
 ): Promise<Map<string, Sums>> {
   const rows = await client.query<SumRow>(
     `SELECT e.loan_id AS loan_id, e.kind AS kind, COUNT(*) AS n, MIN(e.occurred_on) AS first_on,
-            ${safeSum('e.amount', 'total')}
+            ${safeSum(LOAN_PART_SQL, 'total')},
+            ${safeSum('COALESCE(e.loan_interest_amount, 0)', 'interest')}
      FROM entries e JOIN loans l ON l.id = e.loan_id
      WHERE e.status = 'posted' AND e.currency = l.currency
        AND e.kind IN ('loan-principal', 'loan-payment', 'loan-forgiveness')
@@ -79,7 +95,7 @@ async function readSums(
   for (const row of rows) {
     const entry = sums.get(row.loan_id) ?? {
       principal: { total: 0, rows: 0, firstOn: null },
-      paid: { total: 0, rows: 0 },
+      paid: { total: 0, rows: 0, interest: 0 },
       forgiven: 0,
       otherRows: 0,
     };
@@ -89,31 +105,39 @@ async function readSums(
       entry.principal = { total, rows: row.n, firstOn: first?.ok === true ? first.value : null };
     }
     entry.otherRows += row.kind === 'loan-principal' ? row.n - 1 : row.n;
-    if (row.kind === 'loan-payment') entry.paid = { total, rows: row.n };
+    if (row.kind === 'loan-payment') {
+      const interest = readSafeSum(row.interest, row.interest_too_large);
+      entry.paid = { total, rows: row.n, interest };
+    }
     if (row.kind === 'loan-forgiveness') entry.forgiven = total;
     sums.set(row.loan_id, entry);
   }
   return sums;
 }
 
-/** The soonest waiting Installment's due date per Loan. */
-async function readNextDue(
+/** Per Loan with a waiting Installment: the soonest due date, and whether one has interest. */
+async function readWaiting(
   client: ReadClient,
   loanId: LoanId | null,
-): Promise<Map<string, CivilDate>> {
-  const rows = await client.query<DueRow>(
-    `SELECT loan_id, MIN(${DUE_DATE}) AS next_due FROM entries e
+): Promise<Map<string, Waiting>> {
+  const rows = await client.query<WaitingRow>(
+    `SELECT loan_id, MIN(${DUE_DATE}) AS next_due,
+            MAX(e.loan_interest_amount > 0) AS has_interest
+     FROM entries e
      WHERE ${WAITING_ROW} AND loan_id IS NOT NULL
        ${loanId === null ? '' : 'AND loan_id = ?'}
      GROUP BY loan_id`,
     loanId === null ? [] : [loanId],
   );
-  const due = new Map<string, CivilDate>();
+  const waiting = new Map<string, Waiting>();
   for (const row of rows) {
     const date = row.next_due === null ? null : parseCivilDate(row.next_due);
-    if (date?.ok === true) due.set(row.loan_id, date.value);
+    waiting.set(row.loan_id, {
+      nextDue: date?.ok === true ? date.value : null,
+      hasInterest: row.has_interest === 1,
+    });
   }
-  return due;
+  return waiting;
 }
 
 /**
@@ -128,9 +152,9 @@ export async function withLoanAmounts(
   asOf: CivilDate | null = null,
 ): Promise<LoanWithAmounts[]> {
   if (loans.length === 0) return [];
-  const [sums, due] = await Promise.all([
+  const [sums, waiting] = await Promise.all([
     readSums(client, loanId, asOf),
-    readNextDue(client, loanId),
+    readWaiting(client, loanId),
   ]);
   return loans.map((loan) => {
     const found = sums.get(loan.id);
@@ -139,6 +163,8 @@ export async function withLoanAmounts(
     const paid = found?.paid.total ?? 0;
     const forgiven = found?.forgiven ?? 0;
     const remaining = loanRemaining(started, paid, forgiven);
+    const interestPaid = found?.paid.interest ?? 0;
+    const ahead = waiting.get(loan.id);
     return {
       loan,
       started,
@@ -147,9 +173,11 @@ export async function withLoanAmounts(
       remaining,
       settled: isSettled(remaining),
       paymentsMade: found?.paid.rows ?? 0,
+      interestPaid,
+      hasInterest: interestPaid !== 0 || ahead?.hasInterest === true,
       otherRows: found?.otherRows ?? 0,
       startDate: found?.principal.firstOn ?? null,
-      nextDue: due.get(loan.id) ?? null,
+      nextDue: ahead?.nextDue ?? null,
     };
   });
 }

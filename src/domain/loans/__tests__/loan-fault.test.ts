@@ -88,6 +88,28 @@ describe('loanFault finds', () => {
   });
 });
 
+describe('loanFault with interest (#795)', () => {
+  it('counts the Loan part of 12 rows of 880.00 on a Loan of 10,000.00', () => {
+    const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+    const set = (time: number) =>
+      months.map((month, i) =>
+        installment(`2027-${month}-10`, time, {
+          amount: m(88000),
+          loanInterestAmount: m(i < 11 ? 4667 : 4663),
+        }),
+      );
+    const twelve = planLoan({ principal: m(1000000), installmentCount: 12 });
+    const start = principal({ amount: m(1000000) });
+    expect(loanFault(twelve, [start, ...set(1)])).toBeNull();
+    expect(loanFault(twelve, [start, ...set(1), ...set(9)])).toMatchObject({
+      kind: 'doubled',
+      waiting: 2000000,
+      left: 1000000,
+      canRemoveSet: true,
+    });
+  });
+});
+
 /** Each Loan is silent through one condition only: without it, the Loan is found. */
 describe('loanFault is held silent by one condition', () => {
   it.each<Case>([

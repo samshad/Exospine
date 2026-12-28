@@ -1,8 +1,9 @@
-import { entrySeed } from '@/db/testing';
+import { entrySeed, installmentInterestStatements } from '@/db/testing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installmentLoanSeed, rentBill } from './helpers/installment-seed';
+import { openKeptApp } from './helpers/kept-app';
 import { editor, openSchedule, startClock } from './helpers/schedule-app';
 
 let stopApp: (() => Promise<void>) | undefined;
@@ -136,5 +137,28 @@ describe('An Installment paid while the check after it fails', () => {
       const rent = (await rows()).find((row) => row.id === 'rent');
       expect(rent?.status).toBe('scheduled');
     });
+  });
+});
+
+describe('Pay now on an Installment with interest', () => {
+  it('stores the interest and its Category with the payment (#800)', async () => {
+    const seed = [...installmentLoanSeed(), ...installmentInterestStatements('l1', 'i2')];
+    const app = await openKeptApp('/entries/scheduled', seed);
+    stopApp = () => {
+      app.stop();
+      return Promise.resolve();
+    };
+    const [button] = await screen.findAllByRole('button', { name: 'Pay now' });
+    if (button === undefined) throw new Error('no Pay now');
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await app.user.click(button);
+    expect(await screen.findByText('Payment recorded')).toBeInTheDocument();
+    const paid = await app.query(
+      `SELECT amount, loan_interest_amount AS interest, category_id AS category FROM entries
+       WHERE loan_id = 'l1' AND status = 'posted' AND id <> 'i1'`,
+    );
+    expect(paid).toEqual([{ amount: 29667, interest: 4667, category: 'cat-other-expense' }]);
   });
 });

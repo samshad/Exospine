@@ -2,6 +2,7 @@ import {
   buildCurrencyRegistry,
   type AccountId,
   type BookId,
+  type CategoryId,
   type CivilDate,
   type CurrencyCode,
   type CurrencyInfo,
@@ -46,6 +47,8 @@ const saved = (over: Partial<Loan>): Loan => ({
   monthlyPayment: null,
   monthlyPaymentIsManual: false,
   countedCategoryId: null,
+  interestCategoryId: null,
+  installmentPaymentAmount: null,
   source: null,
   product: null,
   note: null,
@@ -78,6 +81,22 @@ const ctxFor = (sums: LoanSums) => ({
   sums,
 });
 const formOf = (sums: LoanSums) => formFromLoan(sums.loan, START, USD, marks);
+
+describe('a save of something else (#794)', () => {
+  it('keeps the interest Category and the amount paid each time', () => {
+    const loan = saved({
+      interestCategoryId: 'c9' as CategoryId,
+      installmentPaymentAmount: 25000 as MinorUnits,
+    });
+    const sums = sumsOf(loan, 0);
+    const built = buildLoan({ ...formOf(sums), name: 'Car' }, ctxFor(sums));
+    expect(built.loan).toMatchObject({
+      name: 'Car',
+      interestCategoryId: 'c9',
+      installmentPaymentAmount: 25000,
+    });
+  });
+});
 
 describe('editing a saved Loan: total payments, the stored plan and the preview', () => {
   const flexible = sumsOf(saved({}), 2, 20000);
@@ -125,6 +144,7 @@ describe('the filled-in payment of a saved plan whose count was not changed (#69
     id: `w${String(i)}` as EntryId,
     dueOn: dueOn as CivilDate,
     amount: 30000 as MinorUnits,
+    interest: null,
   }));
 
   it('is the share of the three that wait, not of the two the count leaves', () => {

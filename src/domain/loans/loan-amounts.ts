@@ -8,9 +8,13 @@ import {
   type TotalAmount,
 } from '../money/total-amount';
 import type { Loan } from './loan';
+import { loanPartOf } from './loan-part';
 
 /** The Entry facts the Loan amounts need. */
-export type LoanEntry = Pick<Entry, 'loanId' | 'kind' | 'status' | 'currency' | 'amount'>;
+export type LoanEntry = Pick<
+  Entry,
+  'loanId' | 'kind' | 'status' | 'currency' | 'amount' | 'loanInterestAmount'
+>;
 
 function sumKind(
   loan: Pick<Loan, 'id' | 'currency'>,
@@ -22,7 +26,7 @@ function sumKind(
   for (const entry of entries) {
     if (entry.loanId !== loan.id || entry.kind !== kind) continue;
     if (entry.status !== 'posted' || entry.currency !== loan.currency) continue;
-    sum = addToSum(sum, entry.amount);
+    sum = addToSum(sum, kind === 'loan-payment' ? loanPartOf(entry) : entry.amount);
     rows += 1;
   }
   return { sum: totalFromSum(sum), rows };
@@ -34,7 +38,7 @@ export function loanStarted(loan: Loan, entries: readonly LoanEntry[]): TotalAmo
   return rows === 0 ? loan.principal : sum;
 }
 
-/** Paid: the Posted loan payments in the Loan's currency. Waiting Installments do not count. */
+/** Paid: the Loan parts of the Posted loan payments in the Loan's currency, no waiting ones. */
 export function loanPaid(loan: Pick<Loan, 'id' | 'currency'>, entries: readonly LoanEntry[]) {
   return sumKind(loan, entries, 'loan-payment').sum;
 }

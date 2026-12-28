@@ -38,6 +38,8 @@ export function loan(over: Partial<Loan> = {}): Loan {
     monthlyPayment: null,
     monthlyPaymentIsManual: false,
     countedCategoryId: null,
+    interestCategoryId: null,
+    installmentPaymentAmount: null,
     source: null,
     product: null,
     note: null,
@@ -61,6 +63,7 @@ export function row(over: Partial<LoanEntry> = {}): LoanEntry {
     status: 'posted',
     currency: USD,
     amount: m(10000),
+    loanInterestAmount: null,
     ...over,
   };
 }
@@ -69,7 +72,7 @@ export const entryId = (id: string) => must(parseEntryId(id));
 
 /** A waiting Installment of Loan `l1`. */
 export function waiting(id: string, due: string, amount: number): WaitingInstallment {
-  return { id: entryId(id), dueOn: day(due), amount: m(amount) };
+  return { id: entryId(id), dueOn: day(due), amount: m(amount), interest: null };
 }
 
 /** What a plan changes, as `id:amount` (`id:x` for removed), for short assertions. */

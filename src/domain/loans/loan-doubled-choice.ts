@@ -32,6 +32,7 @@ const NONE: DoubledChoice = { kind: 'none', options: [] };
 const isTwin = (a: Entry, b: Entry): boolean =>
   dueDateOf(a) === dueDateOf(b) &&
   a.amount === b.amount &&
+  a.loanInterestAmount === b.loanInterestAmount &&
   a.accountId === b.accountId &&
   a.categoryId === b.categoryId;
 
@@ -74,13 +75,15 @@ export function doubledChoice(
     goes,
     terms: termsFor(sums.loan, stays, made),
   });
-  // A First due date before the Start date does not count: the rows are saved so already, and the
-  // repair only removes a double.
+  // A First due date before the Start date or an uneven set does not count: the rows are saved so
+  // already, and the repair only removes a double.
   const refused = ({ terms, stays }: SetOption): boolean => {
     if (terms === null) return false;
     const wish = { loan: { ...sums.loan, ...terms }, startOn };
     const problems = loanEditProblems(wish, sums, startOn, stays.rows.length, lists);
-    return problems.some((problem) => problem !== 'first-due-before-start');
+    return problems.some(
+      (problem) => problem !== 'first-due-before-start' && problem !== 'payment-below-share',
+    );
   };
 
   const keepOlder = option(older, newer);

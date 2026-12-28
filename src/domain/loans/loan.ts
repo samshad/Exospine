@@ -7,13 +7,15 @@ import type { EntryAccountProblem } from '../entries/entry-validation';
 import { hasIdShape } from '../id-shape';
 import type { CurrencyCode } from '../money/currency-code';
 import type { MinorUnits } from '../money/money';
-import { type RunningSum, TOO_LARGE } from '../money/total-amount';
+import { type RunningSum, TOO_LARGE, type TotalAmount } from '../money/total-amount';
 import { namedAmountProblems, type NamedAmountProblem } from '../named-amount';
 import { err, ok, type Result } from '../result';
 import { SERIES_PERIOD_CAP } from '../schedule/recurrence';
 import { countChosen, editInstallmentCount } from './installment-count';
 import { installmentShares } from './installment-split';
 import { loanAccountProblems } from './loan-account';
+import { loanInterestProblems } from './loan-interest-problems';
+import type { PLAN_FIELDS } from './installment-count';
 
 export type LoanId = string & { readonly __brand: 'LoanId' };
 
@@ -46,6 +48,10 @@ export interface Loan {
   readonly monthlyPayment: MinorUnits | null;
   readonly monthlyPaymentIsManual: boolean;
   readonly countedCategoryId: CategoryId | null;
+  /** The Category the interest of a Loan Payment is filed under. */
+  readonly interestCategoryId: CategoryId | null;
+  /** What the user pays each time, interest included. */
+  readonly installmentPaymentAmount: MinorUnits | null;
   readonly source: string | null;
   readonly product: string | null;
   readonly note: string | null;
@@ -70,7 +76,10 @@ export interface Loan {
  * not the one the saved Loan is in. `count-below-done`: the new count is not above the payments
  * already made. `first-due-locked`: the first due date changed after a payment (the form disables
  * it; no text). `first-due-before-start`: an Installments plan that is still open to change would
- * fall due before the Loan starts.
+ * fall due before the Loan starts. `interest-category-required`: an amount paid each time needs
+ * the interest Category. `interest-category-in-use`: it is cleared while a payment that stays has
+ * interest. `payment-below-share`: the amount paid each time is under `largestShare`.
+ * `interest-not-allowed`: either field where no interest belongs (no text).
  */
 export type LoanProblem =
   | NamedAmountProblem
@@ -85,7 +94,11 @@ export type LoanProblem =
   | 'first-due-locked'
   | 'first-due-before-start'
   | 'start-after-more'
-  | 'target-before-start';
+  | 'target-before-start'
+  | 'interest-category-required'
+  | 'interest-category-in-use'
+  | 'payment-below-share'
+  | 'interest-not-allowed';
 
 /** What the Loan as saved says about its plan, for the checks of an edit. */
 export interface StoredPlan {
@@ -106,6 +119,11 @@ export interface StoredPlan {
   readonly waiting: number;
   /** How many Installments a restore of an archived Loan makes (0 for none); null for an open one. */
   readonly restores: number | null;
+  /** See `LoanSums`; left out reads as none. */
+  readonly interestPaid?: TotalAmount | undefined;
+  readonly hasInterest?: boolean | undefined;
+  /** The saved plan fields; left out, none changed. */
+  readonly plan?: Pick<Loan, (typeof PLAN_FIELDS)[number]> | undefined;
 }
 
 /** The text of `count-below-done`: "Enter more than the 3 payments already made." */
@@ -256,6 +274,10 @@ export function validateLoan(
     | 'accountId'
     | 'countedCategoryId'
     | 'bookId'
+    | 'intervalCount'
+    | 'intervalUnit'
+    | 'interestCategoryId'
+    | 'installmentPaymentAmount'
   >,
   ctx: LoanContext,
 ): LoanProblem[] {
@@ -290,5 +312,6 @@ export function validateLoan(
   ) {
     problems.push('target-before-start');
   }
+  problems.push(...loanInterestProblems(loan, ctx));
   return problems;
 }

@@ -20,6 +20,9 @@ export const storedPlanOf = (
   ...countedPlanOf(sums, waiting),
   firstDueDate: sums.loan.firstDueDate,
   principal: sums.loan.principal,
+  plan: sums.loan,
+  interestPaid: sums.interestPaid,
+  hasInterest: sums.hasInterest,
   startDate,
   moreOn,
 });

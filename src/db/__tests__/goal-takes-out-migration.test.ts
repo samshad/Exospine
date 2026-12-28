@@ -30,12 +30,13 @@ async function liveDatabase(): Promise<void> {
     client,
     MIGRATIONS.filter((m) => m.id !== NEW),
   );
-  const columns = ENTRY_COLUMNS.filter((column) => column !== 'goal_takes_out');
+  const added: string[] = ['goal_takes_out', 'loan_interest_amount'];
+  const columns = ENTRY_COLUMNS.filter((column) => !added.includes(column));
   const rows = testTransfer('g', DEFAULT_ACCOUNT_ID, 'b' as AccountId, { goalId: 'trip' });
   await client.transaction(
     rows.map((entry) => ({
       sql: `INSERT INTO entries (${columns.join(', ')}) VALUES (${placeholders(columns.length)})`,
-      params: entryParams(entry).filter((_, at) => ENTRY_COLUMNS[at] !== 'goal_takes_out'),
+      params: entryParams(entry).filter((_, at) => !added.includes(ENTRY_COLUMNS[at] ?? '')),
     })),
     { unchecked: true },
   );
