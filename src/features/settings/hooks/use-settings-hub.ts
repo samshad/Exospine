@@ -9,6 +9,7 @@ import {
   useSetAutoAddTitles,
   useStoragePersistence,
 } from '@/db';
+import { useHeldHistory } from '@/shared/hooks/use-discard-blocker';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { APP_VERSION } from '@/shared/lib/app-version';
 import { COPY_FAILED_TEXT, copyText } from '@/shared/lib/copy-text';
@@ -20,7 +21,7 @@ import {
 } from '@/shared/lib/restore-clear-texts';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { guardSecondPress } from '@/shared/lib/second-press';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
@@ -112,10 +113,18 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
   };
 
   const clearOnce = useWriteOnce();
+  // Back does not leave the page while the Device is being cleared under it.
+  const clearing = useRef(false);
+  useHeldHistory(() => clearing.current);
   const onConfirmClearDevice = () => {
     if (clearDeviceMutation.isPending) return;
     // A failed clear keeps the dialog open, to be pressed again.
-    void clearOnce(() => clearDeviceMutation.mutateAsync())?.then(
+    void clearOnce(() => {
+      clearing.current = true;
+      return clearDeviceMutation.mutateAsync().finally(() => {
+        clearing.current = false;
+      });
+    })?.then(
       () => {
         setClearDialogOpen(false);
         forgetImportToast();
