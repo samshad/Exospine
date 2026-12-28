@@ -92,10 +92,11 @@ function rowToCells(
     entry.seriesOn ?? '',
     entry.seriesDay !== null ? String(entry.seriesDay) : '',
     '',
+    entry.loanInterestAmount !== null ? formatCsvAmount(entry.loanInterestAmount, currency) : '',
   ];
 }
 
-/** Encodes entries into lossless 42-column v1 CSV, ordered oldest first. */
+/** Encodes entries into lossless 43-column v1 CSV, ordered oldest first. */
 export function encodeEntriesCsv(
   rows: readonly CsvExportRow[],
   registry?: CurrencyRegistry,

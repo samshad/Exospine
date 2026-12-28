@@ -150,7 +150,7 @@ export function DataBackupView({
           <CardHeader>
             <CardTitle>Export Full Ledger</CardTitle>
             <CardDescription>
-              Download every Entry across all Books, Accounts, and statuses as a 42-column v1 CSV.
+              Download every Entry across all Books, Accounts, and statuses as a 43-column v1 CSV.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">

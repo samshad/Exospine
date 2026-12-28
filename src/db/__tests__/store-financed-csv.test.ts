@@ -10,6 +10,7 @@ import {
   DEFAULT_ACCOUNT_ID,
   EMPTY_FILTER,
   type LoanId,
+  type MinorUnits,
   encodeEntriesCsv,
   taxReportCsvRows,
 } from '@/domain';
@@ -23,6 +24,7 @@ import { listFilteredEntriesForExport } from '../repositories/csv-export-reposit
 import { loanRow } from '../testing/loan-fixture';
 import { entrySeed } from '../testing/seeds';
 import { blockOf, csvRecords, financedLoan, forceTax, startStatements } from './financed-tax-setup';
+import { made } from './overview-fixture';
 import { COSTS, openStudio, STUDIO } from './tax-gap-setup';
 
 let client: DbClient;
@@ -120,6 +122,46 @@ describe("the Tax Report's Entries file and a financed start (#710)", () => {
       [2, 3, 4].map((n) => `Row ${String(n)}: Loan entries are not supported yet`),
     );
     expect(read).toEqual(readBack(rows));
+  });
+
+  it('imports a file of 43 columns as one of 42, a payment with interest skipped', async () => {
+    await open('CAD' as CurrencyCode, 1);
+    await client.transaction(
+      entrySeed([
+        loanRow('interest', 'loan-gear' as LoanId, 'loan-payment', 88000, {
+          currency: 'CAD' as CurrencyCode,
+          accountId: DEFAULT_ACCOUNT_ID,
+          bookId: STUDIO,
+          categoryId: COSTS,
+          loanInterestAmount: 4667 as MinorUnits,
+          direction: 'outflow',
+          occurredOn: '2026-03-01' as CivilDate,
+        }),
+        made('shop', '2026-03-02', { bookId: STUDIO, categoryId: COSTS }),
+      ]),
+    );
+    const rows = await exported('2026-01-01', '2026-12-31');
+    const parsed = parseCsvText(encodeEntriesCsv(rows, registry.value));
+    if (!parsed.ok) throw new Error('not read');
+    const { headers, rows: lines } = parsed.value;
+    expect(headers).toHaveLength(43);
+    expect(lines.map((line) => line.cells[42])).toContain('46.67');
+
+    const read = lines.map((line) => parseCsvRow(line, { headers, format: 'v1' }));
+    const narrow = lines.map((line) =>
+      parseCsvRow(
+        { ...line, cells: line.cells.slice(0, 42) },
+        { headers: headers.slice(0, 42), format: 'v1' },
+      ),
+    );
+    expect(read).toEqual(narrow);
+    // Oldest first: the start, a payment, the one with interest, then the ordinary Entry.
+    expect(read.map((row) => (row.ok ? 'read' : row.error))).toEqual([
+      'Row 2: Loan entries are not supported yet',
+      'Row 3: Loan entries are not supported yet',
+      'Row 4: Loan entries are not supported yet',
+      'read',
+    ]);
   });
 
   it('changes that one cell and no other, and the Entries file not at all', async () => {
