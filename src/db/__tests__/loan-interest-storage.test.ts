@@ -18,7 +18,7 @@ import {
 import { LOAN_SELECT, type LoanRow, rowToLoan } from '../repositories/loan-row';
 import { readLoanRows } from '../repositories/loan-rows-read';
 import { installmentStatements } from '../repositories/loan-statements';
-import { createLoanStatements, saveLoanStatements } from '../repositories/loan-writes-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { listAllBinItems } from '../repositories/recently-deleted-repository';
 import { planRestoreItem } from '../repositories/recently-deleted-restore';
@@ -28,6 +28,7 @@ import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
 import type { Database } from '../startup/start-database';
 import { openBinDatabase, writeBin } from '../testing/bin-fixture';
 import { testLoan } from '../testing/loan-fixture';
+import { realEdit } from './loan-real-writes';
 
 let opened: Database[] = [];
 afterEach(() => {
@@ -65,23 +66,13 @@ describe('the interest Category and the amount paid each time of a Loan', () => 
     const database = await created(loan);
     expect(await read(database)).toEqual(loan);
 
-    const current = await getLoan(database.client, loan.id);
-    if (current === null) throw new Error('no Loan');
     const next: Loan = {
       ...loan,
       interestCategoryId: 'cat-other' as CategoryId,
       installmentPaymentAmount: 30000 as MinorUnits,
     };
-    const input = {
-      current,
-      loan: next,
-      startOn: START,
-      rows: { first: null, moreOn: null, waiting: [] },
-    };
-    await writeBin(
-      database,
-      saveLoanStatements(input, 'edit', () => 'none' as EntryId, utcMillis(2000)),
-    );
+    const env = { groupId: 'edit', nextId: () => 'none' as EntryId, now: utcMillis(2000) };
+    await writeBin(database, await realEdit(database.client, loan.id, next, env, START));
     expect(await read(database)).toEqual(next);
   });
 
