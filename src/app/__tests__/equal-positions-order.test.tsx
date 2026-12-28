@@ -2,6 +2,7 @@
  * A9 (#696, P5): two Categories, and two Books, with one stored position read in id order on every
  * screen. The id order (aa, zz) differs from the row order (zz first) and the name order (Alpha first).
  */
+import type { Statement } from '@/db';
 import { bookSeed, categorySeed, entrySeed, testBook, testCategory, testEntry } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { BookId, BudgetId, CategoryId, CivilDate } from '@/domain';
@@ -12,16 +13,29 @@ import { describe, expect, it } from 'vitest';
 import { keptStart } from './helpers/kept-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
 
-const category = (id: string, name: string) =>
-  testCategory({ id: id as CategoryId, name, sortOrder: 20 });
+const category = (id: string, name: string, overrides = {}) =>
+  testCategory({ id: id as CategoryId, name, sortOrder: 20, ...overrides });
 const book = (id: string, name: string) => testBook({ id: id as BookId, name, sortOrder: 5 });
+const limitOn = (categoryId: string): Statement => ({
+  sql: `INSERT INTO budget_category_limits (budget_id, category_id, limit_amount, limit_share, updated_at)
+    VALUES ('food', ?, 5000, NULL, 0)`,
+  params: [categoryId],
+});
 
-const SEED = [
+const SEED: Statement[] = [
   ...ONBOARDED,
-  ...categorySeed([category('x-zz', 'Alpha Pets'), category('x-aa', 'Zulu Pets')]),
+  ...categorySeed([
+    category('x-zz', 'Alpha Pets'),
+    category('x-aa', 'Zulu Pets'),
+    category('in-zz', 'Alpha Bonus', { kind: 'income' }),
+    category('in-aa', 'Zulu Bonus', { kind: 'income' }),
+  ]),
   ...bookSeed([book('bk-zz', 'Alpha Books'), book('bk-aa', 'Zulu Books')]),
   // The create statement appends each new Category, so the shared position is written after it.
-  { sql: "UPDATE categories SET sort_order = 20 WHERE id LIKE 'x-%'", params: [] },
+  {
+    sql: "UPDATE categories SET sort_order = 20 WHERE id LIKE 'x-%' OR id LIKE 'in-%'",
+    params: [],
+  },
   budgetStatement(
     testBudget({
       id: 'food' as BudgetId,
@@ -33,7 +47,20 @@ const SEED = [
   ...entrySeed([testEntry({ title: 'Lunch' })]),
 ];
 
+const SUB_LIMIT_SEED: Statement[] = [
+  ...SEED,
+  ...categorySeed([
+    category('sub-zz', 'Alpha Treats', { parentId: 'x-aa' as CategoryId }),
+    category('sub-aa', 'Zulu Treats', { parentId: 'x-aa' as CategoryId }),
+  ]),
+  { sql: "UPDATE categories SET sort_order = 20 WHERE id LIKE 'sub-%'", params: [] },
+  limitOn('sub-zz'),
+  limitOn('sub-aa'),
+];
+
 const CATEGORIES = ['Zulu Pets', 'Alpha Pets'];
+const SUMMARY_CATEGORIES = ['Zulu Pets', 'Alpha Pets', 'Zulu Bonus', 'Alpha Bonus'];
+const SUBS = ['Zulu Treats', 'Alpha Treats'];
 const BOOKS = ['Zulu Books', 'Alpha Books'];
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -45,8 +72,13 @@ async function order(scope: HTMLElement, kind: 'Pets' | 'Books') {
 }
 
 /** Renders `path`, reads with `read`, then again after a reload of the same database. */
-async function twice(path: string, read: (user: User) => Promise<unknown>, expected: unknown) {
-  const app = keptStart(SEED);
+async function twice(
+  path: string,
+  read: (user: User) => Promise<unknown>,
+  expected: unknown,
+  seed: readonly Statement[] = SEED,
+) {
+  const app = keptStart(seed);
   for (const load of ['first load', 'reload']) {
     renderApp({ path, start: app.start });
     expect(await read(userEvent.setup()), load).toEqual(expected);
@@ -119,6 +151,48 @@ describe('Categories with one stored position', () => {
         return order(screen.getByRole('dialog'), 'Pets');
       },
       CATEGORIES,
+    );
+  });
+
+  it('lists Expense before Income and by id in Summary category chips', async () => {
+    await twice(
+      '/reports/summary',
+      async () => {
+        const group = await screen.findByRole('group', { name: 'Categories' });
+        const re = /^(Zulu|Alpha) (Pets|Bonus)$/;
+        return (await within(group).findAllByRole('button', { name: re })).map(
+          (b) => b.textContent,
+        );
+      },
+      SUMMARY_CATEGORIES,
+    );
+  });
+
+  it('lists them by id in the Watch categories dialog', async () => {
+    await twice(
+      '/plan/budgets/food/history',
+      async (user) => {
+        await user.click(await screen.findByRole('button', { name: 'Watch categories' }));
+        return order(await screen.findByRole('dialog', { name: 'Watch categories' }), 'Pets');
+      },
+      CATEGORIES,
+    );
+  });
+
+  it('lists empty limited Subcategories by id in the Budget breakdown', async () => {
+    await twice(
+      '/plan/budgets/food',
+      async (user) => {
+        const region = within(await screen.findByRole('region', { name: 'Category breakdown' }));
+        const showSubs = region.queryByRole('button', { name: 'Show subcategories' });
+        if (showSubs) await user.click(showSubs);
+        const showEmpty = region.queryByRole('button', { name: /empty categor.* with limits/ });
+        if (showEmpty) await user.click(showEmpty);
+        const list = within(await region.findByRole('list'));
+        return (await list.findAllByText(/^(Zulu|Alpha) Treats$/)).map((el) => el.textContent);
+      },
+      SUBS,
+      SUB_LIMIT_SEED,
     );
   });
 });
