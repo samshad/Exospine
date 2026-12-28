@@ -14,7 +14,8 @@ const ALLOWED = new Map([]);
 
 const BASELINE = 'scripts/main-modules-baseline.json';
 const root = resolve(process.argv[2] ?? process.cwd());
-const ref = process.argv[3] ?? 'origin/master';
+// || not ??: with an empty ref git show reads the index, comparing the file with itself.
+const ref = process.argv[3] || 'origin/master';
 
 const current = JSON.parse(readFileSync(join(root, BASELINE), 'utf8'));
 
