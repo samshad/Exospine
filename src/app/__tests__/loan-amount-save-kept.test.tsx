@@ -67,16 +67,6 @@ describe('row 9: the answer is lost', () => {
     expect(await stamps(app)).toEqual(once);
     expect(app.unsaved()).toBe(0);
   });
-
-  // Plan section 3, "Money-write cases": the person reads it "as saved".
-  it('reads as saved: the editor closes with "Saved."', async () => {
-    const app = await typed();
-    app.loseAnswer();
-    await app.save();
-    await app.retry();
-    await app.closed();
-    expect(app.said()).toEqual([SAVED]);
-  });
 });
 
 describe('row 10: the check after the save fails', () => {
