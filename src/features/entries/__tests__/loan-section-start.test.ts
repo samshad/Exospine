@@ -44,9 +44,10 @@ const coreOn = (date: string): SectionCore => ({
     date: day(date),
   },
 });
-const slice = { loanId: 'l1', kind: 'loan-payment' as const, stored: PAYMENT };
+const noInterest = { interestText: '', interestCategoryId: null };
+const slice = { loanId: 'l1', kind: 'loan-payment' as const, stored: PAYMENT, ...noInterest };
 
-const fresh = { loanId: 'l1', kind: 'loan-payment' as const, stored: null };
+const fresh = { loanId: 'l1', kind: 'loan-payment' as const, stored: null, ...noInterest };
 
 describe('a saved loan row moved before the Loan start (S1, text 36)', () => {
   it('says to pick a date on or after the start date', () => {

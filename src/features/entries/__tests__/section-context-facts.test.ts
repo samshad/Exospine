@@ -7,7 +7,13 @@ import type { LoanSlice } from '../model/sections/loan';
 import { UPCOMING_SLICES } from '../model/sections/schedule';
 import type { SectionContext, SectionCore } from '../model/sections/section-model';
 
-const loan: LoanSlice = { loanId: 'loan-1', kind: 'loan-payment', stored: null };
+const loan: LoanSlice = {
+  loanId: 'loan-1',
+  kind: 'loan-payment',
+  stored: null,
+  interestText: '',
+  interestCategoryId: null,
+};
 
 /** The context a section is drawn with: what the sections told each other. */
 function toldOf(form: 'entry' | 'transfer', seed: Record<string, unknown> | null) {
