@@ -33,7 +33,7 @@ describe('Restores that lose no tax go through as before (#700)', () => {
   ])('leaves a %s alone on a Loan whose start has tax', (_, status) => {
     const row = lend('pay', '2027-02-05', 1000, 2, {
       kind: 'loan-payment',
-      direction: 'inflow',
+      direction: 'outflow',
       status,
     });
     const loan = facts(live('2027-01-10', 1, true));

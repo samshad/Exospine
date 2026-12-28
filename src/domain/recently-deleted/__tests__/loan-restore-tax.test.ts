@@ -67,6 +67,14 @@ describe('the deleted start comes back on the day of a start with tax (#700, L60
     expect(single(row, facts(live('2027-01-10', 2, true, 'b')))).toEqual(expected);
   });
 
+  it('brings back one of two same-day rows on Restore all, and keeps the one that would stop a tax', () => {
+    const untaxed = facts(live('2027-01-10', 3, false));
+    const a = lend('a', '2027-01-10', 100, 1);
+    const b = lend('b', '2027-01-10', 100, 2, taxed(10));
+    expect(all([a, b], untaxed)).toEqual({ restore: ['a'], kept: [['b', TAX_REFUSED]] });
+    expect(all([b, a], untaxed)).toEqual({ restore: ['b'], kept: [['a', TAX_REFUSED]] });
+  });
+
   it('is refused together on Restore, and never on Undo', () => {
     expect(together(start, stored, 'restore')).toEqual({ start: 'tax-not-counted' });
     expect(together(start, stored, 'undo')).toEqual({});

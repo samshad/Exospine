@@ -32,7 +32,8 @@ export const lend = (
     id: id as never,
     kind: 'loan-principal',
     loanId: LOAN,
-    accountId: chequing.id,
+    accountId: null,
+    direction: 'inflow',
     amount: amount as MinorUnits,
     occurredOn: day(date),
     createdAt: utcMillis(createdAt),
@@ -48,7 +49,13 @@ export const live = (date: string, createdAt: number, hasTax: boolean, rowId = '
 
 /** The Loan of 1,150.00 with `start` as its one live lend row. */
 export const facts = (start: LoanRestoreFacts['start']): LoanRestoreFacts => ({
-  loan: { id: LOAN, ...LENT_FACTS, principal: 115000 as MinorUnits, startMode: 'account' },
+  loan: {
+    id: LOAN,
+    ...LENT_FACTS,
+    direction: 'borrowed',
+    principal: 115000 as MinorUnits,
+    startMode: 'none',
+  },
   remaining: start?.amount ?? 115000,
   started: start?.amount ?? 115000,
   paid: 0,
