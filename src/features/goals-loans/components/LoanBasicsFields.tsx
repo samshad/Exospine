@@ -77,8 +77,13 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
         value={form.direction}
         disabled={data.locks.start}
         onChange={(direction) => {
-          // The counted Category's kind follows the direction, so the old pick no longer fits.
-          change({ direction, countedCategoryId: null });
+          // Each Category's kind follows the direction, so an old pick no longer fits. The side
+          // already chosen calls this too, and keeps the interest Category.
+          change({
+            direction,
+            countedCategoryId: null,
+            ...(direction !== form.direction && { interestCategoryId: null }),
+          });
         }}
       />
       <LoanTaxGoneLine data={data} under="direction" />

@@ -17,6 +17,7 @@ import {
   COUNT_ERROR,
   EVERY_HINT,
   FIRST_DUE_BEFORE_START_TEXT,
+  INTEREST_NEEDS_CATEGORY_TEXT,
   LOAN_NAME_ERROR,
   TARGET_BEFORE_START_TEXT,
   TERM_ERROR,
@@ -92,6 +93,7 @@ const SLOT_TEXT: Partial<Record<ErrorSlot, string>> = {
 /** A problem's own text, where its slot's text would be wrong or there is none. */
 const problemText = (problem: string, done: number): string | undefined => {
   if (problem === 'count-below-done') return countBelowDoneText(done);
+  if (problem === 'interest-category-in-use') return INTEREST_NEEDS_CATEGORY_TEXT;
   return problem === 'first-due-before-start' ? FIRST_DUE_BEFORE_START_TEXT : undefined;
 };
 
