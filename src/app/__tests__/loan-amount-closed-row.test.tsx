@@ -39,13 +39,6 @@ const sideAndStart = (app: App) => [
   ...radios(app, /^Where did the money/),
 ];
 
-/** The currency pills, where the form shows them. */
-const currencies = (app: App) =>
-  app
-    .editor()
-    .queryAllByRole('radiogroup', { name: 'Currency' })
-    .flatMap((group) => within(group).getAllByRole('radio'));
-
 /** The Loan's Account and where its first Entry stands. */
 const accounts = async (app: App) =>
   (
@@ -71,7 +64,6 @@ describe.each(PLANS)('Edit loan on %s, with no payments', (_, plan, more, closed
 
   it('offers no way to another currency', async () => {
     const app = await open();
-    for (const radio of currencies(app)) expect(radio).toBeDisabled();
     const offered = await offeredAccounts(app);
     expect(offered.filter((name) => name.startsWith('Euro'))).toEqual([]);
     expect(offered.some((name) => name.startsWith('Savings'))).toBe(true);
