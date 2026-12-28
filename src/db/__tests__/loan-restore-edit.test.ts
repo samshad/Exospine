@@ -9,20 +9,19 @@ import {
 } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { DbClient } from '../client/db-client';
+import type { DbClient, Statement } from '../client/db-client';
 import { payLoan, readWaitingEntries } from '../repositories/loan-actions-repository';
 import { readLoanRows } from '../repositories/loan-rows-read';
 import {
   archiveLoanStatements,
   createLoanStatements,
-  restoreLoanStatements,
-  saveLoanStatements,
 } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { migrate } from '../schema/migrate';
 import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { envAt } from './loan-action-setup';
+import { realEdit, realRestore } from './loan-real-writes';
 
 let client: DbClient;
 afterEach(async () => {
@@ -77,31 +76,45 @@ async function current() {
 
 /** Archive, then turn the plan back on from `firstOn`. */
 async function archiveAndRestore(firstOn: string) {
+  await archive();
+  await client.transaction(await restoreFrom(firstOn));
+}
+
+async function archive() {
   const before = await current();
   const rows = await readLoanRows(client, LOAN);
   await client.transaction(archiveLoanStatements(before.loan, rows.waiting, 'g1', utcMillis(2)));
-  await client.transaction(
-    restoreLoanStatements(
-      { current: await current(), rows: await readLoanRows(client, LOAN) },
-      { firstOn: date(firstOn), withPlan: true },
-      'g2',
-      nextId,
-      utcMillis(3),
-    ),
-  );
 }
 
-async function save(change: Partial<Loan>) {
-  const found = await current();
-  const rows = await readLoanRows(client, LOAN);
-  await client.transaction(
-    saveLoanStatements(
-      { current: found, loan: { ...found.loan, ...change }, startOn: date('2026-12-01'), rows },
-      'g',
-      nextId,
-      utcMillis(9),
-    ),
+const restoreFrom = (firstOn: string) =>
+  realRestore(
+    client,
+    LOAN,
+    { firstOn: date(firstOn), withPlan: true },
+    { groupId: 'g2', nextId, now: utcMillis(3) },
   );
+
+const editOf = (change: Partial<Loan>, groupId = 'g') =>
+  realEdit(client, LOAN, change, { groupId, nextId, now: utcMillis(9) }, date('2026-12-01'));
+
+async function save(change: Partial<Loan>) {
+  await client.transaction(await editOf(change));
+}
+
+/** Every row that a write of a Loan can touch. */
+const everyRow = async () => ({
+  loans: await client.query('SELECT * FROM loans ORDER BY id'),
+  entries: await client.query('SELECT * FROM entries ORDER BY id'),
+  markers: await client.query('SELECT * FROM delete_markers ORDER BY id'),
+});
+
+/** Another write renames the Loan, which moves its stamp; then `statements` run. */
+async function runAfterAnotherWrite(statements: Statement[]) {
+  expect(statements).not.toHaveLength(0);
+  await client.transaction(await editOf({ name: 'Elsewhere' }, 'other'));
+  const after = await everyRow();
+  await client.transaction(statements);
+  expect(await everyRow()).toEqual(after);
 }
 
 const waiting = async () => (await readLoanRows(client, LOAN)).waiting;
@@ -125,5 +138,18 @@ describe('editing a Loan after Turn plan back on', () => {
     const rows = await waiting();
     expect(rows).toHaveLength(12);
     expect(rows.every((row) => row.dueOn >= '2027-06-20')).toBe(true);
+  });
+});
+
+describe('a write of a Loan that changed since it was read', () => {
+  it('an edit writes nothing', async () => {
+    await open([]);
+    await runAfterAnotherWrite(await editOf({ intervalCount: 2 }));
+  });
+
+  it('a Restore writes nothing', async () => {
+    await open([]);
+    await archive();
+    await runAfterAnotherWrite(await restoreFrom('2027-04-10'));
   });
 });

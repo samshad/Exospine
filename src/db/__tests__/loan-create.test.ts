@@ -15,12 +15,12 @@ import { readLoanRows } from '../repositories/loan-rows-read';
 import {
   archiveLoanStatements,
   createLoanStatements,
-  restoreLoanStatements,
 } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { createMemoryClient } from '../testing/memory-client';
 import { migrate } from '../schema/migrate';
 import { testLoan } from '../testing/loan-fixture';
+import { realRestore } from './loan-real-writes';
 
 let client: DbClient;
 afterEach(async () => {
@@ -182,14 +182,12 @@ describe('archive and restore', () => {
     const first = await stored();
     const found = await readLoanRows(client, 'loan-1' as LoanId);
     await client.transaction(archiveLoanStatements(first.loan, found.waiting, 'g1', NOW));
-    const archived = await stored();
     await client.transaction(
-      restoreLoanStatements(
-        { current: archived, rows: await readLoanRows(client, 'loan-1' as LoanId) },
+      await realRestore(
+        client,
+        'loan-1' as LoanId,
         { firstOn: date('2027-05-01'), withPlan: true },
-        'g2',
-        nextId,
-        NOW,
+        { groupId: 'g2', nextId, now: NOW },
       ),
     );
     const restored = await getLoan(client, 'loan-1' as LoanId);

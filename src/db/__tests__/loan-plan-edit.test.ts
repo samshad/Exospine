@@ -12,12 +12,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DbClient } from '../client/db-client';
 import { payLoan, readWaitingEntries } from '../repositories/loan-actions-repository';
 import { readLoanRows } from '../repositories/loan-rows-read';
-import { createLoanStatements, saveLoanStatements } from '../repositories/loan-writes-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { migrate } from '../schema/migrate';
 import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { envAt } from './loan-action-setup';
+import { realEdit } from './loan-real-writes';
 
 let client: DbClient;
 afterEach(async () => {
@@ -66,17 +67,8 @@ async function openWithThreePaid() {
 }
 
 async function save(change: Partial<Loan>) {
-  const current = await getLoan(client, LOAN);
-  if (current === null) throw new Error('missing loan');
-  const rows = await readLoanRows(client, LOAN);
-  await client.transaction(
-    saveLoanStatements(
-      { current, loan: { ...current.loan, ...change }, startOn: date('2026-12-01'), rows },
-      'g',
-      nextId,
-      utcMillis(9),
-    ),
-  );
+  const env = { groupId: 'g', nextId, now: utcMillis(9) };
+  await client.transaction(await realEdit(client, LOAN, change, env, date('2026-12-01')));
 }
 
 const waiting = async () => (await readLoanRows(client, LOAN)).waiting;

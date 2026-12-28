@@ -1,7 +1,5 @@
 /** Saves of an archived Loan that fail: what is stored, and what the person reads. */
-import { readLoanRows } from '@/db/repositories/loan-rows-read';
-import { getLoan } from '@/db/repositories/loans-repository';
-import { restoreLoanStatements } from '@/db/repositories/loan-writes-repository';
+import { realRestore } from '@/db/__tests__/loan-real-writes';
 import type { CivilDate, EntryId, LoanId } from '@/domain';
 import { utcMillis } from '@/domain';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -27,16 +25,14 @@ it('the edit waits, and the Loan is restored meanwhile: the restored plan stays,
   app.refuse();
   await app.save();
   await app.close();
-  const current = await getLoan({ query: app.query }, 'l1' as LoanId);
-  if (current === null) throw new Error('The Loan is gone.');
   let row = 0;
+  const nextId = () => `r${String((row += 1))}` as EntryId;
   await app.meanwhile(
-    restoreLoanStatements(
-      { current, rows: await readLoanRows({ query: app.query }, 'l1' as LoanId) },
+    await realRestore(
+      { query: app.query },
+      'l1' as LoanId,
       { firstOn: '2027-01-05' as CivilDate, withPlan: true },
-      'other',
-      () => `r${String((row += 1))}` as EntryId,
-      utcMillis(Date.now()),
+      { groupId: 'other', nextId, now: utcMillis(Date.now()) },
     ),
   );
   await app.mend();
