@@ -1,4 +1,5 @@
 import {
+  bySortOrder,
   CATEGORY_KINDS,
   type Category,
   type CategoryArchivePlan,
@@ -51,9 +52,9 @@ function rowToCategory(row: CategoryRow): Category | null {
 export async function listCategories(client: ReadClient): Promise<Category[]> {
   const rows = await client.query<CategoryRow>(
     `SELECT id, name, kind, parent_id, colour, icon, emoji, sort_order, is_archived
-      FROM categories ORDER BY sort_order, name, id`,
+      FROM categories`,
   );
-  return rows.flatMap((row) => rowToCategory(row) ?? []);
+  return rows.flatMap((row) => rowToCategory(row) ?? []).sort(bySortOrder);
 }
 
 /** One insert per Starter Category (ADR 0010); a second run changes nothing. */
