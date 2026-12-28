@@ -84,12 +84,27 @@ describe('Restore of a financed start in a filed period (#710)', () => {
     expect([after?.figures, after?.labels]).toEqual([before?.figures, before?.labels]);
   });
 
-  it('does not ask for a row that is not the start once it is back', async () => {
+  it('keeps a later "Borrow more" with tax in Recently Deleted, without a question', async () => {
     const app = await openRestoreApp();
     await app.write([...borrowedMore('2026-02-01' as CivilDate), forceTax('more', 2000)]);
     await app.remove('more');
+    const deleted = await app.stored();
+    const before = app.ask.mock.calls.length;
+    expect(await app.restoreItem()).toMatchObject({
+      kind: 'refused',
+      check: { kind: 'loan-refused', reason: 'tax-not-counted' },
+    });
+    expect(app.ask.mock.calls.length).toBe(before);
+    expect(await app.stored()).toEqual(deleted);
+  });
+
+  it('brings a later "Borrow more" without tax back, without a question', async () => {
+    const app = await openRestoreApp();
+    await app.write(borrowedMore('2026-02-01' as CivilDate));
+    await app.remove('more');
     expect(await app.asks(app.restoreItem)).toBe(0);
     expect(await app.bin()).toEqual([]);
+    expect((await app.stored()).entries).toContainEqual(expect.objectContaining({ id: 'more' }));
   });
 
   it('does not ask in a period that is not filed, or without tax', async () => {
