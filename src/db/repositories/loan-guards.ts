@@ -1,7 +1,7 @@
 import { type CategoryId, type EntryId, type LoanId, type UtcMillis, utcMillis } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
-import { type SqlFragment, wherePart } from './sql-fragment';
+import { POSTED, type SqlFragment, wherePart } from './sql-fragment';
 
 /** An Entry and the stamp it carried when it was read. */
 export interface StampedEntry {
@@ -41,7 +41,7 @@ export const entryLanded = (id: EntryId): SqlFragment => ({
  */
 export const installmentWasPaid = (loanId: LoanId, id: EntryId): SqlFragment => ({
   sql: `EXISTS (SELECT 1 FROM delete_markers m CROSS JOIN entries p
-      ON p.loan_id = ? AND p.kind = 'loan-payment' AND p.status = 'posted'
+      ON p.loan_id = ? AND p.kind = 'loan-payment' AND p.${POSTED}
         AND p.created_at = m.deleted_at
       WHERE m.table_name = 'entries' AND m.row_id = ?)`,
   params: [loanId, id],

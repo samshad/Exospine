@@ -11,13 +11,10 @@ import { type EntryRow, rowToEntry } from './entry-row';
 import { filterWhere, scopeOnlyContext } from './entry-filter-sql';
 import { ENTRY_SELECT_COLUMNS } from './filtered-entries';
 import { sortSql } from './entry-sort-sql';
-import { joinFragments, POSTED, wherePart } from './sql-fragment';
+import { joinFragments, placeholders, POSTED, wherePart } from './sql-fragment';
+import { withTransferPartners } from './transfer-partners';
 
 type Keyed = EntryRow & Record<string, string | number | null>;
-
-function placeholders(n: number): string {
-  return Array.from({ length: n }, () => '?').join(', ');
-}
 
 /** Newest first over the sort-key columns `k0 … kN`, as the Entries list orders. */
 function newestFirst(columns: readonly string[]): (a: Keyed, b: Keyed) => number {
@@ -57,22 +54,20 @@ export async function listRecentEntries(
     );
   // Every item takes at most two rows, so twice the limit always covers `limit` items.
   const top = await read(where, ' LIMIT ?', [limit * 2]);
-  const have = new Set(top.map((r) => r.id));
-  const groups = [
-    ...new Set(top.flatMap((r) => (r.transfer_group === null ? [] : [r.transfer_group]))),
-  ];
-  const partners =
-    groups.length === 0
-      ? []
-      : await read(
-          wherePart(where, {
-            sql: `e.transfer_group IN (${placeholders(groups.length)})`,
-            params: groups,
-          }),
-          '',
-          [],
-        );
-  const rows = [...top, ...partners.filter((r) => !have.has(r.id))].sort(newestFirst(sort.columns));
+  const found = await withTransferPartners(
+    top,
+    (row) => row.transfer_group,
+    (groups) =>
+      read(
+        wherePart(where, {
+          sql: `e.transfer_group IN (${placeholders(groups.length)})`,
+          params: groups,
+        }),
+        '',
+        [],
+      ),
+  );
+  const rows = found.sort(newestFirst(sort.columns));
   const entries = rows.flatMap((row) => rowToEntry(row) ?? []);
   return pairTransferRows(entries).slice(0, limit);
 }

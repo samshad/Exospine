@@ -1,3 +1,4 @@
+import { bySortOrder } from '../sort-order';
 import { isActiveBook, HOME_BOOK_ID, type Book, type BookId } from './book';
 import { hasActiveBusinessBook } from './book-scope';
 
@@ -8,7 +9,7 @@ export function pickableBooks(books: readonly Book[], value: BookId | null): Boo
     .sort((a, b) => {
       if (a.id === HOME_BOOK_ID) return b.id === HOME_BOOK_ID ? 0 : -1;
       if (b.id === HOME_BOOK_ID) return 1;
-      return a.sortOrder - b.sortOrder;
+      return bySortOrder(a, b);
     });
 }
 

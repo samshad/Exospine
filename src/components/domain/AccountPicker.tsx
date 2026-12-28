@@ -1,4 +1,4 @@
-import type { Account, AccountId, CurrencyCode } from '@/domain';
+import { type Account, ACCOUNT_PLACEHOLDER, type AccountId, type CurrencyCode } from '@/domain';
 
 import { SelectGroup, SelectItem, SelectLabel } from '../ui/select';
 import { SelectField } from './SelectField';
@@ -35,7 +35,7 @@ export function AccountPicker({
   currency,
   label = 'Account',
   error,
-  placeholder = 'Choose an account',
+  placeholder = ACCOUNT_PLACEHOLDER,
   withClosed = false,
 }: AccountPickerProps) {
   const inCurrency = accounts.filter(

@@ -13,6 +13,7 @@ import {
   type CategoryId,
   type CategoryKind,
   categoryBreakdown,
+  checkAccountClose,
   EMPTY_FILTER,
   type EntryFilter,
   parseAccountId,
@@ -115,6 +116,7 @@ export function useAccountDetails(
   return {
     ...loadState(queries),
     tooLarge: accountDetailsTooLarge({ balance, totals, rows, dayGroups }),
+    canClose: checkAccountClose(account).ok,
     account,
     id: account.id,
     name: account.name,

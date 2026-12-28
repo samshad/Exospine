@@ -16,12 +16,14 @@ export interface ExpressionValue {
   readonly isExpression: boolean;
 }
 
-const MAX_LENGTH = 100;
-const OPERATORS = '+-\u2212*xX\u00d7/\u00f7()';
+/** No longer text is an amount. */
+export const MAX_EXPRESSION_LENGTH = 100;
+/** The calculator signs the amount field takes (03 Entry editor); the hyphen first, for patterns. */
+export const CALCULATOR_SIGNS = '-+\u2212*xX\u00d7/\u00f7()';
 
 /** A person may choose a sign such as "x" as a mark; then it belongs to the number. */
 function isSign(char: string, { decimal, thousands }: NumberMarks): boolean {
-  return OPERATORS.includes(char) && char !== decimal && char !== thousands;
+  return CALCULATOR_SIGNS.includes(char) && char !== decimal && char !== thousands;
 }
 
 /** An exact fraction; the denominator is always above zero. */
@@ -196,7 +198,7 @@ export function evaluateAmountExpression(
   marks: NumberMarks = DEFAULT_MARKS,
   options: { readonly allowZero?: boolean } = {},
 ): Result<ExpressionValue, ExpressionError> {
-  if (text.length > MAX_LENGTH) return err('not-a-number');
+  if (text.length > MAX_EXPRESSION_LENGTH) return err('not-a-number');
   const trimmed = withoutLeadingPlus(text.trim());
   if (isBracketedNegative(trimmed, currency, marks)) return err('not-above-zero');
   const isSum = Array.from(trimmed.slice(1)).some((c) => isSign(c, marks));

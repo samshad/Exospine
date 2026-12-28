@@ -1,3 +1,4 @@
+import { bySortOrder } from '../sort-order';
 import { isActiveBook, HOME_BOOK_ID, type Book } from './book';
 import type { BookScope } from './book-scope';
 
@@ -22,9 +23,7 @@ export function singleBusinessBook(books: readonly Book[]): Book | null {
 
 /** The switcher's choices below "All"; empty while no Business Book is active. */
 export function businessChoices(books: readonly Book[]): BookChoice[] {
-  const active = books
-    .filter((b) => b.kind === 'business' && isActiveBook(b))
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const active = books.filter((b) => b.kind === 'business' && isActiveBook(b)).sort(bySortOrder);
   const only = singleBusinessBook(books);
   if (active.length === 0) return [];
   if (only !== null) return [{ label: only.name, scope: ALL_EXCEPT_HOME }];

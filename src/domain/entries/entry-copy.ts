@@ -1,6 +1,6 @@
 import type { Account, AccountId } from '../accounts/account';
 import { isOnClosedAccount } from '../accounts/account-guards';
-import { bookForNewEntry, type Book, type BookId } from '../books/book';
+import { newEntryBook, type Book, type BookId } from '../books/book';
 import { hasActiveBusinessBook } from '../books/book-scope';
 import { addDays, compareCivilDates, type CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
@@ -18,8 +18,7 @@ interface CopyBooks {
 
 /** The Book a copy on `target` gets: chosen like a new Entry's on that Account. */
 export function bookOfCopy(target: Account, { books, viewedBook }: CopyBooks): BookId {
-  const accountDefaultBook = books.find((book) => book.id === target.defaultBookId);
-  return bookForNewEntry({ accountDefaultBook, viewedBook });
+  return newEntryBook(target, books, viewedBook);
 }
 
 /** The name of `bookOfCopy` to show before copying; null when there is no Business Book to tell apart. */

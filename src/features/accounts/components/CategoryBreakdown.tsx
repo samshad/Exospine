@@ -1,6 +1,7 @@
 import { MoneyAmount } from '@/components/domain';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type CategoryKind, negateTotal } from '@/domain';
+import { sharePercentText } from '@/shared/lib/share-texts';
 
 import type { AccountDetailsData } from '../model/account-details-data';
 
@@ -58,7 +59,10 @@ export function CategoryBreakdown({ data }: { data: AccountDetailsData }) {
                       className="shrink-0 tabular-nums"
                     />
                     <span className="w-12 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
-                      {String(row.percent)}%
+                      {sharePercentText(
+                        row.percent,
+                        typeof row.amount === 'number' && row.amount > 0,
+                      )}
                     </span>
                   </span>
                 </button>

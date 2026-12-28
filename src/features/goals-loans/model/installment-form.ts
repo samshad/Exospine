@@ -8,6 +8,7 @@ import {
   installmentShares,
   type MinorUnits,
   type NumberMarks,
+  parseWholeDigits,
   splitInstallments,
 } from '@/domain';
 
@@ -17,20 +18,13 @@ import { previewText } from './loan-messages';
 /** The month Terms offered as pills (Q11: only when the unit is months). */
 export const TERM_PRESETS: readonly number[] = [6, 12, 24, 36, 48, 60];
 
-/** A whole number of 1 or more written in digits; null for anything else. */
-export function parseWhole(text: string): number | null {
-  const trimmed = text.trim();
-  const value = /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : 0;
-  return value >= 1 ? value : null;
-}
-
 /** The Term pills show only for an Installments plan counted in months. */
 export const showsTerm = (form: LoanForm): boolean =>
   form.planKind === 'installments' && form.unit === 'monthly';
 
 /** "Monthly" wording: every 1 month (Q11). */
 export const isMonthlyPlan = (form: LoanForm): boolean =>
-  form.unit === 'monthly' && parseWhole(form.everyText) === 1;
+  form.unit === 'monthly' && parseWholeDigits(form.everyText, 6) === 1;
 
 /**
  * The custom term as typed, for the check (null when none is typed). Not a whole number of 1 or
@@ -40,13 +34,13 @@ export function customTermMonths(form: LoanForm): number | null {
   if (!showsTerm(form) || form.termChoice !== 'custom' || form.customTermText.trim() === '') {
     return null;
   }
-  return parseWhole(form.customTermText) ?? 0;
+  return parseWholeDigits(form.customTermText, 6) ?? 0;
 }
 
 /** The Term in months in effect: a preset or a valid custom one. */
 function termInEffect(form: LoanForm): number | null {
   if (!showsTerm(form) || form.termChoice === null) return null;
-  return form.termChoice === 'custom' ? parseWhole(form.customTermText) : form.termChoice;
+  return form.termChoice === 'custom' ? parseWholeDigits(form.customTermText, 6) : form.termChoice;
 }
 
 /**
@@ -63,10 +57,10 @@ export function shownForm(
   toMake: (count: number) => number | null = (count) => count,
 ): LoanForm {
   const months = termInEffect(form);
-  const every = parseWhole(form.everyText);
+  const every = parseWholeDigits(form.everyText, 6);
   const countText =
     months !== null && every !== null ? String(Math.ceil(months / every)) : form.countText;
-  const count = parseWhole(countText);
+  const count = parseWholeDigits(countText, 6);
   const making = count === null || remaining <= 0 ? null : toMake(count);
   const shares =
     making === null || making < 1 ? null : installmentShares(BigInt(remaining), making);
@@ -83,8 +77,8 @@ export function planInstallments(
   remaining: number,
   payEach: MinorUnits | null,
 ): Installment[] | null {
-  const count = parseWhole(form.countText);
-  const every = parseWhole(form.everyText);
+  const count = parseWholeDigits(form.countText, 6);
+  const every = parseWholeDigits(form.everyText, 6);
   if (count === null || every === null) return null;
   const split = splitInstallments({
     remaining: remaining as MinorUnits,

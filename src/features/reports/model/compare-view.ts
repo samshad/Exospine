@@ -3,7 +3,6 @@ import {
   type Book,
   type CompareBlock,
   type CompareKind,
-  type CompareLineName,
   type CompareSides,
   type CurrencyCode,
   inRecentlyDeleted,
@@ -11,13 +10,11 @@ import {
   reportPeriodLabel,
   sameCompareBooks,
   type ReportBookPick,
-  TOTAL_LINES,
   type TotalAmount,
-  zeroTotals,
 } from '@/domain';
 import { DELETED_BOOK_TEXT } from '@/shared/lib/common-texts';
 
-import { type FigureRow, reportFigures } from './report-figures';
+import { type FigureRow, LINE_TITLES } from './report-figures';
 import { ALL_BOOKS_CHOICE, bookOptions, normalisedPicks } from './report-panel';
 import {
   BOOK_IGNORED_TEXT,
@@ -126,21 +123,15 @@ export const periodNames = (sides: CompareSides): { a: string; b: string } => ({
   b: reportPeriodLabel(sides.periodB),
 });
 
-/**
- * One row per line of a currency's block: A, B and the signed Difference (A minus B). Each line's
- * title is found by its name: `reportFigures` with Tax on gives all six in the `TOTAL_LINES` order.
- */
+/** One row per line of a currency's block: A, B and the signed Difference (A minus B). */
 export function compareRows(
   block: CompareBlock,
   names: { readonly a: string; readonly b: string },
   format: (amount: TotalAmount, currency: CurrencyCode, signed: boolean) => string,
 ): FigureRow[] {
-  const titles = reportFigures(zeroTotals(block.currency), true, () => '');
-  const titleOf = (name: CompareLineName) =>
-    titles[TOTAL_LINES.findIndex((line) => line.line === name)]?.title ?? name;
   return block.lines.map((line) => ({
     key: line.line,
-    label: titleOf(line.line),
+    label: LINE_TITLES[line.line],
     figures: [
       { term: `${SIDE_A_TEXT}: ${names.a}`, value: format(line.a, block.currency, false) },
       { term: `${SIDE_B_TEXT}: ${names.b}`, value: format(line.b, block.currency, false) },

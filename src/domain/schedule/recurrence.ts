@@ -1,5 +1,5 @@
+import { dayInMonth } from '../dates/add-months';
 import {
-  civilDate,
   civilDateParts,
   compareCivilDates,
   daysBetween,
@@ -7,7 +7,6 @@ import {
   type CivilDate,
 } from '../dates/civil-date';
 import { dayStep, LAST_CIVIL_DATE, monthsBetween } from '../dates/date-steps';
-import { periodOf } from '../dates/period';
 import type { Entry } from '../entries/entry';
 
 /** The most steps a Series counts from its anchor (about ten years of daily steps); 02 §4.10.4. */
@@ -31,13 +30,8 @@ function monthStep(rule: SeriesRule, anchor: CivilDate, months: number): CivilDa
   const { year, month, day } = civilDateParts(anchor);
   const target = shiftMonth(year, month, months);
   if (target.year > civilDateParts(LAST_CIVIL_DATE).year) return null;
-  const first = civilDate(target.year, target.month, 1);
-  if (!first.ok) return null;
-  const last = periodOf('month', first.value).to;
-  if (last === null) return null;
   const wanted = rule.seriesDay !== null && rule.seriesDay >= 1 ? rule.seriesDay : day;
-  const result = civilDate(target.year, target.month, Math.min(wanted, civilDateParts(last).day));
-  return result.ok ? result.value : null;
+  return dayInMonth(target.year, target.month, wanted);
 }
 
 /**

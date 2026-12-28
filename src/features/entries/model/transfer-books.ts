@@ -5,9 +5,8 @@ import {
   type BookId,
   type Entry,
   keepsStoredBook,
+  newEntryBook,
 } from '@/domain';
-
-import { newEntryBook } from './entry-form';
 
 /** The Books a Transfer form chose by hand; null follows the half's Account. */
 export interface TransferBookChoice {

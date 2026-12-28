@@ -13,7 +13,7 @@ import {
 import type { ReadClient } from '../client/db-client';
 import { LOAN_PART_SQL } from './loan-part-sql';
 import { WAITING_ROW } from './loan-statements';
-import { DUE_DATE, readSafeSum, safeSum } from './sql-fragment';
+import { DUE_DATE, POSTED, readSafeSum, safeSum } from './sql-fragment';
 
 /** A Loan with the numbers every list and page shows (02 §4.8.5). */
 export interface LoanWithAmounts {
@@ -84,7 +84,7 @@ async function readSums(
             ${safeSum(LOAN_PART_SQL, 'total')},
             ${safeSum('COALESCE(e.loan_interest_amount, 0)', 'interest')}
      FROM entries e JOIN loans l ON l.id = e.loan_id
-     WHERE e.status = 'posted' AND e.currency = l.currency
+     WHERE e.${POSTED} AND e.currency = l.currency
        AND e.kind IN ('loan-principal', 'loan-payment', 'loan-forgiveness')
        ${loanId === null ? '' : 'AND e.loan_id = ?'}
        ${asOf === null ? '' : 'AND e.occurred_on <= ?'}

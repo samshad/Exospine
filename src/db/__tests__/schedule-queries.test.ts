@@ -93,6 +93,17 @@ describe('listWaitingEntries', () => {
     });
     expect(ids(byScope)).toEqual(['g-in', 'g-out']);
   });
+
+  it('never pulls in the Posted half of a Transfer whose other half waits', async () => {
+    const [out, back] = transferHalves('g', '2026-12-10');
+    if (out === undefined || back === undefined) throw new Error('fixture');
+    client = await openLedger([
+      { ...out, status: 'scheduled', scheduleKind: 'upcoming', dueOn: day('2026-12-10') },
+      back,
+    ]);
+    const rows = await listWaitingEntries(client, { ...ANY, accountId: out.accountId });
+    expect(ids(rows)).toEqual(['g-out']);
+  });
 });
 
 describe('listMonthRows', () => {

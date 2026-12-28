@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromFirst, keepsStoredBook, newTransfer, otherHalf } from '../..';
+import { fromFirst, keepsStoredBook, newTransfer, otherHalf, transferEnds } from '../..';
 import { acc, biz, input, must } from './transfer-fixtures';
 
 describe('otherHalf and fromFirst', () => {
@@ -19,6 +19,21 @@ describe('otherHalf and fromFirst', () => {
   it('puts the outflow (From) half first', () => {
     expect(fromFirst(out, into)).toEqual([out, into]);
     expect(fromFirst(into, out)).toEqual([out, into]);
+  });
+});
+
+describe('transferEnds (plan 5.1 row 7)', () => {
+  const [out, into] = must(newTransfer(input()));
+
+  it('names the outflow From and the inflow To, in either order', () => {
+    expect(transferEnds([out, into])).toEqual({ from: out, to: into });
+    expect(transferEnds([into, out])).toEqual({ from: out, to: into });
+  });
+
+  it('leaves the missing side undefined', () => {
+    expect(transferEnds([out])).toEqual({ from: out, to: undefined });
+    expect(transferEnds([into])).toEqual({ from: undefined, to: into });
+    expect(transferEnds([])).toEqual({ from: undefined, to: undefined });
   });
 });
 

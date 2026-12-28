@@ -1,4 +1,4 @@
-import type { CurrencyCode } from '../money/currency-code';
+import { compareCurrencyCodes, type CurrencyCode } from '../money/currency-code';
 import {
   addToSum,
   type CurrencyTotal,
@@ -27,5 +27,5 @@ export function balanceTotalsByCurrency(
       currency,
       amount: totalFromSum(sum),
     }))
-    .sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0));
+    .sort((a, b) => compareCurrencyCodes(a.currency, b.currency));
 }

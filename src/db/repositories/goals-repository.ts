@@ -23,7 +23,7 @@ import {
   linkedEntriesWhere,
   listLinkedEntriesPage,
 } from './linked-entries';
-import { readSafeSum, safeSum, type SqlFragment } from './sql-fragment';
+import { POSTED, readSafeSum, safeSum, type SqlFragment } from './sql-fragment';
 
 /** Saved of one Goal. */
 export interface GoalSavedTotals {
@@ -75,7 +75,7 @@ const ADDS = `e.direction = 'inflow' AND ${COUNTS}`;
  */
 export function goalSavedWhere(goal: Pick<Goal, 'id' | 'currency'>): SqlFragment {
   return {
-    sql: `e.goal_id = ? AND e.currency = ? AND e.status = 'posted'
+    sql: `e.goal_id = ? AND e.currency = ? AND e.${POSTED}
       AND ${COUNTS}`,
     params: [goal.id, goal.currency],
   };
@@ -168,7 +168,7 @@ export async function lastContribution(
        e.subcategory_id AS subcategory_id,
        (SELECT p.account_id FROM entries p
          WHERE p.transfer_group = e.transfer_group AND p.id <> e.id) AS from_account_id
-     FROM entries e WHERE e.goal_id = ? AND e.status = 'posted' AND ${ADDS}
+     FROM entries e WHERE e.goal_id = ? AND e.${POSTED} AND ${ADDS}
      ORDER BY ${LINKED_ENTRY_SORT.orderBy.sql} LIMIT 1`,
     [goalId, ...LINKED_ENTRY_SORT.orderBy.params],
   );

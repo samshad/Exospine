@@ -1,4 +1,5 @@
 import type { Entry } from '../entries/entry';
+import { transferEnds } from '../entries/transfer-halves';
 import type { DeleteTarget } from './bundle';
 import { OTHER_ACCOUNT_NAME } from './item';
 
@@ -16,17 +17,16 @@ export function transferDeleteTarget(
   nameOf: (half: Entry | undefined) => string | null,
 ): Extract<DeleteTarget, { type: 'transfer' }> {
   const [first, second] = halves;
-  const out = halves.find((half) => half.direction === 'outflow');
-  const into = halves.find((half) => half.direction === 'inflow');
+  const { from, to } = transferEnds(halves);
   return {
     type: 'transfer',
     halves:
-      out !== undefined && into !== undefined
-        ? [out, into]
+      from !== undefined && to !== undefined
+        ? [from, to]
         : second === undefined
           ? [first]
           : [first, second],
-    fromName: nameOf(out) ?? OTHER_ACCOUNT_NAME,
-    toName: nameOf(into) ?? OTHER_ACCOUNT_NAME,
+    fromName: nameOf(from) ?? OTHER_ACCOUNT_NAME,
+    toName: nameOf(to) ?? OTHER_ACCOUNT_NAME,
   };
 }

@@ -4,6 +4,7 @@ import { sharePercents } from '../entries/share-percents';
 import type { MinorUnits } from '../money/money';
 import { divideRoundHalfAwayFromZero } from '../money/rounding';
 import { addToSum, totalFromSum, type RunningSum, type TotalAmount } from '../money/total-amount';
+import { bySortOrder } from '../sort-order';
 import type { Budget } from './budget';
 import { limitBase, limitCoversCategories, limitMoney, limitOf } from './category-limits';
 import type { BudgetLimit } from './limit';
@@ -82,7 +83,7 @@ const bigger = (a: bigint, b: bigint): number => (a === b ? 0 : a > b ? -1 : 1);
 interface Draft {
   readonly row: Omit<BudgetBreakdownRow, 'percent'>;
   readonly value: bigint;
-  readonly order: number;
+  readonly sortOrder: number;
   readonly id: CategoryId;
 }
 
@@ -111,7 +112,7 @@ export function breakdownRows(input: BreakdownInput): BudgetBreakdown {
         limit: limitFor(c),
       },
       value: exact(sum),
-      order: c.sortOrder,
+      sortOrder: c.sortOrder,
       id: c.id,
     };
   };
@@ -139,7 +140,7 @@ export function breakdownRows(input: BreakdownInput): BudgetBreakdown {
     const group = {
       main: mainDraft,
       subs: subDrafts.filter((d) => d.row.entries > 0),
-      emptySubs: subDrafts.filter(isEmpty),
+      emptySubs: subDrafts.filter(isEmpty).sort(bySortOrder),
     };
     if (mainDraft.row.entries > 0) counted.push(group);
     else if (isEmpty(mainDraft) || (showSubcategories && group.emptySubs.length > 0)) {
@@ -152,10 +153,9 @@ export function breakdownRows(input: BreakdownInput): BudgetBreakdown {
     empties.filter((g) => isEmpty(g.main)).length +
     (showSubcategories ? counted.concat(empties).reduce((n, g) => n + g.emptySubs.length, 0) : 0);
 
-  const byAmount = (a: Draft, b: Draft): number =>
-    bigger(a.value, b.value) || a.order - b.order || a.id.localeCompare(b.id);
+  const byAmount = (a: Draft, b: Draft): number => bigger(a.value, b.value) || bySortOrder(a, b);
   counted.sort((a, b) => byAmount(a.main, b.main));
-  empties.sort((a, b) => a.main.order - b.main.order || a.main.id.localeCompare(b.main.id));
+  empties.sort((a, b) => bySortOrder(a.main, b.main));
 
   const positive = (d: Draft): boolean => d.row.entries > 0 && d.value > 0n;
   const uncategorisedRaw = exact(uncategorised.sum);

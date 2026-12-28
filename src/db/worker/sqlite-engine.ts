@@ -1,4 +1,4 @@
-import { foldText } from '@/domain';
+import { foldText, nameKey } from '@/domain';
 import type { Database } from '@sqlite.org/sqlite-wasm';
 
 import type { SqlValue, Statement, TransactionOptions } from '../client/db-client';
@@ -31,6 +31,14 @@ export function createEngine(db: Database): Engine {
     name: 'fold',
     xFunc: (_ctx, value) =>
       typeof value === 'string' || typeof value === 'number' ? foldText(String(value)) : null,
+    arity: 1,
+    deterministic: true,
+  });
+  // The domain's name rule, so SQL cannot call two titles different that the app calls equal.
+  db.createFunction({
+    name: 'name_key',
+    xFunc: (_ctx, value) =>
+      typeof value === 'string' || typeof value === 'number' ? nameKey(String(value)) : null,
     arity: 1,
     deterministic: true,
   });

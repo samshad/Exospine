@@ -2,7 +2,13 @@ import { testBudget } from '@/db/testing/budget-fixture';
 import { budgetProgress, type CivilDate } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
-import { detailBody, remainingOf, rangeText, shownPeriod, stepperOf } from '../budget-detail-data';
+import {
+  detailBody,
+  remainingFigure,
+  rangeText,
+  shownPeriod,
+  stepperOf,
+} from '../budget-detail-data';
 
 const day = (text: string) => text as CivilDate;
 
@@ -19,10 +25,10 @@ describe('stepperOf caption', () => {
   });
 });
 
-describe('remainingOf red', () => {
+describe('remainingFigure red', () => {
   const over = (side: 'expense' | 'income') => {
     const budget = testBudget({ side, amount: 1000 as never });
-    return remainingOf(budget, budgetProgress(budget, 1500));
+    return remainingFigure(budget, budgetProgress(budget, 1500));
   };
   it('is red only for an Expense Budget', () => {
     expect(over('expense')).toMatchObject({ label: 'Overspent', value: 500, red: true });

@@ -67,3 +67,13 @@ export function bookForNewEntry(input: {
   if (input.viewedBook && isActiveBook(input.viewedBook)) return input.viewedBook.id;
   return HOME_BOOK_ID;
 }
+
+/** `bookForNewEntry` for a new Entry on `account`, finding the Account's default Book in `books`. */
+export function newEntryBook(
+  account: { readonly defaultBookId: BookId | null } | undefined,
+  books: readonly Book[],
+  viewedBook: Book | undefined,
+): BookId {
+  const accountDefaultBook = books.find((book) => book.id === account?.defaultBookId);
+  return bookForNewEntry({ accountDefaultBook, viewedBook });
+}

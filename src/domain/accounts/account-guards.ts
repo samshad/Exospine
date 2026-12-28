@@ -1,29 +1,13 @@
 import { err, ok, type Result } from '../result';
 import type { Account } from './account';
 
-export type AccountAction =
-  | 'add-entry'
-  | 'edit-entry'
-  | 'move-entry-off'
-  | 'transfer'
-  | 'balance-correction'
-  | 'change-attachment'
-  | 'rename'
-  | 'close';
+export type AccountRefusal = 'default-account' | 'already-closed';
 
-export type AccountRefusal = 'account-closed' | 'default-account' | 'already-closed';
-
-/** One place that answers what may be done to an Account. Primary may be closed (ADR 0012). */
-export function checkAccountAction(
-  account: Account,
-  action: AccountAction,
-): Result<true, AccountRefusal> {
-  if (action === 'close') {
-    if (account.isDefault) return err('default-account');
-    if (account.isClosed) return err('already-closed');
-    return ok(true);
-  }
-  return account.isClosed ? err('account-closed') : ok(true);
+/** Primary may be closed (ADR 0012). */
+export function checkAccountClose(account: Account): Result<true, AccountRefusal> {
+  if (account.isDefault) return err('default-account');
+  if (account.isClosed) return err('already-closed');
+  return ok(true);
 }
 
 export type MergeRefusal =
@@ -36,6 +20,11 @@ export function checkMerge(source: Account, target: Account): Result<true, Merge
   if (source.currency !== target.currency) return err('currency-differs');
   if (source.isDefault) return err('default-account');
   return ok(true);
+}
+
+/** The part of `checkMerge` that needs only the source, for offering Merge before a target is chosen. */
+export function canMergeAway(account: Account): boolean {
+  return !account.isClosed && !account.isDefault;
 }
 
 export type DeleteRefusal = 'account-closed' | 'default-account' | 'in-use';
@@ -57,13 +46,14 @@ export function isOnClosedAccount(
   return accounts.find((account) => account.id === entry.accountId)?.isClosed === true;
 }
 
-/** The stored Entry's Account is not among the user's Accounts (deleted); not closed, so the Entry stays editable (B2). Nothing is missing before the Accounts load. */
+/** The stored Entry's Account is not among the user's Accounts (deleted); not closed, so the Entry stays editable (B2). Nothing is missing before the Accounts load, and a row with no Account on purpose has none to miss (ADR 0036). */
 export function accountMissing(
   stored: { readonly accountId: string | null } | null,
   accounts: readonly Account[] | undefined,
 ): boolean {
   return (
     stored !== null &&
+    stored.accountId !== null &&
     accounts !== undefined &&
     !accounts.some((account) => account.id === stored.accountId)
   );

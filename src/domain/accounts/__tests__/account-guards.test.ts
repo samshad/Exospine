@@ -2,50 +2,48 @@ import { describe, expect, it } from 'vitest';
 import { parseCurrencyCode } from '../../money/currency-code';
 import { DEFAULT_ACCOUNT_ID, DEFAULT_ACCOUNT_NAME, type AccountId } from '../account';
 import {
-  checkAccountAction,
+  canMergeAway,
+  checkAccountClose,
   checkDelete,
   checkMerge,
   isOnClosedAccount,
   accountMissing,
-  type AccountAction,
 } from '../account-guards';
 import { makeAccount } from './fixtures';
 
-describe('Closed Account', () => {
-  const refused: AccountAction[] = [
-    'add-entry',
-    'edit-entry',
-    'move-entry-off',
-    'transfer',
-    'balance-correction',
-    'change-attachment',
-    'rename',
-  ];
-  it.each(refused)('refuses %s with account-closed', (action) => {
-    expect(checkAccountAction(makeAccount({ isClosed: true }), action)).toEqual({
-      ok: false,
-      error: 'account-closed',
-    });
-  });
-  it.each(refused)('allows %s on an open Account', (action) => {
-    expect(checkAccountAction(makeAccount(), action)).toEqual({ ok: true, value: true });
-  });
-});
-
 describe('closing', () => {
   it('is allowed for an ordinary open Account', () => {
-    expect(checkAccountAction(makeAccount(), 'close').ok).toBe(true);
+    expect(checkAccountClose(makeAccount()).ok).toBe(true);
   });
   it('is refused for the Default Account', () => {
-    const r = checkAccountAction(makeAccount({ isDefault: true }), 'close');
+    const r = checkAccountClose(makeAccount({ isDefault: true }));
     expect(r).toEqual({ ok: false, error: 'default-account' });
   });
   it('is refused for an already Closed Account', () => {
-    const r = checkAccountAction(makeAccount({ isClosed: true }), 'close');
+    const r = checkAccountClose(makeAccount({ isClosed: true }));
     expect(r).toEqual({ ok: false, error: 'already-closed' });
   });
   it('is allowed for the Primary Account (ADR 0012)', () => {
-    expect(checkAccountAction(makeAccount(), 'close').ok).toBe(true);
+    expect(checkAccountClose(makeAccount()).ok).toBe(true);
+  });
+});
+
+describe('canMergeAway', () => {
+  const targets = [
+    makeAccount({ id: 'other' as AccountId }),
+    makeAccount({ id: 'shut' as AccountId, isClosed: true }),
+    makeAccount({ id: 'cash' as AccountId, isDefault: true }),
+  ];
+  it.each([
+    ['an open', {}, true],
+    ['the built-in', { isDefault: true }, false],
+    ['a Closed', { isClosed: true }, false],
+  ])('for %s Account is %s', (_, over, expected) => {
+    const source = makeAccount(over);
+    expect(canMergeAway(source)).toBe(expected);
+    if (!expected) {
+      expect(targets.map((t) => checkMerge(source, t).ok)).toEqual([false, false, false]);
+    }
   });
 });
 
@@ -53,10 +51,6 @@ describe('Default Account', () => {
   it('has a fixed id and name', () => {
     expect(DEFAULT_ACCOUNT_ID).toBe('default');
     expect(DEFAULT_ACCOUNT_NAME).toBe('Cash');
-  });
-  it('can be renamed', () => {
-    const a = makeAccount({ id: DEFAULT_ACCOUNT_ID, isDefault: true });
-    expect(checkAccountAction(a, 'rename').ok).toBe(true);
   });
 });
 
@@ -123,6 +117,9 @@ describe('accountMissing', () => {
   });
   it('is false when the Account exists, even Closed', () => {
     expect(accountMissing({ accountId: 'acc1' }, [makeAccount({ isClosed: true })])).toBe(false);
+  });
+  it('is false when the stored Entry has no Account (plan 5.1 row 3)', () => {
+    expect(accountMissing({ accountId: null }, [makeAccount()])).toBe(false);
   });
   it('is false for a new Entry or before the Accounts load', () => {
     expect(accountMissing(null, [makeAccount()])).toBe(false);

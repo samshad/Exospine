@@ -24,7 +24,7 @@ import {
 
 import type { LoadState } from '@/shared/lib/load-status';
 
-import { remainingOf } from './budget-detail-data';
+import { remainingFigure } from './budget-detail-data';
 import { DELETED_BOOK_TEXT } from '@/shared/lib/common-texts';
 
 import { AMOUNT_WORD } from './budget-text';
@@ -42,7 +42,7 @@ export interface RowMeter {
   readonly word: string;
   /** Remaining display below zero: the lead is the positive overshoot (its colour is `red`). */
   readonly exceeded: boolean;
-  /** The lead is drawn red: exceeded, and only for an Expense Budget (`remainingOf`; earning past a target is good news). */
+  /** The lead is drawn red: exceeded, and only for an Expense Budget (`remainingFigure`; earning past a target is good news). */
   readonly red: boolean;
 }
 
@@ -129,7 +129,7 @@ export function rowOf(budget: Budget, input: RowInput): PlanBudgetRow {
       lead: leadOf(input.display, exceeded, progress.remaining, totals.realized),
       word: wordOf(input.display, exceeded, budget.side),
       exceeded,
-      red: exceeded && remainingOf(budget, progress).red,
+      red: exceeded && remainingFigure(budget, progress).red,
     },
   };
 }
