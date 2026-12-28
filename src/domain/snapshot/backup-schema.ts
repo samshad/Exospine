@@ -9,6 +9,7 @@ export {
   resolveRestoredPrimaryAccountId,
   validateRestoredReferences,
 } from './backup-references';
+export { type RepairedBackupData, repairBackupLinks } from './backup-repair';
 export { BACKUP_TABLE_SPECS };
 export type {
   BackupAccountRow,
