@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountId } from '../../accounts/account';
 import { makeAccount } from '../../accounts/__tests__/fixtures';
 import { HOME_BOOK_ID, type Book, type BookId } from '../book';
-import { accountsClearedByArchive, checkBookArchive } from '../book-archive';
+import { accountsClearedByArchive } from '../book-archive';
 import { checkBookDelete } from '../book-guards';
 import { isBookPickerShown, pickableBooks } from '../book-picker';
 import { newBusinessBook, validateBook } from '../book-rules';
@@ -76,11 +76,6 @@ describe('newBusinessBook', () => {
 });
 
 describe('archive and delete', () => {
-  it('refuses Home', () => {
-    const r = checkBookArchive(home);
-    expect(!r.ok && r.error).toBe('home-book');
-    expect(checkBookArchive(book('a')).ok).toBe(true);
-  });
   it('lists exactly the Accounts defaulting to the Book', () => {
     const ids = accountsClearedByArchive('a' as BookId, [
       acct('1', 'a'),

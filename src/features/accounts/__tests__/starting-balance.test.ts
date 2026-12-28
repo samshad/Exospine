@@ -75,7 +75,7 @@ describe('startingEntry', () => {
     defaultBookId: null,
     isClosed: false,
   } as Account;
-  const ids = { id: 'e1' as EntryId, now: 1 as UtcMillis };
+  const ids = { id: 'e1' as EntryId, now: 1 as UtcMillis, today: TODAY };
 
   it('builds an inflow or outflow Balance Correction', () => {
     const owed = startingEntry(account, -1250, TODAY, ids);

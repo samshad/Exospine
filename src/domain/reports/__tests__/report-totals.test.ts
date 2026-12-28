@@ -76,6 +76,15 @@ describe('reportTotals', () => {
     ).toEqual([expect.objectContaining({ expense: 100, income: 0 })]);
   });
 
+  it('counts a loan-principal total as neither Income nor Expense', () => {
+    const [t] = reportTotals([
+      g({ amount: 100 }),
+      g({ amount: 999, kind: 'loan-principal' }),
+      g({ ...income, amount: 888, kind: 'loan-principal' }),
+    ]);
+    expect(t).toMatchObject({ income: 0, expense: 100 });
+  });
+
   it('keeps one line per currency, A to Z whatever order they come in', () => {
     const totals = reportTotals([g({ amount: 1, currency: USD }), g({ amount: 2, currency: EUR })]);
     expect(totals.map((t) => t.currency)).toEqual([EUR, USD]);

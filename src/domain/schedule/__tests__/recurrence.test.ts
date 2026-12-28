@@ -60,6 +60,13 @@ describe('occurrenceOn (stories 13, 14)', () => {
     ]);
   });
 
+  it('gives a monthly 31st Feb 29 in 2028, and no month after year 9999', () => {
+    const r = rule({ dueOn: day('2028-01-31') });
+    expect([1, 2].map((n) => occurrenceOn(r, n))).toEqual(['2028-02-29', '2028-03-31']);
+    const last = rule({ dueOn: day('9999-11-30') });
+    expect([1, 2].map((n) => occurrenceOn(last, n))).toEqual(['9999-12-30', null]);
+  });
+
   it('has no date without a repeat or anchor, or past year 9999', () => {
     expect(occurrenceOn(rule({ repeatEvery: null }), 1)).toBeNull();
     expect(occurrenceOn(rule({ repeatUnit: null }), 1)).toBeNull();
