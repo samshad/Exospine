@@ -96,6 +96,9 @@ describe('Loan page actions (stories 82, 85)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Borrow more' }));
     expect(await screen.findByText('Borrowed more recorded')).toBeVisible();
     expect(await screen.findByText('2 entries')).toBeVisible();
+    expect(await screen.findByRole('button', { name: /Balance Left/ })).toHaveTextContent(
+      '$1,020.00 CAD',
+    );
   });
 
   it('offers Record Payment on an Installments Loan but not Lend more', async () => {
