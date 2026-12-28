@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** Payments with interest: the row, the waiting Installments and the Loan's first Category (#800). */
-import { type AccountId, type CategoryId, type Loan, type MinorUnits } from '@/domain';
+import { type CategoryId, type Loan } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
@@ -13,32 +13,12 @@ import {
   readWaitingEntries,
 } from '../repositories/loan-actions-repository';
 import { getLoan } from '../repositories/loans-repository';
-import { accountStatement, testAccount } from '../testing/account-fixture';
-import { categorySeed, testCategory } from '../testing/catalog-fixtures';
-import { date, envAt, LOAN, openLoan, TODAY } from './loan-action-setup';
+import { ACCOUNT, AT_880, BANK, envAt, LOAN, openInterestLoan, TODAY } from './loan-action-setup';
 
 let client: DbClient;
 afterEach(async () => {
   await client.close();
 });
-
-const ACCOUNT = 'acc-1' as AccountId;
-const BANK = 'bank' as CategoryId;
-const FEES = 'fees' as CategoryId;
-
-/** 10,000.00 over 12 months at 880.00, from an Account: 833.33 of the Loan in each, the rest interest. */
-const AT_880: Partial<Loan> = {
-  startMode: 'account',
-  accountId: ACCOUNT,
-  principal: 1_000_000 as MinorUnits,
-  planKind: 'installments',
-  installmentCount: 12,
-  intervalCount: 1,
-  intervalUnit: 'monthly',
-  firstDueDate: date('2027-01-10'),
-  installmentPaymentAmount: 88000 as MinorUnits,
-  interestCategoryId: BANK,
-};
 
 /** The same Loan before its first interest: no Category, and even Installments of 833.33. */
 const NO_CATEGORY: Partial<Loan> = {
@@ -48,14 +28,7 @@ const NO_CATEGORY: Partial<Loan> = {
 };
 
 async function open(overrides: Partial<Loan>): Promise<void> {
-  client = await openLoan(overrides);
-  await client.transaction([
-    accountStatement(testAccount({ id: ACCOUNT })),
-    ...categorySeed([
-      testCategory({ id: BANK, name: 'Bank costs' }),
-      testCategory({ id: FEES, name: 'Fees' }),
-    ]),
-  ]);
+  client = await openInterestLoan(overrides);
 }
 
 const input = (over: Partial<PayLoanInput> = {}): PayLoanInput => ({
