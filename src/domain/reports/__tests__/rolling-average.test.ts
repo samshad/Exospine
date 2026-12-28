@@ -67,6 +67,10 @@ describe('changeLabel', () => {
     expect(changeLabel(0, 300)).toEqual({ kind: 'percent', value: -100 });
     expect(changeLabel(-50, 100)).toEqual({ kind: 'percent', value: -150 });
   });
+  it('rounds a half percent away from zero', () => {
+    expect(changeLabel(301, 200)).toEqual({ kind: 'percent', value: 51 });
+    expect(changeLabel(99, 200)).toEqual({ kind: 'percent', value: -51 });
+  });
   it('gives none when either side is too large', () => {
     expect(changeLabel('too-large', 300)).toEqual({ kind: 'none' });
     expect(changeLabel(300, 'too-large')).toEqual({ kind: 'none' });

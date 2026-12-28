@@ -52,9 +52,9 @@ describe('entryTaxFigures', () => {
   });
 
   it('keeps three decimals of the rate', () => {
-    expect(figures(rate(14_975, 'QST', 'q'), null, 1149)).toMatchObject({
+    expect(figures(rate(14_975, 'QST', 'q'), null, 50000)).toMatchObject({
       ok: true,
-      value: { tax: 150 },
+      value: { tax: 6512 },
     });
   });
 

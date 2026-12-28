@@ -10,7 +10,7 @@ import {
   HOME_BOOK_ID,
   type MinorUnits,
 } from '@/domain';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,8 +68,17 @@ describe('Budget detail (stories 48 to 55, 61)', () => {
 
   it('switches the hero to Spent on tap and remembers it (story 49)', async () => {
     const user = userEvent.setup();
-    open(FOOD, entrySeed([SPENT('e1', 12000)]));
+    const view = open(FOOD, entrySeed([SPENT('e1', 12000)]));
     await user.click(await screen.findByRole('button', { name: /Remaining/ }));
+    expect(await screen.findByRole('button', { name: /Spent/ })).toHaveTextContent('$120.00 CAD');
+
+    await act(async () => {
+      await view.router.navigate('/plan/budgets');
+    });
+    expect(screen.queryByRole('heading', { name: 'Food' })).not.toBeInTheDocument();
+    await act(async () => {
+      await view.router.navigate('/plan/budgets/food');
+    });
     expect(await screen.findByRole('button', { name: /Spent/ })).toHaveTextContent('$120.00 CAD');
   });
 
@@ -126,6 +135,15 @@ describe('Budget detail (stories 48 to 55, 61)', () => {
     expect(await screen.findByText('Scheduled')).toBeVisible();
     expect(screen.getByText('$30.00 CAD')).toBeVisible();
     expect(screen.getByText('Budget')).toBeVisible();
+    const metrics = [...document.querySelectorAll('dl > div')].map((metric) =>
+      [...metric.children].map((part) => part.textContent),
+    );
+    expect(metrics).toEqual([
+      ['Spent', '$120.00 CAD'],
+      ['Remaining', '$480.00 CAD'],
+      ['Budget', '$600.00 CAD'],
+      ['Scheduled', '$30.00 CAD'],
+    ]);
   });
 
   it('leaves Scheduled out when nothing is waiting (story 50)', async () => {
@@ -136,12 +154,16 @@ describe('Budget detail (stories 48 to 55, 61)', () => {
 
   it('shows a pace line (story 52)', async () => {
     open(FOOD, entrySeed([SPENT('e1', 12000)]));
-    expect(await screen.findByText(/\/day remaining for \d+ days?/)).toBeVisible();
+    const line = await screen.findByText(/\/day remaining for/);
+    expect(line).toBeVisible();
+    expect(line).toHaveTextContent(/^\$24\.00 CAD\/day remaining for 20 days$/);
   });
 
   it('shows the Over by pace line once over (story 52)', async () => {
     open(FOOD, entrySeed([SPENT('e1', 70000)]));
-    expect(await screen.findByText(/Over by/)).toHaveTextContent(/days? left/);
+    expect(await screen.findByText(/Over by/)).toHaveTextContent(
+      /^Over by \$100\.00 CAD · 20 days left$/,
+    );
   });
 
   it('lists the counted Entries newest first by day (story 54)', async () => {

@@ -1,4 +1,3 @@
-import type * as BudgetsDb from '@/db/budgets';
 import { bookSeed, entrySeed, testBook, testEntry } from '@/db/testing';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import type { BookId, Budget, BudgetId, CivilDate, EntryId, MinorUnits } from '@/domain';
@@ -6,28 +5,14 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ONBOARDED, renderApp } from './helpers/render-app';
-
-const dayRead = vi.hoisted(() => ({ fail: false }));
+import { controlledStart } from './helpers/controlled-start';
+import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
-vi.mock('@/db/budgets', async (importOriginal) => {
-  const actual = await importOriginal<typeof BudgetsDb>();
-  return {
-    ...actual,
-    useBudgetDayTotals: (...args: Parameters<typeof actual.useBudgetDayTotals>) => {
-      const queries = actual.useBudgetDayTotals(...args);
-      return dayRead.fail
-        ? queries.map((query) => ({ ...query, isError: true, isSuccess: false, data: undefined }))
-        : queries;
-    },
-  };
-});
 
 beforeEach(() => {
-  dayRead.fail = false;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-12T15:00:00Z'));
 });
@@ -54,11 +39,18 @@ const FOOD: Partial<Budget> = {
 const SPENT = (id: string, cents: number, on: string) =>
   testEntry({ id: id as EntryId, occurredOn: date(on), amount: cents as MinorUnits });
 
-function open(budget: Partial<Budget>, entries: ReturnType<typeof entrySeed> = []) {
-  return renderApp({
-    path: `/plan/budgets/${budget.id ?? 'food'}/history`,
-    seed: [...ONBOARDED, budgetStatement(testBudget(budget)), ...entries],
-  });
+const seedOf = (budget: Partial<Budget>, entries: ReturnType<typeof entrySeed> = []) => [
+  ...ONBOARDED,
+  budgetStatement(testBudget(budget)),
+  ...entries,
+];
+
+function open(
+  budget: Partial<Budget>,
+  entries: ReturnType<typeof entrySeed> = [],
+  start = memoryStart(seedOf(budget, entries)),
+) {
+  return renderApp({ path: `/plan/budgets/${budget.id ?? 'food'}/history`, start });
 }
 
 /** The period cards: the list items whose link opens a period of the Budget. */
@@ -217,11 +209,12 @@ describe('Budget History (stories 102, 103, 107)', () => {
   });
 
   it('shows LoadError when the totals read fails, and Retry loads the cards', async () => {
-    dayRead.fail = true;
+    const { start, control } = controlledStart(seedOf(FOOD));
+    control.failReads = /e\.occurred_on AS day/;
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open(FOOD);
+    open(FOOD, [], start);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the budget.');
-    dayRead.fail = false;
+    control.failReads = null;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await cards()).toHaveLength(2);
   });
