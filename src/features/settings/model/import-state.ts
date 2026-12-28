@@ -117,13 +117,15 @@ export function updateBankMap(
 ): CsvImportState {
   if (state.bankMap === null) return state;
   const bankMap = { ...state.bankMap, ...patch };
+  // The skip or save choices go by row number, so they do not outlive a change of the mapping.
+  const overrides = { ...state.overrides, duplicateChoices: {} };
   // Another amount or Direction column asks again.
   const again = 'amountColumn' in patch || 'directionColumn' in patch || 'amountMode' in patch;
   if (again && state.table !== null) {
     const unsignedAs = presetUnsignedAs(state.table, bankMap);
-    return { ...state, bankMap: { ...bankMap, unsignedAs }, error: null };
+    return { ...state, bankMap: { ...bankMap, unsignedAs }, overrides, error: null };
   }
-  return { ...state, bankMap, error: null };
+  return { ...state, bankMap, overrides, error: null };
 }
 
 /** Advances from the bank column mapping step to Import Check if required columns are set. */
@@ -144,7 +146,6 @@ export function advanceFromMap(state: CsvImportState): CsvImportState {
   return {
     ...state,
     step: 'check',
-    overrides: {},
     error: null,
   };
 }

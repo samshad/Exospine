@@ -37,7 +37,12 @@ async function validateBackupFile(file: File): Promise<Result<PendingRestoreFile
   if (file.size > MAX_BACKUP_BYTES) {
     return err('file is larger than 100 MB');
   }
-  const rawText = await file.text();
+  let rawText: string;
+  try {
+    rawText = await file.text();
+  } catch {
+    return err('the file could not be read. Choose it again.');
+  }
   const verified = await parseAndVerifyBackup(rawText, file.size);
   if (!verified.ok) return err(verified.error.message);
   return ok({ fileName: file.name, rawText, byteLength: file.size });

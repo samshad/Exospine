@@ -98,13 +98,41 @@ describe('import-state', () => {
     expect(attempted.error).toBeTruthy();
   });
 
-  it('drops the duplicate choices with another file and after the columns (#748)', () => {
-    const chosen = { duplicateChoices: { '2:cash': 'skip' } } as const;
+  it('keeps every choice after Back and Continue with no change of the mapping (#700)', () => {
+    const chosen = {
+      duplicateChoices: { '2:cash': 'skip' },
+      categoryKinds: { dining: 'income' },
+    } as const;
     const mapped = parseAndDetectFile(createInitialImportState(), 'bank.csv', BANK_SINGLE_CSV);
     const checked = updateImportOverrides(advanceFromMap(mapped), chosen);
-    expect(checked.overrides).toMatchObject(chosen);
 
-    expect(advanceFromMap(backToMap(checked)).overrides).toEqual({});
+    expect(advanceFromMap(backToMap(checked)).overrides).toEqual(checked.overrides);
+    expect(checked.overrides).toMatchObject(chosen);
+  });
+
+  it('drops only the duplicate choices after any change of the mapping (#700, #748)', () => {
+    const kept = { categoryKinds: { dining: 'income' } } as const;
+    const mapped = parseAndDetectFile(createInitialImportState(), 'bank.csv', BANK_SINGLE_CSV);
+    const checked = updateImportOverrides(advanceFromMap(mapped), {
+      ...kept,
+      duplicateChoices: { '2:cash': 'skip' },
+    });
+
+    for (const change of [{ noteColumn: 'Description' }, { dateFormat: 'DD/MM/YYYY' }] as const) {
+      const again = advanceFromMap(updateBankMap(backToMap(checked), change));
+      expect(again.step).toBe('check');
+      expect(again.overrides).toMatchObject(kept);
+      expect(Object.keys(again.overrides.duplicateChoices ?? {})).toEqual([]);
+    }
+  });
+
+  it('starts another file with no choices (#700, #748)', () => {
+    const mapped = parseAndDetectFile(createInitialImportState(), 'bank.csv', BANK_SINGLE_CSV);
+    const checked = updateImportOverrides(advanceFromMap(mapped), {
+      duplicateChoices: { '2:cash': 'skip' },
+      categoryKinds: { dining: 'income' },
+    });
+
     expect(parseAndDetectFile(checked, 'next.csv', V1_CSV).overrides).toEqual({});
   });
 

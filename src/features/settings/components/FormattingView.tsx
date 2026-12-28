@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import type { PercentPrecision, TimeFormat } from '@/domain';
+import { cn } from 'cn';
 import { Check } from 'lucide-react';
 import { useId } from 'react';
 
@@ -17,6 +18,7 @@ import { CustomCurrenciesSection, type CustomCurrencyItem } from './CustomCurren
 import { CustomCurrencyDialog, type CustomCurrencyDraft } from './CustomCurrencyDialog';
 import { CustomSeparatorDialog } from './CustomSeparatorDialog';
 import { NumberFormatChip } from './NumberFormatChip';
+import { SETTINGS_SWITCH_CLASS } from './settings-switch-class';
 
 export interface FormattingViewProps extends FormattingPageState {
   readonly customCurrencies: readonly CustomCurrencyItem[];
@@ -143,15 +145,22 @@ export function FormattingView(state: FormattingViewProps) {
             <label htmlFor={shortNumbersId} className="text-sm font-medium">
               Short numbers
             </label>
-            <div className="inline-flex min-h-11 min-w-12 items-center justify-center">
+            <label
+              htmlFor={shortNumbersId}
+              className="inline-flex min-h-11 min-w-12 cursor-pointer items-center justify-center"
+            >
               <Switch
                 id={shortNumbersId}
                 checked={settings.shortNumbers === 'compact'}
+                aria-label="Short numbers"
                 aria-disabled={isSaving ? true : undefined}
-                className="h-7 w-12 aria-disabled:cursor-default aria-disabled:opacity-50 [&_[data-slot=switch-thumb]]:size-6 data-[state=checked]:[&_[data-slot=switch-thumb]]:translate-x-5"
+                className={cn(
+                  SETTINGS_SWITCH_CLASS,
+                  'aria-disabled:cursor-default aria-disabled:opacity-50',
+                )}
                 onCheckedChange={state.onChangeShortNumbers}
               />
-            </div>
+            </label>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
