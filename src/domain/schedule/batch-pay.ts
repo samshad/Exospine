@@ -59,7 +59,7 @@ export function payGroup(
  * is left out, or nothing else would be paid either. One half alone is allowed.
  */
 export function nextRefused({ next }: ResolutionPlan, accounts: readonly Account[]): boolean {
-  if (next.some((row) => row.accountId !== null && accountMissing(row, accounts))) return true;
+  if (next.some((row) => accountMissing(row, accounts))) return true;
   const [half, pair, third] = next;
   if (half === undefined || pair === undefined) return false;
   return third !== undefined || !isRightTransfer(half, pair);

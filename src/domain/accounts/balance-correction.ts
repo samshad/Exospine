@@ -1,4 +1,4 @@
-import { type Book, bookForNewEntry, type BookId, bookOrHome } from '../books/book';
+import { type Book, type BookId, bookOrHome, newEntryBook } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
 import { compareCivilDates } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
@@ -93,9 +93,5 @@ export function balanceCorrectionEntry(input: BalanceCorrectionInput): Entry {
 
 /** The Account as a new correction uses it: an archived default Book falls back to Home. */
 export function accountForCorrection(account: Account, books: readonly Book[]): Account {
-  const accountDefaultBook = books.find((book) => book.id === account.defaultBookId);
-  return {
-    ...account,
-    defaultBookId: bookForNewEntry({ accountDefaultBook, viewedBook: undefined }),
-  };
+  return { ...account, defaultBookId: newEntryBook(account, books, undefined) };
 }

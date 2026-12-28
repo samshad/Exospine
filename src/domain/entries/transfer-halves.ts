@@ -8,6 +8,17 @@ export function otherHalf(half: Entry, group: readonly Entry[]): Entry | null {
   return group.find((entry) => entry.id !== half.id && entry.direction !== half.direction) ?? null;
 }
 
+/** The From (outflow) and To (inflow) halves among those at hand; either may be missing. */
+export function transferEnds(halves: readonly Entry[]): {
+  readonly from: Entry | undefined;
+  readonly to: Entry | undefined;
+} {
+  return {
+    from: halves.find((half) => half.direction === 'outflow'),
+    to: halves.find((half) => half.direction === 'inflow'),
+  };
+}
+
 /** A Transfer's two halves, From (the outflow) first. */
 export function fromFirst(half: Entry, pair: Entry): readonly [Entry, Entry] {
   return half.direction === 'outflow' ? [half, pair] : [pair, half];
