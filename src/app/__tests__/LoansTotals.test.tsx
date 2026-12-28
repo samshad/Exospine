@@ -1,5 +1,5 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
-import type { CurrencyCode, LoanId } from '@/domain';
+import { type CurrencyCode, DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -72,7 +72,13 @@ describe('Loans totals card (stories 55, 56)', () => {
 
 describe('Loans totals with interest (#813)', () => {
   it('says "You owe $9,166.67" while 11 Installments of 880.00 wait', async () => {
-    const car = { ...CAR, principal: 1000000 as never };
+    const car = testLoan({
+      ...CAR,
+      principal: 1000000 as never,
+      startMode: 'account',
+      accountId: DEFAULT_ACCOUNT_ID,
+      interestCategoryId: 'cat-other-expense' as never,
+    });
     const waiting = Array.from({ length: 11 }, (_, i) =>
       loanRow(`w${String(i).padStart(2, '0')}`, car.id, 'loan-payment', 88000, {
         status: 'scheduled',

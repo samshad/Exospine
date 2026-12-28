@@ -24,11 +24,13 @@ async function keptPress(
   loan: Parameters<typeof openLoanDialog>[1],
   button: string,
   amount = '10',
+  fill?: (user: Awaited<ReturnType<typeof openLoanDialog>>['user']) => Promise<void>,
 ) {
   const host = await openLoanDialog(mode, loan);
   const field = await screen.findByLabelText('Amount');
   await host.user.clear(field);
   await host.user.type(field, amount);
+  await fill?.(host.user);
   await host.breakWrites();
   const save = screen.getByRole('button', { name: button });
   await host.user.click(save);
@@ -124,23 +126,14 @@ describe('A Loan dialog whose write is kept', () => {
   });
 });
 
-/** Types $880.00 with $46.67 under Transport and presses Pay while storage refuses writes. */
+/** Presses Pay with $880.00, of which $46.67 is interest under Transport, while storage refuses writes. */
 async function keptInterest() {
   const loan = accountLoan({ principal: 100000 as never });
-  const host = await openLoanDialog('pay', loan);
-  await host.user.type(await screen.findByLabelText('Amount'), '880');
-  await host.user.type(screen.getByLabelText('Interest or fees in this payment'), '46.67');
-  await host.user.click(screen.getByRole('button', { name: 'Transport' }));
-  await host.breakWrites();
-  const save = screen.getByRole('button', { name: 'Pay' });
-  await host.user.click(save);
-  expect(await within(screen.getByRole('dialog')).findByText(LINE)).toBeVisible();
-  const recover = (elsewhere: ReturnType<typeof paidRow> = []) =>
-    act(async () => {
-      await host.write([{ sql: 'DROP TRIGGER no_entries' }, ...elsewhere]);
-      await host.write([]);
-    });
-  return { ...host, loan, save, recover };
+  const host = await keptPress('pay', loan, 'Pay', '880', async (user) => {
+    await user.type(screen.getByLabelText('Interest or fees in this payment'), '46.67');
+    await user.click(screen.getByRole('button', { name: 'Transport' }));
+  });
+  return { ...host, loan };
 }
 
 describe('a kept payment with interest (#811)', () => {

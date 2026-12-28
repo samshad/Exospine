@@ -7,7 +7,7 @@ import {
   loanStatement,
   testCategory,
 } from '@/db/testing';
-import type { CategoryId, Entry, Loan } from '@/domain';
+import { type CategoryId, DEFAULT_ACCOUNT_ID, type Entry, type Loan } from '@/domain';
 import { planLoan, planOf, principal, STORED } from '@/domain/loans/__tests__/loan-fault-fixtures';
 import { moneyText } from '@/test/money-text';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -31,7 +31,8 @@ function open(
   const seed = [
     ...ONBOARDED,
     ...categorySeed([REPAID]),
-    loanStatement({ ...loan, countedCategoryId: REPAID.id }),
+    // An Account Loan has no counted Category.
+    loanStatement(loan.startMode === 'account' ? loan : { ...loan, countedCategoryId: REPAID.id }),
     ...entrySeed([...rows]),
   ];
   return renderApp({
@@ -150,7 +151,15 @@ it('does not name Respread when the Loan parts that wait add up to what is left'
     loanInterestAmount: 4667 as never,
     categoryId: REPAID.id,
   });
-  open({ loan, rows: [...rows.filter((row) => row.status === 'posted'), ...waiting] });
+  open({
+    loan: {
+      ...loan,
+      startMode: 'account',
+      accountId: DEFAULT_ACCOUNT_ID,
+      interestCategoryId: REPAID.id,
+    },
+    rows: [...rows.filter((row) => row.status === 'posted'), ...waiting],
+  });
   const notice = await screen.findByRole('status', { name: /^A payment of/ });
   await loaded();
   expect(notice).toHaveTextContent("It doesn't count toward the loan.");

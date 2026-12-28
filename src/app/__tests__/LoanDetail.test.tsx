@@ -1,5 +1,5 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
-import type { LoanId } from '@/domain';
+import { DEFAULT_ACCOUNT_ID, type LoanId } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -160,7 +160,17 @@ describe('Loan page (stories 77 to 80)', () => {
 describe('interest on the Loan page (#813)', () => {
   const INCLUDES = /includes \$46\.67 CAD interest or fees/;
   const loan = (direction: 'lent' | 'borrowed') =>
-    testLoan({ id: lid, name: 'Car loan', direction, principal: 1000000 as never });
+    testLoan({
+      id: lid,
+      name: 'Car loan',
+      direction,
+      principal: 1000000 as never,
+      startMode: 'account',
+      accountId: DEFAULT_ACCOUNT_ID,
+      interestCategoryId: (direction === 'lent'
+        ? 'cat-other-income'
+        : 'cat-other-expense') as never,
+    });
   const show = (direction: 'lent' | 'borrowed', ...more: ReturnType<typeof loanRow>[]) =>
     renderApp({
       path: `/plan/loans/${lid}`,
@@ -172,7 +182,7 @@ describe('interest on the Loan page (#813)', () => {
           loanRow('pay1', lid, 'loan-payment', 88000, {
             title: 'First payment',
             loanInterestAmount: 4667 as never,
-            categoryId: 'cat-other-expense' as never,
+            categoryId: (direction === 'lent' ? 'cat-other-income' : 'cat-other-expense') as never,
           }),
           ...more,
         ]),
@@ -203,6 +213,17 @@ describe('interest on the Loan page (#813)', () => {
     expect(figure('Paid')).toHaveTextContent('$833.33 CAD');
     expect(await screen.findByText(/\$9,166\.67/)).toBeVisible();
     expect(screen.getAllByText(/interest or fees/)).toHaveLength(1);
+  });
+
+  it('puts no line on a payment without interest', async () => {
+    show('borrowed', loanRow('pay2', lid, 'loan-payment', 25000, { title: 'Second payment' }));
+    const row = async (title: string) => {
+      const found = (await screen.findByText(title)).closest('li');
+      if (found === null) throw new Error(`no row: ${title}`);
+      return found;
+    };
+    expect(await row('Second payment')).not.toHaveTextContent(/interest or fees/);
+    expect(await row('First payment')).toHaveTextContent(INCLUDES);
   });
 
   it('says "Collected" on a Lent Loan', async () => {
