@@ -1,12 +1,20 @@
 import type { Statement } from '@/db';
 import { accountStatement, entrySeed, testAccount, testEntry } from '@/db/testing';
-import type { AccountId, CategoryId, CivilDate, EntryId, MinorUnits } from '@/domain';
+import {
+  type AccountId,
+  type CategoryId,
+  type CivilDate,
+  DEFAULT_ACCOUNT_ID,
+  type EntryId,
+  type MinorUnits,
+} from '@/domain';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UNDO_WINDOW_MS } from '@/shared/lib/undo-window';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { controlledStart } from './helpers/controlled-start';
+import { keptStart } from './helpers/kept-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
 
 function account(id: string, name: string, closed = false): Statement {
@@ -58,8 +66,11 @@ async function closeChequingFromList(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('Closed Chequing.');
 }
 
-async function closeFromDetails(seed: readonly Statement[] = SEED) {
-  renderApp({ path: '/accounts/chq', seed });
+async function closeFromDetails(
+  seed: readonly Statement[] = SEED,
+  start?: ReturnType<typeof keptStart>['start'],
+) {
+  renderApp({ path: '/accounts/chq', seed, ...(start && { start }) });
   const user = userEvent.setup();
   await screen.findByRole('heading', { name: 'Chequing' });
   await user.click(screen.getByRole('button', { name: 'Close' }));
@@ -170,7 +181,11 @@ describe('Close account', () => {
   });
 
   it('closes, moves Primary to the Default Account, and Undo puts both back', async () => {
-    const { user, dialog } = await closeFromDetails();
+    const { start, query } = keptStart(SEED);
+    const primary = () =>
+      query("SELECT value FROM device_preferences WHERE key = 'primaryAccountId'");
+    const { user, dialog } = await closeFromDetails(SEED, start);
+    expect(await primary()).toEqual([{ value: 'chq' }]);
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     const toastText = await screen.findByText('Closed Chequing.');
     const toastItem = toastText.closest('li');
@@ -179,10 +194,16 @@ describe('Close account', () => {
     expect(await screen.findByRole('link', { name: 'Account info' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'New Entry' })).not.toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await primary()).toEqual([{ value: DEFAULT_ACCOUNT_ID }]);
+    });
 
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit account' })).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await primary()).toEqual([{ value: 'chq' }]);
+    });
   });
 
   it('shows the closed Account under "Closed Accounts" and Undo restores Primary', async () => {

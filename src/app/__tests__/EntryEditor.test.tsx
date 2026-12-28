@@ -2,7 +2,7 @@ import type { Statement } from '@/db';
 import { accountStatement, testAccount } from '@/db/testing';
 import type { AccountId } from '@/domain';
 import { moneyText } from '@/test/money-text';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,8 +20,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function openEditor() {
-  const { router } = renderApp({ path: '/entries', seed: ONBOARDED });
+const CHEQUING = accountStatement(
+  testAccount({ id: 'chq' as AccountId, name: 'Chequing', sortOrder: 2 }),
+);
+
+async function openEditor(seed: readonly Statement[] = ONBOARDED) {
+  const { router } = renderApp({ path: '/entries', seed });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const [link] = await screen.findAllByRole('link', { name: 'New Entry' });
   if (!link) throw new Error('no New Entry link');
@@ -47,8 +51,15 @@ describe('Entry editor', () => {
   });
 
   it('saves and adds another, keeping mode, Account and date', async () => {
-    const { user, dialog } = await openEditor();
+    const { user, dialog } = await openEditor([...ONBOARDED, CHEQUING]);
+    const account = () => within(dialog).getByRole('combobox', { name: 'Account' });
+    const date = () => within(dialog).getByLabelText('Pick a date');
     await user.click(within(dialog).getByRole('tab', { name: 'Income' }));
+    expect(account()).toHaveTextContent('Cash');
+    await user.click(account());
+    await user.click(await screen.findByRole('option', { name: /Chequing/ }));
+    expect(date()).toHaveValue('2026-12-12');
+    fireEvent.change(date(), { target: { value: '2026-12-05' } });
     await user.type(within(dialog).getByLabelText('Amount'), '20');
     await user.click(within(dialog).getByRole('button', { name: 'Salary' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save & add another' }));
@@ -57,6 +68,8 @@ describe('Entry editor', () => {
       expect(within(dialog).getByLabelText('Amount')).toHaveValue('');
     });
     expect(within(dialog).getByLabelText('Amount')).toHaveFocus();
+    expect(account()).toHaveTextContent('Chequing');
+    expect(date()).toHaveValue('2026-12-05');
     expect(within(dialog).getByRole('tab', { name: 'Income' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -170,7 +183,7 @@ describe('Entry editor', () => {
       expect(router.state.location.pathname).toBe('/entries');
     });
 
-    it('does not ask after Save & add another, nor after Save', async () => {
+    it('does not ask after Save & add another', async () => {
       const { user, dialog } = await openEditor();
       await user.type(within(dialog).getByLabelText('Amount'), '9');
       await user.click(within(dialog).getByRole('button', { name: 'Groceries' }));
@@ -200,7 +213,7 @@ describe('Entry editor', () => {
   describe('Primary Account preselection', () => {
     const WITH_PRIMARY: readonly Statement[] = [
       ...ONBOARDED,
-      accountStatement(testAccount({ id: 'chq' as AccountId, name: 'Chequing', sortOrder: 2 })),
+      CHEQUING,
       {
         sql: "INSERT OR REPLACE INTO device_preferences (key, value) VALUES ('primaryAccountId', 'chq')",
         params: [],
