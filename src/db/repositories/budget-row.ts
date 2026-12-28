@@ -1,4 +1,5 @@
 import {
+  jsonStringList,
   type AccountId,
   type Budget,
   BUDGET_KINDS,
@@ -18,7 +19,6 @@ import {
 } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
-import { jsonStringList } from './entry-row';
 import type { ColumnKind } from './json-guards';
 import { placeholders } from './sql-fragment';
 import { BUDGET_COLUMNS, BUDGET_LIMIT_COLUMNS, columnRow, readColumns } from './table-columns';

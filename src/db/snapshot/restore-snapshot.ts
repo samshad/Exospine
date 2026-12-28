@@ -9,6 +9,7 @@ import {
   ok,
   olderTypedMarksOf,
   parseCustomReportStateText,
+  repairBackupLinks,
   resolveRestoredPrimaryAccountId,
   type Result,
   stampBounds,
@@ -53,6 +54,8 @@ export interface RestoreBackupResult {
   readonly restoredAt: number;
   readonly safetyBackupDownloaded: boolean;
   readonly primaryAccountId: AccountId | null;
+  /** Broken links in the file that were repaired on the way in. */
+  readonly repairedCount: number;
 }
 
 export type RestoreBackupErrorCode =
@@ -181,7 +184,9 @@ export async function restoreBackupSnapshot(
   const verified = await parseAndVerifyBackup(input.rawText, input.byteLength);
   if (!verified.ok) return verified;
 
-  const envelope = verified.value;
+  // After the checksum, which is over the file as it is.
+  const { data, repairedCount } = repairBackupLinks(verified.value.data);
+  const envelope = { ...verified.value, data };
   let safetyBackupDownloaded = false;
 
   const unsaved = await saveWaitingChanges(database.tracker);
@@ -234,5 +239,6 @@ export async function restoreBackupSnapshot(
     restoredAt: envelope.exportedAt,
     safetyBackupDownloaded,
     primaryAccountId: nextPrimaryId,
+    repairedCount,
   });
 }
