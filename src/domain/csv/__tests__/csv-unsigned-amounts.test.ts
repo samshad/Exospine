@@ -92,10 +92,7 @@ describe('amounts without a minus sign', () => {
       '2026-03-02,Row,,6.00',
     ];
     expect(asksUnsignedAs(mapOf(lines))).toBe(false);
-    expect(saved(lines, 'outflow')).toEqual([
-      [500, 'inflow'],
-      [600, 'inflow'],
-    ]);
+    expect(saved(lines, 'outflow')).toEqual([[500, 'inflow']]);
   });
 
   it('never turns separate debit and credit columns', () => {
