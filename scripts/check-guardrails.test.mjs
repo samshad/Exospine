@@ -94,12 +94,58 @@ describe('check-text-once', () => {
   it('passes a baselined copy and fails it once stale', () => {
     put('src/a.ts', "export const A = 'Saved.';\n");
     put('src/b.ts', "export const B = 'Saved.';\n");
-    put('scripts/text-once-baseline.json', '{ "Saved.": "real copy" }');
+    put('scripts/text-once-baseline.json', '{ "Saved.": "real copy: A in src/a.ts" }');
     assert.equal(run('check-text-once.mjs').code, 0);
     put('src/b.ts', "export const B = 'Done.';\n");
     const result = run('check-text-once.mjs');
     assert.equal(result.code, 1);
     assert.match(result.out, /Stale/);
+  });
+
+  // Each text is exported from both modules, so only the baseline value decides.
+  const copy = (...texts) => {
+    const source = texts.map((text, i) => `export const T${i} = '${text}';\n`).join('');
+    put('src/a.ts', source);
+    put('src/b.ts', source);
+  };
+  const baseline = (entries) => put('scripts/text-once-baseline.json', JSON.stringify(entries));
+
+  for (const value of [
+    'predates the private-const scan',
+    'same word, different job',
+    'real copy',
+  ]) {
+    it(`fails on the baseline value "${value}" and names that entry only`, () => {
+      copy('Quarterly tithe', 'Harvest ledger');
+      baseline({ 'Quarterly tithe': value, 'Harvest ledger': 'real copy: T1 in src/a.ts' });
+      const result = run('check-text-once.mjs');
+      assert.equal(result.code, 1, result.out);
+      assert.match(result.out, /Quarterly tithe/);
+      assert.doesNotMatch(result.out, /Harvest ledger/);
+      assert.doesNotMatch(result.out, /Stale/);
+    });
+  }
+
+  for (const value of [
+    'same word, different job: one heads a column, the other titles a page',
+    'real copy: T0 in src/a.ts',
+  ]) {
+    it(`passes a copy with the baseline value "${value}"`, () => {
+      copy('Quarterly tithe');
+      baseline({ 'Quarterly tithe': value });
+      const result = run('check-text-once.mjs');
+      assert.equal(result.code, 0, result.out);
+    });
+  }
+
+  it('fails a stale entry that is judged a different job, and names it', () => {
+    put('src/a.ts', "export const A = 'Quarterly tithe';\n");
+    put('src/b.ts', "export const B = 'Harvest ledger';\n");
+    baseline({ 'Quarterly tithe': 'same word, different job: one is a heading, one a button' });
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 1, result.out);
+    assert.match(result.out, /Stale/);
+    assert.match(result.out, /Quarterly tithe/);
   });
 
   it('fails when src holds no file', () => {
