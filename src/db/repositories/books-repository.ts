@@ -4,6 +4,7 @@ import {
   BOOK_KINDS,
   type BookId,
   type BookKind,
+  bySortOrder,
   oneOf,
   parseBookId,
   type UtcMillis,
@@ -31,9 +32,9 @@ function toKind(kind: string): BookKind {
 export async function listBooks(client: ReadClient): Promise<Book[]> {
   const rows = await client.query<BookRow>(
     `SELECT id, name, kind, colour, icon, sort_order, is_default, is_archived
-     FROM books ORDER BY sort_order, name`,
+     FROM books`,
   );
-  return rows.flatMap((row): Book[] => {
+  const books = rows.flatMap((row): Book[] => {
     const id = parseBookId(row.id);
     if (!id.ok) return [];
     return [
@@ -49,6 +50,7 @@ export async function listBooks(client: ReadClient): Promise<Book[]> {
       },
     ];
   });
+  return books.sort(bySortOrder);
 }
 
 /** Adds a Business Book; `now` is its created and updated time. */
