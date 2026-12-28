@@ -35,6 +35,7 @@ describe('inclusiveTax', () => {
     expect(inclusiveTax(m(21), rate('10'))).toBe(2); // 1.909
     expect(inclusiveTax(m(6), rate('25'))).toBe(1); // 1.2
     expect(inclusiveTax(m(9), rate('20'))).toBe(2); // exactly 1.5
+    expect(inclusiveTax(m(15), rate('20'))).toBe(3); // exactly 2.5
   });
 
   it('handles 2-decimal currencies, including an exact half', () => {

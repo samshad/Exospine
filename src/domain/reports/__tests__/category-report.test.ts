@@ -165,6 +165,25 @@ describe('benchmarkRows', () => {
     expect(rows[0]).toMatchObject({ average: 300, change: { kind: 'percent', value: 10 } });
   });
 
+  it("rounds a half percent of a Category's change away from zero", () => {
+    const rows = benchmarkRows(
+      input([
+        g('2026-01-01', 'food', 200),
+        g('2026-02-01', 'food', 200),
+        g('2026-03-01', 'food', 200),
+        g('2026-01-01', 'rent', 200),
+        g('2026-02-01', 'rent', 200),
+        g('2026-03-01', 'rent', 200),
+        g('2026-04-01', 'food', 301),
+        g('2026-04-01', 'rent', 99),
+      ]),
+    );
+    expect(rows.map((r) => [r.category.id, r.change])).toEqual([
+      ['food', { kind: 'percent', value: 51 }],
+      ['rent', { kind: 'percent', value: -51 }],
+    ]);
+  });
+
   it('shows no average and `new` when the first Entry is this month', () => {
     const rows = benchmarkRows(input([g('2026-04-01', 'food', 100)], '2026-04-02'));
     expect(rows[0]).toMatchObject({ average: null, change: { kind: 'new' } });

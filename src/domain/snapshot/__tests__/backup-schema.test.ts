@@ -82,6 +82,23 @@ function makeValidEnvelope(overrides: Partial<BackupEnvelope> = {}): BackupEnvel
   };
 }
 
+const stamps = { created_at: 1000, updated_at: 1000 };
+const entry = {
+  id: 'e1',
+  kind: 'standard',
+  direction: 'outflow',
+  status: 'posted',
+  amount: 500,
+  currency: 'CAD',
+  occurred_on: '2026-12-14',
+  title: '',
+  note: '',
+  excluded_budget_ids: '[]',
+  tax_is_manual: 0,
+  next_occurrence_created: 0,
+  ...stamps,
+};
+
 describe('backup-schema', () => {
   it('defines format version 1, 100 MB cap, and 16 synced tables excluding device_preferences', () => {
     expect(BACKUP_FORMAT_VERSION).toBe(1);
@@ -242,6 +259,26 @@ describe('backup-schema', () => {
     const b = { a: { c: [3, { x: 1, y: 2 }], d: 4 }, b: 1 };
     expect(canonicalizeBackupData(a)).toBe(canonicalizeBackupData(b));
     expect(canonicalizeBackupData(a)).toBe('{"a":{"c":[3,{"x":1,"y":2}],"d":4},"b":1}');
+  });
+
+  it('passes a good Entry and refuses it with one field changed to a bad value', () => {
+    const valid = makeValidEnvelope();
+    const read = (row: object) =>
+      validateBackupEnvelope(
+        { ...valid, data: { ...valid.data, entries: [row] } },
+        { knownMigrationIds: valid.migrations },
+      );
+
+    expect(read(entry).ok).toBe(true);
+    const cases: [string, unknown][] = [
+      ['amount', '500'],
+      ['amount', -500],
+      ['occurred_on', '2026-02-30'],
+    ];
+    for (const [key, value] of cases) {
+      const result = read({ ...entry, [key]: value });
+      expect(result.ok ? null : result.error.code, `${key}=${String(value)}`).toBe('invalid-row');
+    }
   });
 
   it('rejects invalid row types', () => {
@@ -543,22 +580,6 @@ describe('backup-schema', () => {
 });
 
 describe('the Loan interest columns of a Backup (#793)', () => {
-  const stamps = { created_at: 1000, updated_at: 1000 };
-  const entry = {
-    id: 'e1',
-    kind: 'standard',
-    direction: 'outflow',
-    status: 'posted',
-    amount: 500,
-    currency: 'CAD',
-    occurred_on: '2026-12-14',
-    title: '',
-    note: '',
-    excluded_budget_ids: '[]',
-    tax_is_manual: 0,
-    next_occurrence_created: 0,
-    ...stamps,
-  };
   const loan = {
     id: 'l1',
     name: 'Car',
