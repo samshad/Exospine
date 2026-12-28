@@ -304,6 +304,39 @@ describe('Tax Report reads', () => {
     expect(read.filter((g) => g.kind === 'loan-forgiveness').map((g) => g.amount)).toEqual([800]);
   });
 
+  /** A payment of 880.00 posted in the business Book, 46.67 of it interest. */
+  const interestPaid = (id: string, over: Partial<Entry> = {}) =>
+    loanRow(id, CASH_LOAN.id, 'loan-payment', 88_000, {
+      bookId: bid('biz'),
+      categoryId: 'cat-groceries' as CategoryId,
+      loanInterestAmount: money(4667),
+      occurredOn: day('2026-07-10'),
+      direction: 'outflow',
+      ...over,
+    });
+
+  it.each<[string, Partial<Entry>, object]>([
+    ['Borrowed', {}, { expensesPreTax: 4667, totalExpenses: 4667, totalIncome: 0 }],
+    [
+      'Lent',
+      { categoryId: SALES, direction: 'inflow' },
+      { nonTaxedIncome: 4667, totalIncome: 4667, totalExpenses: 0 },
+    ],
+  ])('shows only the interest of a %s payment', async (_name, over, figures) => {
+    const [cad] = await figuresOf([
+      interestPaid('paid', over),
+      interestPaid('waiting-pay', { ...over, status: 'scheduled', scheduleKind: 'upcoming' }),
+      interestPaid('home-pay', { ...over, bookId: HOME_BOOK_ID }),
+    ]);
+    // The Home one is among the block's Entries and in no figure of the return.
+    expect(cad).toMatchObject({ figures: { ...figures, taxPaid: 0, taxCollected: 0 }, count: 2 });
+  });
+
+  it('shows nothing for a payment with no interest into or out of an Account', async () => {
+    const bare = { categoryId: null, loanInterestAmount: null };
+    expect(await figuresOf([interestPaid('bare', bare)])).toEqual([]);
+  });
+
   async function ids(entries: 'counted' | 'taxed') {
     const books = await listBooks(client);
     const ctx = await context(narrowingOf(taxBookIds('all', books), entries));

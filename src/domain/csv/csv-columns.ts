@@ -2,7 +2,7 @@ import { CATEGORY_EMOJI_MAX, CATEGORY_ICON_MAX } from '../categories/category';
 import { NOTE_MAX, TITLE_MAX } from '../entries/entry';
 import { EXCLUDED_BUDGETS_MAX } from '../entries/excluded-budgets-cap';
 
-/** Exact 42 v1 CSV headers in 02 §5.5 order. */
+/** Exact 43 v1 CSV headers in 02 §5.5 order. */
 export const CSV_V1_HEADERS = [
   'id',
   'account',
@@ -46,6 +46,7 @@ export const CSV_V1_HEADERS = [
   'series_date',
   'series_day',
   'attachments',
+  'loan_interest_amount',
 ] as const;
 
 /** The link columns import cannot keep as-is, in the order the "Dropped" note names them. */

@@ -288,3 +288,66 @@ describe('touchedFilings: what it counts', () => {
     expect(guard({ after: [row()], filings: [] })).toBeNull();
   });
 });
+
+describe('touchedFilings: a Loan Payment with interest', () => {
+  /** A Borrowed payment of 880.00 with 46.67 interest, its Category an expense. */
+  const payment: Partial<Entry> = {
+    kind: 'loan-payment',
+    amount: m(88000),
+    loanInterestAmount: m(4667),
+    categoryId: categoryId('supplies'),
+    taxRate: null,
+    taxAmount: null,
+    taxLabel: null,
+  };
+  const plain: Partial<Entry> = { ...payment, loanInterestAmount: null };
+  /** Without interest a payment into or out of an Account has no Category (ADR 0036). */
+  const bare: Partial<Entry> = { ...plain, categoryId: null };
+
+  it.each<[string, Partial<Entry>, Partial<Entry>]>([
+    ['added', bare, payment],
+    ['added where the whole amount counted', plain, payment],
+    ['changed', payment, { ...payment, loanInterestAmount: m(4000) }],
+    ['removed', payment, bare],
+  ])('asks when interest is %s', (_name, from, to) => {
+    expect(edit(to, from)).toEqual(['april']);
+  });
+
+  it.each<[string, Write]>([
+    ['new or restored', { after: [row(payment)] }],
+    ['deleted', { before: [row(payment)] }],
+  ])('asks when a payment with interest is %s', (_name, write) => {
+    expect(touched(write)).toEqual(['april']);
+  });
+
+  it.each<[string, Partial<Entry>]>([
+    ['date', { occurredOn: day('2026-05-10') }],
+    ['currency', { currency: EUR }],
+    ['Book', { bookId: studio.id }],
+    ['direction', { direction: 'inflow' }],
+  ])('asks when the %s changes', (_name, change) => {
+    expect(edit(change, payment)).toContain('april');
+  });
+
+  it('does not ask when only the full amount changes', () => {
+    expect(edit({ amount: m(90000) }, payment)).toEqual([]);
+  });
+
+  it.each<[string, Partial<Entry>]>([
+    ['interest Category within its Kind', { categoryId: categoryId('office') }],
+    ['title', { title: 'Van loan' }],
+    ['note', { note: 'statement 3' }],
+  ])('does not ask when only the %s changes', (_name, change) => {
+    expect(edit(change, payment, [year])).toEqual([]);
+  });
+
+  it.each<[string, Partial<Entry>]>([
+    ['amount', { amount: m(90000) }],
+    ['date', { occurredOn: day('2026-05-10') }],
+    ['currency', { currency: EUR }],
+    ['Book', { bookId: studio.id }],
+    ['direction', { direction: 'inflow' }],
+  ])('does not ask for a payment without interest when the %s changes', (_name, change) => {
+    expect(edit(change, bare, [year])).toEqual([]);
+  });
+});
