@@ -1,5 +1,5 @@
 import type { Entry } from './entry';
-import { fromFirst } from './transfer-halves';
+import { fromFirst, transferEnds } from './transfer-halves';
 import { transferUnits } from './transfer-units';
 
 /** One row of the Entries list: an Entry, or a whole Transfer shown as "From → To". */
@@ -32,9 +32,8 @@ export function selectionKeyOf(
 
 /** The two halves of a group when both are in `halves` (one outflow, one inflow), else null. */
 function bothHalves(halves: readonly Entry[]): [Entry, Entry] | null {
-  const out = halves.find((half) => half.direction === 'outflow');
-  const into = halves.find((half) => half.direction === 'inflow');
-  return out !== undefined && into !== undefined ? [out, into] : null;
+  const { from, to } = transferEnds(halves);
+  return from !== undefined && to !== undefined ? [from, to] : null;
 }
 
 /**

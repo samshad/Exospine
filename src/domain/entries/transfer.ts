@@ -1,5 +1,5 @@
 import type { Account } from '../accounts/account';
-import { type Book, type BookId, bookForNewEntry, isBookRefused } from '../books/book';
+import { type Book, type BookId, isBookRefused, newEntryBook } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
 import { takesOutWhenTurned } from '../goals/progress';
@@ -142,10 +142,7 @@ function withAccounts(
 }
 
 function newEntryBookOf(account: Account, input: TransferInput): BookId {
-  return bookForNewEntry({
-    accountDefaultBook: input.books.find((book) => book.id === account.defaultBookId),
-    viewedBook: input.viewedBook,
-  });
+  return newEntryBook(account, input.books, input.viewedBook);
 }
 
 /**
