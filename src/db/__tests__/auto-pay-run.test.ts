@@ -1,6 +1,10 @@
 import {
+  type AccountId,
+  type CategoryId,
   DEFAULT_AUTO_PAY_SETTINGS,
   type Entry,
+  type EntryId,
+  type MinorUnits,
   planAutoPay,
   RESOLUTION_FIELDS,
   utcMillis,
@@ -12,6 +16,11 @@ import { wrapperFor } from '@/db/testing';
 
 import type { Statement } from '../client/db-client';
 import { useAutoPayRun } from '../hooks/use-auto-pay-run';
+import { accountStatement, testAccount } from '../testing/account-fixture';
+import { testLoan } from '../testing/loan-fixture';
+import { payLoan } from '../repositories/loan-actions-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
+import { date, LOAN } from './loan-action-setup';
 import { listAccounts } from '../repositories/accounts-repository';
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { listWaitingEntries } from '../repositories/schedule-queries';
@@ -131,5 +140,88 @@ describe('the auto-pay run (story 111)', () => {
     expect(stored.filter((row) => row.status === 'scheduled').map((row) => row.due_on)).toEqual([
       '2027-01-05',
     ]);
+  });
+});
+
+/** 880.00 a month from 10 Jan 2027, 46.67 of it interest, from an Account; the Upcoming switch on. */
+async function seededLoan(): Promise<Database> {
+  const database = await openBinDatabase();
+  const account = 'acc-1' as AccountId;
+  let n = 0;
+  await database.tracker.write('entry:seed-loan', [
+    accountStatement(testAccount({ id: account })),
+    ...createLoanStatements(
+      testLoan({
+        startMode: 'account',
+        accountId: account,
+        principal: 1_000_000 as MinorUnits,
+        planKind: 'installments',
+        installmentCount: 12,
+        intervalCount: 1,
+        intervalUnit: 'monthly',
+        firstDueDate: date('2027-01-10'),
+        installmentPaymentAmount: 88000 as MinorUnits,
+        interestCategoryId: 'bank' as CategoryId,
+      }),
+      date('2026-12-01'),
+      () => `s${String((n += 1))}` as EntryId,
+      utcMillis(1),
+    ),
+    setAutoPaySettingStatement('upcoming', true, NOW),
+  ]);
+  return database;
+}
+
+const posted = (database: Database) =>
+  database.client.query<{ amount: number; interest: number; category: string; on: string }>(
+    `SELECT amount, loan_interest_amount AS interest, category_id AS category, occurred_on AS "on"
+     FROM entries WHERE kind = 'loan-payment' AND status = 'posted'`,
+  );
+
+describe('the auto-pay run on an Installment with interest (story 60)', () => {
+  it('waits the day before, then posts it with its interest and Category', async () => {
+    const database = await seededLoan();
+    const { result } = renderHook(() => useAutoPayRun(), { wrapper: wrapperFor(database) });
+    const run = (today: string) => act(() => result.current.mutateAsync({ today: day(today) }));
+    expect((await run('2027-01-09')).paid).toBe(0);
+    expect(await posted(database)).toEqual([]);
+    expect((await run('2027-01-10')).paid).toBe(1);
+    expect(await posted(database)).toEqual([
+      { amount: 88000, interest: 4667, category: 'bank', on: '2027-01-10' },
+    ]);
+  });
+
+  it('leaves an Installment waiting whose interest changed since it was read', async () => {
+    const database = await seededLoan();
+    const [first] = await listWaitingEntries(database.client, {
+      scope: { kind: 'all' },
+      dueBy: null,
+      kinds: null,
+      accountId: null,
+    });
+    if (first === undefined) throw new Error('fixture');
+    await database.tracker.write('entry:other-tab', [
+      {
+        sql: 'UPDATE entries SET loan_interest_amount = 1000 WHERE id = ?',
+        params: [first.id],
+      },
+    ]);
+    const outcome = await payLoan(
+      database.client,
+      {
+        loanId: LOAN,
+        seen: null,
+        amount: 88000,
+        interest: 4667,
+        date: date('2027-01-10'),
+        today: date('2027-01-10'),
+        accountId: first.accountId,
+        paying: first.id,
+        exact: true,
+        onlyAsRead: { dueOn: date('2027-01-10') },
+      },
+      { nextId: () => 'p1' as EntryId, groupId: 'g', now: NOW },
+    );
+    expect(outcome.ok && outcome.value.statements).toEqual([]);
   });
 });
