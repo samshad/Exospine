@@ -1,6 +1,6 @@
 import { entrySeed, loanStatement, testLoan } from '@/db/testing';
 import type { LoanId } from '@/domain';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -154,5 +154,61 @@ describe('Loan page (stories 77 to 80)', () => {
     await user.click(await screen.findByText('First payment'));
     expect(await screen.findByRole('dialog')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Loan to Sam', hidden: true })).toBeInTheDocument();
+  });
+});
+
+describe('interest on the Loan page (#813)', () => {
+  const INCLUDES = /includes \$46\.67 CAD interest or fees/;
+  const loan = (direction: 'lent' | 'borrowed') =>
+    testLoan({ id: lid, name: 'Car loan', direction, principal: 1000000 as never });
+  const show = (direction: 'lent' | 'borrowed', ...more: ReturnType<typeof loanRow>[]) =>
+    renderApp({
+      path: `/plan/loans/${lid}`,
+      seed: [
+        ...ONBOARDED,
+        loanStatement(loan(direction)),
+        ...entrySeed([
+          loanRow('p1', lid, 'loan-principal', 1000000),
+          loanRow('pay1', lid, 'loan-payment', 88000, {
+            title: 'First payment',
+            loanInterestAmount: 4667 as never,
+            categoryId: 'cat-other-expense' as never,
+          }),
+          ...more,
+        ]),
+      ],
+    });
+  /** The box of a figure: its label and value. */
+  const figure = (label: string) => screen.getByText(label).parentElement;
+
+  it('counts the Loan part as Paid and shows the interest beside it', async () => {
+    show('borrowed');
+    expect(await screen.findByRole('button', { name: /Balance Left/ })).toHaveTextContent(
+      '$9,166.67 CAD',
+    );
+    expect(screen.getByText('8%')).toBeVisible();
+    expect(figure('Paid')).toHaveTextContent('$833.33 CAD');
+    expect(figure('Interest and fees')).toHaveTextContent('$46.67 CAD');
+    const row = (await screen.findByText('First payment')).closest('li');
+    if (row === null) throw new Error('no row');
+    expect(row).toHaveTextContent('$880.00');
+    expect(within(row).getByText(INCLUDES)).toBeVisible();
+  });
+
+  it('adds up to the original with the rest forgiven; only the payment has the line', async () => {
+    show('borrowed', loanRow('f1', lid, 'loan-forgiveness', 916667));
+    expect(await screen.findByRole('button', { name: /Balance Left/ })).toHaveTextContent(
+      '$0.00 CAD',
+    );
+    expect(figure('Paid')).toHaveTextContent('$833.33 CAD');
+    expect(await screen.findByText(/\$9,166\.67/)).toBeVisible();
+    expect(screen.getAllByText(/interest or fees/)).toHaveLength(1);
+  });
+
+  it('says "Collected" on a Lent Loan', async () => {
+    show('lent');
+    expect(await screen.findByText('Interest and fees')).toBeVisible();
+    expect(figure('Collected')).toHaveTextContent('$833.33 CAD');
+    expect(screen.queryByText('Paid')).toBeNull();
   });
 });

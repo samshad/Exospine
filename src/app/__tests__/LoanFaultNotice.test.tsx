@@ -141,3 +141,21 @@ it('shows no notice when what waits cannot be read', async () => {
   expect(screen.getByRole('alert')).toBeInTheDocument();
   expect(screen.queryByText(/doesn't count toward the loan/)).toBeNull();
 });
+
+it('does not name Respread when the Loan parts that wait add up to what is left', async () => {
+  const { loan, rows } = STORED.mixedCurrency;
+  const waiting = planOf(1, ['02-10', '03-10', '04-10'], {
+    currency: loan.currency,
+    amount: 29667 as never,
+    loanInterestAmount: 4667 as never,
+    categoryId: REPAID.id,
+  });
+  open({ loan, rows: [...rows.filter((row) => row.status === 'posted'), ...waiting] });
+  const notice = await screen.findByRole('status', { name: /^A payment of/ });
+  await loaded();
+  expect(notice).toHaveTextContent("It doesn't count toward the loan.");
+  // The step for a Loan in CAD ends at "Edit loan": 750.00 of Loan parts is what will be left.
+  expect(
+    within(notice).getByText('If the loan is in CAD, change it back in Edit loan.'),
+  ).toBeVisible();
+});

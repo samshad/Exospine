@@ -1,12 +1,19 @@
+import { installmentInterestStatements } from '@/db/testing';
+import { INTEREST_LABEL } from '@/domain/loans/loan-interest-text';
 import {
   PAYMENT_ALREADY_PAID_TEXT,
   PAYMENT_FAILED_TEXT,
   PAYMENT_RECORDED_TEXT,
   PAYMENT_UNCHECKED_TEXT,
 } from '@/domain/loans/loan-pay-text';
+import { act, cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { openFiled } from './helpers/filed-app';
+import { installmentLoanSeed } from './helpers/installment-seed';
 import { openPayment, type Way, WAYS } from './helpers/payment-app';
+import { ONBOARDED } from './helpers/render-app';
 import { FAULTS, type FaultName } from './helpers/payment-faults';
 import { startClock } from './helpers/schedule-app';
 
@@ -134,5 +141,93 @@ describe('Paying an Installment, then pressing again, while storage fails', () =
     await press();
     await settle();
     expect(await counts()).toEqual({ paid: 1, waiting: 3 });
+  });
+});
+
+/** The answers of a payment dialog whose Loan is an Account Loan, with interest of 40.00 typed. */
+async function openWithInterest() {
+  const app = await openPayment('Record payment', installmentInterestStatements('l1', 'i2'));
+  stopApp = app.stop;
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const field = screen.getByLabelText(INTEREST_LABEL);
+  await user.clear(field);
+  await user.type(field, '40');
+  const stored = () =>
+    app.storage.writes.query<{ amount: number; loan_interest_amount: number; category_id: string }>(
+      `SELECT amount, loan_interest_amount, category_id FROM entries
+       WHERE loan_id = 'l1' AND kind = 'loan-payment' AND status = 'posted'`,
+    );
+  return { ...app, stored };
+}
+
+describe('Record payment with interest while storage fails (#811)', () => {
+  it.each(Object.keys(FAULTS) as FaultName[])('failing: %s', async (fault) => {
+    const { storage, press, said, forget, counts, retry, settle, stored } =
+      await openWithInterest();
+    const { paid, says } = rowOf('Record payment', fault);
+    const step = async (index: 0 | 1 | 2) => {
+      const texts = says[index].flatMap((word) => TEXTS['Record payment'][word] ?? []);
+      await vi.waitFor(
+        () => {
+          expect(said()).toEqual(texts);
+        },
+        { timeout: 4000 },
+      );
+      await settle();
+      expect(await counts()).toEqual({ paid: paid[index], waiting: 4 - paid[index] });
+      forget();
+    };
+    const mend = FAULTS[fault](storage);
+    await press();
+    await step(0);
+    await press();
+    await step(1);
+    mend();
+    await retry();
+    await step(2);
+    await press();
+    await settle();
+    expect(await stored()).toEqual([
+      { amount: 25000, loan_interest_amount: 4000, category_id: 'cat-other-expense' },
+    ]);
+  });
+});
+
+describe('Back and Reload in the payment dialog (#811)', () => {
+  const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 200)));
+
+  /** What Reload and Back do to an open dialog where `label` was given `typed` (or nothing). */
+  async function leave(label: string | null) {
+    const app = openFiled('/plan/loans/l1', [
+      ...ONBOARDED,
+      ...installmentLoanSeed(),
+      ...installmentInterestStatements('l1', 'i2'),
+    ]);
+    const { user } = app;
+    await user.click(await screen.findByRole('button', { name: 'Record Payment' }));
+    await screen.findByLabelText('Amount');
+    await settle();
+    if (label !== null) await user.type(screen.getByLabelText(label), '1');
+    const unload = new Event('beforeunload', { cancelable: true });
+    act(() => {
+      window.dispatchEvent(unload);
+    });
+    await act(() => app.router.navigate(-1));
+    await settle();
+    return {
+      warns: unload.defaultPrevented,
+      dialogs: screen.queryAllByRole('dialog').length,
+      asks: screen.queryByRole('alertdialog') !== null,
+    };
+  }
+
+  it('does for typed interest what it does for a typed amount', async () => {
+    const amount = await leave('Amount');
+    cleanup();
+    expect(await leave(INTEREST_LABEL)).toEqual(amount);
+  });
+
+  it('lets an untouched form go without a question', async () => {
+    expect(await leave(null)).toMatchObject({ warns: false, asks: false });
   });
 });
