@@ -71,6 +71,7 @@ function chipOf(
 
 const Q3 = ['2026-07-01', '2026-09-30'];
 const Q4 = ['2026-10-01', '2026-12-31'];
+const YEAR = ['2026-01-01', '2026-12-31'];
 const JUNE = ['2026-06-01', '2026-06-30'];
 const AUGUST = ['2026-08-01', '2026-08-31'];
 const OCTOBER = ['2026-10-01', '2026-10-31'];
@@ -110,9 +111,9 @@ describe('taxPeriodChip', () => {
   it('case 2: stays on Q4 beside a side job that was never filed', () => {
     const books = [home, shop, sideJob];
     const groups = [...shopTax, tax(sideJob, '02', 70)];
-    expect(chipOf(books, shopToQ3, groups)).toEqual(plain('all', Q4, false, net(400)));
+    expect(chipOf(books, shopToQ3, groups)).toEqual(named(shop, Q4, false, net(400)));
     expect(chipOf(books, shopToQ3, groups, { pick: sideJob.id })).toEqual(
-      plain(sideJob.id, Q4, false, nothing),
+      plain(sideJob.id, YEAR, false, net(70)),
     );
   });
 
@@ -166,18 +167,21 @@ describe('taxPeriodChip', () => {
   it.each([
     ['', [q1Of(shop), q2Of(shop)]],
     [' and filed Q3 too', shopToQ3],
-  ])('case 7: names consulting beside a shop with custom dates%s', (_name, quarters) => {
-    const books = [home, shop, consulting];
-    const filings = [...quarters, by(shop, '08-01', '08-15')];
-    const groups = [...shopTax, tax(consulting, '08', 70)];
-    expect(chipOf(books, filings, groups)).toEqual(named(consulting, Q3, true, net(70)));
-    expect(chipOf(books, filings, groups, { pick: consulting.id })).toEqual(
-      plain(consulting.id, Q3, true, net(70)),
-    );
-    expect(chipOf(books, filings, groups, { pick: shop.id })).toEqual(
-      plain(shop.id, Q4, false, net(400)),
-    );
-  });
+  ])(
+    'case 7: names the shop beside consulting never filed, after custom dates%s',
+    (_name, quarters) => {
+      const books = [home, shop, consulting];
+      const filings = [...quarters, by(shop, '08-01', '08-15')];
+      const groups = [...shopTax, tax(consulting, '08', 70)];
+      expect(chipOf(books, filings, groups)).toEqual(named(shop, Q4, false, net(400)));
+      expect(chipOf(books, filings, groups, { pick: consulting.id })).toEqual(
+        plain(consulting.id, YEAR, false, net(70)),
+      );
+      expect(chipOf(books, filings, groups, { pick: shop.id })).toEqual(
+        plain(shop.id, Q4, false, net(400)),
+      );
+    },
+  );
 
   it('case 8: reads October beside a new unused Book', () => {
     const books = [home, shop, newBook];
@@ -217,16 +221,19 @@ describe('taxPeriodChip', () => {
   it.each([
     ['case 10a: a labelled filing that names the Book', shop],
     ['case 10b: a labelled filing for all Books', null],
-  ])('%s alone reads Q4', (_name, of) => {
+  ])('%s alone reads the year', (_name, of) => {
     const books = [home, shop];
     const filings = [by(of, '04-01', '06-30', 'A')];
-    expect(chipOf(books, filings, [])).toEqual(plain('all', Q4, false, nothing));
-    expect(chipOf(books, filings, [], { pick: shop.id })).toEqual(
-      plain(shop.id, Q4, false, nothing),
-    );
+    // The labelled filing lies inside the year, so the year is partly filed.
+    const year = (pick: TaxBookPick) => ({
+      ...plain(pick, YEAR, false, nothing),
+      status: 'partly-filed',
+    });
+    expect(chipOf(books, filings, [])).toEqual(year('all'));
+    expect(chipOf(books, filings, [], { pick: shop.id })).toEqual(year(shop.id));
   });
 
-  it('case 11: reads the filed Q3 until consulting has tax in it', () => {
+  it('case 11: reads the filed Q3 until consulting has tax, then its year', () => {
     const today = '2026-09-25';
     expect(chipOf([home, shop], shopToQ3, shopTax, { today })).toEqual({
       ...plain('all', Q3, false, net(300)),
@@ -235,24 +242,21 @@ describe('taxPeriodChip', () => {
     const books = [home, shop, consulting];
     const groups = [...shopTax, tax(consulting, '07', 70)];
     expect(chipOf(books, shopToQ3, groups, { today })).toEqual(
-      named(consulting, Q3, false, net(70)),
+      named(consulting, YEAR, false, net(70)),
     );
     expect(chipOf(books, shopToQ3, groups, { today, pick: consulting.id })).toEqual(
-      plain(consulting.id, Q3, false, net(70)),
+      plain(consulting.id, YEAR, false, net(70)),
     );
   });
 
-  it('X37: says partly filed for tax dated after today, though the opening says filed', () => {
+  it('X37: names a never-filed Book for the year of its tax dated after today', () => {
     const c = book('c');
     const d = book('d', { sortOrder: 2 });
     const filings = [by(c, '01-01', '12-31')];
     const groups = [tax(c, '01', 100), tax(d, '08', 70)];
     expect(
       chipOf([home, c, d], filings, groups, { pick: 'business', today: '2026-06-10' }),
-    ).toEqual({
-      ...plain('business', ['2026-01-01', '2026-12-31'], false, net(170)),
-      status: 'partly-filed',
-    });
+    ).toEqual(named(d, YEAR, false, net(70)));
   });
 
   it('X39: stays on a filed period that has not begun', () => {

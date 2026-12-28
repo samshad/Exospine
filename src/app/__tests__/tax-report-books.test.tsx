@@ -4,6 +4,7 @@ import {
   type BookId,
   type BookScope,
   type CategoryId,
+  type CivilDate,
   HOME_BOOK_ID,
   type MinorUnits,
 } from '@/domain';
@@ -263,16 +264,17 @@ describe('a Book in the address that the report cannot show', () => {
 });
 
 describe('the Book and the opening Tax Period', () => {
-  it('opens on the quarter the chosen Book has tax in', async () => {
-    const seed = [...taxSeed(...bookSeed([FARM])), ...entrySeed([sale(FARM.id, 2600)])];
+  it('opens on last year when the chosen Book has tax in it', async () => {
+    const lastYear = { ...sale(FARM.id, 2600), occurredOn: '2025-08-10' as CivilDate };
+    const seed = [...taxSeed(...bookSeed([FARM])), ...entrySeed([lastYear])];
     const shop = await open('/reports/tax?book=shop', seed);
     await waitFor(() => {
-      expect(shop.query().get('period')).toBe('2026-Q4');
+      expect(shop.query().get('period')).toBe('2026');
     });
     cleanup();
     const farm = await open('/reports/tax?book=farm', seed);
     await waitFor(() => {
-      expect(farm.query().get('period')).toBe('2026-Q3');
+      expect(farm.query().get('period')).toBe('2025');
     });
   });
 });

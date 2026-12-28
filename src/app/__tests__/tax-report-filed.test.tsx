@@ -415,7 +415,7 @@ describe('the period the report opens on, with filings', () => {
 
   it('waits for filings that are being read again', async () => {
     const app = open('/reports/tax');
-    expect(await opened(app)).toEqual(['2026-Q3', 'all']);
+    expect(await opened(app)).toEqual(['2026', 'all']);
     await act(async () => {
       await app.router.navigate('/overview');
     });
@@ -437,7 +437,7 @@ describe('the period the report opens on, with filings', () => {
       entries: [sale('Old', '2026-02-10', { bookId: CONSULTING.id })],
       filings: [filed('dec', '2026-12-01', '2026-12-31', { bookId: SHOP.id })],
     });
-    expect(await opened(app)).toEqual(['2026-Q4', 'all']);
+    expect(await opened(app)).toEqual(['2026', 'all']);
   });
 
   it('reads one thing of all time, the tax, when the address names a period', async () => {
@@ -503,7 +503,7 @@ describe('the period the report opens on, with filings', () => {
       useBookScopeStore.setState({ scope: { kind: 'one', bookId: HOME_BOOK_ID } });
     });
     const app = open('/reports/tax', { filings: [q3()] });
-    expect(await opened(app)).toEqual(['2026-Q4', 'home']);
-    await lineSays('Q4 2026');
+    expect(await opened(app)).toEqual(['2026', 'home']);
+    await lineSays('2026');
   });
 });

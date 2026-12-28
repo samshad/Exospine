@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   HOME_BOOK_ID,
-  lastFinishedQuarter,
   openingTaxPeriod,
   type Book,
   type BookId,
@@ -16,12 +15,12 @@ import { date, home, old, shop, studio } from './tax-period-fixtures';
 const BOOKS = [home, shop, studio, old];
 const ARCHIVED_ONLY = [home, old];
 
-/** The all-time tax read: `lastQuarter` had tax in the quarter before today's, `ever` long ago. */
-const groupsOf = (today: string, lastQuarter: readonly BookId[], ever = lastQuarter) =>
+/** The all-time tax read: `recent` had tax in the calendar year before today's, `ever` long ago. */
+const groupsOf = (today: string, recent: readonly BookId[], ever = recent) =>
   ever.map((bookId) => ({
     bookId,
-    month: lastQuarter.includes(bookId)
-      ? (lastFinishedQuarter(date(today)).from ?? date(today))
+    month: recent.includes(bookId)
+      ? date(`${String(Number(today.slice(0, 4)) - 1)}-08-01`)
       : date('2020-01-01'),
   }));
 
@@ -43,52 +42,44 @@ const open = (
 
 const Q3 = ['2026-07-01', '2026-09-30'];
 const Q4 = ['2026-10-01', '2026-12-31'];
-
-describe('lastFinishedQuarter', () => {
-  it.each(['2027-01-01', '2027-02-14', '2027-03-31'])(
-    'gives Q4 of the year before on %s',
-    (today) => {
-      const { from, to } = lastFinishedQuarter(date(today));
-      expect([from, to]).toEqual(Q4);
-    },
-  );
-});
+const Y2025 = ['2025-01-01', '2025-12-31'];
+const Y2026 = ['2026-01-01', '2026-12-31'];
 
 describe('openingTaxPeriod', () => {
-  it('opens on the last finished quarter when a business Book has tax in it', () => {
-    expect(open('2026-10-01', [shop.id])).toEqual(Q3);
-    expect(open('2027-01-01', [shop.id])).toEqual(Q4);
+  it('opens on the last year when a business Book has tax in it', () => {
+    expect(open('2026-10-01', [shop.id])).toEqual(Y2025);
+    expect(open('2027-01-01', [shop.id])).toEqual(Y2026);
   });
 
-  it('opens on the quarter holding today with no tax in the last one', () => {
-    expect(open('2026-10-01', [])).toEqual(Q4);
+  it('opens on the year holding today with no tax in the last one', () => {
+    expect(open('2026-10-01', [])).toEqual(Y2026);
   });
 
-  it('opens on Q3 on the last day of Q4 for the business pick', () => {
-    expect(open('2026-12-31', [studio.id], 'business')).toEqual(Q3);
+  it('opens on 2025 on the last day of 2026 for the business pick', () => {
+    expect(open('2026-12-31', [studio.id], 'business')).toEqual(Y2025);
   });
 
   it('opens on today for Home, whatever Home holds', () => {
-    expect(open('2026-10-01', [HOME_BOOK_ID, shop.id], 'home')).toEqual(Q4);
+    expect(open('2026-10-01', [HOME_BOOK_ID, shop.id], 'home')).toEqual(Y2026);
   });
 
   it('ignores Home tax for All', () => {
-    expect(open('2026-10-01', [HOME_BOOK_ID])).toEqual(Q4);
+    expect(open('2026-10-01', [HOME_BOOK_ID])).toEqual(Y2026);
   });
 
   it('looks at the picked Book only', () => {
-    expect(open('2026-10-01', [studio.id], shop.id)).toEqual(Q4);
-    expect(open('2026-10-01', [studio.id], studio.id)).toEqual(Q3);
+    expect(open('2026-10-01', [studio.id], shop.id)).toEqual(Y2026);
+    expect(open('2026-10-01', [studio.id], studio.id)).toEqual(Y2025);
   });
 
   it('ignores an archived Book while another business Book is active', () => {
-    expect(open('2026-10-01', [old.id])).toEqual(Q4);
-    expect(open('2026-10-01', [old.id], 'business')).toEqual(Q4);
+    expect(open('2026-10-01', [old.id])).toEqual(Y2026);
+    expect(open('2026-10-01', [old.id], 'business')).toEqual(Y2026);
   });
 
   it('looks at the archived Books when none is active', () => {
-    expect(open('2026-10-01', [old.id], 'business', ARCHIVED_ONLY)).toEqual(Q3);
-    expect(open('2026-10-01', [old.id], 'all', ARCHIVED_ONLY)).toEqual(Q3);
+    expect(open('2026-10-01', [old.id], 'business', ARCHIVED_ONLY)).toEqual(Y2025);
+    expect(open('2026-10-01', [old.id], 'all', ARCHIVED_ONLY)).toEqual(Y2025);
   });
 });
 
@@ -99,18 +90,18 @@ describe('openingTaxPeriod with filings', () => {
     {
       pick = 'all',
       books = [home, shop],
-      lastQuarter = [shop.id],
+      recent = [shop.id],
       ever = [shop.id],
     }: {
       pick?: TaxBookPick;
       books?: typeof BOOKS;
-      lastQuarter?: readonly BookId[];
+      recent?: readonly BookId[];
       ever?: readonly BookId[];
     } = {},
   ) => {
     const { period, bookId, filed } = openingTaxPeriod({
       filings,
-      taxed: groupsOf(today, lastQuarter, ever),
+      taxed: groupsOf(today, recent, ever),
       pick,
       books,
       today: date(today),
@@ -195,24 +186,24 @@ describe('openingTaxPeriod with filings', () => {
     it.each([
       ['no filing', []],
       ['only labelled filings', labelled],
-    ] as const)('opens on the last quarter when it has tax, with %s', (_name, filings) => {
-      expect(next('2026-10-15', filings)).toEqual([...Q3, shop.id, false]);
+    ] as const)('opens on the last year when it has tax, with %s', (_name, filings) => {
+      expect(next('2026-10-15', filings)).toEqual([...Y2025, shop.id, false]);
     });
 
     it.each([
       ['no filing', []],
       ['only labelled filings', labelled],
     ] as const)('opens on today with tax only before, with %s', (_name, filings) => {
-      expect(next('2026-10-15', filings, { lastQuarter: [] })).toEqual([...Q4, shop.id, false]);
+      expect(next('2026-10-15', filings, { recent: [] })).toEqual([...Y2026, shop.id, false]);
     });
 
     it('leaves out a Book with no filing and no tax at all', () => {
-      expect(next('2026-10-15', [], { lastQuarter: [], ever: [] })).toEqual([...Q4, null, false]);
+      expect(next('2026-10-15', [], { recent: [], ever: [] })).toEqual([...Y2026, null, false]);
     });
 
     it('keeps a Book with only labelled filings and no tax', () => {
-      expect(next('2026-10-15', labelled, { lastQuarter: [], ever: [] })).toEqual([
-        ...Q4,
+      expect(next('2026-10-15', labelled, { recent: [], ever: [] })).toEqual([
+        ...Y2026,
         shop.id,
         false,
       ]);
@@ -227,19 +218,14 @@ describe('openingTaxPeriod with filings', () => {
     const shopQ3 = of(shop.id, 'shop', '2026-07-01', '2026-09-30');
 
     it('names the unfiled Book when the shop filed its quarter early', () => {
-      const over = { books, lastQuarter: [], ever: both };
-      expect(next('2026-09-20', [shopQ3], over)).toEqual([...Q3, studio.id, false]);
+      const over = { books, recent: [], ever: both };
+      expect(next('2026-09-20', [shopQ3], over)).toEqual([...Y2026, studio.id, false]);
     });
 
     it('puts an unfiled Book before a filed one whose period ends first', () => {
       const april = of(shop.id, 'april', '2026-04-01', '2026-04-30');
-      const over = { books, lastQuarter: [], ever: both };
-      expect(next('2026-04-20', [april], over)).toEqual([
-        '2026-04-01',
-        '2026-06-30',
-        studio.id,
-        false,
-      ]);
+      const over = { books, recent: [], ever: both };
+      expect(next('2026-04-20', [april], over)).toEqual([...Y2026, studio.id, false]);
     });
 
     it('takes the period that ends first', () => {
@@ -256,13 +242,13 @@ describe('openingTaxPeriod with filings', () => {
     });
 
     it('takes Book order when nothing else differs', () => {
-      const over = { books, lastQuarter: both, ever: both };
-      expect(next('2026-10-15', [], over)).toEqual([...Q3, shop.id, false]);
+      const over = { books, recent: both, ever: both };
+      expect(next('2026-10-15', [], over)).toEqual([...Y2025, shop.id, false]);
     });
 
     it('leaves a Book with nothing out beside one with a filing', () => {
       const studioQ1 = of(studio.id, 'q1', '2026-01-01', '2026-03-31');
-      const over = { books, lastQuarter: [], ever: [] };
+      const over = { books, recent: [], ever: [] };
       expect(next('2026-05-15', [studioQ1], over)).toEqual([
         '2026-04-01',
         '2026-06-30',
@@ -272,29 +258,24 @@ describe('openingTaxPeriod with filings', () => {
     });
 
     it('gives a filing for all Books to each of them', () => {
-      const over = { books, lastQuarter: [], ever: [] };
+      const over = { books, recent: [], ever: [] };
       expect(next('2026-05-15', [q1], over)).toEqual(['2026-04-01', '2026-06-30', shop.id, false]);
     });
 
     it('looks at the picked Book alone', () => {
-      const over = { books, lastQuarter: both, ever: both, pick: shop.id };
+      const over = { books, recent: both, ever: both, pick: shop.id };
       const studioMay = of(studio.id, 'may', '2026-05-01', '2026-05-31');
       expect(next('2026-10-15', [shopQ3, studioMay], over)).toEqual([...Q4, shop.id, false]);
     });
 
     it('looks past an archived Book while another is active', () => {
       const archived = of(old.id, 'old', '2026-01-01', '2026-01-31');
-      expect(next('2026-10-15', [archived], { books })).toEqual([...Q3, shop.id, false]);
+      expect(next('2026-10-15', [archived], { books })).toEqual([...Y2025, shop.id, false]);
     });
   });
 
   it('opens on today with no Book for Home, whatever is filed', () => {
-    expect(next('2026-05-15', [q1], { pick: 'home' })).toEqual([
-      '2026-04-01',
-      '2026-06-30',
-      null,
-      false,
-    ]);
+    expect(next('2026-05-15', [q1], { pick: 'home' })).toEqual([...Y2026, null, false]);
   });
 });
 
@@ -303,12 +284,12 @@ describe('openingTaxPeriod when the Books differ', () => {
   const differs = (
     today: string,
     filings: readonly TaxFiling[],
-    lastQuarter: readonly BookId[],
-    ever = lastQuarter,
+    recent: readonly BookId[],
+    ever = recent,
   ) =>
     openingTaxPeriod({
       filings,
-      taxed: groupsOf(today, lastQuarter, ever),
+      taxed: groupsOf(today, recent, ever),
       pick: 'all',
       books,
       today: date(today),
@@ -321,14 +302,15 @@ describe('openingTaxPeriod when the Books differ', () => {
   });
 
   it('is true for another filed answer with the same period', () => {
-    expect(differs('2026-09-20', [q3Of(shop.id)], [], both)).toBe(true);
+    const studioQ2 = filing('q2', '2026-04-01', '2026-06-30', { bookId: studio.id });
+    expect(differs('2026-09-20', [q3Of(shop.id), studioQ2], [], both)).toBe(true);
   });
 
   it.each([
     ['both unfiled on one period', [], '2026-10-15', both],
     ['both filed on one period', [q3Of(null)], '2026-09-20', []],
-  ] as const)('is false with %s', (_name, filings, today, lastQuarter) => {
-    expect(differs(today, filings, lastQuarter, both)).toBe(false);
+  ] as const)('is false with %s', (_name, filings, today, recent) => {
+    expect(differs(today, filings, recent, both)).toBe(false);
   });
 
   it('is false when no Book counts', () => {
@@ -372,6 +354,7 @@ describe('openingTaxPeriod by when a Book counts', () => {
   const unfiled = (from: string, to: string, of: Book) => [from, to, of.id, false];
   const q3 = (of: Book) => unfiled('07-01', '09-30', of);
   const q4 = (of: Book) => unfiled('10-01', '12-31', of);
+  const year = (of: Book) => unfiled('01-01', '12-31', of);
 
   it('1: opens on the quarter of the Book whose tax was earlier', () => {
     const filings = [...shopToQ3, q1Of(stall), q2Of(stall)];
@@ -384,7 +367,7 @@ describe('openingTaxPeriod by when a Book counts', () => {
   it('2: opens on Q4 for a Book never filed', () => {
     const groups = [...shopTax, ...taxed(stall, '02')];
     expect(at(two, shopToQ3, groups)).toEqual(q4(shop));
-    expect(at(two, shopToQ3, groups, { pick: stall.id })).toEqual(q4(stall));
+    expect(at(two, shopToQ3, groups, { pick: stall.id })).toEqual(year(stall));
   });
 
   it('3: is not pulled back by a gap', () => {
@@ -456,8 +439,8 @@ describe('openingTaxPeriod by when a Book counts', () => {
   it.each([
     ['10a: that names the Book', shop],
     ['10b: for all Books', null],
-  ])('%s, a labelled filing alone opens on the quarter holding today', (_name, of) => {
-    expect(at([home, shop], [by(of, '04-01', '06-30', 'GST')], [])).toEqual(q4(shop));
+  ])('%s, a labelled filing alone opens on the year holding today', (_name, of) => {
+    expect(at([home, shop], [by(of, '04-01', '06-30', 'GST')], [])).toEqual(year(shop));
   });
 
   it('11: opens on the filed Q3 until another Book has tax in it', () => {
@@ -470,20 +453,22 @@ describe('openingTaxPeriod by when a Book counts', () => {
       true,
     ]);
     const groups = [...shopTax, ...taxed(stall, '07')];
-    expect(at(books, shopToQ3, groups, { today })).toEqual(q3(stall));
+    expect(at(books, shopToQ3, groups, { today })).toEqual(year(stall));
   });
 
   it('takes no step to a period that begins after today', () => {
     const books = [home, early, shop];
-    // Tax dated after today: its quarter has not begun.
+    // Early follows the Q1 filing for all Books; its only tax is in a quarter not begun.
+    const groups = [...shopTax, ...taxed(early, '08')];
+    const today = '2026-06-10';
+    expect(at(books, [q1Of(null)], groups, { today })).toEqual(unfiled('04-01', '06-30', shop));
+  });
+
+  it('counts a never-filed Book whose only tax is dated later this year', () => {
+    const books = [home, early, shop];
     const groups = [...shopTax, ...taxed(early, '08')];
     const today = '2026-06-10';
     expect(at(books, [q1Of(shop)], groups, { today })).toEqual(unfiled('04-01', '06-30', shop));
-    expect(at(books, [q1Of(shop)], groups, { today, pick: early.id })).toEqual([
-      '04-01',
-      '06-30',
-      null,
-      false,
-    ]);
+    expect(at(books, [q1Of(shop)], groups, { today, pick: early.id })).toEqual(year(early));
   });
 });
