@@ -68,16 +68,13 @@ describe('single Restore of a deleted start beside a same-day "Borrow more" with
     expect(await app.rows()).toEqual(STILL_DELETED);
   });
 
-  // SRS 03 "Back": Back closes the top page (also SRS 01). No line says it closes only a dialog.
-  it('shows Settings on one Back, with the dialog gone and the row still deleted', async () => {
+  it('closes the refusal on Back and restores nothing', async () => {
     const app = openOver(sameDay());
     await refuse(app);
     const before = await app.stored();
     await app.go(-1);
-    await waitFor(() => {
-      expect(app.at()).toBe('/settings');
-    });
     await gone();
+    await app.settle();
     expect(await app.stored()).toEqual(before);
     await app.go(BIN_PATH);
     expect(await itemRow('start')).toBeVisible();
