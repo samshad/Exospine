@@ -278,6 +278,19 @@ describe('a link of a repeating Entry on a Flexible Loan', () => {
   });
 });
 
+describe('a new Entry linked to a Loan with no interest Category', () => {
+  it('gives the Loan the chosen one', async () => {
+    client = await openInterestLoan({ ...AT_880, interestCategoryId: null });
+    const pay = payRequest(4667, BANK) as Extract<LoanWriteRequest, { type: 'loan-pay' }>;
+    const linked = { pay, entry: entryOf('new', 88000), next: [], learned: [] };
+    const outcome = await saveLinked(client, linked, envAt(100));
+    if (!outcome.ok) throw new Error(outcome.error);
+    await client.transaction(outcome.value.statements);
+    expect(await moneyOfRow('new')).toEqual([88000, 4667, BANK]);
+    expect(await loanCategory()).toBe(BANK);
+  });
+});
+
 describe('an answer that was lost', () => {
   async function start() {
     const s = await setUp(undefined, AT_880);
