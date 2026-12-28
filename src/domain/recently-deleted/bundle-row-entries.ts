@@ -26,7 +26,7 @@ export function rowWithEntriesRemoved(
 /** What the row itself uses, besides its Entries. */
 export interface OwnUse {
   readonly accountId: string | null;
-  readonly categoryId: string | null;
+  readonly categoryIds: readonly (string | null)[];
   readonly bookId: string | null;
 }
 
@@ -40,7 +40,7 @@ export function describeRowWithEntries(
     ...head,
     entryDate: null,
     accountIds: unique([own.accountId, ...entries.map((entry) => entry.accountId)]),
-    categoryIds: unique([own.categoryId, ...entries.flatMap(entryCategoryIds)]),
+    categoryIds: unique([...own.categoryIds, ...entries.flatMap(entryCategoryIds)]),
     bookIds: unique([own.bookId, ...entries.map((entry) => entry.bookId)]),
   };
 }

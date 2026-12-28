@@ -23,6 +23,6 @@ export function describeGoal(target: GoalDeleteTarget): BinShape {
       title: goal.name,
     },
     entries,
-    { accountId: null, categoryId: null, bookId: null },
+    { accountId: null, categoryIds: [], bookId: null },
   );
 }
