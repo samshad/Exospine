@@ -1,4 +1,5 @@
 import type { Account } from '../accounts/account';
+import { isOnClosedAccount } from '../accounts/account-guards';
 import type { Book } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
@@ -42,6 +43,16 @@ export const loanStartLocked = (has: {
   readonly otherMoney: boolean;
 }): boolean => has.payments || has.otherMoney;
 
+/**
+ * The amount of a saved Account Loan is fixed while its Account is closed: a new amount rewrites
+ * the first Entry there, and a Closed Account is read-only (ADR 0015). Ask it about the Loan as
+ * STORED, so that moving the Loan off the Account in the same save does not get past it.
+ */
+export const loanAmountLocked = (
+  loan: Pick<Loan, 'startMode' | 'accountId'>,
+  accounts: readonly Account[],
+): boolean => loan.startMode === 'account' && isOnClosedAccount(loan, accounts);
+
 /** The first Principal row's amount and date: a Loan edit writes them with the Loan. */
 export interface LoanStartRow {
   readonly id?: string;
@@ -84,10 +95,14 @@ export interface LoanEditLists {
  * Why a Loan edit is not written. `gone`: the Loan is not there. `changed`: it was changed since
  * the edit was first planned, or another row is first than the one the form spoke of.
  * `start-locked`: it has money now and the edit changes its side, start, Account or currency.
+ * `account-closed`: the edit changes the amount and `loanAmountLocked` holds.
  * `invalid`: `validateLoan` finds problems on the Loan as it is now.
  */
 export type LoanEditRefusal =
-  | { readonly reason: 'gone' | 'changed' | 'start-locked' | 'tax-exceeds-amount' }
+  | {
+      readonly reason:
+        'gone' | 'changed' | 'start-locked' | 'account-closed' | 'tax-exceeds-amount';
+    }
   | { readonly reason: 'invalid'; readonly problems: readonly LoanProblem[] };
 
 /**
@@ -169,6 +184,9 @@ export function checkLoanEdit(
     otherMoney: sums.otherRows > 0,
   });
   if (locked && changesStart(wish.loan, stored)) return err({ reason: 'start-locked' });
+  if (wish.loan.principal !== stored.principal && loanAmountLocked(stored, lists.accounts)) {
+    return err({ reason: 'account-closed' });
+  }
   const storedStart = now.startRow?.occurredOn ?? null;
   const problems = loanEditProblems(wish, sums, storedStart, waiting.length, lists, now.moreOn);
   if (problems.length > 0) return err({ reason: 'invalid', problems });
