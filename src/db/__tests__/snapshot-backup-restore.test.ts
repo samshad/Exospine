@@ -1,18 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { seedSaved } from '@/test/seed-saved';
 import {
   BACKUP_FORMAT_VERSION,
-  type BackupData,
   canonicalizeBackupData,
-  CUSTOM_REPORT_STATE_VERSION,
-  type CustomReportState,
   customReportStateJson,
-  DEFAULT_VIEW_SETTINGS,
-  EMPTY_REPORT_FILTER,
   MAX_BACKUP_BYTES,
-  type SavedReport,
-  type SavedReportId,
   SYNCED_BACKUP_TABLES,
   utcMillis,
   validateBackupEnvelope,
@@ -23,53 +17,41 @@ import { describe, expect, it } from 'vitest';
 import { createSavedReportStatements } from '../repositories/saved-reports-repository';
 import { listTaxFilings } from '../repositories/tax-filings-repository';
 import { saveKeys } from '../save/save-keys';
-import { buildBackupSnapshot, computeBackupChecksum } from '../snapshot/export-snapshot';
+import { buildBackupSnapshot } from '../snapshot/export-snapshot';
 import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
 import { MIGRATIONS } from '../schema/migrations';
 import { budgetStatement, testBudget } from '../testing/budget-fixture';
-import { startDatabase } from '../startup/start-database';
-import { fixedOwnership } from '../testing/fake-tabs';
-import { createMemoryClient } from '../testing/memory-client';
-import { createMemoryStorage } from '../testing/memory-storage';
 import { taxFilingStatement, testTaxFiling } from '../testing/tax-filing-fixture';
-
-async function openReadyDatabase() {
-  const result = await startDatabase({
-    checkSupport: () => Promise.resolve({ ok: true, value: true }),
-    ownership: fixedOwnership(),
-    openClient: createMemoryClient,
-    requestPersistence: () => Promise.resolve(),
-    storage: createMemoryStorage(),
-  });
-  if (result.kind !== 'ready') throw new Error('database did not start');
-  return result.database;
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+import {
+  listRows,
+  openReadyDatabase,
+  saved,
+  reportState,
+  sealed,
+  sha256Hex,
+} from './snapshot-backup-restore-setup';
 
 describe('snapshot backup and restore', () => {
   it('exports a valid ADR 0023 v1 snapshot with SHA-256 checksum excluding device_preferences', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: "INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')",
-      },
-      {
-        sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
-      },
-      {
-        sql: `INSERT INTO accounts (id, name, account_type, currency, sort_order, is_default, is_closed, created_at, updated_at)
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: "INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')",
+        },
+        {
+          sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
+        },
+        {
+          sql: `INSERT INTO accounts (id, name, account_type, currency, sort_order, is_default, is_closed, created_at, updated_at)
               VALUES ('acc-1', 'Cash', 'cash', 'USD', 0, 1, 0, 100, 100)`,
-      },
-      {
-        sql: `INSERT INTO custom_currencies (id, code, name, symbol, exponent, created_at, updated_at)
+        },
+        {
+          sql: `INSERT INTO custom_currencies (id, code, name, symbol, exponent, created_at, updated_at)
               VALUES ('cc-1', 'XAU', 'Gold', 'Au', 2, 100, 100)`,
-      },
-    ]);
+        },
+      ]),
+    );
 
     const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
 
@@ -93,11 +75,13 @@ describe('snapshot backup and restore', () => {
 
   it('aborts before any SQLite write on checksum mismatch, >100 MB file, or unknown migration', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'CAD', 100)",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'CAD', 100)",
+        },
+      ]),
+    );
     const valid = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
     const validJson = JSON.stringify(valid);
 
@@ -137,21 +121,23 @@ describe('snapshot backup and restore', () => {
   it('auto-skips Safety Backup at 0 entries and aborts Restore untouched on download failure', async () => {
     const db = await openReadyDatabase();
     // Create a valid backup with 1 entry to restore
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: `INSERT INTO accounts (id, name, account_type, currency, sort_order, is_default, is_closed, created_at, updated_at)
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: `INSERT INTO accounts (id, name, account_type, currency, sort_order, is_default, is_closed, created_at, updated_at)
               VALUES ('acc-1', 'Cash', 'cash', 'USD', 0, 1, 0, 100, 100)`,
-      },
-      {
-        sql: `INSERT INTO entries (id, account_id, kind, direction, status, amount, currency, occurred_on, created_at, updated_at)
+        },
+        {
+          sql: `INSERT INTO entries (id, account_id, kind, direction, status, amount, currency, occurred_on, created_at, updated_at)
               VALUES ('ent-1', 'acc-1', 'standard', 'outflow', 'posted', 500, 'USD', '2026-01-01', 100, 100)`,
-      },
-    ]);
+        },
+      ]),
+    );
     const backupWithEntry = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
     const backupJson = JSON.stringify(backupWithEntry);
 
     // Clear entries so current ledger has 0 entries
-    await db.tracker.write(saveKeys.backupRestore, [{ sql: 'DELETE FROM entries' }]);
+    await seedSaved(db.tracker.write(saveKeys.backupRestore, [{ sql: 'DELETE FROM entries' }]));
 
     let downloadCalls = 0;
     const skippedResult = await restoreBackupSnapshot(db, {
@@ -201,11 +187,13 @@ describe('snapshot backup and restore', () => {
 
   it('rolls back atomically on broken reference or SQLite constraint / FK check failure', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
+        },
+      ]),
+    );
 
     const snapshot = await buildBackupSnapshot(db.client);
     // Inject an entry referencing a missing account
@@ -261,16 +249,18 @@ describe('snapshot backup and restore', () => {
     if (!badRefResult.ok) expect(badRefResult.error.code).toBe('broken-reference');
 
     // Also verify SQLite transaction rollback when PRAGMA foreign_key_check finds a violation
-    await db.tracker.write(saveKeys.backupRestore, [
-      { sql: 'PRAGMA foreign_keys = ON' },
-      { sql: 'CREATE TABLE fk_parent (id TEXT PRIMARY KEY)' },
-      {
-        sql: 'CREATE TABLE fk_child (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES fk_parent(id))',
-      },
-      { sql: 'PRAGMA foreign_keys = OFF' },
-      { sql: "INSERT INTO fk_child (id, parent_id) VALUES ('c1', 'missing-parent')" },
-      { sql: 'PRAGMA foreign_keys = ON' },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        { sql: 'PRAGMA foreign_keys = ON' },
+        { sql: 'CREATE TABLE fk_parent (id TEXT PRIMARY KEY)' },
+        {
+          sql: 'CREATE TABLE fk_child (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES fk_parent(id))',
+        },
+        { sql: 'PRAGMA foreign_keys = OFF' },
+        { sql: "INSERT INTO fk_child (id, parent_id) VALUES ('c1', 'missing-parent')" },
+        { sql: 'PRAGMA foreign_keys = ON' },
+      ]),
+    );
     const validEmpty = await buildBackupSnapshot(db.client);
     const fkFail = await restoreBackupSnapshot(db, {
       rawText: JSON.stringify({
@@ -297,12 +287,14 @@ describe('snapshot backup and restore', () => {
 
   it('preserves device_preferences, valid firstDayOfWeek (-1..6), and applies primaryAccountId fallback', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      { sql: "INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')" },
-      {
-        sql: "INSERT INTO device_preferences (key, value) VALUES ('primaryAccountId', 'old-closed')",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        { sql: "INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')" },
+        {
+          sql: "INSERT INTO device_preferences (key, value) VALUES ('primaryAccountId', 'old-closed')",
+        },
+      ]),
+    );
 
     const base = await buildBackupSnapshot(db.client);
     const data = {
@@ -363,12 +355,14 @@ describe('snapshot backup and restore', () => {
 
   it('verifies checksum against raw data when an older v1 snapshot omits a newer table or has unknown row fields', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      {
-        sql: `INSERT INTO custom_currencies (id, code, name, symbol, exponent, created_at, updated_at)
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        {
+          sql: `INSERT INTO custom_currencies (id, code, name, symbol, exponent, created_at, updated_at)
               VALUES ('cc-stale', 'XAG', 'Silver', 'Ag', 2, 100, 100)`,
-      },
-    ]);
+        },
+      ]),
+    );
 
     const base = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
     const legacyData: Record<string, unknown> = {
@@ -410,16 +404,18 @@ describe('snapshot backup and restore', () => {
               VALUES ('budget-1', 'c1', NULL, 25, 100), ('budget-1', 'c2', 5000, NULL, 100)`,
       },
     ];
-    await db.tracker.write(saveKeys.backupRestore, seed);
+    await seedSaved(db.tracker.write(saveKeys.backupRestore, seed));
     const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
     expect(snapshot.data.budgets.map((row) => row.name)).toEqual(['Groceries']);
     expect(snapshot.data.budget_category_limits).toHaveLength(2);
 
-    await db.tracker.write(saveKeys.backupRestore, [
-      { sql: 'DELETE FROM budget_category_limits' },
-      { sql: 'DELETE FROM budgets' },
-      budgetStatement(testBudget({ id: 'stale' as never, name: 'Stale' })),
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        { sql: 'DELETE FROM budget_category_limits' },
+        { sql: 'DELETE FROM budgets' },
+        budgetStatement(testBudget({ id: 'stale' as never, name: 'Stale' })),
+      ]),
+    );
     const result = await restoreBackupSnapshot(db, { rawText: JSON.stringify(snapshot) });
     expect(result.ok).toBe(true);
 
@@ -442,13 +438,15 @@ describe('snapshot backup and restore', () => {
 
   it('restores an older v1 backup without the Budget tables with no Budgets', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.backupRestore, [
-      budgetStatement(testBudget()),
-      {
-        sql: `INSERT INTO budget_category_limits (budget_id, category_id, limit_amount, limit_share, updated_at)
+    await seedSaved(
+      db.tracker.write(saveKeys.backupRestore, [
+        budgetStatement(testBudget()),
+        {
+          sql: `INSERT INTO budget_category_limits (budget_id, category_id, limit_amount, limit_share, updated_at)
               VALUES ('budget-1', 'c1', 100, NULL, 100)`,
-      },
-    ]);
+        },
+      ]),
+    );
     const base = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
     const oldData: Record<string, unknown> = { ...base.data };
     delete oldData.budgets;
@@ -464,35 +462,14 @@ describe('snapshot backup and restore', () => {
   });
 
   describe('Saved Reports', () => {
-    const reportState = (search: string): CustomReportState => ({
-      version: CUSTOM_REPORT_STATE_VERSION,
-      filter: { ...EMPTY_REPORT_FILTER, search },
-      view: DEFAULT_VIEW_SETTINGS,
-    });
-    const saved = (id: string, name: string, search: string): SavedReport => ({
-      id: id as SavedReportId,
-      name,
-      state: reportState(search),
-      sortOrder: 0,
-      createdAt: utcMillis(1),
-      updatedAt: utcMillis(1),
-    });
-    const listRows = (db: Awaited<ReturnType<typeof openReadyDatabase>>) =>
-      db.client.query<{ id: string; name: string; filter: string; sort_order: number }>(
-        'SELECT id, name, filter, sort_order FROM saved_reports ORDER BY id',
-      );
-
-    async function sealed(db: Awaited<ReturnType<typeof openReadyDatabase>>, edit: BackupData) {
-      const base = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
-      return JSON.stringify({ ...base, data: edit, checksum: await computeBackupChecksum(edit) });
-    }
-
     it('round-trips two Saved Reports with names, states and order unchanged', async () => {
       const db = await openReadyDatabase();
-      await db.tracker.write(saveKeys.backupRestore, [
-        ...createSavedReportStatements(saved('r1', 'First', 'milk'), utcMillis(10)),
-        ...createSavedReportStatements(saved('r2', 'Second', 'rent'), utcMillis(11)),
-      ]);
+      await seedSaved(
+        db.tracker.write(saveKeys.backupRestore, [
+          ...createSavedReportStatements(saved('r1', 'First', 'milk'), utcMillis(10)),
+          ...createSavedReportStatements(saved('r2', 'Second', 'rent'), utcMillis(11)),
+        ]),
+      );
       const before = await listRows(db);
       expect(before.map((row) => [row.id, row.sort_order])).toEqual([
         ['r1', 1],
@@ -504,7 +481,9 @@ describe('snapshot backup and restore', () => {
         'Second',
       ]);
 
-      await db.tracker.write(saveKeys.backupRestore, [{ sql: 'DELETE FROM saved_reports' }]);
+      await seedSaved(
+        db.tracker.write(saveKeys.backupRestore, [{ sql: 'DELETE FROM saved_reports' }]),
+      );
       expect((await restoreBackupSnapshot(db, { rawText: JSON.stringify(snapshot) })).ok).toBe(
         true,
       );
@@ -514,9 +493,11 @@ describe('snapshot backup and restore', () => {
     it('replaces the Saved Reports a Device holds with the Backup ones', async () => {
       const db = await openReadyDatabase();
       const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
-      await db.tracker.write(saveKeys.backupRestore, [
-        ...createSavedReportStatements(saved('stale', 'Stale', ''), utcMillis(10)),
-      ]);
+      await seedSaved(
+        db.tracker.write(saveKeys.backupRestore, [
+          ...createSavedReportStatements(saved('stale', 'Stale', ''), utcMillis(10)),
+        ]),
+      );
       expect((await restoreBackupSnapshot(db, { rawText: JSON.stringify(snapshot) })).ok).toBe(
         true,
       );
@@ -530,9 +511,11 @@ describe('snapshot backup and restore', () => {
       );
       expect(rawText).not.toContain('saved_reports');
       const db = await openReadyDatabase();
-      await db.tracker.write(
-        saveKeys.backupRestore,
-        createSavedReportStatements(saved('stale', 'Stale', ''), utcMillis(10)),
+      await seedSaved(
+        db.tracker.write(
+          saveKeys.backupRestore,
+          createSavedReportStatements(saved('stale', 'Stale', ''), utcMillis(10)),
+        ),
       );
       expect((await restoreBackupSnapshot(db, { rawText })).ok).toBe(true);
       expect(await listRows(db)).toEqual([]);
@@ -566,9 +549,11 @@ describe('snapshot backup and restore', () => {
 
     it('refuses a blank name or an unreadable filter with one row message, nothing half restored', async () => {
       const db = await openReadyDatabase();
-      await db.tracker.write(
-        saveKeys.backupRestore,
-        createSavedReportStatements(saved('keep', 'Keep', ''), utcMillis(10)),
+      await seedSaved(
+        db.tracker.write(
+          saveKeys.backupRestore,
+          createSavedReportStatements(saved('keep', 'Keep', ''), utcMillis(10)),
+        ),
       );
       const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
       const good = {
@@ -593,18 +578,22 @@ describe('snapshot backup and restore', () => {
 
   it('reports a restore that cannot save as failed, and keeps nothing of it', async () => {
     const db = await openReadyDatabase();
-    await db.tracker.write(saveKeys.preference('seed'), [
-      {
-        sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.preference('seed'), [
+        {
+          sql: "INSERT INTO synced_settings (key, value, updated_at) VALUES ('mainCurrency', 'USD', 100)",
+        },
+      ]),
+    );
     const snapshot = await buildBackupSnapshot(db.client);
 
-    await db.tracker.write(saveKeys.preference('trigger'), [
-      {
-        sql: "CREATE TRIGGER no_settings BEFORE INSERT ON synced_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END",
-      },
-    ]);
+    await seedSaved(
+      db.tracker.write(saveKeys.preference('trigger'), [
+        {
+          sql: "CREATE TRIGGER no_settings BEFORE INSERT ON synced_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        },
+      ]),
+    );
 
     const result = await restoreBackupSnapshot(db, { rawText: JSON.stringify(snapshot) });
     expect(result).toEqual({
@@ -637,7 +626,9 @@ describe('a Device that holds Tax Filings and no Entry', () => {
     async ({ id, listed }) => {
       const db = await openReadyDatabase();
       const rawText = JSON.stringify(await buildBackupSnapshot(db.client));
-      await db.tracker.write(saveKeys.backupRestore, [taxFilingStatement(testTaxFiling(id))]);
+      await seedSaved(
+        db.tracker.write(saveKeys.backupRestore, [taxFilingStatement(testTaxFiling(id))]),
+      );
       expect(await listTaxFilings(db.client)).toHaveLength(listed);
       const filings = () => db.client.query<{ id: string }>('SELECT id FROM tax_filings');
       const restore = (downloadSafetyBackup: (filename: string, content: string) => void) =>

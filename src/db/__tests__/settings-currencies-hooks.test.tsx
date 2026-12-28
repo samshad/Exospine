@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import { EMPTY_FILTER, HOME_BOOK_ID, parseCurrencyCode, utcMillis } from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -136,18 +137,20 @@ describe('settings and custom currency db hooks', () => {
     const database = await openDatabase();
     const now = utcMillis(1000);
 
-    await database.tracker.write(saveKeys.csvImport, [
-      {
-        sql: `INSERT INTO accounts (id, name, currency, created_at, updated_at)
+    await seedSaved(
+      database.tracker.write(saveKeys.csvImport, [
+        {
+          sql: `INSERT INTO accounts (id, name, currency, created_at, updated_at)
               VALUES ('acc-1', 'Vault', 'XYZ', ?, ?)`,
-        params: [now, now],
-      },
-      {
-        sql: `INSERT INTO entries (id, account_id, direction, amount, currency, occurred_on, created_at, updated_at)
+          params: [now, now],
+        },
+        {
+          sql: `INSERT INTO entries (id, account_id, direction, amount, currency, occurred_on, created_at, updated_at)
               VALUES ('ent-1', 'acc-1', 'outflow', 1500, 'XYZ', '2026-01-15', ?, ?)`,
-        params: [now, now],
-      },
-    ]);
+          params: [now, now],
+        },
+      ]),
+    );
 
     const { result } = renderHook(
       () => ({

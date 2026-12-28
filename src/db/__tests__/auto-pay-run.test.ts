@@ -1,3 +1,4 @@
+import { seedSaved } from '@/test/seed-saved';
 import {
   DEFAULT_AUTO_PAY_SETTINGS,
   type Entry,
@@ -34,7 +35,7 @@ async function seeded(rows: readonly Entry[], switchOn = true): Promise<Database
   const database = await openBinDatabase();
   const statements: Statement[] = rows.map(createEntryStatement);
   if (switchOn) statements.push(setAutoPaySettingStatement('repeating', true, NOW));
-  await database.tracker.write('entry:seed-rows', statements);
+  await seedSaved(database.tracker.write('entry:seed-rows', statements));
   return database;
 }
 
@@ -115,15 +116,19 @@ describe('the auto-pay run (story 111)', () => {
       now: NOW,
     });
     // Another tab paid "b1" by hand after the read.
-    await database.tracker.write('entry:other-tab', [
-      {
-        sql: "UPDATE entries SET status = 'posted', title = 'By hand' WHERE id = 'b1'",
-        params: [],
-      },
-    ]);
-    await database.tracker.write(
-      'auto-pay:test',
-      plans.flatMap((plan) => resolutionStatements(stampPlan(plan, NOW), RESOLUTION_FIELDS)),
+    await seedSaved(
+      database.tracker.write('entry:other-tab', [
+        {
+          sql: "UPDATE entries SET status = 'posted', title = 'By hand' WHERE id = 'b1'",
+          params: [],
+        },
+      ]),
+    );
+    await seedSaved(
+      database.tracker.write(
+        'auto-pay:test',
+        plans.flatMap((plan) => resolutionStatements(stampPlan(plan, NOW), RESOLUTION_FIELDS)),
+      ),
     );
     expect(await getEntry(database.client, eid('b1'))).toMatchObject({
       status: 'posted',
@@ -144,16 +149,18 @@ describe('the auto-pay run (story 111)', () => {
 async function seededLoan(): Promise<Database> {
   const database = await openBinDatabase();
   let n = 0;
-  await database.tracker.write('entry:seed-loan', [
-    accountStatement(testAccount({ id: ACCOUNT })),
-    ...createLoanStatements(
-      testLoan(AT_880),
-      date('2026-12-01'),
-      () => `s${String((n += 1))}` as EntryId,
-      utcMillis(1),
-    ),
-    setAutoPaySettingStatement('upcoming', true, NOW),
-  ]);
+  await seedSaved(
+    database.tracker.write('entry:seed-loan', [
+      accountStatement(testAccount({ id: ACCOUNT })),
+      ...createLoanStatements(
+        testLoan(AT_880),
+        date('2026-12-01'),
+        () => `s${String((n += 1))}` as EntryId,
+        utcMillis(1),
+      ),
+      setAutoPaySettingStatement('upcoming', true, NOW),
+    ]),
+  );
   return database;
 }
 
@@ -185,12 +192,14 @@ describe('the auto-pay run on an Installment with interest (story 60)', () => {
       accountId: null,
     });
     if (first === undefined) throw new Error('fixture');
-    await database.tracker.write('entry:other-tab', [
-      {
-        sql: 'UPDATE entries SET loan_interest_amount = 1000 WHERE id = ?',
-        params: [first.id],
-      },
-    ]);
+    await seedSaved(
+      database.tracker.write('entry:other-tab', [
+        {
+          sql: 'UPDATE entries SET loan_interest_amount = 1000 WHERE id = ?',
+          params: [first.id],
+        },
+      ]),
+    );
     const outcome = await payLoan(
       database.client,
       {
