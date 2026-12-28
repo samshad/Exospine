@@ -4,7 +4,7 @@ import {
   type Database,
   type StartupResult,
 } from '@/db';
-import { categorySeed, entrySeed, testCategory, testEntry } from '@/db/testing';
+import { categorySeed, createMemoryClient, entrySeed, testCategory, testEntry } from '@/db/testing';
 import type { BackupData, CategoryId, EntryId, MinorUnits } from '@/domain';
 import { moneyMatch } from '@/test/money-text';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -114,6 +114,22 @@ function open() {
   return { reload, back, database };
 }
 
+/**
+ * The app over a database that answers each read a moment later, as the browser's does from its
+ * worker. Answering at once, as the in-memory database does, never makes the screen again.
+ */
+const lateReads = () =>
+  memoryStart(ONBOARDED, undefined, async () => {
+    const real = await createMemoryClient();
+    return {
+      ...real,
+      query: async (sql, params) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return real.query(sql, params);
+      },
+    };
+  });
+
 async function expectRepairedEntry() {
   const row = (await screen.findByText('Restored Lunch')).closest('button');
   expect(row).toHaveTextContent(moneyMatch('12.00'));
@@ -150,6 +166,24 @@ describe('Restore of a Backup with broken links (#695)', () => {
     await restore(user, await backupFile(tamper));
 
     await bothSay(text);
+  });
+
+  it('keeps the status line when the Restore makes the screen again', async () => {
+    const user = userEvent.setup();
+    renderApp({ path: DATA, start: lateReads() });
+    const before = await screen.findByRole('heading', { name: 'Data & Backup' });
+
+    await restore(user, await backupFile(threeBroken));
+
+    // The toast comes when the Restore has finished; the line is there by then or never.
+    await waitFor(
+      () => {
+        expect(document.querySelector('[data-sonner-toast]')).toHaveTextContent(THREE);
+      },
+      { timeout: 4000 },
+    );
+    expect(before).not.toBeInTheDocument();
+    expect(notices()).toEqual({ line: [THREE], toast: [THREE] });
   });
 
   it('shows the repaired data after Reload and Back', async () => {
