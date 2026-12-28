@@ -28,7 +28,7 @@ const THIRD: Statement = {
 };
 
 /** Only a run reads the Books again: first for its plan, then after each pass. */
-const failReadAfterPass = ({ reads }: Storage) => failReads(reads, 'FROM books ORDER BY', 1, 1);
+const failReadAfterPass = ({ reads }: Storage) => failReads(reads, 'is_default, is_archived', 1, 1);
 
 /** Refuses each payment after the first `spared`. */
 function keepPayments({ writes }: Storage, spared: number) {
