@@ -180,7 +180,7 @@ function editedRow(
   loan: Loan,
   chosen: CategoryId | null,
 ): Result<Entry, 'interest-category-required'> {
-  const interest = next.loanInterestAmount || null;
+  const interest = next.loanInterestAmount === 0 ? null : next.loanInterestAmount;
   if (next.kind !== 'loan-payment' || !(stored.loanInterestAmount || interest)) return ok(stored);
   const categoryId = paymentCategoryFor(loan, interest, chosen);
   if (interest !== null && categoryId === null) return err('interest-category-required');
