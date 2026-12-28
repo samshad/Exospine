@@ -20,14 +20,16 @@ export const USD = cur('USD');
 export const EUR = cur('EUR');
 
 export function entry(
-  over: Partial<Omit<CountableEntry, 'amount' | 'tax'>> & {
+  over: Partial<Omit<CountableEntry, 'amount' | 'loanInterestAmount' | 'tax'>> & {
     amount?: number;
+    loanInterestAmount?: number | null;
     tax?: number | null;
   },
 ): CountableEntry {
-  const { amount = 1000, tax = null, ...rest } = over;
+  const { amount = 1000, loanInterestAmount = null, tax = null, ...rest } = over;
   return {
     amount: m(amount),
+    loanInterestAmount: loanInterestAmount === null ? null : m(loanInterestAmount),
     currency: USD,
     direction: 'outflow',
     status: 'posted',

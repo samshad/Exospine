@@ -15,7 +15,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { CalendarView } from '../components/CalendarView';
-import type { CalendarDayPage } from '../model/calendar-day';
+import { buildDay, type CalendarDayPage } from '../model/calendar-day';
 import { buildMonth, monthRangeOf } from '../model/calendar-month';
 
 const day = (value: string) => value as CivilDate;
@@ -189,6 +189,30 @@ describe('buildMonth', () => {
     expect(cell.spending).toBe(1200);
     expect(cell.income).toBe(5000);
     expect(cell.planned).toHaveLength(1);
+  });
+
+  it('counts only the interest of a loan payment in Spending; its row keeps the full amount', () => {
+    const payment = testEntry({
+      id: 'pay' as Entry['id'],
+      kind: 'loan-payment',
+      occurredOn: day('2026-12-03'),
+      amount: 88000 as MinorUnits,
+      loanInterestAmount: 4667 as MinorUnits,
+    });
+    const cell = cellOn(month({ rows: [payment] }), '2026-12-03');
+    expect(cell.spending).toBe(4667);
+    const card = buildDay({
+      date: day('2026-12-03'),
+      today: day('2026-12-27'),
+      cell,
+      currency: null,
+      rows: [payment],
+      waiting: [],
+      categories,
+      accounts: [],
+    });
+    expect(card.spending).toBe(4667);
+    expect(card.rows.map((row) => row.entry.amount)).toEqual([88000]);
   });
 
   it('projects a Series into later months, each date pointing at the stored id (stories 78, 79)', () => {

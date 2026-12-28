@@ -14,7 +14,7 @@ import { chequing, ctx, entryItem } from './fixtures';
 import { LENT_FACTS, startRow } from './start-fixture';
 
 const LOAN = 'loan1' as LoanId;
-const LENT = { id: LOAN, ...LENT_FACTS };
+const LENT = { id: LOAN, ...LENT_FACTS, startMode: 'account' as const };
 
 /** 1,000.00 lent on 1 Dec, 500.00 of it paid. */
 const facts = (over: Partial<LoanRestoreFacts> = {}): LoanRestoreFacts => {
@@ -265,6 +265,17 @@ describe('Restore all with Loan rows', () => {
       ['m', { kind: 'account-closed' }],
       ['b', { kind: 'loan-refused', reason: 'above-limit' }],
     ]);
+  });
+
+  it('holds back the row with interest on a No-account Loan, which stops an Undo of all', () => {
+    const rows = [pay('a', 10000), pay('b', 10000, { loanInterestAmount: 100 as MinorUnits })];
+    const loan = facts({ loan: { ...LENT, startMode: 'none' } });
+    // An Undo writes nothing when any row is refused.
+    expect(refused(rows, loan)).toEqual({ b: 'interest-no-account' });
+    expect(plan(rows, {}, loan)).toEqual({
+      restore: ['a'],
+      kept: [['b', { kind: 'loan-refused', reason: 'interest-no-account' }]],
+    });
   });
 
   it('brings a payment back with the lend more row that makes room for it', () => {

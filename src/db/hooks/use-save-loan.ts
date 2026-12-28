@@ -23,7 +23,8 @@ import {
   loanEditStatements,
   readLoanEdit,
 } from '../repositories/loan-save-repository';
-import { countedCategoryChanged, readLoanPaidRows } from '../repositories/loan-writes-repository';
+import { countedCategoryChanged } from '../repositories/loan-category-statements';
+import { readLoanPaidRows } from '../repositories/loan-writes-repository';
 import { saveKeys } from '../save/save-keys';
 import { LEDGER_REFRESH } from './ledger-refresh';
 import { newEntryId } from './new-entry-id';

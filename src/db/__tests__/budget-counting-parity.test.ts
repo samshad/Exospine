@@ -3,10 +3,10 @@ import {
   type AccountId,
   type BreakdownSlice,
   type Budget,
+  budgetAmount,
   type BudgetId,
   type BudgetPolicy,
   budgetCounts,
-  budgetSignedAmount,
   type BookId,
   type Category,
   type CategoryId,
@@ -110,6 +110,33 @@ function fixtures(): Entry[] {
   ];
 }
 
+/** Loan Payments of 880.00 with interest: what the table of figures of the plan needs. */
+function interestRows(): Entry[] {
+  const payment = (key: string, over: Partial<Entry> = {}) =>
+    day(
+      '2026-12-18',
+      {
+        kind: 'loan-payment',
+        loanId: 'loan-1',
+        amount: 88000 as Entry['amount'],
+        loanInterestAmount: 4667 as Entry['amount'],
+        ...over,
+      },
+      key,
+    );
+  return [
+    payment('int-groceries'),
+    payment('int-dining', { categoryId: id('cat-dining') }),
+    payment('int-waiting', { status: 'scheduled' }),
+    payment('int-only', { loanInterestAmount: 88000 as Entry['amount'] }),
+    payment('int-manual', { manualBudgetId: 'b-manual' }),
+    payment('int-no-account', { accountId: null }),
+    payment('int-lent', { categoryId: id('cat-salary'), direction: 'inflow' }),
+  ];
+}
+
+const allRows = () => [...fixtures(), ...interestRows()];
+
 const named = (over: Partial<Budget>): Budget => testBudget({ id: 'b-main' as BudgetId, ...over });
 
 const BUDGETS: [string, Budget][] = [
@@ -141,6 +168,23 @@ const BUDGETS: [string, Budget][] = [
       excludedCategoryIds: [id('cat-groceries')],
     }),
   ],
+  [
+    'Loan entries on, dining included',
+    named({ countLoanEntries: true, includedCategoryIds: [id('cat-dining')] }),
+  ],
+  [
+    'Loan entries on, groceries excluded',
+    named({ countLoanEntries: true, excludedCategoryIds: [id('cat-groceries')] }),
+  ],
+  ['Loan entries on, income Side', named({ countLoanEntries: true, side: 'income' })],
+  [
+    'Loan entries on, Manual',
+    named({ countLoanEntries: true, kind: 'manual', id: 'b-manual' as BudgetId }),
+  ],
+  [
+    'Loan entries on, listed Accounts',
+    named({ countLoanEntries: true, accountIds: [OTHER_ACCOUNT] }),
+  ],
   ['another currency', named({ currency: USD })],
   ['another Book', named({ bookId: BIZ })],
 ];
@@ -160,7 +204,7 @@ async function openFixtureLedger(entries: readonly Entry[]): Promise<DbClient> {
 async function sqlIds(budget: Budget, policy: BudgetPolicy): Promise<string[]> {
   const where = budgetCountWhere(budget, PERIOD, policy);
   const rows = await client.query<{ id: string }>(
-    `SELECT e.id AS id FROM entries e ${BUDGET_COUNT_JOINS} WHERE ${where.sql} ORDER BY e.id`,
+    `SELECT DISTINCT e.id AS id FROM entries e ${BUDGET_COUNT_JOINS} WHERE ${where.sql} ORDER BY e.id`,
     [...where.params],
   );
   return rows.map((row) => row.id);
@@ -178,12 +222,26 @@ function counted(entries: readonly Entry[], budget: Budget, policy: BudgetPolicy
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** Each counted Entry with what it adds: `BUDGET_SIGNED_AMOUNT` against `budgetSignedAmount`. */
+/**
+ * The rows a Budget reads in `e`: a payment with interest is its interest, and the Loan part
+ * without a Category.
+ */
+function parts(e: Entry): Entry[] {
+  const interest = e.loanInterestAmount;
+  if (interest === null || interest === e.amount) return [e];
+  const rest = { categoryId: null, subcategoryId: null, loanInterestAmount: null };
+  return [
+    { ...e, amount: interest, loanInterestAmount: null },
+    { ...e, ...rest, amount: (e.amount - interest) as Entry['amount'] },
+  ];
+}
+
+/** Each counted Entry with what it adds: `BUDGET_SIGNED_AMOUNT` against `budgetAmount`. */
 async function sqlSigned(budget: Budget, policy: BudgetPolicy): Promise<[string, number][]> {
   const where = budgetCountWhere(budget, PERIOD, policy);
   const rows = await client.query<{ id: string; signed: number }>(
-    `SELECT e.id AS id, ${BUDGET_SIGNED_AMOUNT} AS signed FROM entries e ${BUDGET_COUNT_JOINS}
-    WHERE ${where.sql} ORDER BY e.id`,
+    `SELECT e.id AS id, SUM(${BUDGET_SIGNED_AMOUNT}) AS signed FROM entries e ${BUDGET_COUNT_JOINS}
+    WHERE ${where.sql} GROUP BY e.id ORDER BY e.id`,
     [...where.params],
   );
   return rows.map((row) => [row.id, row.signed]);
@@ -194,12 +252,16 @@ function domainSigned(
   budget: Budget,
   policy: BudgetPolicy,
 ): [string, number][] {
-  return counted(entries, budget, policy).map((e) => [e.id, budgetSignedAmount(budget.side, e)]);
+  const kind = kindOf(CATEGORIES);
+  return counted(entries, budget, policy).map((e) => [
+    e.id,
+    budgetAmount(budget, e, kind(e), policy),
+  ]);
 }
 
 describe('budgetCountWhere and budgetCounts agree (stories 38 to 47)', () => {
   it.each(BUDGETS)('%s: same Entries for realized and scheduled', async (_name, budget) => {
-    const entries = fixtures();
+    const entries = allRows();
     client = await openFixtureLedger(entries);
     for (const policy of ['realized', 'scheduled'] as const) {
       expect(await sqlIds(budget, policy)).toEqual(domainIds(entries, budget, policy));
@@ -240,7 +302,7 @@ describe('budgetCountWhere and budgetCounts agree (stories 38 to 47)', () => {
 async function spanIds(budget: Budget): Promise<string[]> {
   const where = budgetSpanCountWhere(budget);
   const rows = await client.query<{ id: string }>(
-    `SELECT e.id AS id FROM entries e ${BUDGET_COUNT_JOINS} WHERE ${where.sql} ORDER BY e.id`,
+    `SELECT e.id AS id FROM entries e WHERE ${where.sql} ORDER BY e.id`,
     [...where.params],
   );
   return rows.map((row) => row.id);
@@ -305,7 +367,7 @@ describe('the whole-span form and budgetCounts agree (story 92)', () => {
       spans.map(([span, over]) => [`${name}, ${span}`, { ...budget, ...over }] as const),
     ),
   )('%s', async (_name, budget) => {
-    const entries = fixtures();
+    const entries = allRows();
     client = await openFixtureLedger(entries);
     expect(await spanIds(budget)).toEqual(spanDomainIds(entries, budget));
   });
@@ -333,7 +395,7 @@ describe('the chart reads and budgetCounts agree (stories 97, 99, 105)', () => {
   it.each(BUDGETS)(
     '%s: category rows and day rows each sum to the realized total',
     async (_n, budget) => {
-      client = await openFixtureLedger(fixtures());
+      client = await openFixtureLedger(allRows());
       const { realized } = await budgetTotals(client, budget, PERIOD);
       const categories = await budgetCategoryTotals(client, budget, PERIOD);
       const days = await budgetDayTotals(client, budget, PERIOD, null);
@@ -341,18 +403,21 @@ describe('the chart reads and budgetCounts agree (stories 97, 99, 105)', () => {
         rows.reduce((acc, r) => acc + (r.total as number), 0);
       expect(sum(categories)).toBe(realized);
       expect(sum(days)).toBe(realized);
-      const counted = domainIds(fixtures(), budget, 'realized').length;
-      expect(categories.reduce((n, r) => n + r.entries, 0)).toBe(counted);
-      expect(days.reduce((n, r) => n + r.entries, 0)).toBe(counted);
+      // A payment with both parts counted is in two Category rows, and once on its day.
+      const inRows = counted(allRows().flatMap(parts), budget, 'realized').length;
+      expect(categories.reduce((n, r) => n + r.entries, 0)).toBe(inRows);
+      expect(days.reduce((n, r) => n + r.entries, 0)).toBe(
+        domainIds(allRows(), budget, 'realized').length,
+      );
     },
   );
 
   it.each(BUDGETS.flatMap(([bn, b]) => SLICES.map(([sn, sl]) => [`${bn}, ${sn}`, b, sl] as const)))(
     '%s: a slice is the counted Entries of that Category',
     async (_n, budget, slice) => {
-      const entries = fixtures();
+      const entries = allRows();
       client = await openFixtureLedger(entries);
-      const expected = counted(entries, budget, 'realized')
+      const expected = counted(entries.flatMap(parts), budget, 'realized')
         .filter(
           (e) =>
             e.categoryId === slice.category &&

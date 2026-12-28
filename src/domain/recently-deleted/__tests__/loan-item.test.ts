@@ -85,6 +85,16 @@ const payment = (amount: number, over = {}) =>
   });
 
 describe('Loan bin item (story 94)', () => {
+  it('names the interest Category of the Loan, also with no Entry', () => {
+    const interest = { ...loan, interestCategoryId: 'bank' as never };
+    const [made] = buildDeleteBundle(
+      [{ type: 'loan', loan: interest, entries: [] }],
+      NOW,
+      'g1',
+    ).items;
+    expect(made?.categoryIds).toEqual(['bank']);
+  });
+
   it('is one item holding the Loan and its rows, naming what they use', () => {
     const made = item();
     expect(made).toMatchObject({
@@ -162,6 +172,30 @@ describe('Restoring a Loan row (plan section 10 item 11)', () => {
       kind: 'loan-refused',
       reason: 'settled',
     });
+  });
+
+  const withInterest = { loanInterestAmount: 100 as MinorUnits };
+  const scheduled = { status: 'scheduled' as const, occurredOn: '2027-01-10' as CivilDate };
+
+  it.each([
+    ['payment', payment(1000, withInterest)],
+    ['waiting Installment', payment(1000, { ...withInterest, ...scheduled })],
+  ])('refuses a %s with interest on a No-account Loan', (_, row) => {
+    expect(checkRestore(row, ctx({ loans: [facts()] }))).toEqual({
+      kind: 'loan-refused',
+      reason: 'interest-no-account',
+    });
+  });
+
+  it.each([
+    ['without interest on a No-account Loan', payment(1000), facts()],
+    [
+      'with interest on an Account Loan',
+      payment(1000, withInterest),
+      facts({ loan: { ...loan, startMode: 'account' } }),
+    ],
+  ])('restores a payment %s', (_, row, loans) => {
+    expect(checkRestore(row, ctx({ loans: [loans] }))).toEqual({ kind: 'ok' });
   });
 
   it('refuses a payment that does not fit even when its Account is closed', () => {

@@ -383,3 +383,23 @@ describe('netTaxWord', () => {
     expect(netTaxWord(0)).toBe('Nothing to pay');
   });
 });
+
+describe('taxPeriodTotals and the interest of a Loan Payment', () => {
+  // A payment of 880.00 posted with 46.67 interest: its group holds the interest only.
+  const paid = { kind: 'loan-payment', amount: 4_667 } as const;
+
+  it.each<[string, TaxTotalsGroup, Partial<typeof ZERO>]>([
+    ['Borrowed', g(paid), { expensesPreTax: 4_667, totalExpenses: 4_667 }],
+    ['Lent', g({ ...income, ...paid }), { nonTaxedIncome: 4_667, totalIncome: 4_667 }],
+  ])('shows it as untaxed for a %s Loan', (_name, group, figures) => {
+    const block = only([group]);
+    expect(block.figures).toEqual({ ...ZERO, ...figures });
+    expect(block.labels).toEqual([]);
+  });
+
+  it('shows nothing for a payment with no interest and so no Category', () => {
+    expect(
+      totals([g({ kind: 'loan-payment', categoryKind: null, categoryId: null, amount: 88_000 })]),
+    ).toEqual([]);
+  });
+});

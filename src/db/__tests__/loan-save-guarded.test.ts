@@ -29,6 +29,7 @@ import {
 import { migrate } from '../schema/migrate';
 import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
+import { openInterestLoan } from './loan-action-setup';
 
 const opened: DbClient[] = [];
 afterEach(async () => {
@@ -243,6 +244,32 @@ describe('an edit that something holds back', () => {
     );
     const stored = await everything(client);
     expect(stored.entries.map((row) => row.id)).not.toContain('edit-1');
+    await client.transaction(statements);
+    expect(await everything(client)).toEqual(stored);
+  });
+
+  it('an interest Category and a name together reach a waiting row without interest', async () => {
+    const client = await openInterestLoan();
+    opened.push(client);
+    await client.transaction([
+      {
+        sql: `UPDATE entries SET loan_interest_amount = NULL, category_id = NULL
+          WHERE status = 'scheduled' AND occurred_on = '2027-01-10'`,
+      },
+    ]);
+    const change = { name: 'Car', interestCategoryId: 'fees' as CategoryId };
+    const { statements } = await planEdit(client, change);
+    await client.transaction(statements);
+    expect(
+      await client.query(
+        `SELECT title, category_id AS category, COUNT(*) AS n FROM entries
+         WHERE status = 'scheduled' GROUP BY 1, 2 ORDER BY 2`,
+      ),
+    ).toEqual([
+      { title: 'Car', category: null, n: 1 },
+      { title: 'Car', category: 'fees', n: 11 },
+    ]);
+    const stored = await everything(client);
     await client.transaction(statements);
     expect(await everything(client)).toEqual(stored);
   });

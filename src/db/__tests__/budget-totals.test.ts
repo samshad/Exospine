@@ -68,6 +68,31 @@ describe('budgetTotals', () => {
   });
 });
 
+describe('a loan payment with interest (stories 72, 73)', () => {
+  const on = testBudget({ id: 'b1' as BudgetId, countLoanEntries: true });
+  const payment = (status: Entry['status']) =>
+    made('pay', '2026-12-05', {
+      status,
+      kind: 'loan-payment',
+      loanId: 'loan-1',
+      categoryId: 'cat-bank' as CategoryId,
+      amount: amount(88000),
+      loanInterestAmount: amount(4667),
+    });
+
+  it('spends all $880.00 with "Loan entries" on, and lists the row once', async () => {
+    client = await openLedger([payment('posted')]);
+    expect(await budgetTotals(client, on, PERIOD)).toEqual({ realized: 88000, scheduled: 0 });
+    const page = await listCountedPage(client, on, PERIOD, null);
+    expect(page.entries.map((e) => [e.id, e.amount])).toEqual([['pay', 88000]]);
+  });
+
+  it('has all $880.00 still to come for a waiting one', async () => {
+    client = await openLedger([payment('scheduled')]);
+    expect(await budgetTotals(client, on, PERIOD)).toEqual({ realized: 0, scheduled: 88000 });
+  });
+});
+
 describe('listCountedPage', () => {
   it('lists Posted counted Entries only, newest first (stories 53, 54)', async () => {
     client = await openLedger([

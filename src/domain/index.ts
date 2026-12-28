@@ -92,6 +92,7 @@ export * from './entries/bulk-plan';
 export * from './entries/bulk-texts';
 export * from './entries/category-breakdown';
 export * from './entries/countable-entries';
+export * from './entries/counted-amount';
 export * from './entries/counting';
 export * from './entries/day-groups';
 export * from './entries/entry';

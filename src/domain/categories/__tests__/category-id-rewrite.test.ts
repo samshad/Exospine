@@ -8,6 +8,7 @@ import {
   type RecentlyDeletedItem,
 } from '../..';
 import { category, standardEntry } from '../../__tests__/standard-entry-fixtures';
+import { loan } from '../../loans/__tests__/loan-fixtures';
 import { NOW } from '../../recently-deleted/__tests__/fixtures';
 import { rewriteBinItemExceptBudget } from '../category-id-rewrite';
 import { planCategoryMerge } from '../category-merge';
@@ -54,5 +55,19 @@ describe('rewriteBinItemExceptBudget, Goal item', () => {
   it('returns null when nothing in it changes', () => {
     expect(rewriteBinItemExceptBudget(goalItem('other'), plan)).toBeNull();
     expect(rewriteBinItemExceptBudget(goalItem(null), plan)).toBeNull();
+  });
+});
+
+describe('rewriteBinItemExceptBudget, Loan item', () => {
+  it('rewrites the interest Category of a Loan that has no Entry', () => {
+    const [item] = buildDeleteBundle(
+      [{ type: 'loan', loan: loan({ interestCategoryId: groceries.id }), entries: [] }],
+      NOW,
+      'g1',
+    ).items;
+    if (item === undefined) throw new Error('fixture');
+    const next = rewriteBinItemExceptBudget(item, plan);
+    expect(next?.payload).toMatchObject({ loan: { interestCategoryId: 'food' } });
+    expect(next?.categoryIds).toEqual(['food']);
   });
 });

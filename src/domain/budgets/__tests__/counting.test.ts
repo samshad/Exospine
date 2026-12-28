@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetCounts, budgetSignedAmount, type Entry } from '../..';
+import { budgetAmount, budgetCounts, budgetSignedAmount, type Budget, type Entry } from '../..';
 import { day, EUR } from '../../__tests__/standard-entry-fixtures';
 import { accId, bookId, budget, budgetId, catId, money, standardEntry } from './budget-fixtures';
 
@@ -171,5 +171,59 @@ describe('budgetSignedAmount (story 41)', () => {
 describe('date is the caller period (story 38)', () => {
   it('does not look at the date; the caller picks the period', () => {
     expect(counts(budget(), standardEntry({ occurredOn: day('2020-01-01') }))).toBe(true);
+  });
+});
+
+describe('budgetAmount: a loan payment with interest (stories 72, 73)', () => {
+  const [interestCat, otherCat] = [catId('bank'), catId('food')];
+  type Figures = [string, Partial<Budget>, Partial<Entry>, number, number];
+  const figures: Figures[] = [
+    ['no Category list', {}, {}, 88000, 4667],
+    ['includes the interest Category', { includedCategoryIds: [interestCat] }, {}, 4667, 4667],
+    ['includes other Categories only', { includedCategoryIds: [otherCat] }, {}, 0, 0],
+    ['excludes the interest Category', { excludedCategoryIds: [interestCat] }, {}, 83333, 0],
+    ['Account list without its Account', { accountIds: [accId('other')] }, {}, 0, 0],
+    ['Account list, no Account', { accountIds: [accId('a1')] }, { accountId: null }, 0, 0],
+    [
+      'Manual, linked',
+      { kind: 'manual', includedCategoryIds: [] },
+      { manualBudgetId: budgetId('bud1') },
+      88000,
+      4667,
+    ],
+    ['interest only', {}, { loanInterestAmount: money(88000) }, 88000, 88000],
+    ['no interest', {}, { loanInterestAmount: null, categoryId: null }, 88000, 0],
+  ];
+  const sides = [
+    ['borrowed', 'expense', 'outflow'],
+    ['lent', 'income', 'inflow'],
+  ] as const;
+
+  describe.each(sides)('%s', (_name, side, direction) => {
+    it.each(figures)('%s', (_row, over, row, switchOn, switchOff) => {
+      const payment = standardEntry({
+        accountId: accId('a1'),
+        loanId: 'loan1',
+        kind: 'loan-payment',
+        direction,
+        amount: money(88000),
+        loanInterestAmount: money(4667),
+        categoryId: interestCat,
+        ...row,
+      });
+      const kind = payment.categoryId === null ? null : side;
+      for (const [countLoanEntries, expected] of [
+        [true, switchOn],
+        [false, switchOff],
+      ] as const) {
+        const b = budget({ side, countLoanEntries, ...over });
+        const waiting: Entry = { ...payment, status: 'scheduled' };
+        expect(budgetAmount(b, payment, kind, 'realized')).toBe(expected);
+        expect(budgetAmount(b, payment, kind, 'scheduled')).toBe(0);
+        expect(budgetAmount(b, waiting, kind, 'scheduled')).toBe(expected);
+        expect(budgetAmount(b, waiting, kind, 'realized')).toBe(0);
+        expect(budgetCounts(b, payment, kind, 'realized')).toBe(expected !== 0);
+      }
+    });
   });
 });
