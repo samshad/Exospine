@@ -49,11 +49,13 @@ export const LOCK_NOTE =
 export const BOOK_PLACEHOLDER = 'Choose a book';
 
 export const COUNT_UNDER_LABEL = 'Count payments under';
-export const CHOOSE_CATEGORY_TEXT = 'Choose a category';
-export const NO_CATEGORY_TEXT = 'There is no category for these payments yet. Add one first.';
 
 export const countsAsText = (direction: LoanDirection): string =>
   direction === 'lent' ? 'These payments count as Income.' : 'These payments count as Expense.';
+
+/** Under the interest Category, once it is cleared and a payment has interest. */
+export const INTEREST_NEEDS_CATEGORY_TEXT =
+  'This loan has interest or fees, so it needs a category.';
 
 export const REPAID_LABEL = "How it's repaid";
 export const PLAN_OPTIONS = [
@@ -86,6 +88,13 @@ export function paymentLabel(direction: LoanDirection, monthly: boolean): string
     return monthly ? 'Expected monthly payment' : 'Expected payment each time';
   return monthly ? 'Monthly payment' : 'Payment each time';
 }
+
+export const PAY_EACH_LABEL: Record<LoanDirection, string> = {
+  borrowed: 'You pay each time',
+  lent: 'They pay you each time',
+};
+export const payBelowShareText = (amount: string): string =>
+  `Each payment must be at least ${amount} to pay back the loan.`;
 
 export const START_DATE_LABEL = 'Start date';
 export const TARGET_DATE_LABEL = 'Target date';

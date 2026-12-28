@@ -1,9 +1,24 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { categorySeed, entrySeed, testCategory, testEntry } from '@/db/testing';
+import {
+  categorySeed,
+  entrySeed,
+  loanRow,
+  loanStatement,
+  testCategory,
+  testEntry,
+  testLoan,
+} from '@/db/testing';
 import type * as Writes from '@/db/repositories/loan-writes-repository';
-import type { CategoryId, CivilDate, EntryId, MinorUnits } from '@/domain';
+import {
+  type CategoryId,
+  type CivilDate,
+  DEFAULT_ACCOUNT_ID,
+  type EntryId,
+  type LoanId,
+  type MinorUnits,
+} from '@/domain';
 
 import { openFiled } from './helpers/filed-app';
 import { openKeptApp } from './helpers/kept-app';
@@ -163,6 +178,86 @@ it('row 26: a payment that came in while the edit waited follows it, and nothing
   await app.settle();
   expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
   expect(app.unsaved()).toBe(0);
+});
+
+describe('interest of a payment of a filed period, in the Entry editor (stories 77, 78)', () => {
+  const FIELD = 'Interest or fees in this payment';
+
+  /** The editor on a 880.00 payment of 10 Aug, with `interest` stored. */
+  async function openPaymentWith(interest: number | null) {
+    const app = openFiled(
+      '/entries/pay-1',
+      taxSeed(
+        taxFiling('q3'),
+        loanStatement(
+          testLoan({
+            bookId: SHOP.id,
+            direction: 'borrowed',
+            startMode: 'account',
+            accountId: DEFAULT_ACCOUNT_ID,
+            interestCategoryId: 'cat-other-expense' as CategoryId,
+          }),
+        ),
+        ...entrySeed([
+          loanRow('p0', 'loan-1' as LoanId, 'loan-principal', 100000, {
+            bookId: SHOP.id,
+            direction: 'inflow',
+            occurredOn: '2026-07-01' as CivilDate,
+          }),
+          testEntry({
+            id: 'pay-1' as EntryId,
+            title: 'Repayment',
+            kind: 'loan-payment',
+            loanId: 'loan-1',
+            bookId: SHOP.id,
+            categoryId: interest === null ? null : ('cat-other-expense' as CategoryId),
+            amount: 88000 as MinorUnits,
+            loanInterestAmount: interest as MinorUnits | null,
+            occurredOn: '2026-08-10' as CivilDate,
+          }),
+        ]),
+      ),
+    );
+    const editor = within(await screen.findByRole('dialog', { name: 'Edit entry' }));
+    await editor.findByLabelText('Amount');
+    const stored = () =>
+      app.rows("SELECT title, loan_interest_amount AS interest FROM entries WHERE id = 'pay-1'");
+    const save = () => app.user.click(editor.getByRole('button', { name: 'Save' }));
+    return { ...app, editor, stored, save };
+  }
+
+  it.each([
+    ['added', null, '46.67', 4667],
+    ['changed', 4667, '50', 5000],
+    ['removed', 4667, '0', null],
+  ])('asks when it is %s, and only then writes', async (_, before, typed, after) => {
+    const app = await openPaymentWith(before);
+    const field = await app.editor.findByLabelText(FIELD);
+    await app.user.clear(field);
+    await app.user.type(field, typed);
+    await app.save();
+    const asked = await screen.findByRole('dialog', { name: TITLE });
+    expect(await app.stored()).toEqual([{ title: 'Repayment', interest: before }]);
+    await app.user.click(within(asked).getByRole('button', { name: 'Save anyway' }));
+    await waitFor(async () => {
+      expect(await app.stored()).toEqual([{ title: 'Repayment', interest: after }]);
+    });
+  });
+
+  it.each([
+    ['only the title of a payment with interest', 4667],
+    ['a payment without interest', null],
+  ])('asks nothing for %s', async (_, before) => {
+    const app = await openPaymentWith(before);
+    const title = app.editor.getByDisplayValue('Repayment');
+    await app.user.clear(title);
+    await app.user.type(title, 'August');
+    await app.save();
+    await waitFor(async () => {
+      expect(await app.stored()).toEqual([{ title: 'August', interest: before }]);
+    });
+    expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
+  });
 });
 
 describe('the Loan editor dialog', () => {

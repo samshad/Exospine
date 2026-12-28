@@ -12,10 +12,22 @@ interface CategoryPickerProps {
   value: CategoryId | null;
   onChange: (id: CategoryId) => void;
   error?: string;
+  /** Defaults to "Category". */
+  label?: string;
+  /** When given, pressing the chosen chip again clears the choice; More never does. */
+  onClear?: () => void;
 }
 
 /** The first eight Categories of a kind as toggle chips; `More` opens the full list. */
-export function CategoryPicker({ categories, kind, value, onChange, error }: CategoryPickerProps) {
+export function CategoryPicker({
+  categories,
+  kind,
+  value,
+  onChange,
+  error,
+  label = 'Category',
+  onClear,
+}: CategoryPickerProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const labelId = useId();
   const errorId = useId();
@@ -25,7 +37,7 @@ export function CategoryPicker({ categories, kind, value, onChange, error }: Cat
   return (
     <div className="space-y-1.5">
       <span id={labelId} className="text-sm font-medium">
-        Category
+        {label}
       </span>
       <div
         role="group"
@@ -38,7 +50,8 @@ export function CategoryPicker({ categories, kind, value, onChange, error }: Cat
             key={category.id}
             pressed={category.id === value}
             onPick={() => {
-              onChange(category.id);
+              if (category.id === value && onClear !== undefined) onClear();
+              else onChange(category.id);
             }}
           >
             {category.name}

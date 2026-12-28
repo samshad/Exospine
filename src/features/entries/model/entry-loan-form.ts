@@ -23,7 +23,8 @@ const isLoanOnly = (problem: LoanRowProblem): problem is Exclude<LoanRowProblem,
   problem === 'not-loan-row' ||
   problem === 'account-not-allowed' ||
   problem === 'category-not-allowed' ||
-  problem === 'link-not-allowed';
+  problem === 'link-not-allowed' ||
+  problem === 'interest-invalid';
 
 /**
  * Builds a loan row from the form: a saved Loan Payment or Forgiveness keeps its Account (none
@@ -77,9 +78,13 @@ export function buildLoanRowFromForm(
   }
   const row = { ...base, ...patch };
   const loan = ctx.loans?.find((one) => one.id === row.loanId);
-  // Until the Loans load, the row's own Category stands for how its Loan started.
-  const loanStartMode = loan?.startMode ?? (row.categoryId === null ? 'account' : 'none');
-  const checked = validateLoanRow(row, { ...validationContext(ctx), loanStartMode });
+  // With no Loan found, interest or no Category tells that the Loan went into an Account.
+  const byRow = row.loanInterestAmount !== null || row.categoryId === null ? 'account' : 'none';
+  const checked = validateLoanRow(row, {
+    ...validationContext(ctx),
+    loanStartMode: loan?.startMode ?? byRow,
+    interestCategoryId: loan?.interestCategoryId,
+  });
   if (checked.ok) return ok(checked.value);
   return err(
     problemErrors(

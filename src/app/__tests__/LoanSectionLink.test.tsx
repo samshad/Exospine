@@ -61,6 +61,22 @@ describe('Loan link on an unsaved Entry', () => {
     expect(within(dialog).getByText('Schedule')).toBeVisible();
   });
 
+  it('gives a No-account Loan no interest field, and links as today (story 3)', async () => {
+    const { user, dialog, pick, opened } = await open();
+    await pick('Car loan');
+    expect(within(dialog).queryByLabelText('Interest or fees in this payment')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => {
+      expect(
+        await opened[0]?.client.query(
+          'SELECT kind, amount, loan_interest_amount AS interest, category_id AS category FROM entries',
+        ),
+      ).toEqual([
+        { kind: 'loan-payment', amount: 1000, interest: null, category: 'cat-transport' },
+      ]);
+    });
+  });
+
   it('asks for a Category again after the link is removed (story 97)', async () => {
     const { user, dialog, pick } = await open();
     await pick('Car loan');

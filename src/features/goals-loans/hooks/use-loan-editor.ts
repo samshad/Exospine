@@ -16,6 +16,7 @@ import {
   type Category,
   currencyChoices,
   isActiveBook,
+  keepsStoredPayment,
   viewedBookOf,
   type LoanId,
   parseLoanId,
@@ -78,6 +79,7 @@ export function useLoanEditor(
   const create = useCreateLoan();
   const { today } = useOpenedOnToday();
   const [freshId] = useState(freshLoanId);
+  const [payEachLeft, setPayEachLeft] = useState(false);
   const id = parsedId?.ok === true ? parsedId.value : freshId;
   const query = useLoan(id);
   const rowsQuery = useLoanEditorRows(id);
@@ -155,6 +157,9 @@ export function useLoanEditor(
   const pressedName = loan?.name ?? '';
   const save = useSaveLoan(sayLateLoanSave(pressedName), sayLoanSaveUnchecked(pressedName));
   const paymentsMade = sums?.paymentsMade ?? 0;
+  // Text that the person did not change shows its error at once: the plan can change under it.
+  const quietPayment =
+    keepsStoredPayment(built.form) && !payEachLeft && editor.form.payEachText !== start.payEachText;
   const runner = { run: editor.session.run, busy: editor.session.controls.saving };
   const archive = useLoanArchive(runner, stored);
   const remove = useLoanDelete(runner, stored, archive, {
@@ -167,9 +172,19 @@ export function useLoanEditor(
     loadFailed,
     status,
     form: built.form,
-    errors: loanFormErrors(problems, editor.touched, built.form, built.floorText, paymentsMade, {
-      'start-after-more': built.moreText,
-    }),
+    errors: loanFormErrors(
+      problems,
+      editor.touched,
+      built.form,
+      built.floorText,
+      paymentsMade,
+      {
+        'start-after-more': built.moreText,
+        'payment-below-share': built.payEachText,
+        'interest-category-required': built.interestCategoryText,
+      },
+      quietPayment,
+    ),
     currency: info,
     currencies: currencyChoices(
       currencies,
@@ -229,6 +244,9 @@ export function useLoanEditor(
       });
     },
     ...editor.shared,
+    leavePayEach: () => {
+      setPayEachLeft(true);
+    },
     change: (patch) => {
       tax.press(patch);
       const checked = withTaxToCheck(editor.form, patch);

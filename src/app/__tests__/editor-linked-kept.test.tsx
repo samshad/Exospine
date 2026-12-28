@@ -1,6 +1,7 @@
 /** A new Entry linked to a Loan of 100.00 whose save waits, in the real editor: what is stored and what is said. */
 import { heldLoanActions } from '@/components/domain/held-loan-actions';
 import { WAITING_OF_LOAN } from '@/db/repositories/loan-statements';
+import { createLoanStatements } from '@/db/repositories/loan-writes-repository';
 import { entrySeed, PAYMENT_CHECK, testEntry, testTransfer } from '@/db/testing';
 import { loanStatement, testLoan } from '@/db/testing/loan-fixture';
 import {
@@ -9,6 +10,7 @@ import {
   DEFAULT_ACCOUNT_ID,
   type EntryId,
   type LoanId,
+  utcMillis,
 } from '@/domain';
 import {
   lateRefusalText,
@@ -177,6 +179,63 @@ it('The answer is lost: one row, one "Entry saved", nothing unsaved', async () =
   expect(savedSaid()).toBe(1);
   expect(app.unsaved()).toBe(0);
   expect(app.unsavedAtNextStart()).toBe('0');
+});
+
+it('Storage refuses, then recovers: row, interest, Category, the Loan and Installments together', async () => {
+  let count = 0;
+  const car = testLoan({
+    ...CAR,
+    principal: 1_000_000 as never,
+    startMode: 'account',
+    accountId: DEFAULT_ACCOUNT_ID,
+    countedCategoryId: null,
+    planKind: 'installments',
+    installmentCount: 12,
+    intervalCount: 1,
+    intervalUnit: 'monthly',
+    firstDueDate: '2027-01-05' as CivilDate,
+  });
+  const app = await openKeptApp(
+    '/entries',
+    createLoanStatements(
+      car,
+      '2026-11-01' as CivilDate,
+      () => `i${String((count += 1))}` as EntryId,
+      utcMillis(1),
+    ),
+  );
+  opened = app;
+  await screen.findByRole('navigation', { name: 'Workspaces' });
+  await linked(app, '880');
+  await app.user.type(inEditor().getByLabelText('Interest or fees in this payment'), '46.67');
+  await app.user.click(
+    within(inEditor().getByRole('group', { name: 'Count interest and fees under' })).getByRole(
+      'button',
+      { name: 'Transport' },
+    ),
+  );
+  const all = () =>
+    app.query(
+      `SELECT
+        (SELECT COUNT(*) FROM entries WHERE kind = 'loan-payment' AND status = 'posted') AS paid,
+        (SELECT loan_interest_amount FROM entries
+          WHERE kind = 'loan-payment' AND status = 'posted') AS interest,
+        (SELECT category_id FROM entries
+          WHERE kind = 'loan-payment' AND status = 'posted') AS category,
+        (SELECT interest_category_id FROM loans) AS loan,
+        (SELECT COUNT(*) FROM entries WHERE status = 'scheduled') AS waiting`,
+    );
+  app.refuse();
+  await press(app);
+  expect(await all()).toEqual([
+    { paid: 0, interest: null, category: null, loan: null, waiting: 12 },
+  ]);
+  expect(inEditor().getByText(KEPT_LINE)).toBeVisible();
+  expect(inEditor().getByLabelText('Interest or fees in this payment')).toHaveValue('46.67');
+  await app.mend();
+  expect(await all()).toEqual([
+    { paid: 1, interest: 4667, category: 'cat-transport', loan: 'cat-transport', waiting: 11 },
+  ]);
 });
 
 it('Refused while the press is open: the editor says so and keeps what was typed', async () => {
