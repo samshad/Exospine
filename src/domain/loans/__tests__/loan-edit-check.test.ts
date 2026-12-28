@@ -12,6 +12,7 @@ import { account } from '../../__tests__/standard-entry-fixtures';
 import {
   answerLoanEdit,
   checkLoanEdit,
+  keepsStoredPayment,
   type LoanEditLists,
   type LoanEditRead,
   type LoanEditWish,
@@ -95,6 +96,11 @@ function answer(
 }
 
 const later = { updatedAt: utcMillis(20) };
+const noAccount: Partial<Loan> = {
+  startMode: 'none',
+  accountId: null,
+  countedCategoryId: 'c' as CategoryId,
+};
 
 describe('answerLoanEdit: landed or planned again', () => {
   it('row 2, 9, 27: only a payment came in, so a new name is planned again', () => {
@@ -126,17 +132,24 @@ describe('answerLoanEdit: landed or planned again', () => {
     expect(answer({ installmentCount: 2 }, now, { ownMarker: true })).toEqual({ answer: 'landed' });
   });
 
-  it('row 22: the payment is worked out again on what is left', () => {
-    const now = { ...paid(40000) };
-    expect(answer({ installmentCount: 2 }, now)).toMatchObject({
+  it('row 22: the payment is worked out again on what is left, from no account', () => {
+    const now = paid(40000, noAccount);
+    const first = read(noAccount);
+    expect(answer({ ...noAccount, installmentCount: 2 }, now, { first })).toMatchObject({
       answer: 'plan',
       loan: { installmentCount: 2, monthlyPayment: 60000 },
     });
   });
 
-  it('row 23: a payment typed by hand stays as typed', () => {
-    const typed = { installmentCount: 2, monthlyPayment: m(12345), monthlyPaymentIsManual: true };
-    expect(answer(typed, paid(40000))).toMatchObject({
+  it('row 23: a payment typed by hand stays as typed, from no account', () => {
+    const typed = {
+      ...noAccount,
+      installmentCount: 2,
+      monthlyPayment: m(12345),
+      monthlyPaymentIsManual: true,
+    };
+    const first = read(noAccount);
+    expect(answer(typed, paid(40000, noAccount), { first })).toMatchObject({
       answer: 'plan',
       loan: { monthlyPayment: 12345 },
     });
@@ -285,5 +298,55 @@ describe('checkLoanEdit with interest (stories 41, 42)', () => {
     expect(check({ ...bare, interestCategoryId: null }, waits)).toEqual(
       problem('interest-category-in-use'),
     );
+  });
+});
+
+describe('the stored payment of an Account Loan with Installments (story 36)', () => {
+  it.each([
+    ['account', 'installments', true],
+    ['account', 'flexible', false],
+    ['none', 'installments', false],
+    ['none', 'flexible', false],
+  ] as const)('startMode %s, %s: kept is %s', (startMode, planKind, kept) => {
+    expect(keepsStoredPayment({ startMode, planKind })).toBe(kept);
+  });
+
+  const flexible: Partial<Loan> = {
+    planKind: 'flexible',
+    installmentCount: null,
+    intervalCount: null,
+    intervalUnit: null,
+    firstDueDate: null,
+  };
+  const stored = (saved: Partial<Loan>, wish: Partial<Loan>) => {
+    const result = checkLoanEdit(wishOf(wish), read(saved), lists);
+    if (!result.ok) throw new Error(result.error.reason);
+    return [result.value.monthlyPayment, result.value.monthlyPaymentIsManual];
+  };
+
+  it.each([false, true])('keeps both values through a changed plan (manual: %s)', (manual) => {
+    const saved = { monthlyPayment: m(25000), monthlyPaymentIsManual: manual };
+    const changed = {
+      installmentCount: 2,
+      monthlyPayment: m(12345),
+      monthlyPaymentIsManual: !manual,
+    };
+    expect(stored(saved, changed)).toEqual([25000, manual]);
+  });
+
+  it('stores no payment once it is turned Flexible', () => {
+    expect(stored({}, flexible)[0]).toBeNull();
+  });
+
+  it('takes both from a saved No-account Loan that now has an Account', () => {
+    const saved = { ...noAccount, monthlyPayment: m(20000), monthlyPaymentIsManual: true };
+    const wish = { monthlyPayment: m(12345), monthlyPaymentIsManual: false };
+    expect(stored(saved, wish)).toEqual([20000, true]);
+  });
+
+  it('takes both from a saved Flexible Loan that now has Installments', () => {
+    const saved = { ...flexible, monthlyPayment: null, monthlyPaymentIsManual: false };
+    const wish = { monthlyPayment: m(12345), monthlyPaymentIsManual: true };
+    expect(stored(saved, wish)).toEqual([null, false]);
   });
 });
