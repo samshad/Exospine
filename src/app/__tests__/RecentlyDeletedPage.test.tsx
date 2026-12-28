@@ -1,7 +1,7 @@
 import { type Account, type AccountId, type CurrencyCode } from '@/domain';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DAY,
@@ -14,6 +14,12 @@ import {
 } from './helpers/bin-app';
 import { controlledStart } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+
+beforeEach(startClock);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const BIN = 'SELECT title FROM recently_deleted ORDER BY title';
 const ENTRIES = 'SELECT id FROM entries ORDER BY id';
