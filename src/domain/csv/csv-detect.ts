@@ -183,7 +183,12 @@ export function guessBankColumnMap(table: ParsedCsvTable): BankColumnMap {
   });
 
   const decimalComma = guessDecimalComma(amountCells, delimiter === ';');
-  const directionColumn = namedDirection ?? guessTypeColumn(table, amountColumn, decimalComma);
+  // A column that is blank in every row says nothing, so the step asks instead.
+  const namedSpeaks =
+    table.rows.length === 0 ||
+    columnCells(table, namedDirection).some((cell) => cell.trim() !== '');
+  const directionColumn =
+    (namedSpeaks ? namedDirection : null) ?? guessTypeColumn(table, amountColumn, decimalComma);
 
   return {
     dateColumn,
