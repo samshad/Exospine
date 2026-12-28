@@ -1,5 +1,5 @@
 import { amountMessage, evaluateAmountExpression, type CurrencyInfo } from '@/domain';
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 
 import { AmountInput } from './AmountInput';
 import { useFormatting } from './formatting-context';
@@ -15,6 +15,7 @@ interface TouchedAmountFieldProps {
   onChange: (text: string) => void;
   /** Called when focus leaves the field, so the editor can start showing its error. */
   onTouch?: () => void;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -29,6 +30,7 @@ export function TouchedAmountField({
   error,
   onChange,
   onTouch,
+  inputRef,
 }: TouchedAmountFieldProps) {
   const { marks } = useFormatting();
   const [wasLeft, setWasLeft] = useState(false);
@@ -49,6 +51,7 @@ export function TouchedAmountField({
         currency={currency}
         {...(shown === undefined ? {} : { error: shown })}
         onChange={onChange}
+        {...(inputRef === undefined ? {} : { inputRef })}
       />
     </div>
   );

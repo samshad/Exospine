@@ -49,8 +49,6 @@ export const LOCK_NOTE =
 export const BOOK_PLACEHOLDER = 'Choose a book';
 
 export const COUNT_UNDER_LABEL = 'Count payments under';
-export const CHOOSE_CATEGORY_TEXT = 'Choose a category';
-export const NO_CATEGORY_TEXT = 'There is no category for these payments yet. Add one first.';
 
 export const countsAsText = (direction: LoanDirection): string =>
   direction === 'lent' ? 'These payments count as Income.' : 'These payments count as Expense.';

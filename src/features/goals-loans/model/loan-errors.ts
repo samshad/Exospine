@@ -8,12 +8,12 @@ import {
   type TouchedField,
 } from '@/domain';
 
+import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { ACCOUNT_PLACEHOLDER } from '@/domain/loans/loan-pay-text';
 
 import type { LoanForm } from './loan-form';
 import {
   BOOK_PLACEHOLDER,
-  CHOOSE_CATEGORY_TEXT,
   COUNT_ERROR,
   EVERY_HINT,
   FIRST_DUE_BEFORE_START_TEXT,
