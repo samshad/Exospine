@@ -36,7 +36,7 @@ export function rewrittenPair<P extends CategoryPair>(pair: P, plan: CategoryIdR
   };
 }
 
-/** The main Category a Loan counts under after the plan: its Entries' main Category moves the same way. */
+/** A main Category a Loan names after the plan: its Entries' main Category moves the same way. */
 const rewrittenMain = (id: CategoryId | null, plan: CategoryIdRewrite): CategoryId | null =>
   id === null ? null : rewrittenPair({ categoryId: id, subcategoryId: null }, plan).categoryId;
 
@@ -106,17 +106,20 @@ export function rewriteBinItemExceptBudget(
       const { loan } = payload;
       const entries = payload.entries.map((entry) => rewrittenPair(entry, plan));
       const countedId = rewrittenMain(loan.countedCategoryId, plan);
+      const interestId = rewrittenMain(loan.interestCategoryId, plan);
       const entriesChanged = entries.some(
         (entry, i) => !samePair(entry, payload.entries[i] ?? entry),
       );
-      if (countedId === loan.countedCategoryId && !entriesChanged) return null;
-      const next = { ...loan, countedCategoryId: countedId };
+      const loanChanged =
+        countedId !== loan.countedCategoryId || interestId !== loan.interestCategoryId;
+      if (!loanChanged && !entriesChanged) return null;
+      const next = { ...loan, countedCategoryId: countedId, interestCategoryId: interestId };
       return {
         ...item,
         payload: { ...payload, loan: next, entries },
         categoryIds: [
           ...new Set([
-            ...(next.countedCategoryId === null ? [] : [next.countedCategoryId]),
+            ...[countedId, interestId].filter((id) => id !== null),
             ...entries.flatMap(entryCategoryIds),
           ]),
         ],

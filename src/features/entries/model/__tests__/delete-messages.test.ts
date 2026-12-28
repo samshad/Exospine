@@ -23,6 +23,8 @@ const SENTENCES: Record<Exclude<LoanRestoreReason, 'other-plan'>, string> = {
     "This entry can't be kept without its loan. Restore the loan first, or delete this entry.",
   'other-plan-both':
     "This entry and the loan's own installments together are more than is left on the loan. Restore the loan on its own.",
+  'interest-no-account':
+    'This entry has interest in it, but the loan no longer goes through an account. It can come back once the loan does again.',
 };
 const cases = Object.entries(SENTENCES) as [LoanRestoreReason, string][];
 

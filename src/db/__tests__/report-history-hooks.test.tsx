@@ -26,25 +26,54 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { entrySeed } from '../testing/seeds';
 
 let writer: DbClient | null = null;
 const day = (text: string) => text as CivilDate;
 const cad = 'CAD' as CurrencyCode;
 
+/** A started database holding the Category "cat-groceries". */
+async function startLedger() {
+  const started = await startDatabase({
+    checkSupport: () => Promise.resolve({ ok: true, value: true }),
+    ownership: fixedOwnership(),
+    openClient: async () => {
+      writer = await createMemoryClient();
+      return writer;
+    },
+    requestPersistence: () => Promise.resolve(),
+    storage: createMemoryStorage(),
+  });
+  if (started.kind !== 'ready') throw new Error('database did not start');
+  await writer?.transaction(categorySeed([testCategory({ id: 'cat-groceries' as CategoryId })]));
+  return started;
+}
+
 describe('report history hooks', () => {
-  it('refresh after an Entry write, and stay off while their input is null', async () => {
-    const started = await startDatabase({
-      checkSupport: () => Promise.resolve({ ok: true, value: true }),
-      ownership: fixedOwnership(),
-      openClient: async () => {
-        writer = await createMemoryClient();
-        return writer;
-      },
-      requestPersistence: () => Promise.resolve(),
-      storage: createMemoryStorage(),
+  it('move the Account Year by all of a loan payment, not by its interest alone', async () => {
+    const started = await startLedger();
+    const payment = testEntry({
+      kind: 'loan-payment',
+      loanId: 'l1',
+      occurredOn: day('2026-12-05'),
+      amount: 88000 as MinorUnits,
+      loanInterestAmount: 4667 as MinorUnits,
     });
-    if (started.kind !== 'ready') throw new Error('database did not start');
-    await writer?.transaction(categorySeed([testCategory({ id: 'cat-groceries' as CategoryId })]));
+    await writer?.transaction(entrySeed([payment]));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(
+      () => useAccountYearGroups(DEFAULT_ACCOUNT_ID, day('2026-12-31')),
+      { wrapper: wrapperFor(started.database, queryClient) },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toMatchObject([
+        { month: '2026-12-01', direction: 'outflow', amount: 88000 },
+      ]);
+    });
+  });
+
+  it('refresh after an Entry write, and stay off while their input is null', async () => {
+    const started = await startLedger();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const window = {
       kind: 'expense' as const,

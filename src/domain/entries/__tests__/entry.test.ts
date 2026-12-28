@@ -71,6 +71,7 @@ describe('toCountableEntry', () => {
     const c = toCountableEntry(standardEntry({ taxAmount: tax.value }), 'expense');
     expect(c).toEqual({
       amount: 1250,
+      loanInterestAmount: null,
       currency: account().currency,
       direction: 'outflow',
       status: 'posted',

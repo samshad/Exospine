@@ -10,7 +10,12 @@ import type {
 
 import type { ReadClient } from '../client/db-client';
 import { budgetCountWhere } from './budget-count-sql';
-import { BUDGET_COUNT_JOINS, BUDGET_SIGNED_AMOUNT } from './budget-side-sql';
+import {
+  BUDGET_COUNT_JOINS,
+  BUDGET_SIGNED_AMOUNT,
+  PART_CATEGORY,
+  PART_SUBCATEGORY,
+} from './budget-side-sql';
 import { budgetSliceWhere } from './budget-slice-sql';
 import { readSafeSum, safeSum, wherePart } from './sql-fragment';
 
@@ -42,10 +47,10 @@ export async function budgetCategoryTotals(
 ): Promise<CategoryTotal[]> {
   const where = budgetCountWhere(budget, period, 'realized');
   const rows = await client.query<CategoryRow>(
-    `SELECT e.category_id AS category_id, e.subcategory_id AS subcategory_id, COUNT(*) AS entries,
-      ${safeSum(BUDGET_SIGNED_AMOUNT, 'total')}
+    `SELECT ${PART_CATEGORY} AS category_id, ${PART_SUBCATEGORY} AS subcategory_id,
+      COUNT(*) AS entries, ${safeSum(BUDGET_SIGNED_AMOUNT, 'total')}
     FROM entries e ${BUDGET_COUNT_JOINS} WHERE ${where.sql}
-    GROUP BY e.category_id, e.subcategory_id ORDER BY e.category_id, e.subcategory_id`,
+    GROUP BY 1, 2 ORDER BY 1, 2`,
     [...where.params],
   );
   return rows.map((row) => ({
@@ -71,7 +76,7 @@ export async function budgetDayTotals(
     slice === null ? null : budgetSliceWhere(slice),
   );
   const rows = await client.query<DayRow>(
-    `SELECT e.occurred_on AS day, COUNT(*) AS entries, ${safeSum(BUDGET_SIGNED_AMOUNT, 'total')}
+    `SELECT e.occurred_on AS day, COUNT(DISTINCT e.id) AS entries, ${safeSum(BUDGET_SIGNED_AMOUNT, 'total')}
     FROM entries e ${BUDGET_COUNT_JOINS} WHERE ${where.sql}
     GROUP BY e.occurred_on ORDER BY e.occurred_on`,
     [...where.params],

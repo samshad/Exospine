@@ -6,6 +6,7 @@ import {
   directionFor,
   dropUnfitLinks,
   canExcludeMore,
+  clampedMinorUnits,
   type BudgetEntry,
   type EntryFacts,
   fittingManualBudgets,
@@ -60,6 +61,9 @@ function draftFacts(slice: BudgetSlice, core: SectionCore, ctx: SectionContext):
     goalId: null,
     manualBudgetId: slice.manualBudgetId,
     excludedBudgetIds: slice.excludedBudgetIds,
+    // Only the yes or no is read, and this draft is always an ordinary Entry.
+    amount: clampedMinorUnits(0n),
+    loanInterestAmount: null,
   };
   return { entry, categoryKind: ctx.categoryKind(entry) };
 }

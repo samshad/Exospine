@@ -10,12 +10,13 @@ import {
 import { EXCLUDED_BUDGETS_MAX } from '../../entries/excluded-budgets-cap';
 
 describe('CSV_V1_HEADERS & CSV_LIMITS', () => {
-  it('defines the exact 42 v1 headers in 02 §5.5 order', () => {
-    expect(CSV_V1_HEADERS).toHaveLength(42);
+  it('defines the exact 43 v1 headers in 02 §5.5 order', () => {
+    expect(CSV_V1_HEADERS).toHaveLength(43);
     expect(CSV_V1_HEADERS[0]).toBe('id');
     expect(CSV_V1_HEADERS[13]).toBe('category name');
     expect(CSV_V1_HEADERS[14]).toBe('subcategory name');
     expect(CSV_V1_HEADERS[41]).toBe('attachments');
+    expect(CSV_V1_HEADERS[42]).toBe('loan_interest_amount');
   });
 
   it('defines 02 §5.5 limits', () => {

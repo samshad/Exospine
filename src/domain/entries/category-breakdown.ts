@@ -1,5 +1,6 @@
 import type { Category, CategoryId } from '../categories/category';
 import { type TotalAmount, totalFromBigInt } from '../money/total-amount';
+import { countedAmount } from './counted-amount';
 import { toCountableEntry, type Entry } from './entry';
 import type { CategoryKind } from './entry-facts';
 import { isRefund, sideOf } from './refund';
@@ -34,7 +35,7 @@ export function categoryBreakdown(
     const facts = toCountableEntry(e, own.kind);
     if (sideOf(facts) !== side) continue;
     const sign = isRefund(facts) ? -1n : 1n;
-    sums.set(main, (sums.get(main) ?? 0n) + sign * BigInt(e.amount));
+    sums.set(main, (sums.get(main) ?? 0n) + sign * BigInt(countedAmount(e)));
   }
   return rankBreakdown(sums);
 }

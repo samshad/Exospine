@@ -164,8 +164,11 @@ describe('an answer that was lost', () => {
       expect((await stored()).current.loan).toMatchObject(over);
       const rows12 = (await waiting()) as { amount: number; category: string; n: number }[];
       expect(rows12.reduce((sum, row) => sum + row.n, 0)).toBe(12);
-      // The waiting rows keep their Category here: C4 moves them to a new one.
-      expect(rows12[0]).toMatchObject({ amount, interest, category: BANK });
+      expect(rows12[0]).toMatchObject({
+        amount,
+        interest,
+        category: 'interestCategoryId' in over ? FEES : BANK,
+      });
     },
   );
 });

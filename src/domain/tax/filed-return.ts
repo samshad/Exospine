@@ -2,6 +2,7 @@
 import type { Book, BookId } from '../books/book';
 import type { Category } from '../categories/category';
 import type { CivilDate } from '../dates/civil-date';
+import { countedAmount } from '../entries/counted-amount';
 import { kindOf } from '../entries/countable-entries';
 import type { Entry, EntryId } from '../entries/entry';
 import type { CountableEntry } from '../entries/entry-facts';
@@ -18,6 +19,7 @@ export type GuardedEntry = Pick<
   | 'bookId'
   | 'currency'
   | 'amount'
+  | 'loanInterestAmount'
   | 'direction'
   | 'categoryId'
   | 'subcategoryId'
@@ -70,6 +72,7 @@ function coveredRowOf(
     const taxed = (TAXED_ENTRY_KINDS as readonly string[]).includes(row.kind);
     const facts: CountableEntry = {
       amount: row.amount,
+      loanInterestAmount: row.loanInterestAmount,
       currency: row.currency,
       direction: row.direction,
       status: row.status,
@@ -87,7 +90,7 @@ function coveredRowOf(
       values: [
         row.occurredOn,
         row.bookId,
-        row.amount,
+        countedAmount(row),
         row.currency,
         row.direction,
         facts.categoryKind,
