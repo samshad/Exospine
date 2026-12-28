@@ -249,6 +249,7 @@ export function restoredLoan(
         'plan_kind',
         'installment_count',
         'archived_installment_count',
+        'installment_payment_amount',
         ...(patch.firstDueDate ? ['first_due_date'] : []),
       ],
       [
@@ -257,6 +258,7 @@ export function restoredLoan(
         patch.planKind,
         patch.installmentCount,
         patch.archivedInstallmentCount,
+        patch.installmentPaymentAmount,
         ...(patch.firstDueDate ? [patch.firstDueDate] : []),
       ],
       loan.id,

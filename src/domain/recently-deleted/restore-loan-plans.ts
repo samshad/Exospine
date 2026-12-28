@@ -1,4 +1,5 @@
 import type { Entry } from '../entries/entry';
+import { loanPartOf, moneyOf } from '../loans/loan-part';
 import { isTooLarge, sumTotals } from '../money/total-amount';
 import type { LoanRestoreFacts } from './restore-loan';
 
@@ -22,7 +23,7 @@ export function otherPlanRows(
   deletedAt?: ReadonlyMap<string, number>,
 ): readonly Entry[] {
   const { waiting, remaining } = facts;
-  const total = sumTotals([...waiting, ...rows].map((row) => row.amount));
+  const total = sumTotals([...waiting.map(moneyOf), ...rows].map(loanPartOf));
   const tooMuch = !isTooLarge(remaining) && (isTooLarge(total) || total > remaining);
   if (!tooMuch) return [];
   const live = new Set<number>(waiting.map((row) => row.createdAt));
