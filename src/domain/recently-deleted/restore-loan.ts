@@ -17,12 +17,18 @@ import type { ItemPayload, RecentlyDeletedItem } from './item';
 
 /**
  * Why a Loan row can not come back from Recently Deleted: a Loan rule (plan §10 item 11), the Loan
- * is gone for good, restored without its Loan the row would not be a valid Standard Entry, or it is
+ * is gone for good, restored without its Loan the row would not be a valid Standard Entry, it has
+ * interest and the Loan no longer goes through an Account (`interest-no-account`), or it is
  * an Installment of another payment plan than the one that waits (`otherPlanRows`), live
  * (`other-plan`) or coming back with its Loan in the same Restore (`other-plan-both`).
  */
 export type LoanRestoreReason =
-  LoanRowRefusal['reason'] | 'gone' | 'needs-loan' | 'other-plan' | 'other-plan-both';
+  | LoanRowRefusal['reason']
+  | 'gone'
+  | 'needs-loan'
+  | 'interest-no-account'
+  | 'other-plan'
+  | 'other-plan-both';
 
 /** The Loan's currency or side changed since the row was deleted, with what the sentence names. */
 export type LoanMismatch =
@@ -47,7 +53,10 @@ export type LoanUndoReason = LoanRestoreStop | 'loan-in-recently-deleted';
 
 /** What a Loan row's restore is checked against: the live Loan, with the numbers `checkLoanRowEdit` reads. */
 export interface LoanRestoreFacts {
-  readonly loan: Pick<Loan, 'id' | 'isArchived' | 'currency' | 'direction' | 'principal'>;
+  readonly loan: Pick<
+    Loan,
+    'id' | 'isArchived' | 'currency' | 'direction' | 'principal' | 'startMode'
+  >;
   /** Remaining before the restore. */
   readonly remaining: TotalAmount;
   /** What Remaining comes from: it stops at zero, also when more was paid than is lent now. */
@@ -169,6 +178,9 @@ export function loanRestoreRefusal(
   if (facts === undefined) return 'gone';
   const mismatch = loanMismatch(entry, facts.loan);
   if (mismatch !== null) return mismatch;
+  if (entry.loanInterestAmount !== null && facts.loan.startMode === 'none') {
+    return 'interest-no-account';
+  }
   const refusal = checkLoanRowEdit(null, entry, {
     startRowId: facts.start?.rowId ?? null,
     startDate:
