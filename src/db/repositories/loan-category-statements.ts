@@ -21,7 +21,7 @@ export const interestCategoryChanged = (before: Loan, loan: Loan): boolean =>
  * A changed counted Category moves every payment without interest of a No-account Loan (waiting
  * Installments included) to it, in the same write (ADR 0036). A Subcategory link is dropped with it.
  */
-export function countedCategoryStatement(loan: Loan, now: UtcMillis): Statement {
+function countedCategoryStatement(loan: Loan, now: UtcMillis): Statement {
   return {
     sql: `UPDATE entries SET category_id = ?, subcategory_id = NULL, ${SET_STAMP}
       WHERE loan_id = ? AND kind = 'loan-payment' AND loan_interest_amount IS NULL`,
@@ -30,7 +30,7 @@ export function countedCategoryStatement(loan: Loan, now: UtcMillis): Statement 
 }
 
 /** The same for a changed interest Category, on every payment with interest. */
-export function interestCategoryStatement(loan: Loan, now: UtcMillis): Statement {
+function interestCategoryStatement(loan: Loan, now: UtcMillis): Statement {
   return {
     sql: `UPDATE entries SET category_id = ?, subcategory_id = NULL, ${SET_STAMP}
       WHERE loan_id = ? AND kind = 'loan-payment' AND loan_interest_amount IS NOT NULL`,

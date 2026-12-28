@@ -177,6 +177,14 @@ const BUDGETS: [string, Budget][] = [
     named({ countLoanEntries: true, excludedCategoryIds: [id('cat-groceries')] }),
   ],
   ['Loan entries on, income Side', named({ countLoanEntries: true, side: 'income' })],
+  [
+    'Loan entries on, Manual',
+    named({ countLoanEntries: true, kind: 'manual', id: 'b-manual' as BudgetId }),
+  ],
+  [
+    'Loan entries on, listed Accounts',
+    named({ countLoanEntries: true, accountIds: [OTHER_ACCOUNT] }),
+  ],
   ['another currency', named({ currency: USD })],
   ['another Book', named({ bookId: BIZ })],
 ];
