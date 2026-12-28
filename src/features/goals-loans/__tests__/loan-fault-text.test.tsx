@@ -137,9 +137,12 @@ const STATES = [
   ],
   ['b10, currency', inEur([cad('w', 150000)]), [B1.replace('250.00', '1,500.00'), B10_FIRST]],
   [
-    'b10, the amount is locked',
+    'b10, side, from an Account',
     wrongSide([cad('w', 120000)], ACCOUNT),
-    [B3.replace('250.00', '1,200.00'), B10],
+    [
+      B3.replace('250.00', '1,200.00'),
+      `${B10} If the loan is for more, change its amount in Edit loan.`,
+    ],
   ],
   [
     'b10, 30,000 JPY on 1,000.00 EUR',
@@ -177,10 +180,11 @@ const STATES = [
     ],
   ],
   [
-    'b7 without b2, from an Account, back to fewer decimals, Flexible',
+    'b7, from an Account, back to fewer decimals, Flexible',
     inEur([paid('w', { currency: JPY, amount: m(300) })], { ...FLEXIBLE, ...ACCOUNT }),
     [
       `A payment of ${moneyText('¥300 JPY')} is in JPY, but this loan is in EUR. It doesn't count toward the loan.`,
+      B2.replace('CAD', 'JPY'),
       B7_CURRENCY,
     ],
   ],
@@ -234,7 +238,6 @@ describe('the notice of a mixed Loan', () => {
     const locks = loanLocks(after.loan, after.paymentsMade > 0, after.otherRows > 0);
     const text = notice.lines.join(' ');
     if (/change it back|change the loan/.test(text)) expect(locks.start).toBe(false);
-    if (text.includes('its amount in')) expect(locks.amount).toBe(false);
     const offered = loanActionsOffered(after.loan, after.settled);
     if (text.includes('Respread')) expect(offered.respread).toBe(true);
     if (/record (it|the payments?|them) again/.test(text)) expect(offered.pay).toBe(true);
