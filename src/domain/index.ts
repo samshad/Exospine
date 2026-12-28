@@ -9,7 +9,6 @@ export * from './accounts/account-colours';
 export * from './accounts/account-duplicate';
 export * from './accounts/account-guards';
 export * from './accounts/account-label';
-export * from './accounts/account-merge';
 export * from './accounts/account-period-totals';
 export * from './accounts/account-primary';
 export * from './accounts/account-starting-sign';

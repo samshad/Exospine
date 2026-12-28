@@ -1,31 +1,13 @@
 import { err, ok, type Result } from '../result';
 import type { Account } from './account';
 
-export type AccountAction =
-  | 'add-entry'
-  | 'edit-entry'
-  | 'move-entry-off'
-  | 'transfer'
-  | 'balance-correction'
-  | 'change-attachment'
-  | 'rename'
-  | 'close';
+export type AccountRefusal = 'default-account' | 'already-closed';
 
-export type AccountRefusal = 'account-closed' | 'default-account' | 'already-closed';
-
+/** Primary may be closed (ADR 0012). */
 export function checkAccountClose(account: Account): Result<true, AccountRefusal> {
   if (account.isDefault) return err('default-account');
   if (account.isClosed) return err('already-closed');
   return ok(true);
-}
-
-/** One place that answers what may be done to an Account. Primary may be closed (ADR 0012). */
-export function checkAccountAction(
-  account: Account,
-  action: AccountAction,
-): Result<true, AccountRefusal> {
-  if (action === 'close') return checkAccountClose(account);
-  return account.isClosed ? err('account-closed') : ok(true);
 }
 
 export type MergeRefusal =
