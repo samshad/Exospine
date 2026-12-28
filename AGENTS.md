@@ -86,9 +86,20 @@ when a script or hook that `dev` adds changed, and, once committed, the trailer 
 Exception on a code branch: when every changed file is Markdown or a workflow YAML
 file, run only `npx prettier --check <changed files>`, a YAML parse for a workflow
 file, and, once committed, the trailer check. Anything under `src/`
-or `scripts/`, tests, `package*.json`, config or baselines, every ticket merge, and the
-`origin/master` merge before a pull request still run the full `npm run check`. Say in
+or `scripts/`, tests, `package*.json`, config or baselines, and the final check (plus
+any `origin/master` merge) before a pull request run the full `npm run check`. Say in
 the report which check ran.
+
+Intermediate ticket merge exception (permanent guardrail): when merging an
+intermediate ticket into `spec/<slug>`, run all fast checks instead of the full test
+suite: `npm run typecheck`, `npx eslint <changed files>`,
+`npx prettier --check <changed files>`, `npm run check:text-once`, `npm run dupes`,
+`npm run build:strict`, and targeted Vitest tests (`npx vitest related --run` plus
+any tests covering the touched areas). Keep `--no-ff` merge commits and record each
+ticket's touched areas and targeted tests in `run-state.md` so any later failure can
+be traced or `git bisect`ed quickly. Run the full `npm run check` once on
+`spec/<slug>` after the last ticket merges (and after any whole-branch review fixes
+or `origin/master` merge) before opening the pull request. CI also runs the full gate.
 
 Version-only exception: when a pull request changes only the app version in
 `package.json` and `package-lock.json`, its new sample under
@@ -109,8 +120,9 @@ the trailer check. CI runs the full gate before the merge.
 - **Code** goes through a `spec/<slug>` branch and a Pull Request to `master`
   (see below). It holds none of the `dev` files.
 - **Docs, ADRs, the glossary, the contract map, rules and skills** are a commit on
-  `dev`, made in the main checkout and pushed without a Pull Request. Never merge
-  `dev` into `master`, and never open a Pull Request from it.
+  `dev`, made in the main checkout and pushed without a Pull Request (leads and Boss
+  Man may commit and push these directly to `dev`). Never merge `dev` into `master`,
+  and never open a Pull Request from it.
 - CI refuses a Pull Request to `master` that holds a `dev` file
   (`scripts/check-app-only.mjs`). When you add a script that only `dev` has, add its
   name to the list there, through a Pull Request.
