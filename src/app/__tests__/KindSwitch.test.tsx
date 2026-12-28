@@ -1,12 +1,15 @@
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import { categorySeed, entrySeed, testCategory, testEntry } from '@/db/testing';
 import type { BudgetId, CategoryId, EntryId, MinorUnits } from '@/domain';
-import { screen, within } from '@testing-library/react';
+import { moneyText } from '@/test/money-text';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { controlledStart } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
+import { startClock } from './helpers/schedule-app';
+import { row } from './helpers/summary-screen';
 import { TAX_ON } from './helpers/tax-entry-seed';
 
 const cat = (text: string) => text as CategoryId;
@@ -19,6 +22,7 @@ const CATEGORIES = categorySeed([
   testCategory({ id: cat('x-solo'), name: 'Zed Solo', sortOrder: 21 }),
   testCategory({ id: cat('x-one'), name: 'Zed One', sortOrder: 22 }),
   testCategory({ id: cat('x-one-sub'), name: 'Zed One Sub', parentId: cat('x-one') }),
+  testCategory({ id: cat('x-none'), name: 'Zed None', sortOrder: 23 }),
 ]);
 
 const ENTRIES = entrySeed([
@@ -43,9 +47,18 @@ const BUDGETS = [
 
 const SEED = [...ONBOARDED, ...CATEGORIES, ...ENTRIES, ...BUDGETS];
 
+const setupUser = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+beforeEach(() => {
+  startClock();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 async function openEditor(categoryId: string, seed = SEED) {
   const rendered = renderApp({ path: `/settings/categories/${categoryId}`, seed });
-  const user = userEvent.setup();
+  const user = setupUser();
   const dialog = await screen.findByRole('dialog', { name: /^Edit (sub)?category$/ });
   await within(dialog).findByLabelText('Category name');
   return { ...rendered, user, dialog };
@@ -86,6 +99,34 @@ describe('Kind switch dialog', () => {
     expect(await within(sub).findByRole('radio', { name: 'Income' })).toBeChecked();
   });
 
+  it('moves the Income and Expense totals and leaves the Account Balance', async () => {
+    const { router } = renderApp({ path: '/reports/summary', seed: SEED });
+    const user = setupUser();
+    const cashCard = async () => {
+      const card = (await screen.findByRole('heading', { name: 'Cash' })).closest('li');
+      if (card === null) throw new Error('card not found');
+      return card;
+    };
+    expect(await row('CAD', 'Expense')).toBe('Expense$17.00 CAD');
+    expect(await row('CAD', 'Income')).toBe('Income$0.00 CAD');
+    await act(() => router.navigate('/accounts'));
+    expect(within(await cashCard()).getByText(moneyText('−$17.00 CAD'))).toBeInTheDocument();
+
+    await act(() => router.navigate('/settings/categories/x-food'));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
+    await user.click(await within(dialog).findByRole('radio', { name: 'Income' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const warning = await screen.findByRole('dialog', { name: 'Switch "Zed Food" to Income?' });
+    await user.click(within(warning).getByRole('button', { name: 'Switch to Income' }));
+    expect(await screen.findByText('Saved.')).toBeVisible();
+
+    await act(() => router.navigate('/reports/summary'));
+    expect(await row('CAD', 'Expense')).toBe('Expense$12.00 CAD');
+    expect(await row('CAD', 'Income')).toBe(moneyText('Income−$5.00 CAD'));
+    await act(() => router.navigate('/accounts'));
+    expect(within(await cashCard()).getByText(moneyText('−$17.00 CAD'))).toBeInTheDocument();
+  });
+
   it('adds the tax totals to the last line with Tax on', async () => {
     const { user, dialog } = await openEditor('x-food', [...SEED, TAX_ON]);
     await user.click(within(dialog).getByRole('radio', { name: 'Income' }));
@@ -110,7 +151,7 @@ describe('Kind switch dialog', () => {
   });
 
   it('saves straight away when nothing is affected', async () => {
-    const { user, dialog } = await openEditor('x-solo');
+    const { user, dialog } = await openEditor('x-none');
     await user.click(within(dialog).getByRole('radio', { name: 'Income' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeVisible();
@@ -135,7 +176,7 @@ describe('Kind switch dialog', () => {
     const controlled = controlledStart([...SEED, ...capped]);
     controlled.control.failReads = read;
     renderApp({ path: '/settings/categories/x-one', start: controlled.start });
-    const user = userEvent.setup();
+    const user = setupUser();
     const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
     await within(dialog).findByLabelText('Category name');
     return { control: controlled.control, user, dialog };
