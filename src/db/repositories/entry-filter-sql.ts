@@ -53,11 +53,13 @@ export function scopeOnlyContext(scope: BookScope): FilterSqlContext {
 /**
  * The switches of a filtered totals read: `postedOnly: false` reads every status; `waitingDue`
  * reads the Scheduled rows (never Skipped) whose Due date lies in the range, in place of the
- * Posted ones.
+ * Posted ones. `amounts: 'full'` sums all that moved, for a balance; the default `'counted'` sums
+ * what each Entry adds to Income or Expense.
  */
 export interface TotalsOptions {
   postedOnly?: boolean;
   waitingDue?: WaitingRange;
+  amounts?: 'counted' | 'full';
 }
 
 /** A filtered read such as `filteredTotalGroups` (`filtered-totals.ts`): a filter, its context and the Posted-only switch. */

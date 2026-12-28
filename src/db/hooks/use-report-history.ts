@@ -70,6 +70,10 @@ function useHistoryRead<T>(
   });
 }
 
+/** A balance moves by all that moved, not by the counted amount. */
+const readAccountYear: Read<MonthTotalsGroup[]> = (client, f, ctx) =>
+  filteredMonthTotalGroups(client, f, ctx, { amounts: 'full' });
+
 /**
  * Every Posted sum of one Account up to `to` (null: with no end), split by month, in every Book (an
  * Account's balance has no Book). Off while there is no Account. `e.account_id` matches each
@@ -84,7 +88,7 @@ export function useAccountYearGroups(
     accountIds: accountId === null ? [] : [accountId],
     to,
   };
-  return useHistoryRead(queryKeys.entriesMonthGroups, filteredMonthTotalGroups, {
+  return useHistoryRead(queryKeys.entriesMonthGroups, readAccountYear, {
     filter,
     scope: ALL_BOOKS_SCOPE,
     enabled: accountId !== null,

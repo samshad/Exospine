@@ -70,6 +70,7 @@ function coveredRowOf(
     const taxed = (TAXED_ENTRY_KINDS as readonly string[]).includes(row.kind);
     const facts: CountableEntry = {
       amount: row.amount,
+      loanInterestAmount: null,
       currency: row.currency,
       direction: row.direction,
       status: row.status,

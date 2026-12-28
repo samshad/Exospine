@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '../money/currency-code';
 import { signedAmount } from '../money/money';
 import { isTooLarge, TOO_LARGE, totalFromBigInt, type TotalAmount } from '../money/total-amount';
+import { countedAmount } from './counted-amount';
 import type { CountableEntry } from './entry-facts';
 import { isRefund, sideOf } from './refund';
 
@@ -54,7 +55,7 @@ export function incomeExpenseTotals(
       incomeTax: 0n,
       expenseTax: 0n,
     };
-    const amount = sign * BigInt(entry.amount);
+    const amount = sign * BigInt(countedAmount(entry));
     const tax = sign * BigInt(entry.tax ?? 0);
     if (side === 'income') {
       sum.income += amount;
