@@ -18,13 +18,12 @@ import { wrapperFor } from '@/db/testing';
 
 import type { OnHeldBack } from '../hooks/pay-installment';
 import { useResolve } from '../hooks/use-resolution-writes';
-import { readLoanRows } from '../repositories/loan-rows-read';
-import { createLoanStatements, saveLoanStatements } from '../repositories/loan-writes-repository';
-import { getLoan } from '../repositories/loans-repository';
+import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { listWaitingEntries } from '../repositories/schedule-queries';
 import { openBinDatabase } from '../testing/bin-fixture';
 import { testLoan } from '../testing/loan-fixture';
 import { date, INSTALLMENTS, LOAN } from './loan-action-setup';
+import { realEdit } from './loan-real-writes';
 
 const TODAY = date('2027-02-20');
 const START = date('2026-12-01');
@@ -50,14 +49,8 @@ async function payAllAfter(change: Partial<Loan>, auto = false) {
   const steps = loanPassSteps(waiting, { ...run, accounts: [], books: [], categories: [] });
   expect(steps).toHaveLength(2);
 
-  const current = await getLoan(client, LOAN);
-  if (current === null) throw new Error('fixture');
-  const loan = { ...current.loan, ...change };
-  const rows = await readLoanRows(client, LOAN);
-  await tracker.write(
-    'entry:other-tab',
-    saveLoanStatements({ current, loan, startOn: START, rows }, 'edit', nextId, utcMillis(2)),
-  );
+  const env = { groupId: 'edit', nextId, now: utcMillis(2) };
+  await tracker.write('entry:other-tab', await realEdit(client, LOAN, change, env, START));
 
   const said: Parameters<OnHeldBack>[0][] = [];
   const onHeldBack: OnHeldBack = (why) => said.push(why);
