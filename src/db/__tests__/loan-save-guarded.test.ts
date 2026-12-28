@@ -24,12 +24,12 @@ import { removeInstallmentStatements } from '../repositories/loan-statements';
 import {
   createLoanStatements,
   reorderLoansStatements,
-  saveLoanStatements,
 } from '../repositories/loan-writes-repository';
 import { migrate } from '../schema/migrate';
 import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { openInterestLoan } from './loan-action-setup';
+import { EXPECTED } from './loan-save-guarded-rows';
 
 const opened: DbClient[] = [];
 afterEach(async () => {
@@ -95,16 +95,6 @@ const everything = async (client: DbClient) => ({
   markers: await client.query('SELECT * FROM delete_markers ORDER BY id'),
 });
 
-/** What is stored, without the time of each Entry. */
-async function rowsOf(client: DbClient) {
-  const { loans, entries, markers } = await everything(client);
-  return {
-    loans,
-    entries: entries.map((row) => ({ ...row, updated_at: null })),
-    markers,
-  };
-}
-
 /** One edit as the app will send it: checked, then planned on what was read. */
 async function planEdit(
   client: DbClient,
@@ -123,20 +113,13 @@ async function planEdit(
   return { statements, basis, written, startOn, env, sent };
 }
 
-/** The same edit the way the editor saves it today. */
-async function saveOldWay(client: DbClient, change: Parameters<typeof planEdit>[1]) {
-  const { basis, written, startOn, env } = await planEdit(client, change);
-  await client.transaction(
-    saveLoanStatements(
-      { current: basis.read.sums, loan: written, startOn, rows: basis.rows },
-      env.groupId,
-      ids(env.groupId),
-      env.now,
-    ),
+const loanEntries = (client: DbClient) =>
+  client.query(
+    `SELECT kind, status, amount, occurred_on AS date, category_id AS category,
+      subcategory_id AS sub, title FROM entries WHERE loan_id = 'loan-1' ORDER BY occurred_on, id`,
   );
-}
 
-const EDITS: [string, Partial<Loan>, Parameters<typeof planEdit>[1]][] = [
+const EDITS: [keyof typeof EXPECTED, Partial<Loan>, Parameters<typeof planEdit>[1]][] = [
   ['a name', {}, { name: 'Car' }],
   ['a note, on the Loan alone', {}, { note: 'Ask Sam' }],
   ['a new amount with a new split', {}, { principal: money(200000) }],
@@ -150,21 +133,25 @@ const EDITS: [string, Partial<Loan>, Parameters<typeof planEdit>[1]][] = [
 ];
 
 describe.each([false, true])('an edit that nothing holds back (a payment made: %s)', (paid) => {
-  it.each(EDITS)('row 1: %s is stored as today, and once', async (_name, over, change) => {
+  it.each(EDITS)('row 1: %s is stored, and once', async (name, over, change) => {
     const hasPlan = over.planKind !== 'flexible';
-    const [now, before] = [await open(over, paid && hasPlan), await open(over, paid && hasPlan)];
+    const client = await open(over, paid && hasPlan);
     // A Subcategory on a waiting Installment goes with its Category, also under a new name.
-    const sub = { sql: "UPDATE entries SET subcategory_id = 'sub' WHERE id = 'row-3'" };
-    await now.transaction([sub]);
-    await before.transaction([sub]);
-    const { statements } = await planEdit(now, change);
-    await now.transaction(statements);
-    await saveOldWay(before, change);
-    expect(await rowsOf(now)).toEqual(await rowsOf(before));
+    await client.transaction([
+      { sql: "UPDATE entries SET subcategory_id = 'sub' WHERE id = 'row-3'" },
+    ]);
+    const expected = EXPECTED[name][paid ? 1 : 0];
+    const [seeded] = (await everything(client)).loans;
+    const { statements } = await planEdit(client, change);
+    await client.transaction(statements);
+    const { loans, markers } = await everything(client);
+    expect(loans).toEqual([{ ...seeded, ...expected.loan, updated_at: LATER }]);
+    expect(await loanEntries(client)).toEqual(expected.entries);
+    expect(markers).toHaveLength(expected.markers);
 
-    const stored = await everything(now);
-    await now.transaction(statements);
-    expect(await everything(now)).toEqual(stored);
+    const stored = await everything(client);
+    await client.transaction(statements);
+    expect(await everything(client)).toEqual(stored);
   });
 });
 

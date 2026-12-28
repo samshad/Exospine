@@ -30,7 +30,6 @@ import { categoryStatements } from './loan-category-statements';
 import { LOAN_EDIT_COLUMNS, loanEditParams } from './loan-row';
 import type { LoanRows } from './loan-rows-read';
 import {
-  installmentStatements,
   newLoanRowStatements,
   removeInstallmentStatements,
   updateInstallmentsStatement,
@@ -166,24 +165,6 @@ export function loanEditRows(
   };
 }
 
-/** One batch for an edited Loan, with nothing that holds it back: the Loan and its rows. */
-export function saveLoanStatements(
-  input: SaveLoanInput,
-  groupId: string,
-  nextId: () => EntryId,
-  now: UtcMillis,
-): Statement[] {
-  const { loan } = input;
-  const { changed, created, categories, follow } = loanEditRows(input, groupId, now);
-  return [
-    updateRowStatement('loans', LOAN_EDIT_COLUMNS, loanEditParams(loan), loan.id, now),
-    ...changed,
-    ...installmentStatements(loan, created, nextId, now),
-    ...categories,
-    ...(follow === null ? [] : [follow]),
-  ];
-}
-
 /**
  * Archive (story 91): hides and unpins; an Installments Loan loses its waiting Installments for
  * good (each with a Delete Marker) and stores their count. No Undo. Nothing when already archived.
@@ -272,23 +253,6 @@ export function restoredLoan(
     loan: { ...loan, ...patch },
     created,
   };
-}
-
-/** One batch for a restored Loan, with nothing that holds it back. */
-export function restoreLoanStatements(
-  stored: StoredLoan,
-  input: RestoreLoanInput,
-  groupId: string,
-  nextId: () => EntryId,
-  now: UtcMillis,
-): Statement[] {
-  const next = restoredLoan(stored, input, groupId, now);
-  if (next === null || next === 'refused') return [];
-  return [
-    next.update,
-    ...next.removed,
-    ...installmentStatements(next.loan, next.created, nextId, now),
-  ];
 }
 
 /** One update per Loan whose place changed; `orderedIds` is the new Manage order. */

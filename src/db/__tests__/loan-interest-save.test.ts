@@ -8,11 +8,7 @@ import type { DbClient } from '../client/db-client';
 import { useSaveLoan } from '../hooks/use-save-loan';
 import { respreadLoan } from '../repositories/loan-actions-repository';
 import { readLoanRows } from '../repositories/loan-rows-read';
-import {
-  archiveLoanStatements,
-  restoreLoanStatements,
-  saveLoanStatements,
-} from '../repositories/loan-writes-repository';
+import { archiveLoanStatements } from '../repositories/loan-writes-repository';
 import { getLoan } from '../repositories/loans-repository';
 import { wrapperFor } from '../testing/query-wrapper';
 import { setUp } from './installment-race-setup';
@@ -25,6 +21,7 @@ import {
   LOAN,
   openInterestLoan,
 } from './loan-action-setup';
+import { realEdit, realRestore } from './loan-real-writes';
 
 const FEES = 'fees' as CategoryId;
 let client: DbClient;
@@ -44,10 +41,8 @@ async function stored() {
 }
 
 async function save(over: Partial<Loan>) {
-  const { current, rows, startOn } = await stored();
-  const loan = { ...current.loan, ...over };
   await client.transaction(
-    saveLoanStatements({ current, loan, startOn, rows }, 'g2', nextId, utcMillis(2)),
+    await realEdit(client, LOAN, over, { groupId: 'g2', nextId, now: utcMillis(2) }),
   );
 }
 
@@ -118,9 +113,8 @@ describe('the rows of a saved Loan with interest', () => {
       archiveLoanStatements(before.current.loan, before.rows.waiting, 'g2', utcMillis(2)),
     );
     const input = { firstOn: before.current.loan.firstDueDate ?? before.startOn, withPlan };
-    await client.transaction(
-      restoreLoanStatements(await stored(), input, 'g3', nextId, utcMillis(3)),
-    );
+    const env = { groupId: 'g3', nextId, now: utcMillis(3) };
+    await client.transaction(await realRestore(client, LOAN, input, env));
     expect(await paymentAmount()).toEqual({ each });
     expect(
       await client.query(
