@@ -9,11 +9,12 @@ import {
   type PeriodRow,
   type TotalAmount,
 } from '@/domain';
+import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
 
 /** The Watch categories texts (plan §6, §10 items 7, 11). */
 export const WATCH_TITLE = 'Watch categories';
 export const WATCHED_CARD_TITLE = 'Watched categories';
-export const WATCH_SEARCH_LABEL = 'Search categories';
+export const WATCH_SEARCH_LABEL = SEARCH_CATEGORIES_TEXT;
 export const WATCH_NONE_FOUND_TEXT = 'No categories found';
 export const WATCH_CLEAR_TEXT = 'Clear';
 export const WATCH_DONE_TEXT = 'Done';

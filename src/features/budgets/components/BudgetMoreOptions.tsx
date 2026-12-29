@@ -1,5 +1,6 @@
 import { ColourSwatches, MoreOptions, SwitchRow } from '@/components/domain';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SHOW_ON_OVERVIEW_TEXT } from '@/shared/lib/field-texts';
 
 import type { BudgetEditorData } from '../model/budget-editor-data';
 import { moreOptionsSummary, TRACKING_LOCK_TEXT } from '../model/budget-scope';
@@ -38,7 +39,7 @@ export function BudgetMoreOptions({ data }: { data: BudgetEditorData }) {
       </div>
       <SwitchRow
         id="budget-show-overview"
-        label="Show on Overview"
+        label={SHOW_ON_OVERVIEW_TEXT}
         checked={form.isPinned}
         onChange={(isPinned) => {
           change({ isPinned });
