@@ -6,11 +6,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { bySortOrder, type Category } from '@/domain';
+import { bySortOrder, EXPENSE_TEXT, INCOME_TEXT, type Category } from '@/domain';
 
 const KINDS = [
-  { kind: 'expense', title: 'Expense' },
-  { kind: 'income', title: 'Income' },
+  { kind: 'expense', title: EXPENSE_TEXT },
+  { kind: 'income', title: INCOME_TEXT },
 ] as const;
 
 /** "Select parent category": the active main Categories of both Kinds. */

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { ACCOUNT_SWATCHES, argbToCss, cssToArgb } from '@/domain';
+import { COLOUR_TEXT } from '@/shared/lib/field-texts';
 import { useRef } from 'react';
 
 import { ColourDot } from './ColourDot';
@@ -19,7 +20,7 @@ export function ColourSwatches({ value, onChange, disabled }: ColourSwatchesProp
   const isPreset = ACCOUNT_SWATCHES.some((swatch) => swatch.argb === value);
   const isCustom = value !== null && !isPreset;
   return (
-    <div role="group" aria-label="Colour" className="flex flex-wrap gap-2">
+    <div role="group" aria-label={COLOUR_TEXT} className="flex flex-wrap gap-2">
       <Button
         type="button"
         variant="outline"

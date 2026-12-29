@@ -2,6 +2,7 @@ import {
   entryDescription,
   signedAmount,
   formatMoneyDisplay,
+  TRANSFER_TEXT,
   type Book,
   type Entry,
 } from '@/domain';
@@ -93,7 +94,7 @@ export function EntryRow({
         {pair !== undefined ? (
           <ArrowLeftRightIcon
             role="img"
-            aria-label="Transfer"
+            aria-label={TRANSFER_TEXT}
             className="mt-1 mr-2 size-4 shrink-0 text-muted-foreground sm:mt-0"
           />
         ) : null}
