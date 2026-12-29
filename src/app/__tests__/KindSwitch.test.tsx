@@ -1,12 +1,13 @@
+import { type StartupResult } from '@/db';
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import { categorySeed, entrySeed, testCategory, testEntry } from '@/db/testing';
 import type { BudgetId, CategoryId, EntryId, MinorUnits } from '@/domain';
 import { moneyText } from '@/test/money-text';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { controlledStart } from './helpers/controlled-start';
+import { controlledStart, type StartControl } from './helpers/controlled-start';
 import { ONBOARDED, renderApp } from './helpers/render-app';
 import { startClock } from './helpers/schedule-app';
 import { row } from './helpers/summary-screen';
@@ -208,5 +209,119 @@ describe('Kind switch dialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: /^Switch/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Kind switch and the Entry counts read', () => {
+  const COUNTS_READ = /FROM entries WHERE category_id = \? OR subcategory_id = \?/;
+
+  // All timers are fake here, not only the date, so the waits below take their full time.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00Z'));
+  });
+
+  /** "Zed Food" opened while the counts read is held or failed, as `arrange` sets it. */
+  async function openFood(arrange: (control: StartControl, match: RegExp) => void) {
+    const match = new RegExp(COUNTS_READ);
+    const tested = vi.spyOn(match, 'test');
+    const controlled = controlledStart(SEED);
+    arrange(controlled.control, match);
+    let started: Promise<StartupResult> | undefined;
+    // One start for the app and the reads, so "unchanged" looks at the app's own database.
+    const start = () => (started ??= controlled.start());
+    renderApp({ path: '/settings/categories/x-food', start });
+    const user = setupUser();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
+    await within(dialog).findByLabelText('Category name');
+    const categoryRows = async () => {
+      const result = await start();
+      if (result.kind !== 'ready') throw new Error('database not ready');
+      return result.database.client.query(
+        "SELECT * FROM categories WHERE id = 'x-food' OR parent_id = 'x-food' ORDER BY id",
+      );
+    };
+    /** How many reads the held or failed pattern has caught. */
+    const hits = () => tested.mock.results.filter((result) => result.value === true).length;
+    const saveAsIncome = async () => {
+      await user.click(within(dialog).getByRole('radio', { name: 'Income' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    };
+    return { control: controlled.control, match, dialog, categoryRows, hits, saveAsIncome };
+  }
+
+  async function expectSwitchCounts() {
+    const warning = await screen.findByRole('dialog', { name: 'Switch "Zed Food" to Income?' });
+    expect(within(warning).getByText('2 entries will become Refunds')).toBeVisible();
+    expect(within(warning).getByText('1 Refund will count as Income')).toBeVisible();
+    expect(within(warning).getByText('2 subcategories will also switch to Income')).toBeVisible();
+    expect(within(warning).getByText('2 budgets reference this category')).toBeVisible();
+  }
+
+  it('saves nothing while the read is held, and then asks with the right counts', async () => {
+    let release = (): void => undefined;
+    const until = new Promise<void>((resolve) => {
+      release = () => {
+        resolve();
+      };
+    });
+    const app = await openFood((control, match) => {
+      control.holdReads = { match, until };
+    });
+    const before = await app.categoryRows();
+    expect(before).toHaveLength(3);
+    // The read is waiting before Save is pressed, so Save has no counts yet.
+    await waitFor(() => {
+      expect(app.hits()).toBeGreaterThan(0);
+    });
+    await app.saveAsIncome();
+    // Time for a Save that did not wait for the counts to land. That this one waited shows
+    // below: the dialog opens after the release with no second press.
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.queryByRole('dialog', { name: /^Switch/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    expect(await app.categoryRows()).toEqual(before);
+    release();
+    await expectSwitchCounts();
+    expect(await app.categoryRows()).toEqual(before);
+  });
+
+  it('saves nothing when the read fails again at Save', async () => {
+    const app = await openFood((control, match) => {
+      control.failReads = match;
+    });
+    await waitFor(() => {
+      expect(app.hits()).toBeGreaterThan(0);
+    });
+    // Let any retry of the first read finish, so the next read is the one Save asks for.
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    const before = await app.categoryRows();
+    expect(before).toHaveLength(3);
+    const failedOnOpen = app.hits();
+    await app.saveAsIncome();
+    expect(await screen.findByText("Couldn't save Zed Food. Nothing was changed.")).toBeVisible();
+    expect(app.hits()).toBeGreaterThan(failedOnOpen);
+    expect(screen.queryByRole('dialog', { name: /^Switch/ })).not.toBeInTheDocument();
+    expect(app.dialog).toBeVisible();
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    expect(await app.categoryRows()).toEqual(before);
+  });
+
+  it('reads the counts again at Save after that read failed, and asks with them', async () => {
+    const app = await openFood((control, match) => {
+      control.failReads = match;
+    });
+    await waitFor(() => {
+      expect(app.hits()).toBeGreaterThan(0);
+    });
+    // Let any retry of the first read finish, so the next read is the one Save asks for.
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    const failedOnOpen = app.hits();
+    app.control.failReads = null;
+    // The same pattern, now let through at once, so the read that works is counted too.
+    app.control.holdReads = { match: app.match, until: Promise.resolve() };
+    await app.saveAsIncome();
+    await expectSwitchCounts();
+    expect(app.hits()).toBeGreaterThan(failedOnOpen);
   });
 });
