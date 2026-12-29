@@ -246,11 +246,11 @@ export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): 
   return stopAtGoal(fitted, ctx.goalReached);
 }
 
-function nextGroupOf(group: string | null, fallbackId: () => string): string | null {
+export function nextGroupOf(group: string | null, fallbackId: () => string): string | null {
   return group === null ? null : (nextIdOf(group) ?? fallbackId());
 }
 
-function nextEntryId(id: EntryId, fallbackId: () => string): EntryId {
+export function nextEntryId(id: EntryId, fallbackId: () => string): EntryId {
   const made = parseEntryId(nextIdOf(id) ?? fallbackId());
   if (!made.ok) throw new Error('fallbackId gave an id that is not an Entry id');
   return made.value;

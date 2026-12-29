@@ -4,8 +4,8 @@ import type { Statement } from '../client/db-client';
 import { insertEntryWhenStatement, updateEntryEditorFieldsStatement } from './entries-repository';
 import type { EntryEditFields } from './entry-columns';
 import { gated } from './guarded-delete-statements';
-import { notDeleted } from './loan-guards';
-import { insertEntryOnceStatement, untilLanded } from './repeat-statements';
+import { notDeleted, notDeletedSince } from './loan-guards';
+import { insertEntryOnceStatement, untilNewLanded } from './repeat-statements';
 import { POSTED, type SqlFragment, wherePart } from './sql-fragment';
 
 /** Both halves of a new Transfer, From (out) first; run together in one batch. */
@@ -31,6 +31,10 @@ const isSwitched = ({ id, transferGroup }: Entry): SqlFragment => ({
 export const insertSwitchedHalfStatement = (half: Entry, updated: Entry): Statement =>
   insertEntryWhenStatement(half, wherePart(notDeleted(half), isSwitched(updated)));
 
+/** A half of a switch's next occurrence: the same, but its worked-out id may have been used before. */
+export const insertSwitchedNextStatement = (next: Entry, updated: Entry): Statement =>
+  insertEntryWhenStatement(next, wherePart(notDeletedSince(next), isSwitched(updated)));
+
 /**
  * A converted Standard Entry (updated in place) and its new other half; run together in one batch.
  * The listed-fields update leaves tax alone, so a third statement clears it: a Transfer has no tax.
@@ -46,12 +50,12 @@ export function convertToTransferStatements(
   fields: EntryEditFields,
 ): Statement[] {
   return [
-    gated(untilLanded(updateEntryEditorFieldsStatement(updated, fields), created.id), {
+    gated(untilNewLanded(updateEntryEditorFieldsStatement(updated, fields), created.id), {
       sql: POSTED,
       params: [],
     }),
     gated(
-      untilLanded(
+      untilNewLanded(
         {
           sql: `UPDATE entries SET tax_rate_id = NULL, tax_label = NULL, tax_rate = NULL,
             tax_amount = NULL, tax_is_manual = 0 WHERE id = ?`,

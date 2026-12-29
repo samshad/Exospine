@@ -9,6 +9,7 @@ import type { UseMutationResult } from '@tanstack/react-query';
 
 import type { DbError } from '../client/db-client';
 import { createEntryStatement } from '../repositories/entries-repository';
+import { insertNextOnceStatement, settleSave } from '../repositories/repeat-statements';
 import { createTransferStatements } from '../repositories/transfer-statements';
 import { saveKeys } from '../save/save-keys';
 import { goalReachedCheck } from './goal-reached-check';
@@ -44,7 +45,9 @@ export function useSaveGoalContribution(): UseMutationResult<
   return useReadThenWrite(
     async (client, { goalId, rows, next }: SaveGoalContributionInput) => {
       const linked = (entry: Entry): Entry => ({ ...entry, goalId });
-      const given: ResolutionPlan = { before: [], rows: rows.map(linked), next: next.map(linked) };
+      // Fitted first, so a next row that is left out never counts as a stop by the Goal.
+      const fitted = await settleSave(client, rows.map(linked), next.map(linked));
+      const given: ResolutionPlan = { before: [], ...fitted };
       const stopped = stopAtGoal(given, await goalReachedCheck(client, [goalId]));
       const [first, second] = stopped.rows;
       const own =
@@ -56,7 +59,7 @@ export function useSaveGoalContribution(): UseMutationResult<
       const written = [...stopped.rows, ...stopped.next];
       return {
         key: saveKeys.goalContribution(goalId),
-        statements: [...own, ...stopped.next.map(createEntryStatement)],
+        statements: [...own, ...stopped.next.map(insertNextOnceStatement)],
         result: { goalStopped: goalStopDropped(given, stopped) },
         filed: { verb: 'save' as const, before: [], after: written, total: stopped.rows.length },
       };
