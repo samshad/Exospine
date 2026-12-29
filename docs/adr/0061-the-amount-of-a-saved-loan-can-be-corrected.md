@@ -13,6 +13,11 @@ With a payment on it a Loan can't be deleted either, so a typing mistake in its 
   - While the first Entry stands on a Closed Account, lent or borrowed, where the money started and the currency are fixed too.
   - Other edits, such as the name, still save. The first Entry stays on the Closed Account, even when the Loan itself moves to another Account.
   - The save checks this again on the Accounts as they are then, so an Account closed in another tab counts.
+- **The amount and the Start date are fixed while the Loan's start Entry is gone** (#700, `startRowGone`). A save would otherwise write them over a later "Borrow more" or "Lend more" Entry.
+  - The start Entry counts as gone when the Loan's first Principal Entry has another amount than the one stored on the Loan, and was not created with the Loan (its `created_at` is not the Loan's).
+  - Restoring the start Entry, or undoing its delete, keeps its `created_at`, so both fields can be edited again.
+  - Other edits still save. The save checks the rule again, not only the form.
+  - Accepted limit: a later Entry with exactly the Loan's own amount can't be told apart, so the Loan is edited as before.
 - **Still locked once the Loan has money:** lent or borrowed, where the money started, the Account and the currency. The first Entry stays locked in the Entry sheet.
 - **A balance counted after the start** is asked about as in [ADR 0053](0053-a-counted-balance-stays-counted.md).
 - **Money lent or borrowed later** is still added on the Loan page, as its own Entry on its own date.
