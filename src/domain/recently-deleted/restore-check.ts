@@ -135,7 +135,7 @@ function entryParentProblem(ctx: RestoreContext, entry: Entry): RestoreCheck | n
   );
 }
 
-/** Only a Budget in the bin is a choice; one gone for good drops the link silently on restore. */
+/** Only a Budget in the bin is a choice; one gone for good drops the link on restore. */
 function budgetProblem(ctx: RestoreContext, entry: Entry): RestoreCheck | null {
   const binned = ctx.bin.find(
     (item) => item.itemType === 'budget' && item.itemId === entry.manualBudgetId,

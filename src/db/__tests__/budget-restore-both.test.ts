@@ -146,14 +146,14 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
     expect(await link(database, 'live')).toBe(bid);
   });
 
-  it('drops the link silently when the Budget is gone for good', async () => {
+  it('drops the link and reports it when the Budget is gone for good', async () => {
     const { database, entryItem, budgetItem } = await setup();
     const item = (await listAllBinItems(database.client)).find((i) => i.id === budgetItem);
     if (item === undefined) throw new Error('budget item missing');
     await writeBin(database, deleteForeverStatements(item, NOW));
 
     const planned = await planRestoreItem(database.client, entryItem, NOW);
-    expect(planned.outcome).toEqual({ kind: 'restored' });
+    expect(planned.outcome).toEqual({ kind: 'restored', lost: { budget: 1, goal: 0 } });
     await writeBin(database, planned.statements);
     expect(await link(database, 'e1')).toBeNull();
   });
@@ -164,7 +164,7 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
     if (item === undefined) throw new Error('budget item missing');
     await writeBin(database, deleteForeverStatements(item, NOW));
     const { statements, outcome } = await planRestoreWithBudget(database.client, entryItem, NOW);
-    expect(outcome).toEqual({ kind: 'restored' });
+    expect(outcome).toEqual({ kind: 'restored', lost: { budget: 1, goal: 0 } });
     await writeBin(database, statements);
     expect(await link(database, 'e1')).toBeNull();
   });
@@ -179,7 +179,7 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
       ...closeAccountStatements(closed, null, EMPTY_CLOSE_PLAN, utcMillis(2), 'g'),
     ]);
     const planned = await planRestoreItem(database.client, entryItem, NOW, open.id);
-    expect(planned.outcome).toEqual({ kind: 'restored' });
+    expect(planned.outcome).toEqual({ kind: 'restored', lost: { budget: 1, goal: 0 } });
     await writeBin(database, planned.statements);
 
     expect(await link(database, 'e1')).toBeNull();

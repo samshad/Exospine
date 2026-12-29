@@ -13,6 +13,7 @@ import {
   isExpired,
   type UtcMillis,
 } from '@/domain';
+import type { LostLinks } from '@/domain/recently-deleted/lost-link-text';
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { StorageError } from '../client/storage-error';
@@ -23,6 +24,7 @@ import { getTransferHalves } from './entries-repository';
 import { listSavedReports } from './saved-reports-repository';
 import { listTaxFilings } from './tax-filings-repository';
 import { listTaxRates } from './tax-rates-repository';
+import { lostLinks } from './lost-links';
 import { loanRestoreFacts } from './recently-deleted-loan-facts';
 import { getBinItem, getGroupItems, listAllBinItems } from './recently-deleted-repository';
 import {
@@ -43,7 +45,7 @@ import {
 
 /** What a restore met: it went back, it was refused for a reason (item kept), or it is gone. */
 export type RestoreOutcome =
-  | { readonly kind: 'restored' }
+  | { readonly kind: 'restored'; readonly lost?: LostLinks }
   | {
       readonly kind: 'refused';
       readonly check: RestoreCheck;
@@ -212,11 +214,12 @@ export async function planRestoreItem(
   }
   const { items, trims } = await withinPlans(client, [movedTo(item, target)], now);
   if (items.length === 0) return { statements: [], outcome: nothingLeftToAsk, ...NO_ROWS };
+  const lost = await lostLinks(client, items);
   return {
     statements: isLedgerItem(item)
       ? guardedRestoreStatements(items, now, { loans, moved: target !== undefined, trims })
       : guardedRowRestoreStatements(item, now, compared),
-    outcome: { kind: 'restored' },
+    outcome: { kind: 'restored', ...(lost && { lost }) },
     ...restoredRows([item]),
   };
 }
@@ -237,7 +240,9 @@ export async function planRestoreGroup(
   groupId: string,
   now: UtcMillis,
 ): Promise<
-  { statements: Statement[]; restored: number; kept: number; itemIds: string[] } & RestoredRows
+  { statements: Statement[]; restored: number; kept: number; itemIds: string[] } & RestoredRows & {
+      lost?: LostLinks;
+    }
 > {
   const items = await getGroupItems(client, groupId);
   const loans = await readLoansOf(client, items);
@@ -250,6 +255,7 @@ export async function planRestoreGroup(
   const { items: restore, stays, trims } = await withinPlans(client, eligible.restore, now);
   // A delete of anything but Entries and Transfers holds one item.
   const [only] = restore;
+  const lost = await lostLinks(client, restore);
   return {
     statements:
       compared !== null && only !== undefined && !isLedgerItem(only)
@@ -259,6 +265,7 @@ export async function planRestoreGroup(
     kept: eligible.kept.length + stays.length,
     ...restoredRows(restore),
     itemIds: restore.map(({ id }) => id),
+    ...(lost && { lost }),
   };
 }
 

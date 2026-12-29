@@ -6,6 +6,8 @@ import type { BudgetId, CategoryId, LimitMode } from '@/domain';
 import type { Statement } from '../client/db-client';
 import { useConvertAllLimits } from '../hooks/use-budget-limit-writes';
 import { useDeleteBudget } from '../hooks/use-budget-writes';
+import type { UndoGroupResult } from '../hooks/use-undo-group';
+import type { RestoreOutcome } from '../repositories/recently-deleted-restore';
 import { writeBin } from '../testing/bin-fixture';
 import { budgetStatement, testBudget } from '../testing/budget-fixture';
 import { categorySeed, testCategory } from '../testing/catalog-fixtures';
@@ -78,7 +80,11 @@ export function limitRestoreDatabase() {
     return result.groupId;
   };
 
-  const press = (way: Way, groupId: string, id: CategoryId) =>
+  const press = (
+    way: Way,
+    groupId: string,
+    id: CategoryId,
+  ): Promise<UndoGroupResult | RestoreOutcome> =>
     way === 'undo'
       ? env.hooks.current.undo.mutateAsync(groupId)
       : env.hooks.current.restore.mutateAsync({ itemId: `${groupId}:${id}` });

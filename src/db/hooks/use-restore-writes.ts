@@ -1,4 +1,5 @@
 import type { AccountId, EntryId, RecentlyDeletedItem, UtcMillis } from '@/domain';
+import type { LostLinks } from '@/domain/recently-deleted/lost-link-text';
 import type { UseMutationResult } from '@tanstack/react-query';
 
 import type { DbError, ReadClient } from '../client/db-client';
@@ -86,6 +87,8 @@ export interface RestoreGroupResult {
   restored: number;
   /** Items skipped because something stops them; they stay in Recently Deleted. */
   kept: number;
+  /** The links the restored items came back without. */
+  lost?: LostLinks;
 }
 
 /** Restore all of one delete action in one transaction; conflicting items are skipped and counted. */
@@ -95,12 +98,12 @@ export function useRestoreGroup(
   return useCheckedRestore<string, RestoreGroupResult>(
     async (client, groupId, now) => {
       const found = await getGroupItems(client, groupId);
-      const { itemIds, statements, restored, kept, ...rows } = await planRestoreGroup(
+      const { itemIds, statements, restored, kept, lost, ...rows } = await planRestoreGroup(
         client,
         groupId,
         now,
       );
-      const landed = { restored, kept };
+      const landed = { restored, kept, ...(lost && { lost }) };
       const back = new Set(itemIds);
       const items = found.filter(({ id }) => back.has(id));
       return {
@@ -113,9 +116,10 @@ export function useRestoreGroup(
     {
       nothingLeft: (next) => next.restored + next.kept === 0,
       // What the plan kept may have been dropped for good since too, so it is counted again.
-      cameBack: async ({ kept }, restored, client, groupId) => ({
+      cameBack: async ({ kept, lost }, restored, client, groupId) => ({
         restored,
         kept: kept === 0 ? 0 : (await getGroupItems(client, groupId)).length,
+        ...(lost && { lost }),
       }),
     },
     onLate,

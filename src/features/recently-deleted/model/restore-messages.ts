@@ -12,6 +12,11 @@ import {
   type RestoreCheck,
   SAVED_REPORTS_MAX,
 } from '@/domain';
+import {
+  entriesRestoredText,
+  type LostLinks,
+  withLostLinks,
+} from '@/domain/recently-deleted/lost-link-text';
 import { REFUSED_WRITE_TEXT } from '@/domain/refused-write';
 import { savedReportsFullText } from '@/shared/lib/name-texts';
 
@@ -63,14 +68,17 @@ const PARENT_NAMES: Record<ParentKind, string> = {
 
 /**
  * Non-spec: how many came back from "Restore all", how many stayed, and how to see why: a single
- * Restore gives a reason or a choice for every kind of item that stays.
+ * Restore gives a reason or a choice for every kind of item that stays. `lost`: the links the ones
+ * that came back are without, said before those that stayed.
  */
-export function groupRestoreText(restored: number, kept: number): string {
-  const back = `${countedLabel(restored, ENTRIES_USAGE_LABEL)} restored`;
+export function groupRestoreText(restored: number, kept: number, lost?: LostLinks): string {
+  const back = withLostLinks(entriesRestoredText(restored), restored, lost);
   if (kept === 0) return back;
   const [pronoun, which] = kept === 1 ? ['it', 'it'] : ['they', 'one of them'];
   const stayed = `${countedLabel(kept, ENTRIES_USAGE_LABEL)} stayed in Recently Deleted because ${pronoun} cannot be restored yet. Restore ${which} on its own to see why.`;
-  return restored === 0 ? `Nothing was restored. ${stayed}` : `${back}. ${stayed}`;
+  if (restored === 0) return `Nothing was restored. ${stayed}`;
+  // The lost links end with their own full stop.
+  return `${back}${lost === undefined ? '.' : ''} ${stayed}`;
 }
 
 function nameKind(item: RecentlyDeletedItem): string {
