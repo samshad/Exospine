@@ -2,7 +2,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { listed, NOT_PAID, openPaid, press, startClock, type Opened } from './helpers/paid-status';
+import {
+  listed,
+  NOT_PAID,
+  openPaid,
+  press,
+  SKIPPED,
+  startClock,
+  type Opened,
+} from './helpers/paid-status';
 
 beforeEach(startClock);
 afterEach(() => {
@@ -38,6 +46,13 @@ describe('Bulk actions on waiting rows', () => {
     const unstamped = (rows: Record<string, unknown>[]) =>
       rows.map((row) => ({ ...row, updated_at: null }));
     expect(unstamped(await app.stored())).toEqual(unstamped(before));
+  });
+
+  it('lets a skipped row be selected', async () => {
+    const app = openPaid('/entries?status=skipped');
+    await listed(SKIPPED);
+    await tick(app, 'Gym');
+    expect(await screen.findByText(/^1 selected/)).toBeVisible();
   });
 
   it('changes only the Category of a waiting bill', async () => {

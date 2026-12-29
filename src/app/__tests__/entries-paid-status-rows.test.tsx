@@ -59,7 +59,7 @@ describe('Entries paid status: rows and totals', () => {
 
   it('keeps paid rows only when a schedule type alone is chosen', async () => {
     const app = openPaid();
-    await choose(app, 'Subscription');
+    await choose(app, 'Upcoming', 'Repeating', 'Subscription');
     await listed(['Netflix']);
     expect(screen.queryByText(NOTE)).toBeNull();
   });
@@ -126,7 +126,7 @@ describe('Entries paid status: rows and totals', () => {
     await listed(PAID);
   });
 
-  it('takes a paid row out of the Not paid list', async () => {
+  it('takes a row that is paid out of the Not paid list, into the paid rows', async () => {
     const app = openPaid('/entries?status=unpaid');
     await listed(NOT_PAID);
     await press(app, /Rent/);
@@ -136,5 +136,7 @@ describe('Entries paid status: rows and totals', () => {
       expect(screen.queryByRole('dialog', { name: 'Edit entry' })).toBeNull();
     });
     await listed(['Instalment', 'Move']);
+    await press(app, 'Reset');
+    await listed([...PAID, 'Rent']);
   });
 });

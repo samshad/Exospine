@@ -89,7 +89,7 @@ const ALL = [...PAID, ...NOT_PAID, ...SKIPPED];
 
 export const NOTE = 'Totals count paid entries only.';
 
-/** The row buttons titled `title` (a Transfer has two). */
+/** The row buttons titled `title`; a Transfer is listed once. */
 export const rowsTitled = (title: string) =>
   screen.queryAllByRole('button', { name: new RegExp(title) });
 

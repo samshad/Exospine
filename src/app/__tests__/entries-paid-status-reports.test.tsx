@@ -39,7 +39,9 @@ describe('Reports and paid status', () => {
     expect(panel.queryByRole('checkbox', { name: 'Not paid' })).toBeNull();
     expect(panel.getByRole('checkbox', { name: 'Upcoming' })).toBeVisible();
     expect(panel.getByRole('checkbox', { name: 'Repeating' })).toBeVisible();
-    await app.user.click(panel.getByRole('checkbox', { name: 'Subscription' }));
+    for (const name of ['Upcoming', 'Repeating', 'Subscription']) {
+      await app.user.click(panel.getByRole('checkbox', { name }));
+    }
     await app.user.click(panel.getByRole('button', { name: 'Apply' }));
     await heading(1);
     expect(rowShown('Netflix')).toBe(true);

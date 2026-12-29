@@ -153,7 +153,7 @@ describe('Entries paid status: CSV', () => {
     if (!csv.ok) throw new Error('the CSV did not parse');
     const column = csv.value.headers.indexOf('title');
     const written = csv.value.rows.map((row) => row.cells[column] ?? '').sort();
-    // A Transfer is one line or one per half, as the list is exported.
-    expect([...new Set(written)]).toEqual([...new Set(titles)]);
+    // The file has one line per half of a Transfer (Move twice).
+    expect(written).toEqual(titles);
   });
 });
