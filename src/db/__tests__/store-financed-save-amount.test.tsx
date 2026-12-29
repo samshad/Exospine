@@ -61,14 +61,15 @@ describe('the amount the tax of a Loan edit is taken from is the start row’s (
     expect(await app.start()).toMatchObject({ amount: 20000, tax_amount: 2609 });
   });
 
-  it('works the tax out from a new Principal all the same', async () => {
+  it('refuses a new Principal, so the tax is not worked out again', async () => {
     const { app, save } = await borrowMoreIsFirst();
     await save(fromRate(6522));
-    await app.save(
+    const result = await app.save(
       financedLoan({ principal: 230000 as MinorUnits }),
       undefined,
       '2026-03-01' as CivilDate,
     );
-    expect(await app.start()).toMatchObject({ amount: 230000, tax_amount: 30000 });
+    expect(result).toEqual({ kind: 'refused', refusal: { reason: 'start-row-gone' } });
+    expect(await app.start()).toMatchObject({ amount: 50000, tax_amount: 6522 });
   });
 });

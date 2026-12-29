@@ -36,10 +36,24 @@ async function expectRefused(app: Awaited<ReturnType<typeof startDeleted>>, reas
   expect(await app.stored()).toEqual(before);
 }
 
+/** The Loan form's save of another amount is refused and nothing is written. */
+async function expectNotSaved(app: Awaited<ReturnType<typeof startDeleted>>, amount: number) {
+  const before = await app.stored();
+  const loan = financedLoan({ principal: amount as MinorUnits });
+  expect(await app.save(loan, undefined, LATER)).toEqual({
+    kind: 'refused',
+    refusal: { reason: 'start-row-gone' },
+  });
+  expect(await app.stored()).toEqual(before);
+  expect((await app.loanNow()).principal).toBe(115000);
+}
+
 describe('A start row that is not the start of its Loan any more', () => {
   it('stays away once the Loan is in another currency', async () => {
     const app = await startDeleted();
-    await app.save(inCurrency('USD'), undefined, LATER);
+    // The form shows and sends the amount of the row that is first now.
+    const shown = { ...inCurrency('USD'), principal: 20000 as MinorUnits };
+    await app.save(shown, undefined, LATER);
     expect((await app.loanNow()).currency).toBe('USD');
     await expectRefused(app, { kind: 'other-currency' });
   });
@@ -50,20 +64,15 @@ describe('A start row that is not the start of its Loan any more', () => {
     await expectRefused(app, 'before-start');
   });
 
-  it('stays away once the Loan form saved another Principal', async () => {
+  it('is not given another Principal by the Loan form', async () => {
     const app = await startDeleted();
-    await app.save(financedLoan({ principal: 120000 as MinorUnits }), undefined, LATER);
-    expect((await app.loanNow()).principal).toBe(120000);
-    await expectRefused(app, 'before-start');
+    await expectNotSaved(app, 120000);
   });
 
-  it('stays away once the Principal was changed and changed back', async () => {
+  it('is not given another Principal and then the old one again', async () => {
     const app = await startDeleted();
-    await app.save(financedLoan({ principal: 120000 as MinorUnits }), undefined, LATER);
-    await app.save(financedLoan(), undefined, LATER);
-    expect((await app.loanNow()).principal).toBe(115000);
-    expect((await app.start()).amount).toBe(115000);
-    await expectRefused(app, 'before-start');
+    await expectNotSaved(app, 120000);
+    await expectNotSaved(app, 115000);
   });
 
   it('stays away when the start gets the amount of the Principal just before the write', async () => {
