@@ -23,8 +23,8 @@ const BIN = 'SELECT title FROM recently_deleted ORDER BY title';
 const ENTRY = "SELECT account_id, amount, currency, occurred_on FROM entries WHERE id = 'e1'";
 
 /** Anything that reads as the money of these Entries, and anything that reads as a date. */
-const AMOUNT = /\$|12[.,]00|1200|CAD|USD/;
-const DATE = /Nov|Mar|Feb|2026|Invalid|NaN/;
+const AMOUNT = /[$−]|12[.,]00|1,?200|CAD|USD|NaN|null|\?\?/;
+const DATE = /Nov|Mar|Feb|(?:19|20)\d\d|Invalid|NaN|null|not a date/;
 
 /** Changes only the stored summary of the item `title`, never the rows kept inside it. */
 const breakSummary = (column: 'currency' | 'entry_date', value: string, title = 'Lunch e1') => ({
