@@ -72,8 +72,11 @@ export const BULK_SKIP_ORDER: readonly BulkWriteSkipReason[] = [
 function skipReason(action: BulkAction, unit: readonly Entry[], accounts: readonly Account[]) {
   const first = unit[0];
   if (first === undefined) return null;
-  // Loan rows change only through the Loan rules (plan §3 rule 13); Delete still reaches them.
-  if (action !== 'delete' && isLoanKind(first.kind)) return 'loan';
+  // Loan rows change only through the Loan rules (plan §3 rule 13); Delete still takes the Posted
+  // ones, but a waiting Installment is changed on the Loan only (02 §4.8.11).
+  if (isLoanKind(first.kind) && (action !== 'delete' || first.status === 'scheduled')) {
+    return 'loan';
+  }
   const isClosed = unit.some((e) => isOnClosedAccount(e, accounts));
   if (action === 'copy') {
     if (first.kind === 'transfer') return 'transfer';

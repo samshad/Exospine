@@ -2,11 +2,13 @@ import {
   BALANCE_CORRECTION_TITLE,
   DEFAULT_MARKS,
   EMPTY_FILTER,
+  ENTRY_STATUS_LABELS,
   EXPENSE_TEXT,
   formatCivilDate,
   formatDateRange,
   INCOME_TEXT,
   isAmountSyntax,
+  SCHEDULE_KIND_LABELS,
   TRANSFER_TEXT,
   type AccountId,
   type BudgetId,
@@ -58,6 +60,9 @@ export const TAXED_ONLY_TEXT = 'Taxed only';
 /** The words for each Entry type, in the panel's Type choices and in the chip. */
 export const TYPE_LABELS: Record<EntryFilterType, string> = {
   normal: 'Normal',
+  upcoming: SCHEDULE_KIND_LABELS.upcoming,
+  repeating: SCHEDULE_KIND_LABELS.repeating,
+  subscription: SCHEDULE_KIND_LABELS.subscription,
   transfer: TRANSFER_TEXT,
   'balance-correction': BALANCE_CORRECTION_TITLE,
   loan: LOAN_TEXT,
@@ -229,6 +234,10 @@ export function filterChips(
   if (filter.directions.length > 0) {
     const list = filter.directions.map((d) => DIRECTION_LABELS[d]).join(', ');
     add('directions', `Direction: ${list}`, (f) => ({ ...f, directions: EMPTY_FILTER.directions }));
+  }
+  if (filter.statuses.length > 0) {
+    const list = filter.statuses.map((s) => ENTRY_STATUS_LABELS[s]).join(', ');
+    add('statuses', `Status: ${list}`, (f) => ({ ...f, statuses: [] }));
   }
   if (filter.types.length > 0) {
     add('types', `Type: ${filter.types.map((t) => TYPE_LABELS[t]).join(', ')}`, (f) => ({

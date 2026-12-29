@@ -6,7 +6,7 @@ import { parseLoanId, type LoanId } from '../loans/loan';
 import { parseCivilDate } from '../dates/civil-date';
 import { parseCurrencyCode, type CurrencyCode } from '../money/currency-code';
 import { oneOf } from '../one-of';
-import type { Direction } from './entry-facts';
+import type { Direction, EntryStatus } from './entry-facts';
 import {
   ENTRY_SORTS,
   type EntryFilter,
@@ -20,10 +20,18 @@ const DIRECTION_WORDS: readonly (readonly [string, Direction])[] = [
 ];
 const TYPE_WORDS: readonly (readonly [string, EntryFilterType])[] = [
   ['normal', 'normal'],
+  ['upcoming', 'upcoming'],
+  ['repeating', 'repeating'],
+  ['subscription', 'subscription'],
   ['transfer', 'transfer'],
   ['correction', 'balance-correction'],
   ['loan', 'loan'],
   ['tax-payment', 'tax-settlement'],
+];
+const STATUS_WORDS: readonly (readonly [string, EntryStatus])[] = [
+  ['paid', 'posted'],
+  ['unpaid', 'scheduled'],
+  ['skipped', 'skipped'],
 ];
 
 function wordFor<T>(table: readonly (readonly [string, T])[], value: T): string {
@@ -74,6 +82,7 @@ export function filterToSearch(f: EntryFilter): string {
   if (f.side !== 'all') p.set('side', f.side);
   for (const d of f.directions) p.append('dir', wordFor(DIRECTION_WORDS, d));
   for (const t of f.types) p.append('type', wordFor(TYPE_WORDS, t));
+  for (const s of f.statuses) p.append('status', wordFor(STATUS_WORDS, s));
   for (const c of f.currencies) p.append('cur', c);
   if (f.sort !== 'newest') p.set('sort', f.sort);
   return p.toString();
@@ -91,6 +100,7 @@ export function filterFromSearch(search: string): Partial<EntryFilter> {
   const subcategoryIds: CategoryId[] = readList(p, 'sub', idOf(parseCategoryId));
   const directions = readList(p, 'dir', lookup(DIRECTION_WORDS));
   const types = readList(p, 'type', lookup(TYPE_WORDS));
+  const statuses = readList(p, 'status', lookup(STATUS_WORDS));
   const currencies: CurrencyCode[] = readList(p, 'cur', idOf(parseCurrencyCode));
   // jscpd:ignore-start -- L7 one line per filter key
   if (accountIds.length > 0) out.accountIds = accountIds;
@@ -101,6 +111,7 @@ export function filterFromSearch(search: string): Partial<EntryFilter> {
   if (subcategoryIds.length > 0) out.subcategoryIds = subcategoryIds;
   if (directions.length > 0) out.directions = directions;
   if (types.length > 0) out.types = types;
+  if (statuses.length > 0) out.statuses = statuses;
   if (currencies.length > 0) out.currencies = currencies;
   // jscpd:ignore-end
   if (p.get('notcat') === '1') out.notTheseCategories = true;

@@ -4,10 +4,9 @@ import type { ReadClient } from '../client/db-client';
 import { listAccounts } from './accounts-repository';
 import { listBooks } from './books-repository';
 import { listCategories } from './categories-repository';
-import { type FilterSqlContext, filterWhere } from './entry-filter-sql';
+import { type FilterSqlContext, listedWhere } from './entry-filter-sql';
 import { type EntryRow, rowToEntry } from './entry-row';
 import { ENTRY_SELECT_COLUMNS } from './filtered-entries';
-import { POSTED } from './sql-fragment';
 
 const OLDEST_FIRST =
   'e.occurred_on ASC, COALESCE(e.time_of_day, -1) ASC, e.created_at ASC, e.id ASC';
@@ -60,15 +59,18 @@ export async function listAllEntriesForExport(client: ReadClient): Promise<CsvEx
   return hydrateRows(rows, catalog);
 }
 
-/** Posted Entries matching `EntryFilter`, ordered oldest first, with joined metadata. */
+/**
+ * Entries matching `EntryFilter`, Posted unless it chooses a paid status, ordered oldest first, with
+ * joined metadata.
+ */
 export async function listFilteredEntriesForExport(
   client: ReadClient,
   f: EntryFilter,
   ctx: FilterSqlContext,
 ): Promise<CsvExportRow[]> {
-  const { joins, where } = filterWhere(f, ctx);
+  const { joins, where } = listedWhere(f, ctx);
   const sql = `SELECT ${ENTRY_SELECT_COLUMNS} FROM entries e ${joins}
-    WHERE e.${POSTED} AND (${where.sql})
+    WHERE ${where.sql}
     ORDER BY ${OLDEST_FIRST}`;
   const [rows, catalog] = await Promise.all([
     client.query<EntryRow>(sql, where.params),

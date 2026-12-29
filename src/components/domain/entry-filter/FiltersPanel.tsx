@@ -21,7 +21,7 @@ import { isAmountText } from './panel-draft';
 import { AccountsSection } from './AccountsSection';
 import { BudgetsSection } from './BudgetsSection';
 import { CategoriesSection } from './CategoriesSection';
-import { AmountSection, KindSections } from './PanelSections';
+import { AmountSection, KindSections, StatusSection } from './PanelSections';
 import { SwitchRow } from './SwitchRow';
 
 interface FiltersPanelProps {
@@ -45,6 +45,8 @@ interface FiltersPanelProps {
   hideKinds?: boolean;
   /** Offers the "Taxed only" switch, for a screen that has it while Tax is on. Default false. */
   showTaxedOnly?: boolean;
+  /** Offers Paid status, for a screen that lists waiting and skipped Entries. Default false. */
+  showStatus?: boolean;
   /** Where focus goes when the panel closes; the caller returns it to the opener. */
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -62,6 +64,7 @@ function PanelBody({
   hideAccounts = false,
   hideKinds = false,
   showTaxedOnly = false,
+  showStatus = false,
 }: Omit<FiltersPanelProps, 'open' | 'onCloseAutoFocus'>) {
   const [draft, setDraft] = useState(filter);
   const { marks } = useFormatting();
@@ -101,6 +104,7 @@ function PanelBody({
           goals={goals}
           loans={loans}
         />
+        {showStatus && <StatusSection draft={draft} onDraft={setDraft} />}
         <KindSections
           draft={draft}
           onDraft={setDraft}
@@ -140,6 +144,7 @@ function PanelBody({
               noLoan: false,
               directions: [],
               types: [],
+              statuses: [],
               currencies: [],
               taxedOnly: false,
             });

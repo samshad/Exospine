@@ -8,6 +8,7 @@ import {
   loanPartOf,
   moneyOf,
   negateTotal,
+  PAID_TEXT,
   ratioOf,
   sumTotals,
   type TotalAmount,
@@ -19,7 +20,6 @@ import {
   COLLECTED_TEXT,
   INTEREST_AND_FEES_TEXT,
   ORIGINAL_LOAN_TEXT,
-  PAID_TEXT,
 } from './loan-text';
 
 /** What the Loan page needs of a Loan with its amounts (the db's `LoanWithAmounts` fits). */

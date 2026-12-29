@@ -101,8 +101,10 @@ export function EntryRow({
         {/* The document keeps the reading order. Below sm only `order` moves the amount up beside the
             title; without 8rem left for the title it takes a line of its own. From sm it is one grid.
             Explicit start/end lines only: a span shorthand resets the start and breaks the placement.
-            `self-end` and `self-start` keep title and second line together beside a tall Book pill. */}
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 sm:grid sm:grid-cols-[minmax(10rem,1fr)_max-content_fit-content(35%)_fit-content(40%)] sm:gap-x-2">
+            `self-end` and `self-start` keep title and second line together beside a tall Book pill.
+            The title column gives way down to 6rem, so a long tag and amount do not break a Book
+            name mid-word. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 sm:grid sm:grid-cols-[minmax(6rem,1fr)_max-content_fit-content(35%)_fit-content(40%)] sm:gap-x-2">
           {pair !== undefined ? (
             // Names that do not fit on one line take two, so "from where to where" stays readable (D22).
             <span className="flex min-w-0 flex-[1_1_8rem] flex-wrap font-medium sm:col-start-1 sm:row-start-1 sm:self-end">

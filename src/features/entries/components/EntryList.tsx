@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import type { Selection } from '@/domain';
+import { rowTag } from '../model/row-tag';
 
 const DAY_HEIGHT = 40;
 const ENTRY_HEIGHT = 64;
@@ -125,7 +126,7 @@ export function EntryList({
                         )
                   }
                   books={books}
-                  tagLabel={loanTagLabel(entryOf(item.row))}
+                  tagLabel={rowTag(entryOf(item.row).status, loanTagLabel(entryOf(item.row)))}
                   onOpen={() => {
                     open(entryOf(item.row).id);
                   }}
