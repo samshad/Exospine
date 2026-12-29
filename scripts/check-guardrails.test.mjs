@@ -94,7 +94,10 @@ describe('check-text-once', () => {
   it('passes a baselined copy and fails it once stale', () => {
     put('src/a.ts', "export const A = 'Saved.';\n");
     put('src/b.ts', "export const B = 'Saved.';\n");
-    put('scripts/text-once-baseline.json', '{ "Saved.": "real copy: A in src/a.ts" }');
+    put(
+      'scripts/text-once-baseline.json',
+      '{ "Saved.": "same word, different job: one closes a form, one reports a sync" }',
+    );
     assert.equal(run('check-text-once.mjs').code, 0);
     put('src/b.ts', "export const B = 'Done.';\n");
     const result = run('check-text-once.mjs');
@@ -114,10 +117,15 @@ describe('check-text-once', () => {
     'predates the private-const scan',
     'same word, different job',
     'real copy',
+    'same word, different job: ',
+    'real copy: T0 in src/a.ts',
   ]) {
     it(`fails on the baseline value "${value}" and names that entry only`, () => {
       copy('Quarterly tithe', 'Harvest ledger');
-      baseline({ 'Quarterly tithe': value, 'Harvest ledger': 'real copy: T1 in src/a.ts' });
+      baseline({
+        'Quarterly tithe': value,
+        'Harvest ledger': 'same word, different job: one heads a column, the other titles a page',
+      });
       const result = run('check-text-once.mjs');
       assert.equal(result.code, 1, result.out);
       assert.match(result.out, /Quarterly tithe/);
@@ -126,17 +134,14 @@ describe('check-text-once', () => {
     });
   }
 
-  for (const value of [
-    'same word, different job: one heads a column, the other titles a page',
-    'real copy: T0 in src/a.ts',
-  ]) {
-    it(`passes a copy with the baseline value "${value}"`, () => {
-      copy('Quarterly tithe');
-      baseline({ 'Quarterly tithe': value });
-      const result = run('check-text-once.mjs');
-      assert.equal(result.code, 0, result.out);
+  it('passes a copy that is judged a different job', () => {
+    copy('Quarterly tithe');
+    baseline({
+      'Quarterly tithe': 'same word, different job: one heads a column, the other titles a page',
     });
-  }
+    const result = run('check-text-once.mjs');
+    assert.equal(result.code, 0, result.out);
+  });
 
   it('fails a stale entry that is judged a different job, and names it', () => {
     put('src/a.ts', "export const A = 'Quarterly tithe';\n");
