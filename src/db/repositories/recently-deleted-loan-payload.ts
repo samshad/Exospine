@@ -1,7 +1,7 @@
 import { type Entry, type ItemPayload } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
-import { isRecord, type Json } from './json-guards';
+import { isRecord, type Json } from '@/shared/lib/json-guards';
 import { rowWithEntriesFromJson, rowWithEntriesJson } from './row-snapshot';
 import { LOAN_COLUMN_KINDS, loanSnapshot, rowToLoan } from './loan-row';
 

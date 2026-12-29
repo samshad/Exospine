@@ -8,6 +8,8 @@ import { repairHomeBook } from '../schema/home-book';
 import { migrate } from '../schema/migrate';
 import { browserKeyValueStore, type KeyValueStore } from '../save/ports';
 import { createSaveTracker, type SaveTracker } from '../save/save-tracker';
+import { browserLoginPort, type LoginPort } from '../session/login-port';
+import { createSessionService, type SessionService } from '../session/session-service';
 import { compactAfterClear, retryCompact } from '../snapshot/compact-database';
 import { browserChannelPort, browserLockPort } from '../tabs/browser-ports';
 import { createTabOwnership, type TabOwnership } from '../tabs/tab-ownership';
@@ -19,6 +21,8 @@ export interface Database {
   /** The only way to write: every change goes through it. */
   tracker: SaveTracker;
   preferences: ReadonlyMap<string, string>;
+  /** The Google sign-in. A Parked Tab has none, so only the Active Tab reaches the server. */
+  session: SessionService;
   /** Here so that the writing client stays inside startup. Never rejects. */
   compactAfterClear: () => Promise<void>;
 }
@@ -37,6 +41,8 @@ export interface StartupDeps {
   requestPersistence(): Promise<void>;
   /** Where the Save Tracker keeps its counts (browser local storage). */
   storage: KeyValueStore;
+  /** The browser side of the login server. */
+  login: LoginPort;
 }
 
 const MIGRATE_REASONS = {
@@ -52,15 +58,20 @@ async function closeQuietly(client: DbClient): Promise<void> {
   }
 }
 
-/** The Save Tracker for this client, handing the data over cleanly when ownership moves. */
+/**
+ * The Save Tracker and session for this client, handing the data over cleanly when ownership moves.
+ */
 function connectSaves(
   client: DbClient,
   ownership: TabOwnership,
   storage: KeyValueStore,
-): SaveTracker {
+  login: LoginPort,
+): Pick<Database, 'tracker' | 'session'> {
   const tracker = createSaveTracker({ client, storage });
+  const session = createSessionService({ login, storage, tracker });
   // Asked to hand over: finish the saves and what follows them, stop, close, then ownership lets go.
   ownership.onYieldRequested(async () => {
+    session.stop();
     await tracker.finish();
     tracker.stop();
     await client.close();
@@ -68,6 +79,7 @@ function connectSaves(
   let closedOnLoss = false;
   const stopIfLost = () => {
     if (ownership.getState() !== 'lost') return;
+    session.stop();
     tracker.stop();
     // Let go of the storage now, so the tab that now owns it can open it.
     if (closedOnLoss) return;
@@ -76,7 +88,7 @@ function connectSaves(
   };
   ownership.subscribe(stopIfLost);
   stopIfLost();
-  return tracker;
+  return { tracker, session };
 }
 
 /**
@@ -114,7 +126,7 @@ export async function startDatabase(deps: StartupDeps): Promise<StartupResult> {
     const preferences = await listDevicePreferences(client);
     // Fire and forget: the browser's answer changes nothing for the user.
     deps.requestPersistence().catch(() => undefined);
-    const tracker = connectSaves(client, ownership, deps.storage);
+    const { tracker, session } = connectSaves(client, ownership, deps.storage, deps.login);
     if (preferences.has('compactPending')) void retryCompact(client);
     return {
       kind: 'ready',
@@ -122,6 +134,7 @@ export async function startDatabase(deps: StartupDeps): Promise<StartupResult> {
         client: { query: client.query.bind(client) },
         tracker,
         preferences,
+        session,
         compactAfterClear: compactAfterClear.bind(null, client),
       },
     };
@@ -148,5 +161,6 @@ export function browserStartupDeps(): StartupDeps {
       await navigator.storage.persist();
     },
     storage: browserKeyValueStore(),
+    login: browserLoginPort(),
   };
 }

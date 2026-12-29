@@ -7,7 +7,7 @@ import {
 } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { isCount, isFlag, isRecord, isText } from './json-guards';
+import { isCount, isFlag, isRecord, isText } from '@/shared/lib/json-guards';
 import { BIN_EXISTS } from './recently-deleted-row';
 import { TAX_RATE_COLUMNS } from './table-columns';
 
