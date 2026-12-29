@@ -255,4 +255,66 @@ describe('enforce-context-cap hook', () => {
       true,
     );
   });
+
+  it('allows ONLY Boss Man to run /bossman resume handoff command at/above 250k', () => {
+    const caps = { bossMan: 250, lead: 230, worker: 200 };
+    const resumeCreate =
+      'orca terminal create --environment local --agent claude --prompt "/bossman resume"';
+    const resumeSend = 'orca terminal send --environment local --terminal term_1 --text "/bossman resume"';
+    const nonResumeCreate =
+      'orca terminal create --environment local --agent claude --prompt "do other work"';
+
+    // Boss Man at 255k -> allowed for /bossman resume create/send, blocked for non-resume or worker-start
+    writeFileSync(main, userLine('You are **Boss Man** (Tier 1)') + assistantLine(255));
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: resumeCreate } },
+        caps,
+      ).blocked,
+      false,
+    );
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'PowerShell', tool_input: { command: resumeSend } },
+        caps,
+      ).blocked,
+      false,
+    );
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: nonResumeCreate } },
+        caps,
+      ).blocked,
+      true,
+    );
+    assert.equal(
+      evaluateContextCap(
+        {
+          transcript_path: main,
+          tool_name: 'Bash',
+          tool_input: { command: `${resumeCreate}; npm run check` },
+        },
+        caps,
+      ).blocked,
+      true,
+    );
+
+    // Lead at 235k and Worker at 205k -> BLOCKED even for /bossman resume
+    writeFileSync(main, userLine('You are lead-core-data (Tier 2)') + assistantLine(235));
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: resumeCreate } },
+        caps,
+      ).blocked,
+      true,
+    );
+    writeFileSync(main, userLine('Implement ticket') + assistantLine(205));
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: resumeCreate } },
+        caps,
+      ).blocked,
+      true,
+    );
+  });
 });

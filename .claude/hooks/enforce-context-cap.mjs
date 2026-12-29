@@ -108,9 +108,12 @@ function isTmpPath(rawPath) {
 const ALLOWED_ORCA_HANDOFF =
   /^\s*orca(?:\.exe)?\s+orchestration\s+(?:worker-done|worker_done|ask|reply|send|check|inbox|status)\b/i;
 
+const ALLOWED_BOSSMAN_RESUME =
+  /^\s*orca(?:\.exe)?\s+terminal\s+(?:create|send)\b.*\/bossman\s+resume\b/i;
+
 const ALLOWED_GIT_WIP = /^\s*git\s+(?:status|add|commit)\b/i;
 
-export function isHandoffToolAllowed(toolName, toolInput) {
+export function isHandoffToolAllowed(toolName, toolInput, role = 'worker') {
   const name = String(toolName ?? '');
   const input = toolInput ?? {};
 
@@ -126,6 +129,7 @@ export function isHandoffToolAllowed(toolName, toolInput) {
     if (/\bworker-start\b/i.test(cmd)) return false;
     // Reject chained commands that smuggle non-handoff operations.
     if (/[;&|\n]/.test(cmd)) return false;
+    if (role === 'bossMan' && ALLOWED_BOSSMAN_RESUME.test(cmd)) return true;
     return ALLOWED_ORCA_HANDOFF.test(cmd) || ALLOWED_GIT_WIP.test(cmd);
   }
 
@@ -190,7 +194,7 @@ export function evaluateContextCap(input, caps) {
     return { blocked: false, overridden: true, measuredK, role, capK };
   }
 
-  if (isHandoffToolAllowed(input?.tool_name, input?.tool_input)) {
+  if (isHandoffToolAllowed(input?.tool_name, input?.tool_input, role)) {
     return { blocked: false, measuredK, role, capK };
   }
 
