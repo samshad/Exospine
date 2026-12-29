@@ -27,5 +27,5 @@ export const limitText = (amount: string): string => `Limit ${amount}`;
 
 /** The table's column headers (plan §10 item 3); the second is Spent or Earned. */
 export function breakdownColumns(amountColumn: string): string[] {
-  return [CATEGORY_TEXT, amountColumn,'Entries', 'Share', 'Limit'];
+  return [CATEGORY_TEXT, amountColumn, 'Entries', 'Share', 'Limit'];
 }

@@ -14,7 +14,11 @@ function EditIcon({ item }: { item: ManageBudgetItem }) {
   return (
     <RowIconTip label={EDIT_BUDGET_TEXT}>
       <Button asChild variant="ghost" size="icon" className={ROW_ICON_TOUCH}>
-        <Link to={budgetEditPath(item.id)} state={modalState(location)} aria-label={EDIT_BUDGET_TEXT}>
+        <Link
+          to={budgetEditPath(item.id)}
+          state={modalState(location)}
+          aria-label={EDIT_BUDGET_TEXT}
+        >
           <PencilIcon aria-hidden="true" />
         </Link>
       </Button>
