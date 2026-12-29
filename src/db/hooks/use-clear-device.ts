@@ -17,8 +17,8 @@ export class StoppedTabClearError extends StorageError {}
 /**
  * Wipes all local SQLite tables and `device_preferences` and resets `SaveTracker`. It is tried
  * once. Once it is saved, empties the session parts, tells the other tabs, signs
- * out of Google, invokes `onResetBookScope` if provided, asks for the file to be rewritten and clears the TanStack Query
- * cache.
+ * out of Google, invokes `onResetBookScope` if provided, asks for the file to be
+ * rewritten and clears the TanStack Query cache.
  */
 export function useClearDevice(
   options?: UseClearDeviceOptions,
