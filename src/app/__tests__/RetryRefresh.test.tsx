@@ -1,5 +1,6 @@
 import { saveKeys, startDatabase, type StartupResult } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +36,7 @@ describe('a save that succeeds on a background retry', () => {
         },
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
+        login: createFakeLoginPort(),
       });
       if (result.kind === 'ready')
         await seedSaved(

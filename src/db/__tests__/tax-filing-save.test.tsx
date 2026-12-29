@@ -23,6 +23,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { taxFilingStatement, testTaxFiling } from '../testing/tax-filing-fixture';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { listTaxFilings, useSaveTaxFiling, useTaxFilings } from '../tax';
 
 const studio = testBook({ id: 'studio' as BookId, name: 'Design Studio' });
@@ -65,6 +66,7 @@ async function open(books = [studio, shop]) {
     openClient: () => Promise.resolve(flaky),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

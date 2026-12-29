@@ -19,6 +19,7 @@ import type { TabOwnership } from '../tabs/tab-ownership';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date, INSTALLMENTS, LOAN } from './loan-action-setup';
 
 /** Only the first Installment (10 Jan 2027) is due. */
@@ -78,6 +79,7 @@ export async function setUp(ownership?: TabOwnership, loan = INSTALLMENTS) {
       openClient: () => Promise.resolve(newClient()),
       requestPersistence: () => Promise.resolve(),
       storage: counts,
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     open.push(started.database);

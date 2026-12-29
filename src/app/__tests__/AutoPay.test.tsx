@@ -6,6 +6,7 @@ import {
   fixedOwnership,
   type MemoryClient,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { setDeviceClock } from '@/test/mock-device-clock';
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -163,6 +164,7 @@ describe('a failing auto-pay write (story 114)', () => {
         },
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
+        login: createFakeLoginPort(),
       });
       if (result.kind !== 'ready') throw new Error('database did not start');
       await result.database.tracker.write(saveKeys.preference('seed'), [

@@ -18,6 +18,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 describe('Budget hooks', () => {
   it('create, update, archive, restore and reorder show up in the list and refresh the totals keys (stories 10, 12, 30, 37)', async () => {
@@ -27,6 +28,7 @@ describe('Budget hooks', () => {
       openClient: createMemoryClient,
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

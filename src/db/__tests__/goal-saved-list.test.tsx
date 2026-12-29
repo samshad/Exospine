@@ -12,6 +12,7 @@ import { createMemoryStorage } from '../testing/memory-storage';
 import { testGoal } from '../testing/goal-fixture';
 import { wrapperFor } from '../testing/query-wrapper';
 import { entrySeed } from '../testing/seeds';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { made } from './overview-fixture';
 import { queryKeys } from '../hooks/query-keys';
 
@@ -38,6 +39,7 @@ async function open() {
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   await writer?.transaction(entrySeed(LEDGER));

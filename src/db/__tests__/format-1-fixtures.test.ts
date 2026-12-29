@@ -13,6 +13,7 @@ import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
 import { type Database, startDatabase } from '../startup/start-database';
 import { buildFormatSample, createMemoryClient, fixedOwnership } from '../testing';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const ROOT = join(__dirname, 'fixtures', 'format-1');
 const DATABASE_FILE = 'database.sqlite3';
@@ -55,6 +56,7 @@ async function emptyDatabase(): Promise<Database> {
     openClient: () => createMemoryClient(),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   return started.database;

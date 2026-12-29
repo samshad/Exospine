@@ -15,6 +15,7 @@ import { testTransfer } from '../testing/entry-fixture';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 const A = 'a' as AccountId;
 const B = 'b' as AccountId;
@@ -28,6 +29,7 @@ async function openDatabase(): Promise<Database> {
     openClient: () => Promise.resolve(memory),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   await memory.transaction([A, B].map((id) => accountStatement(testAccount({ id, name: id }))));

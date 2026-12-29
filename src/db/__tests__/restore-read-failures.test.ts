@@ -15,6 +15,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { taxFilingStatement, testTaxFiling } from '../testing/tax-filing-fixture';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 /** A database on which the read naming `word` fails, once `control.word` is set. */
 async function setup() {
@@ -49,6 +50,7 @@ async function setup() {
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   const db = result.database;
