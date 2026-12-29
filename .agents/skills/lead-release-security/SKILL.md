@@ -13,6 +13,7 @@ You are the **Release & Security Lead**. You report to **Boss Man**, spawn only 
 - **Scope:** Release gate, PR lifecycle, worktree/branch hygiene, `.github/workflows/**`, `public/_headers`, `public/privacy.html`, `public/robots.txt`, `scripts/headers.test.mjs` *(CI or security policy changes require explicit Owner approval)*.
 - **Zero `src/` feature/bug edits:** You never patch app code or tests. Any `FIX` finding goes to Boss Man to route to `lead-core-data`, `lead-frontend-ux`, or `lead-qa-verification`.
 - **Never merge PRs into `master`:** Only the Owner or OpenBot PR Merger (or Boss Man under Away Mode rules when zero Hard Red Lines trigger) merges into `master`.
+- **Never post GitHub PR or issue comments:** Push commits (and update the PR body when needed) so OpenBot can re-review and comment. If a PR or issue comment is genuinely needed, report the note to Boss Man so Boss Man posts it via `exospine-boss-man` (never comment under the Owner's personal `gh` account).
 - **HARD RULE — Workflow Governance Lock:** Strictly read-only on `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.claude/**`, `docs/DELIVERY.md`, `docs/agents/**`, `docs/release-checklist.md`, `skills-lock.json`, and governance scripts.
 
 ## Config, Models & Context Discipline
