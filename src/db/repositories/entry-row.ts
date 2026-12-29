@@ -68,13 +68,15 @@ export interface EntryRow extends Record<string, SqlValue> {
   loan_interest_amount: number | null;
 }
 
-function optionalDate(text: string | null): CivilDate | null {
+/** A stored date, or null when absent or unreadable. */
+export function optionalDate(text: string | null): CivilDate | null {
   if (text === null) return null;
   const parsed = parseCivilDate(text);
   return parsed.ok ? parsed.value : null;
 }
 
-function optionalCurrency(text: string | null): CurrencyCode | null {
+/** A stored currency code, or null when absent or unreadable. */
+export function optionalCurrency(text: string | null): CurrencyCode | null {
   if (text === null) return null;
   const parsed = parseCurrencyCode(text);
   return parsed.ok ? parsed.value : null;
