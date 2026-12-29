@@ -29,7 +29,6 @@ import {
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { AnswerLostError } from '../client/storage-error';
-import { saveThroughTracker } from '../hooks/save-write';
 import { hasAnyEntries } from '../repositories/any-entries-query';
 import {
   getDevicePreference,
@@ -38,6 +37,7 @@ import {
 import { getFormattingSettings } from '../repositories/settings-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
 import { saveKeys } from '../save/save-keys';
+import { saveThroughTracker } from '../save/save-write';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
 import { buildBackupSnapshot, computeBackupChecksum } from './export-snapshot';

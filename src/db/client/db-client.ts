@@ -35,5 +35,9 @@ export interface DbClient {
   close(): Promise<void>;
 }
 
-/** What features may hold: reads only. Writes go through the Save Tracker. */
+/**
+ * What reads get: `query` without `transaction`. A narrower type, not a lock: `query` runs any SQL
+ * text. Writes go through the Save Tracker; only `VACUUM` (`compact-database.ts`) and
+ * `PRAGMA user_version` (`migrate.ts`) go through the `query` of the full `DbClient`.
+ */
 export type ReadClient = Pick<DbClient, 'query'>;

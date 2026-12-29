@@ -4,9 +4,9 @@ import { RetryingSaveError } from '@/shared/lib/retrying-save';
 import type { Statement } from '../client/db-client';
 import { RefusedWriteError } from '../client/refused-write-error';
 import { StorageError } from '../client/storage-error';
-import type { AfterStep } from '../save/after-steps';
-import type { SaveKey } from '../save/save-keys';
-import type { SaveTracker } from '../save/save-tracker';
+import type { AfterStep } from './after-steps';
+import type { SaveKey } from './save-keys';
+import type { SaveTracker } from './save-tracker';
 
 /**
  * Hands a change to the Save Tracker. Rejects with `RetryingSaveError` when the tracker

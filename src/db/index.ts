@@ -210,14 +210,6 @@ export {
 } from './hooks/use-saved-titles';
 export type { AccountSummary } from './repositories/account-stats-repository';
 export type { StoredCustomCurrency } from './repositories/custom-currency-repository';
-export {
-  listAllEntriesForExport,
-  listFilteredEntriesForExport,
-} from './repositories/csv-export-repository';
-export {
-  buildCsvImportStatements,
-  listExistingEntryIds,
-} from './repositories/csv-import-repository';
 export type { DevicePreferenceKey } from './repositories/device-preferences-repository';
 export type { EntryEditField, EntryEditFields } from './repositories/entry-columns';
 export type { FilteredPage } from './repositories/filtered-entries';
@@ -227,7 +219,7 @@ export type { SelectionRow } from './repositories/selection-rows';
 export { browserKeyValueStore, type KeyValueStore } from './save/ports';
 export { type SaveKey, saveKeys } from './save/save-keys';
 export type { SaveState } from './save/save-state';
-export { clearDeviceStatements, clearThisDevice } from './snapshot/clear-device';
+export { clearDeviceStatements } from './snapshot/clear-device';
 export { watchDeviceCleared } from './snapshot/device-cleared';
 export {
   buildBackupSnapshot,
