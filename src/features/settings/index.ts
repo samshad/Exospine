@@ -8,6 +8,8 @@
 import type { RouteObject } from 'react-router';
 import { lazyNamed, lazyRoute } from '@/shared/lib/lazy-page';
 
+export type { HubCardParts } from './components/HubLinkCard';
+
 export const UnsaidImportRefusal = lazyNamed(
   () => import('./UnsaidImportRefusal'),
   'UnsaidImportRefusal',

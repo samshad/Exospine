@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DATA_BACKUP_TEXT } from '@/shared/lib/settings-texts';
 import { AlertTriangleIcon, DownloadIcon, UploadIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { CREATING_BACKUP_TEXT, DOWNLOAD_BACKUP_TEXT } from './backup-download-texts';
+import { ClearDeviceDialog } from './ClearDeviceDialog';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 
 const DATA_STAYS_TEXT =
@@ -29,6 +30,12 @@ interface DataBackupViewProps {
   showPersistenceBanner: boolean;
   isPersistencePending: boolean;
   onRequestPersistence: () => void;
+  /** One block above "Backup & Restore". */
+  signIn?: ReactNode;
+  clearDialogOpen: boolean;
+  isClearing: boolean;
+  onClearDialogOpenChange: (open: boolean) => void;
+  onConfirmClearDevice: () => void;
 }
 
 /** Settings Data & Backup page: persistence banner, Backup/Restore, and CSV import/export. */
@@ -48,6 +55,11 @@ export function DataBackupView({
   showPersistenceBanner,
   isPersistencePending,
   onRequestPersistence,
+  signIn,
+  clearDialogOpen,
+  isClearing,
+  onClearDialogOpenChange,
+  onConfirmClearDevice,
 }: DataBackupViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -82,6 +94,7 @@ export function DataBackupView({
           </Button>
         </div>
       )}
+      {signIn}
       <Card>
         <CardHeader>
           <CardTitle>Backup & Restore</CardTitle>
@@ -147,6 +160,14 @@ export function DataBackupView({
           onConfirm={onConfirmRestore}
         />
       )}
+      <ClearDeviceDialog
+        open={clearDialogOpen}
+        isPending={isClearing}
+        isExportingBackup={isExportingBackup}
+        onDownloadBackup={onDownloadBackup}
+        onOpenChange={onClearDialogOpenChange}
+        onConfirm={onConfirmClearDevice}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>

@@ -5,4 +5,8 @@
  * `hooks/` (Container), `model/` (ViewModel) and `components/` (View); see
  * docs/ARCHITECTURE.md.
  */
-export {};
+import { lazyNamed } from '@/shared/lib/lazy-page';
+
+export const SignInHubSlot = lazyNamed(() => import('./SignInHubSlot'), 'SignInHubSlot');
+
+export const SignInPageSlot = lazyNamed(() => import('./SignInPageSlot'), 'SignInPageSlot');
