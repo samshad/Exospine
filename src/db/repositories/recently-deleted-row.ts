@@ -1,6 +1,7 @@
 import { ITEM_TYPES, jsonStringList, oneOf, type RecentlyDeletedItem, utcMillis } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
+import { optionalCurrency, optionalDate } from './entry-row';
 import { payloadFromJson, payloadToJson } from './recently-deleted-payload';
 
 /** True while the bin item `?` is still in the bin: a restore or Undo guard (one `?` param). */
@@ -45,7 +46,10 @@ export const BIN_COLUMNS = [
 
 export const BIN_SELECT = BIN_COLUMNS.join(', ');
 
-/** One stored row as an item; null when it cannot be read, so one bad row never hides the rest. */
+/**
+ * One stored row as an item; null when it cannot be read, so one bad row never hides the rest. A
+ * currency or date that cannot be read is null instead, and the item is still listed.
+ */
 export function rowToItem(row: BinRow): RecentlyDeletedItem | null {
   const itemType = oneOf(ITEM_TYPES, row.item_type);
   const payload = payloadFromJson(row.rows_json);
@@ -58,8 +62,8 @@ export function rowToItem(row: BinRow): RecentlyDeletedItem | null {
     payload,
     title: row.title,
     amountMinor: row.amount_minor,
-    currency: row.currency,
-    entryDate: row.entry_date,
+    currency: optionalCurrency(row.currency),
+    entryDate: optionalDate(row.entry_date),
     accountIds: jsonStringList(row.account_ids),
     categoryIds: jsonStringList(row.category_ids),
     bookIds: jsonStringList(row.book_ids),

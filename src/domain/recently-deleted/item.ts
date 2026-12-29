@@ -3,10 +3,12 @@ import type { Book } from '../books/book';
 import type { Budget } from '../budgets/budget';
 import type { BudgetLimit } from '../budgets/limit';
 import type { Category } from '../categories/category';
+import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
 import type { Entry } from '../entries/entry';
 import type { Goal } from '../goals/goal';
 import type { Loan } from '../loans/loan';
+import type { CurrencyCode } from '../money/currency-code';
 import type { SavedTitle } from '../saved-titles/saved-title';
 import type { SavedReport } from '../reports/saved-report';
 import type { TaxFiling } from '../tax/tax-filing';
@@ -73,8 +75,8 @@ export interface RecentlyDeletedItem {
   readonly title: string;
   /** Summary only (never used to restore); null for items with no amount. */
   readonly amountMinor: number | null;
-  readonly currency: string | null;
-  readonly entryDate: string | null;
+  readonly currency: CurrencyCode | null;
+  readonly entryDate: CivilDate | null;
   /** Ids the payload names, for the delete guards (ADR 0020). */
   readonly accountIds: readonly string[];
   readonly categoryIds: readonly string[];

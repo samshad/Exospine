@@ -71,7 +71,8 @@ export function useRecentlyDeletedPage(): RecentlyDeletedPageData {
           onCancel: flow.closeStep,
         };
       }
-      const currency = row.amount?.currency;
+      // Not the card's amount: it is null when the stored summary currency is unreadable.
+      const currency = step.targets[0]?.currency;
       if (currency === undefined) return null;
       return {
         kind: 'closed-account',

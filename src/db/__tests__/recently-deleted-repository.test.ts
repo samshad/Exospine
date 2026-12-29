@@ -120,6 +120,108 @@ describe('restore one', () => {
   });
 });
 
+/** Overwrites one stored summary column of an item; the rows kept inside it stay as they were. */
+const setSummary = async (
+  database: Database,
+  itemId: string,
+  column: 'currency' | 'entry_date',
+  value: string,
+) => {
+  await write(database, [
+    { sql: `UPDATE recently_deleted SET ${column} = ? WHERE id = ?`, params: [value, itemId] },
+  ]);
+  expect(
+    await database.client.query(`SELECT ${column} FROM recently_deleted WHERE id = ?`, [itemId]),
+  ).toEqual([{ [column]: value }]);
+};
+
+/** The item as `getBinItem` and as `listAllBinItems` read it. */
+const bothReads = async (database: Database, itemId: string) => [
+  await getBinItem(database.client, itemId),
+  ...(await listAllBinItems(database.client)),
+];
+
+const datedEntry = (over: Parameters<typeof entry>[1] = {}) =>
+  entry('e1', { occurredOn: '2026-11-03' as never, ...over });
+
+describe('the typed currency and date of an item', () => {
+  it('reads a valid stored currency and date exactly', async () => {
+    const database = await openDatabase();
+    const itemId = await binned(database, datedEntry({ currency: 'USD' as never }));
+
+    const read = { itemId: 'e1', currency: 'USD', entryDate: '2026-11-03' };
+    expect(await bothReads(database, itemId)).toMatchObject([read, read]);
+  });
+
+  it.each([' usd ', 'usd'])('reads the stored currency "%s" as USD', async (stored) => {
+    const database = await openDatabase();
+    const itemId = await binned(database, datedEntry());
+    await setSummary(database, itemId, 'currency', stored);
+
+    const read = { itemId: 'e1', currency: 'USD', entryDate: '2026-11-03' };
+    expect(await bothReads(database, itemId)).toMatchObject([read, read]);
+  });
+
+  it.each(['not a date', '2026-02-30', ''])(
+    'lists an item with the stored date "%s" without a date, and restores it',
+    async (stored) => {
+      const database = await openDatabase();
+      const itemId = await binned(database, datedEntry());
+      await setSummary(database, itemId, 'entry_date', stored);
+
+      const read = { itemId: 'e1', currency: 'CAD', entryDate: null };
+      expect(await bothReads(database, itemId)).toMatchObject([read, read]);
+      expect(await restoreOne(database, itemId)).toEqual({ kind: 'restored' });
+      expect(await getEntry(database.client, 'e1' as EntryId)).toMatchObject({
+        currency: 'CAD',
+        occurredOn: '2026-11-03',
+      });
+    },
+  );
+
+  it.each(['??', ''])(
+    'lists an item with the stored currency "%s" without a currency, and restores it',
+    async (stored) => {
+      const database = await openDatabase();
+      const itemId = await binned(database, datedEntry());
+      await setSummary(database, itemId, 'currency', stored);
+
+      const read = { itemId: 'e1', currency: null, entryDate: '2026-11-03' };
+      expect(await bothReads(database, itemId)).toMatchObject([read, read]);
+      expect(await restoreOne(database, itemId)).toEqual({ kind: 'restored' });
+      expect(await getEntry(database.client, 'e1' as EntryId)).toMatchObject({
+        currency: 'CAD',
+        occurredOn: '2026-11-03',
+      });
+    },
+  );
+
+  it('still refuses a closed Account when the currency is unreadable, and takes a pick', async () => {
+    const database = await openDatabase();
+    await write(database, [
+      ...createAccountStatements(account('a-closed'), null, utcMillis(1)),
+      ...closeAccountStatements(account('a-closed'), null, EMPTY_CLOSE_PLAN, utcMillis(2), 'g'),
+    ]);
+    const itemId = await binned(database, datedEntry({ accountId: 'a-closed' as AccountId }));
+    await setSummary(database, itemId, 'currency', '??');
+
+    expect(await restoreOne(database, itemId)).toMatchObject({
+      kind: 'refused',
+      check: { kind: 'account-closed' },
+    });
+    expect(await getBinItem(database.client, itemId)).not.toBeNull();
+    expect(await getEntry(database.client, 'e1' as EntryId)).toBeNull();
+
+    expect(await restoreOne(database, itemId, DEFAULT_ACCOUNT_ID)).toEqual({ kind: 'restored' });
+    expect(await getEntry(database.client, 'e1' as EntryId)).toMatchObject({
+      accountId: DEFAULT_ACCOUNT_ID,
+      currency: 'CAD',
+      amount: 1200,
+    });
+    expect(await getBinItem(database.client, itemId)).toBeNull();
+  });
+});
+
 describe('restore group', () => {
   it('restores the eligible items in one transaction and counts the kept one', async () => {
     const database = await openDatabase();
