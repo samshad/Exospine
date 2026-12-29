@@ -1,3 +1,4 @@
+import { type StartupResult } from '@/db';
 import { bookSeed, testBook } from '@/db/testing';
 import type { BookId } from '@/domain';
 import { UNDO_WINDOW_MS } from '@/shared/lib/undo-window';
@@ -240,6 +241,63 @@ describe('Book archive', () => {
     await user.click(screen.getByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('1 change not saved. Retrying…')).toBeVisible();
     expect(screen.queryByText("Couldn't archive Beta Shop. Nothing was changed.")).toBeNull();
+  });
+});
+
+describe('Back while a Book is being archived', () => {
+  it('still shows the Undo toast, and Undo brings the Book and its Account back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00Z'));
+    const seed = [...ONBOARDED, ...bookSeed([ALPHA, BETA, OLD]), ACCOUNTS_ON_ALPHA, OLD_ARCHIVED];
+    const controlled = controlledStart(seed);
+    let started: Promise<StartupResult> | undefined;
+    // One start for the app and the reads, so both see the same database.
+    const start = () => (started ??= controlled.start());
+    const stored = async () => {
+      const result = await start();
+      if (result.kind !== 'ready') throw new Error('database not ready');
+      const { client } = result.database;
+      return {
+        book: await client.query("SELECT is_archived FROM books WHERE id = 'b-alpha'"),
+        accounts: await client.query('SELECT default_book_id FROM accounts'),
+      };
+    };
+    const notArchived = { book: [{ is_archived: 0 }], accounts: [{ default_book_id: 'b-alpha' }] };
+    const { router } = renderApp({ from: '/settings', path: '/settings/books', start });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole('link', { name: 'Alpha Studio' }));
+    await screen.findByRole('dialog', { name: 'Edit Book' });
+
+    const release = controlled.holdWrites();
+    const held = controlled.control.holdWrites;
+    let writeWaiting = false;
+    // The same hold, which also records that a write reached it.
+    controlled.control.holdWrites = {
+      then: (resolve: (value: unknown) => void) => {
+        writeWaiting = true;
+        void held?.then(resolve);
+      },
+    } as Promise<unknown>;
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await waitFor(() => {
+      expect(writeWaiting).toBe(true);
+    });
+    await act(() => router.navigate(-1));
+    expect(screen.queryByText('Alpha Studio archived')).not.toBeInTheDocument();
+    expect(await stored()).toEqual(notArchived);
+    release();
+
+    expect(await screen.findByText('Alpha Studio archived')).toBeVisible();
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toBeVisible();
+    expect(await stored()).toEqual({
+      book: [{ is_archived: 1 }],
+      accounts: [{ default_book_id: null }],
+    });
+    await user.click(undo);
+    await waitFor(async () => {
+      expect(await stored()).toEqual(notArchived);
+    });
   });
 });
 
