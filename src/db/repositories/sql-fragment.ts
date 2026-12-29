@@ -80,8 +80,11 @@ export const POSTED = "status = 'posted'";
 /** Posted Entries only, on the `e` alias. */
 export const POSTED_ONLY: SqlFragment = { sql: `e.${POSTED}`, params: [] };
 
+/** Scheduled, waiting, Entries only. With an alias, write `e.${WAITING}`. */
+export const WAITING = "status = 'scheduled'";
+
 /** Scheduled (waiting) Entries only, on the `e` alias: Skipped rows never count. */
-export const SCHEDULED: SqlFragment = { sql: "e.status = 'scheduled'", params: [] };
+export const SCHEDULED: SqlFragment = { sql: `e.${WAITING}`, params: [] };
 
 /** The date a waiting Entry is due: `due_on`, else `occurred_on` (the SQL twin of `dueDateOf`), on the `e` alias. */
 export const DUE_DATE = 'COALESCE(e.due_on, e.occurred_on)';

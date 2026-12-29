@@ -14,7 +14,7 @@ import { type EntryRow, rowToEntry } from './entry-row';
 import { ENTRY_SELECT_COLUMNS } from './filtered-entries';
 import { rowOfKinds } from './json-guards';
 import { LOAN_COLUMN_KINDS, LOAN_SELECT, type LoanRow, rowToLoan } from './loan-row';
-import { POSTED } from './sql-fragment';
+import { POSTED, WAITING } from './sql-fragment';
 
 /** A Loan that is stored wrong, and what is wrong with it. */
 export interface FaultyLoan {
@@ -42,7 +42,7 @@ const loanOf = (row: EntryRow): Loan | null => {
 const MAYBE_FAULTY_SQL = `SELECT p.loan_id FROM entries p JOIN loans o ON o.id = p.loan_id
   WHERE p.kind = 'loan-payment'
   GROUP BY p.loan_id
-  HAVING COUNT(DISTINCT CASE WHEN p.status = 'scheduled' THEN p.created_at END) > 1
+  HAVING COUNT(DISTINCT CASE WHEN p.${WAITING} THEN p.created_at END) > 1
     OR SUM(p.${POSTED} AND (
       p.currency <> o.currency OR p.direction <> CASE o.direction WHEN 'lent' THEN ? ELSE ? END
     )) > 0`;
