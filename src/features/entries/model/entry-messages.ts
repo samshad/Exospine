@@ -16,9 +16,19 @@ import {
   ok,
   type Result,
 } from '@/domain';
+import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 
 /** Shown in the Account picker when the Entry's Account no longer exists. */
 export const ACCOUNT_MISSING_TEXT = 'Account missing';
+
+/** The empty title field of the Entry and Transfer forms. */
+export const TITLE_PLACEHOLDER = 'Add a title, or leave blank';
+
+/** The editor dialog's title for a saved Entry or Transfer. */
+export const EDIT_ENTRY_TEXT = 'Edit entry';
+
+/** The editor dialog's title for a new one. */
+export const NEW_ENTRY_TEXT = 'New entry';
 
 /** The toast after copying an Entry off a Closed Account. */
 export const copiedText = (target: { readonly name: string }) =>
@@ -44,7 +54,7 @@ export function problemMessage(problem: EntryProblem): { field: EntryField; text
   if (problem === 'amount-invalid') return { field: 'amount', text: AMOUNT_NOT_POSITIVE_TEXT };
   if (problem.startsWith('account-')) return { field: 'account', text: ACCOUNT_PLACEHOLDER };
   if (problem.startsWith('category-') || problem.startsWith('subcategory-')) {
-    return { field: 'category', text: 'Choose a category' };
+    return { field: 'category', text: CHOOSE_CATEGORY_TEXT };
   }
   if (problem === 'book-archived') return { field: 'book', text: BOOK_REFUSED_TEXT };
   if (problem === 'budget-missing') {

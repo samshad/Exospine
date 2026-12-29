@@ -1,3 +1,5 @@
+import { ACCOUNT_TEXT, BOOK_TEXT } from '@/shared/lib/common-texts';
+
 /** Shown under the header when Back or Reload opens the saved version, as its stored row changed (D46). */
 export const STALE_SAVED_REPORT_TEXT =
   'This saved report changed since you last opened it, so it shows the saved version.';
@@ -40,8 +42,8 @@ export const WEEK_TEXT = 'Week';
 
 export const GROUP_BY_TEXT = 'Group by';
 export const THEN_BY_TEXT = 'Then by';
-export const SUBCATEGORY_TEXT = 'Subcategory';
-export const ACCOUNT_KEY_TEXT = 'Account';
-export const BOOK_KEY_TEXT = 'Book';
+export { SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
+export const ACCOUNT_KEY_TEXT = ACCOUNT_TEXT;
+export const BOOK_KEY_TEXT = BOOK_TEXT;
 export const QUARTER_TEXT = 'Quarter';
 export const TAX_RATE_TEXT = 'Tax rate';
