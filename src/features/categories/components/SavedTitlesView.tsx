@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { modalState } from '@/shared/lib/modal-route';
+import { SAVED_TITLES_TEXT } from '@/shared/lib/settings-texts';
 import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -26,7 +27,7 @@ export function SavedTitlesView({ page }: { page: SavedTitlesPageData }) {
   return (
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
-        title="Saved Titles"
+        title={SAVED_TITLES_TEXT}
         subtitle="Fill in the Category from an Entry's title"
       />
       <div className="flex items-start gap-3">

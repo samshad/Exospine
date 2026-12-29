@@ -2,8 +2,8 @@ import { ColourSwatches, DeleteAction } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import type { CategoryKind } from '@/domain';
-import { MAIN_CATEGORY_TEXT } from '@/shared/lib/common-texts';
+import { EXPENSE_TEXT, INCOME_TEXT, type CategoryKind } from '@/domain';
+import { MAIN_CATEGORY_TEXT, SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
 
 import type { CategoryEditorData } from '../model/category-editor-data';
 import type { CategoryLevel } from '../model/category-form';
@@ -15,12 +15,12 @@ const LABEL = 'text-sm font-medium';
 
 const LEVELS = [
   { value: 'main', label: MAIN_CATEGORY_TEXT },
-  { value: 'sub', label: 'Subcategory' },
+  { value: 'sub', label: SUBCATEGORY_TEXT },
 ] as const;
 
 const KINDS = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
+  { value: 'expense', label: EXPENSE_TEXT },
+  { value: 'income', label: INCOME_TEXT },
 ] as const;
 
 /** The fields of the Category editor, top to bottom. */

@@ -1,6 +1,7 @@
 import { ArchiveInsteadDialog, ColourSwatches, DeleteAction } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ARCHIVE_TEXT, UNARCHIVE_TEXT } from '@/shared/lib/manage-row-texts';
 
 import type { BookEditorData } from '../model/book-editor-data';
 
@@ -41,7 +42,7 @@ export function BookEditorFields({ data }: { data: BookEditorData }) {
       {data.archive.visible && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={data.saving} onClick={data.archive.run}>
-            {data.archive.isArchived ? 'Unarchive' : 'Archive'}
+            {data.archive.isArchived ? UNARCHIVE_TEXT : ARCHIVE_TEXT}
           </Button>
           {data.remove.visible && (
             <DeleteAction variant="outline" disabled={data.saving} onDelete={data.remove.run} />

@@ -1,3 +1,4 @@
+import { BUDGETS_TEXT, GOALS_TEXT, LOANS_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { NO_GOAL_TEXT, NO_LOAN_TEXT } from '@/shared/lib/chip-text';
 import type { Budget, EntryFilter, Goal, Loan } from '@/domain';
@@ -80,7 +81,7 @@ export function BudgetsSection({
   return (
     <>
       <LinkSection
-        title="Budgets"
+        title={BUDGETS_TEXT}
         noneText={NO_BUDGET_TEXT}
         items={budgets}
         picked={draft.budgetIds}
@@ -90,7 +91,7 @@ export function BudgetsSection({
         }}
       />
       <LinkSection
-        title="Goals"
+        title={GOALS_TEXT}
         noneText={NO_GOAL_TEXT}
         items={goals}
         picked={draft.goalIds}
@@ -100,7 +101,7 @@ export function BudgetsSection({
         }}
       />
       <LinkSection
-        title="Loans"
+        title={LOANS_TEXT}
         noneText={NO_LOAN_TEXT}
         items={loans}
         picked={draft.loanIds}
