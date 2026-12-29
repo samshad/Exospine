@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type App,
   carLoan,
+  deleteInEntries,
   expectLockedAtMarch,
   expectOpenAtJanuary,
   openForm,
@@ -49,6 +50,25 @@ describe('a new name while the start entry is deleted', () => {
     });
     expect(await pageTotals(app, 'Van loan')).toEqual(before);
     expectLockedAtMarch(await openForm(app, 'Van loan'));
+  }, 60_000);
+
+  it('is saved when more was paid back than the entry that is left', async () => {
+    const app = await openStored('/entries', [
+      ...carLoan(),
+      { sql: `UPDATE entries SET amount = 50000 WHERE id = 'paid'`, params: [] },
+    ]);
+    await deleteInEntries(app, 'start');
+    const form = await openForm(app);
+    expect(form.locked()).toHaveTextContent('200.00');
+    await form.type('Loan name', 'Van loan');
+    await form.save();
+    expect(screen.queryByText(/Enter at least/)).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Edit loan' })).toBeNull();
+    expect(await app.query('SELECT name FROM loans')).toEqual([{ name: 'Van loan' }]);
+    expect(await principals(app)).toEqual({
+      principal: 115000,
+      rows: [['more', 20000, '2026-03-01']],
+    });
   }, 60_000);
 });
 
