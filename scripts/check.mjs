@@ -19,6 +19,7 @@ export const LANES = {
     'lint',
     'check:sql',
     'check:text-once',
+    'check:words',
     'test:scripts',
     'dupes',
     'build:strict',
