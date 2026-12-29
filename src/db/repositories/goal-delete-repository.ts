@@ -5,7 +5,7 @@ import { ENTRY_SELECT } from './entry-columns';
 import { type EntryRow, rowToEntry } from './entry-row';
 import { getGoal } from './goals-repository';
 import { guardedBundleStatements, unchangedSinceNow } from './guarded-delete-statements';
-import { joinFragments, placeholders, type SqlFragment } from './sql-fragment';
+import { joinFragments, placeholders, type SqlFragment, WAITING } from './sql-fragment';
 
 /** The Scheduled Entries linked to the Goal (a Transfer's two halves each count), oldest id first. */
 export async function listGoalScheduledEntries(
@@ -13,7 +13,7 @@ export async function listGoalScheduledEntries(
   goalId: GoalId,
 ): Promise<Entry[]> {
   const rows = await client.query<EntryRow>(
-    `SELECT ${ENTRY_SELECT} FROM entries WHERE goal_id = ? AND status = 'scheduled' ORDER BY id`,
+    `SELECT ${ENTRY_SELECT} FROM entries WHERE goal_id = ? AND ${WAITING} ORDER BY id`,
     [goalId],
   );
   return rows.flatMap((row) => rowToEntry(row) ?? []);
@@ -31,7 +31,7 @@ function goalGuard(goalId: GoalId, ids: readonly string[], live: SqlFragment): S
       live,
       {
         sql: `NOT EXISTS (SELECT 1 FROM entries
-          WHERE goal_id = ? AND status = 'scheduled'${notIn})`,
+          WHERE goal_id = ? AND ${WAITING}${notIn})`,
         params: [goalId, ...ids],
       },
       ...(ids.length === 0
