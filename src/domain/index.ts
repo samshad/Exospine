@@ -102,6 +102,7 @@ export * from './entries/entry-facts';
 export * from './tax/financed-start';
 export * from './entries/entry-filter';
 export * from './entries/entry-kind-rules';
+export * from './entries/entry-kind-texts';
 export * from './entries/entry-order';
 export * from './entries/entry-search';
 export * from './entries/entry-validation';

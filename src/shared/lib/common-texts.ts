@@ -74,6 +74,8 @@ export const MONTH_TEXT = 'Month';
 export const YEAR_TEXT = 'Year';
 /** The Main category words: the Category editor's level choice and the Custom Report's grouping. */
 export const MAIN_CATEGORY_TEXT = 'Main category';
+/** The Subcategory word: the second level of a Category. */
+export const SUBCATEGORY_TEXT = 'Subcategory';
 /** The Period word: the report period menu's name and the Budget history table's first column. */
 export const PERIOD_TEXT = 'Period';
 /** What went out on the spending side: the Budget hero headline and the Category report's pie centre and tile. */
@@ -93,3 +95,17 @@ export const NET_TAX_TEXT = 'Net tax';
 export const EXPENSES_PRE_TAX_TEXT = 'Expenses (pre-tax)';
 /** The two sides a Book belongs to: the Books page and the Settings hub. */
 export const HOME_AND_BUSINESS_BOOKS_TEXT = 'Home and business Books';
+/** The Settings name: the top bar link and the page header. */
+export const SETTINGS_TEXT = 'Settings';
+/** The Book word, as a field label or a group name. */
+export const BOOK_TEXT = 'Book';
+/** The Books name: the Books page and its links. */
+export const BOOKS_TEXT = 'Books';
+/** The Category word, as a field label or a group name. */
+export const CATEGORY_TEXT = 'Category';
+/** The Categories word, as a filter or report group name. */
+export const CATEGORIES_TEXT = 'Categories';
+/** The Budget word, as a label for a linked or deleted Budget. */
+export const BUDGET_TEXT = 'Budget';
+/** The Account word, as a field label or a group name. */
+export const ACCOUNT_TEXT = 'Account';

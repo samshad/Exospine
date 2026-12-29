@@ -31,6 +31,9 @@ export type { BackupTaxFilingRow } from './tax-filing-row-spec';
 
 export const BACKUP_FORMAT_VERSION = 1;
 
+/** What a file that is not an Exospine Backup is refused with. */
+export const UNSUPPORTED_FILE_TEXT = 'Unsupported file';
+
 /** 100 MiB cap for local Backup files (ADR 0023). */
 export const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
 
@@ -151,7 +154,7 @@ export function validateBackupEnvelope(
     return err({ code: 'file-too-large', message: 'file is larger than 100 MB' });
   }
   if (!isPlainObject(raw)) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   const { formatVersion, migrations, exportedAt, appVersion, checksum, data } = raw;
   if (
@@ -165,13 +168,13 @@ export function validateBackupEnvelope(
     });
   }
   if (formatVersion !== BACKUP_FORMAT_VERSION) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   if (
     !Array.isArray(migrations) ||
     migrations.some((m): m is unknown => typeof m !== 'string' || m.trim() === '')
   ) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   const typedMigrations = migrations as string[];
   if (options?.knownMigrationIds !== undefined) {
@@ -184,16 +187,16 @@ export function validateBackupEnvelope(
     }
   }
   if (typeof exportedAt !== 'number' || !Number.isInteger(exportedAt) || exportedAt < 0) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   if (typeof appVersion !== 'string' || appVersion.trim() === '') {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   if (typeof checksum !== 'string' || !CHECKSUM_HEX.test(checksum)) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   if (!isPlainObject(data)) {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
   const parsedData = parseBackupData(data);
   if (!parsedData.ok) return parsedData;
