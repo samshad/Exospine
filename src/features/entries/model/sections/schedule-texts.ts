@@ -1,12 +1,16 @@
-import { type CivilDate, formatCivilDate, GO_BACK_TEXT, type ScheduleChoice } from '@/domain';
+import {
+  type CivilDate,
+  formatCivilDate,
+  GO_BACK_TEXT,
+  SCHEDULE_KIND_LABELS,
+  type ScheduleChoice,
+} from '@/domain';
 
 /** The Schedule control's label and its choices (03 §2.3.2; ADR 0030). */
 export const SCHEDULE_LABEL = 'Schedule';
 export const SCHEDULE_CHOICE_LABELS: Readonly<Record<ScheduleChoice, string>> = {
   none: 'None',
-  upcoming: 'Upcoming',
-  repeating: 'Repeating',
-  subscription: 'Subscription',
+  ...SCHEDULE_KIND_LABELS,
 };
 
 export const NO_END_DATE_TEXT = 'No end date';

@@ -6,7 +6,6 @@ import {
   type CurrencyTotals,
   type EntryFilter,
   filteredTotals,
-  WAITING_TYPES,
   type WaitingRange,
   type WaitingRanges,
 } from '@/domain';
@@ -77,7 +76,7 @@ export function useSummaryTotals(input: {
     queryKey: queryKeys.entriesSummary(filter, scope, waiting),
     queryFn: async () => {
       const ctx = await sqlContext(client, scope);
-      const waitingFilter = { ...filter, from: null, to: null, types: WAITING_TYPES };
+      const waitingFilter = { ...filter, from: null, to: null, types: [] };
       const readWaiting = async (range: WaitingRange | null): Promise<CurrencyTotals[]> =>
         range === null
           ? []

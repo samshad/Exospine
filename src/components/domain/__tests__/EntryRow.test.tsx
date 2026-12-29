@@ -179,7 +179,7 @@ describe('EntryRow', () => {
     expect(pill).toHaveClass('sm:col-start-3', 'sm:row-start-1', 'sm:row-end-3');
     expect(content()).toHaveClass(
       'sm:grid',
-      'sm:grid-cols-[minmax(10rem,1fr)_max-content_fit-content(35%)_fit-content(40%)]',
+      'sm:grid-cols-[minmax(6rem,1fr)_max-content_fit-content(35%)_fit-content(40%)]',
     );
   });
 

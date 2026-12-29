@@ -25,6 +25,7 @@ import { budgetCountWhere } from '../repositories/budget-count-sql';
 import { BUDGET_COUNT_JOINS, budgetFitWhere } from '../repositories/budget-side-sql';
 import { listCountedNow } from '../repositories/counted-balance-repository';
 import { listAllEntriesForExport } from '../repositories/csv-export-repository';
+import { listFilteredKeys } from '../repositories/filtered-entries';
 import { filteredBreakdownGroups, filteredTotalGroups } from '../repositories/filtered-totals';
 import { goalSavedWhere } from '../repositories/goals-repository';
 import { withLoanAmounts } from '../repositories/loan-totals-sql';
@@ -150,6 +151,21 @@ describe('every kind of Entry, TypeScript against SQL (#706)', () => {
       if (groups.length > 0) shownBy.push(type);
     }
     expect(shownBy).toEqual(decided.filterType === null ? [] : [decided.filterType]);
+  });
+
+  it.each(EVERY_KIND)('%s: once scheduled, the list finds it by its schedule', async (kind) => {
+    client = await openLedger([
+      realOfKind(kind, { status: 'scheduled', scheduleKind: 'upcoming' }),
+    ]);
+    const ctx = await sqlContext(client, ALL_BOOKS_SCOPE);
+    const found = async (type: 'normal' | 'upcoming') => {
+      const filter = { ...EMPTY_FILTER, statuses: ['scheduled' as const], types: [type] };
+      return (await listFilteredKeys(client, filter, ctx)).length;
+    };
+    expect({ normal: await found('normal'), upcoming: await found('upcoming') }).toEqual({
+      normal: 0,
+      upcoming: 1,
+    });
   });
 
   it.each(EVERY_KIND)('%s: Goals, Loans and the CSV export', async (kind, decided) => {
