@@ -2,8 +2,8 @@ import { LoadError, SettingsPageHeader } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { SAVED_TITLES_TEXT } from '@/domain';
 import { modalState } from '@/shared/lib/modal-route';
-import { SAVED_TITLES_TEXT } from '@/shared/lib/settings-texts';
 import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
 
