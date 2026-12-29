@@ -2,7 +2,9 @@ import { NET_TAX_TEXT, TAX_COLLECTED_TEXT, TAX_PAID_TEXT } from '@/shared/lib/co
 import {
   type CurrencyCode,
   type DeletedGroupLine,
+  EXPENSE_TEXT,
   formatCount,
+  NET_TEXT,
   type NumberMarks,
   type ReportPeriod,
   reportPeriodLabel,
@@ -70,7 +72,7 @@ export const SEARCH_AND_AMOUNT_TEXT = 'Search and amount';
 export const CLEAR_ALL_TEXT = 'Clear all';
 
 /** The Book, Type, Tax and search fields (stories 29, 36, 39, 44, 45). */
-export const BOOKS_TEXT = 'Books';
+export { BOOKS_TEXT } from '@/shared/lib/common-texts';
 export const ALL_BOOKS_TEXT = 'All books';
 export const TYPE_TEXT = 'Type';
 export const TAX_ANY_TEXT = 'Any';
@@ -97,8 +99,8 @@ export const taxRateChipText = (rate: string): string => `Tax rate: ${rate}%`;
 export const amountRangeText = (min: string, max: string): string => `${min} to ${max}`;
 
 /** The tiles (story 54). */
-export const EXPENSE_TILE_TEXT = 'Expense';
-export const NET_TILE_TEXT = 'Net';
+export const EXPENSE_TILE_TEXT = EXPENSE_TEXT;
+export const NET_TILE_TEXT = NET_TEXT;
 export { NET_TAX_TEXT, TAX_COLLECTED_TEXT, TAX_PAID_TEXT };
 
 /** The words for the side of an Entry's tax (story 150). */
