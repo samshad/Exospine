@@ -10,6 +10,7 @@ import {
   type Choice,
   endGrant,
   expectNoControls,
+  expectNoMessage,
   newEmail,
   openDataBackup,
   sessionCookie,
@@ -57,9 +58,10 @@ for (const [choice, message] of REFUSALS) {
     expect(await sessionCookie(context)).toBeUndefined();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expectNoMessage(page);
     await page.goto('/settings/data-backup');
     await expectNoControls(page);
-    await expect(toasts(page)).toHaveCount(0);
+    await expectNoMessage(page);
   });
 }
 
@@ -81,7 +83,7 @@ test('Back on the Google page, while local only', async ({ page, context }) => {
   await page.goBack();
   await expectNoControls(page);
   await expect(page).toHaveURL(`${APP}/settings/data-backup`);
-  await expect(toasts(page)).toHaveCount(0);
+  await expectNoMessage(page);
   expect(await sessionCookie(context)).toBeUndefined();
 });
 
@@ -92,7 +94,7 @@ test('Back on the Google page, while signed in and while expired', async ({ page
   await page.goBack();
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(toasts(page)).toHaveCount(0);
+  await expectNoMessage(page);
 
   await endGrant(request, email);
   await page.reload();
@@ -101,7 +103,7 @@ test('Back on the Google page, while signed in and while expired', async ({ page
   await page.goBack();
   await expect(page.getByText('Sign-in expired', { exact: true })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(toasts(page)).toHaveCount(0);
+  await expectNoMessage(page);
   await expect(page).not.toHaveURL(/sign-in/);
   expect((await account(request, email)).grants).toBe(1);
 });

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
   type BrowserContext,
+  errors,
   expect,
   type Locator,
   type Page,
@@ -68,6 +69,15 @@ export async function signIn(page: Page, email: string, choice: Choice = 'Allow'
 }
 
 export const toasts = (page: Page) => page.locator('[data-sonner-toast]');
+
+/**
+ * No message at any time in one second. `toHaveCount(0)` is not enough: it waits until a message
+ * has closed by itself.
+ */
+export async function expectNoMessage(page: Page): Promise<void> {
+  const shown = toasts(page).first().waitFor({ state: 'visible', timeout: 1000 });
+  await expect(shown).rejects.toThrow(errors.TimeoutError);
+}
 
 export const button = (page: Page | Locator, name: string) =>
   page.getByRole('button', { name, exact: true });

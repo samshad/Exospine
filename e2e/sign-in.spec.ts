@@ -9,6 +9,7 @@ import {
   button,
   endGrant,
   expectNoControls,
+  expectNoMessage,
   newEmail,
   openDataBackup,
   sessionCookie,
@@ -59,11 +60,10 @@ for (const { name, viewport } of SIZES) {
       await page.reload();
       await refreshed;
       await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-      // Counted once: `toHaveCount(0)` would wait until a message had closed by itself.
-      expect(await toasts(page).count()).toBe(0);
+      await expectNoMessage(page);
       await page.goto('/settings');
       await expectSignedInPage(page, `Signed in as ${email}`);
-      await expect(toasts(page)).toHaveCount(0);
+      await expectNoMessage(page);
       if (narrow) {
         await layout.expectNoSidewaysScroll(page);
         await layout.expectTapHeight(manageLink(page));
@@ -73,7 +73,7 @@ for (const { name, viewport } of SIZES) {
       await expectSignedInPage(page, email);
       await page.reload();
       await expectSignedInPage(page, email);
-      await expect(toasts(page)).toHaveCount(0);
+      await expectNoMessage(page);
       if (narrow) {
         await layout.expectNoSidewaysScroll(page);
         await layout.expectTapHeight(button(page, 'Logout'));
