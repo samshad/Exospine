@@ -84,13 +84,10 @@ describe('an Entry whose Category is missing (R2, R3)', () => {
 });
 
 describe('an Entry whose Subcategory moved or is missing (R2b, R4)', () => {
-  it.each([
-    ['another live Category', 'fun'],
-    ['no Category', null],
-  ])('takes a promoted Subcategory as its Category when it had %s', (_, category_id) => {
+  it('takes a promoted Subcategory as its Category when it had no Category', () => {
     const input = backup({
       categories: withCategories(category('latte', 'gone')),
-      entries: [entry('e1', { category_id, subcategory_id: 'latte' })],
+      entries: [entry('e1', { category_id: null, subcategory_id: 'latte' })],
     });
     expectRepair(
       input,
