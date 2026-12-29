@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { device, PERSON } from './helpers/sign-in-app';
 import {
+  answerStorage,
   arrange,
   dataLinks,
   type DeviceState,
@@ -57,12 +58,16 @@ describe('the Settings card', () => {
     expect(screen.queryByText('Google Drive Synced')).not.toBeInTheDocument();
   });
 
-  it('local only: today\u2019s badge, the link, and the button beside it', async () => {
+  it.each([
+    { kept: true, badge: 'Protected' },
+    { kept: false, badge: 'Not protected' },
+  ])('local only, $badge: the badge, the link, and the button beside it', async (row) => {
+    answerStorage(row.kept);
     const card = await openCard('local-only');
 
     const signIn = await within(card).findByRole('button', { name: SIGN_IN_BUTTON });
     expect(signIn.closest('a')).toBeNull();
-    expect(await within(card).findByText('Protected')).toBeInTheDocument();
+    expect(await within(card).findByText(row.badge)).toBeInTheDocument();
     expect(dataLinks(card)).toHaveLength(1);
     expect(dataLinks(card)[0]?.querySelector('button')).toBeNull();
     expect(card).not.toHaveTextContent(MANAGE);

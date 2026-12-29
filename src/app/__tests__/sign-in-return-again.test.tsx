@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
-import { device, signedInStorage } from './helpers/sign-in-app';
+import { device, PERSON, signedInStorage } from './helpers/sign-in-app';
 import {
   arrange,
   DATA,
@@ -81,31 +81,52 @@ describe('Back and Reload after a message', () => {
   });
 });
 
+/** The page's state words and the email, as a person sees them. */
+async function expectState(words: string) {
+  const box = await syncSection();
+  expect(await within(box).findByText(words)).toBeInTheDocument();
+  expect(box).toHaveTextContent(PERSON);
+}
+
 describe('an untouched Data & Backup page', () => {
   it.each([
-    { state: 'signed-in' as const, words: 'Signed in', asks: 1 },
-    { state: 'offline' as const, words: 'Signed in, but offline', asks: 1 },
-    { state: 'expired' as const, words: 'Sign-in expired', asks: 1 },
-  ])('$state: Reload and Back keep it, one ask per load', async ({ state, words, asks }) => {
-    const { login, render } = openFrom(DATA, '/settings', state);
-    const first = render();
-    expect(await within(await syncSection()).findByText(words)).toBeInTheDocument();
-    await pass(1_000);
-    expect(login.count('refresh')).toBe(asks);
-    first.unmount();
-
-    const { router } = render();
-    expect(await within(await syncSection()).findByText(words)).toBeInTheDocument();
-    await pass(1_000);
-    expect(login.count('refresh')).toBe(2 * asks);
+    { state: 'signed-in' as const, words: 'Signed in', badge: 'Signed in', held: false },
+    {
+      state: 'offline' as const,
+      words: 'Signed in, but offline',
+      badge: 'Google Drive Offline',
+      held: true,
+    },
+    { state: 'expired' as const, words: 'Sign-in expired', badge: 'Sign-in expired', held: true },
+  ])('$state: Reload and Back keep it, one ask per load', async (row) => {
+    const { login, render } = openFrom(DATA, '/settings', row.state);
+    const load = async (loads: number) => {
+      // Held until the page is drawn, as with a real server, so start and page share one ask.
+      const release = row.held ? login.hold('refresh') : null;
+      const view = render();
+      if (release !== null) {
+        await expectState('Checking your sign-in\u2026');
+        release();
+      }
+      await expectState(row.words);
+      await pass(1_000);
+      expect(login.count('refresh')).toBe(loads);
+      return view;
+    };
+    (await load(1)).unmount();
+    const { router } = await load(2);
 
     await act(() => router.navigate(-1));
 
     await expectAt(router, '/settings');
-    expect(await settingsCard()).toBeInTheDocument();
+    expect(await within(await settingsCard()).findByText(row.badge)).toBeInTheDocument();
     await pass(1_000);
-    expect(login.count('refresh')).toBe(2 * asks);
+    expect(login.count('refresh')).toBe(2);
     expect(toasts()).toEqual([]);
+
+    await act(() => router.navigate(1));
+
+    await expectState(row.words);
   });
 });
 

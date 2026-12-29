@@ -9,15 +9,19 @@ export const DATA = '/settings/data-backup';
 export const SIGN_IN_BUTTON = 'Sign in with Google';
 export const MANAGE = 'Manage Google Sync';
 
-/** Today's storage badge reads "Protected". Call before every render. */
-export function protectStorage() {
+/** What the browser answers about storage protection: today's badge. Call before the render. */
+export function answerStorage(kept: boolean) {
   Object.defineProperty(navigator, 'storage', {
     configurable: true,
     value: {
-      persisted: vi.fn(() => Promise.resolve(true)),
-      persist: vi.fn(() => Promise.resolve(true)),
+      persisted: vi.fn(() => Promise.resolve(kept)),
+      persist: vi.fn(() => Promise.resolve(kept)),
     },
   });
+}
+
+export function protectStorage() {
+  answerStorage(true);
 }
 
 export type DeviceState = 'local-only' | 'checking' | 'signed-in' | 'offline' | 'expired';
