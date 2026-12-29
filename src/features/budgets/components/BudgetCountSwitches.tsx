@@ -1,4 +1,5 @@
 import { SwitchRow } from '@/components/domain';
+import { BALANCE_CORRECTIONS_TEXT } from '@/shared/lib/correction-text';
 
 import type { BudgetEditorData } from '../model/budget-editor-data';
 import { LOAN_NOTE_TEXT } from '../model/budget-scope';
@@ -28,7 +29,7 @@ export function BudgetCountSwitches({ data }: { data: BudgetEditorData }) {
       />
       <SwitchRow
         id="budget-count-corrections"
-        label="Balance corrections"
+        label={BALANCE_CORRECTIONS_TEXT}
         checked={form.countBalanceCorrections}
         onChange={(countBalanceCorrections) => {
           change({ countBalanceCorrections });

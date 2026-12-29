@@ -9,9 +9,12 @@ import { IconPicker } from '@/components/domain/IconPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { CURRENCY_TEXT } from '@/shared/lib/common-texts';
+import { SHOW_ON_OVERVIEW_TEXT } from '@/shared/lib/field-texts';
 
 import type { GoalEditorData } from '../model/goal-editor';
 import { CURRENCY_LOCKED_TEXT, RECURRING_CONTRIBUTION_TEXT } from '../model/goal-text';
+import { TARGET_DATE_LABEL } from '../model/loan-messages';
 
 /** The Recurring contribution action; it waits for a clean form. */
 export function RecurringContributionAction({ data }: { data: GoalEditorData }) {
@@ -82,7 +85,7 @@ export function GoalBasicsFields({ data }: { data: GoalEditorData }) {
       {data.currencies.length > 1 && form.currency !== null && (
         <div className="space-y-1.5">
           <SegmentedControl
-            label="Currency"
+            label={CURRENCY_TEXT}
             options={data.currencies.map((code) => ({ value: code, label: code }))}
             value={form.currency}
             disabled={data.currencyLocked}
@@ -97,7 +100,7 @@ export function GoalBasicsFields({ data }: { data: GoalEditorData }) {
       )}
       <CivilDateInput
         id="goal-date"
-        label="Target date"
+        label={TARGET_DATE_LABEL}
         value={form.targetDate}
         error={errors.date}
         onChange={(targetDate) => {
@@ -127,7 +130,7 @@ export function GoalMoreOptions({ data }: { data: GoalEditorData }) {
       </div>
       <SwitchRow
         id="goal-show-overview"
-        label="Show on Overview"
+        label={SHOW_ON_OVERVIEW_TEXT}
         checked={form.isPinned}
         onChange={(isPinned) => {
           change({ isPinned });

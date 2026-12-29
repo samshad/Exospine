@@ -1,13 +1,13 @@
 import { BookPicker, TouchedAmountField } from '@/components/domain';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import type { CategoryKind } from '@/domain';
+import { type CategoryKind, EXPENSE_TEXT, INCOME_TEXT } from '@/domain';
 
 import type { BudgetEditorData } from '../model/budget-editor-data';
 
 const SIDES: readonly { value: CategoryKind; label: string }[] = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
+  { value: 'expense', label: EXPENSE_TEXT },
+  { value: 'income', label: INCOME_TEXT },
 ];
 
 /** Name, Side, Amount and Book of the Budget editor. */

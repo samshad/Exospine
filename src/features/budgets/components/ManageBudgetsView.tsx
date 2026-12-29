@@ -7,6 +7,7 @@ import {
   ManageSearchField,
 } from '@/components/domain';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { REMAINING_TEXT, SPENT_TEXT } from '@/shared/lib/common-texts';
 import { reorderHandleText } from '@/shared/lib/manage-row-texts';
 
 import {
@@ -28,8 +29,8 @@ import type { BudgetRowActions, ManageBudgetsPageData } from '../model/manage-bu
 import { ActiveBudgetActions, ActiveBudgetBody, ArchivedBudgetItem } from './ManageBudgetRow';
 
 const DISPLAY_OPTIONS: readonly { value: BudgetTotalDisplay; label: string }[] = [
-  { value: 'remaining', label: 'Remaining' },
-  { value: 'spent', label: 'Spent' },
+  { value: 'remaining', label: REMAINING_TEXT },
+  { value: 'spent', label: SPENT_TEXT },
 ];
 
 /** Manage budgets: search, the display switch, active rows to reorder, then the archived ones. */

@@ -1,5 +1,6 @@
 import { countedLabel, type LoanDirection } from '@/domain';
-import { CURRENCY_TEXT } from '@/shared/lib/common-texts';
+import { ACCOUNT_TEXT, CURRENCY_TEXT } from '@/shared/lib/common-texts';
+import { COLOUR_TEXT, SHOW_ON_OVERVIEW_TEXT } from '@/shared/lib/field-texts';
 
 import { BORROWED_TEXT, INSTALLMENTS_TEXT, LENT_TEXT } from './loan-text';
 
@@ -42,7 +43,7 @@ export const START_QUESTION: Record<
     none: 'Not from my accounts (e.g. I paid their bill)',
   },
 };
-export const ACCOUNT_LABEL = 'Account';
+export const ACCOUNT_LABEL = ACCOUNT_TEXT;
 export const CURRENCY_LABEL = CURRENCY_TEXT;
 export const NO_ACCOUNT_NOTE = 'Add an account to put the money into one.';
 export const STAYS_IN_ACCOUNT_NOTE = 'This loan has payments, so it stays in this account.';
@@ -50,7 +51,7 @@ export const LOCK_NOTE =
   'Lent or borrowed, where the money started, the account and the currency are fixed once a loan has payments.';
 
 /** The Book picker's existing placeholder. */
-export const BOOK_PLACEHOLDER = 'Choose a book';
+export { BOOK_PLACEHOLDER } from '@/domain';
 
 export const COUNT_UNDER_LABEL = 'Count payments under';
 
@@ -108,8 +109,8 @@ export const START_DATE_LABEL = 'Start date';
 export const TARGET_DATE_LABEL = 'Target date';
 export const TARGET_BEFORE_START_TEXT = 'The target date is before the start date';
 export const FIRST_DUE_BEFORE_START_TEXT = 'The first due date is before the start date';
-export const COLOUR_LABEL = 'Colour';
-export const SHOW_ON_OVERVIEW_LABEL = 'Show on Overview';
+export const COLOUR_LABEL = COLOUR_TEXT;
+export const SHOW_ON_OVERVIEW_LABEL = SHOW_ON_OVERVIEW_TEXT;
 
 export const DISCARD_TEXT = 'You have unsaved changes in this loan.';
 export const OPEN_FAILED_TEXT =
