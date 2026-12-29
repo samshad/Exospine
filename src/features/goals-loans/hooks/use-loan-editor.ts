@@ -253,6 +253,11 @@ export function useLoanEditor(
       // A locked start that was typed is put right in the raw form too, else it comes back.
       const putBack = withLockedStart(editor.form, rowLocked, start) !== editor.form;
       editor.shared.change(putBack ? { ...form, ...sent } : sent);
+      // An amount the new currency cannot take says so at once.
+      const next = counted({ ...form, ...sent });
+      if (next.currency !== form.currency && next.amountText.trim() !== '') {
+        editor.shared.touch('amount');
+      }
     },
   };
 }
