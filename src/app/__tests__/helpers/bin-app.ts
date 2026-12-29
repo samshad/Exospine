@@ -74,8 +74,15 @@ export const DAY = 86_400_000;
 const rowsOf = (target: DeleteTarget): Entry[] =>
   target.type === 'entry' ? [target.entry] : target.type === 'transfer' ? [...target.halves] : [];
 
-/** The app at `path` with `deletions` already in Recently Deleted (stored, then deleted). */
-export function renderBin(deletions: readonly Deletion[], accounts: readonly Statement[] = []) {
+/**
+ * The app at `path` with `deletions` already in Recently Deleted (stored, then deleted);
+ * `afterwards` changes what is stored before the page first reads it.
+ */
+export function renderBin(
+  deletions: readonly Deletion[],
+  accounts: readonly Statement[] = [],
+  afterwards: readonly Statement[] = [],
+) {
   const base = memoryStart([...ONBOARDED, account('chq', 'Chequing'), ...accounts]);
   const opened: Database[] = [];
   const start = async () => {
@@ -96,6 +103,10 @@ export function renderBin(deletions: readonly Deletion[], accounts: readonly Sta
         deleteBundleStatements(bundle),
       );
       expect.soft(deleted, `delete ${group}`).toMatchObject({ saved: true });
+    }
+    if (afterwards.length > 0) {
+      const changed = await tracker.write(saveKeys.preference('afterwards'), afterwards);
+      expect.soft(changed, 'afterwards').toMatchObject({ saved: true });
     }
     return result;
   };

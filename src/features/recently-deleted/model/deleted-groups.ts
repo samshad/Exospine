@@ -5,7 +5,6 @@ import {
   formatCivilDate,
   type ItemType,
   OTHER_ACCOUNT_NAME,
-  parseCivilDate,
   signedAmount,
   type RecentlyDeletedItem,
   type RetentionDays,
@@ -97,12 +96,6 @@ function contentsOf(item: RecentlyDeletedItem): string[] {
 
 const signed = (entry: Entry): number => signedAmount(entry, entry.direction).amount;
 
-function dateText(entryDate: string | null): string | null {
-  if (entryDate === null) return null;
-  const parsed = parseCivilDate(entryDate);
-  return parsed.ok ? formatCivilDate(parsed.value) : null;
-}
-
 function halvesOf(item: RecentlyDeletedItem, names: (id: string | null) => string): DeletedHalf[] {
   if (item.payload.type !== 'transfer') return [];
   return item.payload.halves.map((half) => ({
@@ -135,7 +128,7 @@ function toRow(item: RecentlyDeletedItem, accounts: readonly Account[]): Deleted
       ? null
       : {
           value: payload.type === 'entry' ? signed(payload.entry) : item.amountMinor,
-          currency: item.currency as CurrencyCode,
+          currency: item.currency,
           neutral: payload.type !== 'entry',
         };
   return {
@@ -144,7 +137,7 @@ function toRow(item: RecentlyDeletedItem, accounts: readonly Account[]): Deleted
     badge: badgeOf(item),
     title: item.title,
     amount,
-    dateText: dateText(item.entryDate),
+    dateText: item.entryDate === null ? null : formatCivilDate(item.entryDate),
     accountText: accountTextOf(item, names),
     halves: halvesOf(item, names),
     contents: contentsOf(item),
