@@ -12,6 +12,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { goalStatement, testGoal } from '../testing/goal-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 async function open() {
   const started = await startDatabase({
@@ -20,6 +21,7 @@ async function open() {
     openClient: createMemoryClient,
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const goal = testGoal();

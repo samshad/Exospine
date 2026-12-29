@@ -13,6 +13,7 @@ import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date, INSTALLMENTS, LOAN, TODAY } from './loan-action-setup';
 
 let writer: DbClient | null = null;
@@ -28,6 +29,7 @@ async function openWithLoan(overrides: Partial<Loan> = INSTALLMENTS): Promise<Da
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   await writer?.transaction(

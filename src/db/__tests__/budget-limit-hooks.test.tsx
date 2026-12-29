@@ -17,6 +17,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 describe('Category Limit hooks', () => {
   it('set, convert and remove show up in the Budget read (stories 71-73)', async () => {
@@ -27,6 +28,7 @@ describe('Category Limit hooks', () => {
       openClient: () => Promise.resolve(db),
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

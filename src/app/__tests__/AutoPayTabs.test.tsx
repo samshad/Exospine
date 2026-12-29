@@ -5,6 +5,7 @@ import {
   createMemoryStorage,
   entrySeed,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +44,7 @@ function tab(browser: ReturnType<typeof createFakeBrowser>, tabId: string) {
       openClient: createMemoryClient,
       requestPersistence: () => Promise.resolve(),
       storage,
+      login: createFakeLoginPort(),
     });
   return start;
 }

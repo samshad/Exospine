@@ -8,6 +8,7 @@ import {
   testAccount,
   testEntry,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CategoryId, CivilDate, EntryId, MinorUnits } from '@/domain';
 import { moneyText } from '@/test/money-text';
 import { fireEvent, screen, within } from '@testing-library/react';
@@ -67,6 +68,7 @@ function failingStart(): () => Promise<StartupResult> {
       },
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (result.kind !== 'ready') return result;
     const seeded = await result.database.tracker.write(saveKeys.preference('seed'), SEED);

@@ -13,6 +13,7 @@ import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date, INSTALLMENTS } from './loan-action-setup';
 
 const LOAN = 'loan-1' as LoanId;
@@ -30,6 +31,7 @@ describe('Loan entries hook', () => {
       },
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const loan: Loan = testLoan(INSTALLMENTS);

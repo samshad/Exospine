@@ -1,5 +1,6 @@
 import { saveKeys, startDatabase } from '@/db';
 import { createMemoryClient, createMemoryStorage, entrySeed, fixedOwnership } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { CategoryId } from '@/domain';
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +68,7 @@ describe('One-Account ledger with an address that names no Account', () => {
         },
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
+        login: createFakeLoginPort(),
       });
       if (result.kind === 'ready') {
         await result.database.tracker.write(saveKeys.preference('seed'), LEDGER_SEED);

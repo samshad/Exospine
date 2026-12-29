@@ -1,5 +1,6 @@
 import { createTabOwnership, saveKeys, startDatabase, type StartupResult } from '@/db';
 import { createFakeBrowser, createMemoryClient, createMemoryStorage } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,7 @@ function tab(
       },
       requestPersistence: () => Promise.resolve(),
       storage: storage.otherTab(),
+      login: createFakeLoginPort(),
     });
   return { start, reload };
 }

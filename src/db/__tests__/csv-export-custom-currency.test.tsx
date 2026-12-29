@@ -37,6 +37,7 @@ import {
   testEntry,
   wrapperFor,
 } from '../testing';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const PTS = 'PTS' as CurrencyCode;
 const BTC = 'BTC' as CurrencyCode;
@@ -88,6 +89,7 @@ async function openApp() {
     openClient: () => Promise.resolve(client),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   await client.transaction([

@@ -1,5 +1,6 @@
 import { type Database, saveKeys, type Statement, startDatabase, type StartupResult } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 /**
  * Switches a controlled database: reads whose SQL matches `failReads` reject, reads that match
@@ -53,6 +54,7 @@ export function controlledStart(seed: readonly Statement[]): {
       },
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (result.kind === 'ready') {
       database = result.database;

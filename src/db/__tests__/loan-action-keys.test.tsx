@@ -11,6 +11,7 @@ import { testLoan } from '../testing/loan-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date } from './loan-action-setup';
 
 const LOAN = 'loan-1' as LoanId;
@@ -35,6 +36,7 @@ describe('Loan action save keys', () => {
       openClient: () => Promise.resolve(flaky),
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     let n = 0;

@@ -7,6 +7,7 @@ import {
   fixedOwnership,
   testEntry,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { type EntryId, utcMillis } from '@/domain';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,6 +72,7 @@ async function openAt(at: number, seed: readonly Statement[], path = '/overview'
         openClient: createMemoryClient,
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
+        login: createFakeLoginPort(),
       });
       if (result.kind !== 'ready') return result;
       held.database = result.database;

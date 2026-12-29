@@ -8,6 +8,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { buildFormatSample } from '../testing/format-sample';
 import { createMemoryClient, type MemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 /** The row as migration 0100 makes it on a new Device. */
 export const HOME_ROW = {
@@ -31,6 +32,7 @@ export async function startOn(client: MemoryClient): Promise<Database> {
     openClient: () => Promise.resolve(client),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   return result.database;

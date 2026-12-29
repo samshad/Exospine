@@ -15,6 +15,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 async function openDatabase(): Promise<Database> {
   const result = await startDatabase({
@@ -23,6 +24,7 @@ async function openDatabase(): Promise<Database> {
     openClient: createMemoryClient,
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   return result.database;
