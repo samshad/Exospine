@@ -1,5 +1,5 @@
 /** What a tax payment's edit changes elsewhere, and what its filing and Book may go through (#706). */
-import type { CurrencyCode, MinorUnits } from '@/domain';
+import type { CivilDate, CurrencyCode, MinorUnits } from '@/domain';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,14 +33,15 @@ describe('after a tax payment', () => {
   });
 
   it('saves the title and the time', async () => {
-    const app = await openPayment();
+    vi.setSystemTime(new Date('2026-12-12T18:30:00Z')); // 14:30 in Halifax
+    const app = await openPayment(payment({ occurredOn: '2026-12-10' as CivilDate }));
     const title = within(screen.getByRole('dialog')).getByLabelText('Title (optional)');
     await app.user.clear(title);
     await app.user.type(title, 'Paid at the counter');
     await app.press('Edit time');
     await app.press('Save');
     expect(await app.query('SELECT title, time_of_day FROM entries')).toEqual([
-      { title: 'Paid at the counter', time_of_day: expect.any(Number) as number },
+      { title: 'Paid at the counter', time_of_day: 52200 },
     ]);
   });
 
