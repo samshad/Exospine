@@ -1,5 +1,6 @@
 import {
   type Account,
+  type CategoryKind,
   type CurrencyInfo,
   directionFor,
   type Entry,
@@ -9,7 +10,7 @@ import {
   transferTargets,
 } from '@/domain';
 
-import { type EntryForm, type EntryMode } from './entry-form';
+import { type EntryForm } from './entry-form';
 import { goalTurned } from './sections/goal';
 import { carrySlices, noteOfSlices, type TransferCarry } from './sections/section-carry';
 import type { SectionSlices } from './sections/section-model';
@@ -52,7 +53,7 @@ export function convertOptions(
 export function convertCarryFromEntry(form: EntryForm, note: string): Partial<TransferForm> {
   return {
     amountText: form.amountText,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     timeOfDay: form.timeOfDay,
     title: form.title,
     note,
@@ -74,12 +75,12 @@ export function convertSeed(
 /** Back to the Entry form as Expense or Income: the shared fields and the chosen mode carry over. */
 export function entryCarryFromConvert(
   form: TransferForm,
-  mode: EntryMode,
+  mode: CategoryKind,
 ): Partial<EntryForm> & CarriedNote {
   return {
     mode,
     amountText: form.amountText,
-    date: form.occurredOn,
+    occurredOn: form.occurredOn,
     timeOfDay: form.timeOfDay,
     title: form.title,
     note: form.note,

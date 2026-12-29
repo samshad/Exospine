@@ -253,7 +253,7 @@ export function useEntryEditor(options: EntryEditorOptions): {
   const frame: EditorSectionFrame = {
     sections: sections.shown({ form: 'entry', core: form }, view, {
       setDate: (date) => {
-        formActions.change({ date });
+        formActions.change({ occurredOn: date });
       },
       resolve,
       clearCategory: () => {

@@ -167,7 +167,7 @@ export function useTaxSettlementEditor(
       change({ timeOfDay: deviceNowMinutes() });
     },
     restoreOriginalDate: () => {
-      change({ date: stored.occurredOn, timeOfDay: stored.timeOfDay });
+      change({ occurredOn: stored.occurredOn, timeOfDay: stored.timeOfDay });
     },
     save,
     delete: remove,

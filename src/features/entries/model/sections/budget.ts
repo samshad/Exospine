@@ -55,7 +55,7 @@ function draftFacts(slice: BudgetSlice, core: SectionCore, ctx: SectionContext):
     direction: directionFor(form.mode, form.isRefund),
     status: 'posted',
     currency: account?.currency ?? ctx.currency.code,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     bookId: form.bookId,
     loanId: null,
     goalId: null,

@@ -29,7 +29,7 @@ export type SettlementErrors = FormErrors & { equivalent?: string };
 export interface SettlementForm {
   accountId: AccountId | null;
   amountText: string;
-  date: CivilDate;
+  occurredOn: CivilDate;
   /** Whole seconds since midnight; null when no time is set. */
   timeOfDay: number | null;
   title: string;
@@ -53,7 +53,7 @@ export function settlementForm(
     }),
     accountId: entry.accountId,
     amountText: formatAmount(entry.amount, currency, marks),
-    date: entry.occurredOn,
+    occurredOn: entry.occurredOn,
     timeOfDay: entry.timeOfDay,
     title: entry.title,
     note: entry.note,
@@ -96,7 +96,7 @@ export function settlementRow(
     equivalentCurrency: equivalent.value?.currency ?? null,
     accountId: form.accountId,
     amount: amount.value,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     timeOfDay: form.timeOfDay,
     title: form.title.trim(),
     note: form.note,

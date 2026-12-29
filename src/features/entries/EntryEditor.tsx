@@ -175,7 +175,7 @@ function StandardEditor({
 }) {
   const { data, frame } = useEntryEditor(options);
   const formatting = useFormatting();
-  const filed = useFiledBanner(data.form.date, data.form.bookId);
+  const filed = useFiledBanner(data.form.occurredOn, data.form.bookId);
   // A list the form needs that cannot be read shows the failure, not a form that loads for ever.
   // So does an Entry that is gone, once the editor is on: a save of it would change nothing.
   const lost = gone && data.mode === 'edit' && !data.saving;
