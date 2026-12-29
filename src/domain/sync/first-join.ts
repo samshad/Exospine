@@ -1,16 +1,14 @@
 import { DEFAULT_ACCOUNT_ID } from '../accounts/account';
 import { remapAccountIds } from '../accounts/id-remap';
 import { HOME_BOOK_ID } from '../books/book';
-import { STARTER_CATEGORIES } from '../categories/starter-categories';
 import type { UtcMillis } from '../dates/instant';
 import type { BackupAccountRow, BackupData } from '../snapshot/backup-row-schemas';
 import { type BackupTableName, SYNCED_BACKUP_TABLES } from '../snapshot/backup-schema';
 import { type CurrencyClash, type NamedFile, settleCurrencies } from './currency-merge';
-import { type FieldChange, mapFields, mapJsonFields } from './json-fields';
+import { type FieldChange, mapFields, mapJsonFields, parsedJson } from './json-fields';
 import { changesFrom, mergeData, type MergeResult } from './merge';
 import { rowKey, winnerOf } from './merge-row';
-
-const STARTER_IDS: ReadonlySet<string> = new Set(STARTER_CATEGORIES.map((c) => c.id));
+import { settleStarters, STARTER_IDS } from './starter-categories';
 
 /** The tables a new Device has rows in; each row must be as it was made. */
 const SEEDED: ReadonlySet<BackupTableName> = new Set([
@@ -45,20 +43,12 @@ function moveTo(to: string): FieldChange {
       return mapJsonFields(field, change);
     }
     if (key !== 'account_ids' && key !== 'accountIds') return undefined;
-    const list: unknown = typeof field === 'string' ? parsedList(field) : field;
+    const list: unknown = typeof field === 'string' ? parsedJson(field) : field;
     if (!Array.isArray(list) || !list.includes(DEFAULT_ACCOUNT_ID)) return undefined;
     const moved = remapAccountIds(list.map(String), remap);
     return typeof field === 'string' ? JSON.stringify(moved) : moved;
   };
   return change;
-}
-
-function parsedList(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
 }
 
 /** This Device's data with the Default Account moved to `to`; null when nothing names it. */
@@ -175,7 +165,8 @@ export function joinData(
   here: string,
   now: UtcMillis,
 ): MergeResult | CurrencyClash {
-  const prepared = withoutReplaced(keepOtherDefault(local, drive, now), drive);
+  const moved = keepOtherDefault(local, drive, now);
+  const prepared = settleStarters(withoutReplaced(moved, drive), drive);
   const plan = mergeData(prepared, drive, new Set());
   const settled = settleCurrencies(prepared, plan, [{ device: here, data: local }, ...drive]);
   return 'kind' in settled ? settled : changesFrom(local, settled.data);

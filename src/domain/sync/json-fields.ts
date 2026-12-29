@@ -12,6 +12,15 @@ export function mapFields(value: unknown, change: FieldChange): unknown {
   return Array.isArray(value) ? entries.map(([, field]) => field) : Object.fromEntries(entries);
 }
 
+/** What a JSON text holds; null when it is not JSON. */
+export function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /** As `mapFields` on a JSON text; text that is not JSON stays as it is. */
 export function mapJsonFields(text: string, change: FieldChange): string {
   let parsed: unknown;
