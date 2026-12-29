@@ -5,6 +5,7 @@ import {
   PlanSectionHeader,
 } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { BUDGETS_TEXT } from '@/shared/lib/common-texts';
 import { modalState } from '@/shared/lib/modal-route';
 import { Link, useLocation } from 'react-router';
 
@@ -30,7 +31,7 @@ export function PlanBudgetsView({ page }: { page: PlanBudgetsPage }) {
   return (
     <div className="flex flex-col gap-4">
       <PlanSectionHeader
-        title="Budgets"
+        title={BUDGETS_TEXT}
         editTo={model !== null && !model.isEmpty ? '/plan/budgets' : undefined}
         editText={EDIT_BUDGETS_TEXT}
       />

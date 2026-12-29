@@ -1,4 +1,5 @@
 import type { CivilDate, Goal, GoalTotalDisplay } from '@/domain';
+import { GOALS_TEXT } from '@/shared/lib/common-texts';
 
 import { GoalCard } from './components/GoalCard';
 import { ItemsSection, type ItemsSectionTexts } from './components/ItemsSection';
@@ -14,7 +15,7 @@ import {
 } from './model/goal-text';
 
 const GOAL_SECTION_TEXTS: ItemsSectionTexts = {
-  title: 'Goals',
+  title: GOALS_TEXT,
   editTo: GOALS_MANAGE_PATH,
   editText: EDIT_GOALS_TEXT,
   loadFailed: LOAD_FAILED_GOALS_TEXT,

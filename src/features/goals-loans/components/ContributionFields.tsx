@@ -8,7 +8,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectItem } from '@/components/ui/select';
-import type { CurrencyCode } from '@/domain';
+import {
+  type CurrencyCode,
+  INCOME_TEXT,
+  TRANSFER_FROM_TEXT,
+  TRANSFER_TEXT,
+  TRANSFER_TO_TEXT,
+} from '@/domain';
+import { ACCOUNT_TEXT } from '@/shared/lib/common-texts';
+import { REPEAT_PRESET_LABELS } from '@/shared/lib/repeat-texts';
 
 import {
   type ContributionData,
@@ -26,14 +34,14 @@ import {
 } from '../model/goal-text';
 
 const MODES: readonly { value: ContributionMode; label: string }[] = [
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'income', label: 'Income' },
+  { value: 'transfer', label: TRANSFER_TEXT },
+  { value: 'income', label: INCOME_TEXT },
 ];
 const REPEATS: readonly { value: RepeatChoice; label: string }[] = [
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'every-2-weeks', label: 'Every 2 weeks' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'yearly', label: 'Yearly' },
+  { value: 'weekly', label: REPEAT_PRESET_LABELS.weekly },
+  { value: 'every-2-weeks', label: REPEAT_PRESET_LABELS['every-2-weeks'] },
+  { value: 'monthly', label: REPEAT_PRESET_LABELS.monthly },
+  { value: 'yearly', label: REPEAT_PRESET_LABELS.yearly },
 ];
 const WORKS: readonly { value: ContributionWork; label: string }[] = [
   { value: 'amount', label: 'Amount per contribution' },
@@ -70,7 +78,7 @@ export function ContributionFields({
       </div>
       <fieldset disabled={none} className="flex min-w-0 flex-col gap-4">
         <AccountPicker
-          label={transfer ? 'From' : 'Account'}
+          label={transfer ? TRANSFER_FROM_TEXT : ACCOUNT_TEXT}
           accounts={view.offered}
           currency={currency}
           value={view.from?.id ?? null}
@@ -81,7 +89,7 @@ export function ContributionFields({
         {transfer && (
           <div className="flex flex-col gap-1.5">
             <AccountPicker
-              label="To"
+              label={TRANSFER_TO_TEXT}
               accounts={view.targets}
               value={view.to?.id ?? null}
               onChange={(toId) => {

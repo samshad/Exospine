@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ARCHIVE_TEXT, RESTORE_ARCHIVED_TEXT } from '@/shared/lib/manage-row-texts';
 import { useRef } from 'react';
 import { Link } from 'react-router';
 
@@ -65,7 +66,7 @@ export function BudgetEditorView({ data }: { data: BudgetEditorData }) {
               disabled={data.saving}
               onClick={data.archive.run}
             >
-              {data.archive.archived ? 'Restore' : 'Archive'}
+              {data.archive.archived ? RESTORE_ARCHIVED_TEXT : ARCHIVE_TEXT}
             </Button>
           )}
         </div>

@@ -10,7 +10,7 @@ export const CONVERTING_TEXT = 'Converting limits';
 export const ALLOCATED_BAR_LABEL = 'Allocated category limits';
 export const NO_LIMIT_TEXT = 'No limit';
 export const NO_SCOPE_TEXT = "No categories in this budget's scope.";
-export const SUBCATEGORIES_TEXT = 'Subcategories';
+export { SUBCATEGORIES_TEXT } from '@/shared/lib/field-texts';
 export const COLLAPSE_SUBCATEGORIES_TEXT = 'Collapse subcategories';
 export const EXPAND_SUBCATEGORIES_TEXT = 'Expand subcategories';
 export const OVER_PARENT_TEXT = 'Subcategory limits are over this limit';

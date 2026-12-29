@@ -1,3 +1,4 @@
+import { CATEGORIES_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from 'cn';
@@ -43,7 +44,7 @@ export function BudgetScopeFields({ data }: { data: BudgetEditorData }) {
   return (
     <div className="space-y-2">
       <SegmentedControl
-        label="Categories"
+        label={CATEGORIES_TEXT}
         options={SCOPE_MODES}
         value={form.scopeMode}
         onChange={(scopeMode) => {

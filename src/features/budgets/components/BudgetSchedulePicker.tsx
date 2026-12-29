@@ -1,4 +1,4 @@
-import { EVERY_LABEL, UNIT_LABELS } from '@/shared/lib/repeat-texts';
+import { EVERY_LABEL, REPEAT_PRESET_LABELS, UNIT_LABELS } from '@/shared/lib/repeat-texts';
 import { CivilDateInput } from '@/components/domain';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -9,10 +9,10 @@ import type { BudgetEditorData } from '../model/budget-editor-data';
 
 const PRESETS: readonly { value: SchedulePreset; label: string }[] = [
   { value: 'ongoing', label: 'Ongoing (no date limit)' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'every-2-weeks', label: 'Every 2 weeks' },
-  { value: 'yearly', label: 'Yearly' },
+  { value: 'monthly', label: REPEAT_PRESET_LABELS.monthly },
+  { value: 'weekly', label: REPEAT_PRESET_LABELS.weekly },
+  { value: 'every-2-weeks', label: REPEAT_PRESET_LABELS['every-2-weeks'] },
+  { value: 'yearly', label: REPEAT_PRESET_LABELS.yearly },
   { value: 'one-time', label: 'One-time dates' },
   { value: 'custom-repeat', label: 'Custom repeat' },
 ];

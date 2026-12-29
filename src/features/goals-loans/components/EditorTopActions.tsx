@@ -1,5 +1,6 @@
 import { DeleteAction } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { ARCHIVE_TEXT, RESTORE_ARCHIVED_TEXT } from '@/shared/lib/manage-row-texts';
 import type { ReactNode } from 'react';
 
 /** Delete, Archive or Restore and any `extra` action; they wrap to a second line when narrow. */
@@ -47,7 +48,7 @@ export function ArchiveToggleButton({
 }) {
   return (
     <Button type="button" variant="outline" disabled={saving} onClick={onArchiveToggle}>
-      {archived ? 'Restore' : 'Archive'}
+      {archived ? RESTORE_ARCHIVED_TEXT : ARCHIVE_TEXT}
     </Button>
   );
 }
