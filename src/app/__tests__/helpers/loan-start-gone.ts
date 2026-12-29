@@ -20,7 +20,7 @@ import {
   type MinorUnits,
   utcMillis,
 } from '@/domain';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
 
@@ -174,9 +174,6 @@ export async function readForm(app: App, name = 'Car loan') {
       const field = form.getByLabelText(label);
       await app.user.clear(field);
       await app.user.type(field, value);
-    },
-    pickStart: (value: string) => {
-      fireEvent.change(within(startDate()).getByLabelText('Pick a date'), { target: { value } });
     },
     save: async () => {
       await app.user.click(form.getByRole('button', { name: /^Save$/ }));
