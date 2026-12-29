@@ -8,6 +8,7 @@ import {
   type EntryId,
   utcMillis,
 } from '@/domain';
+import type { LostLinks } from '@/domain/recently-deleted/lost-link-text';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
@@ -79,11 +80,15 @@ const read = (id: string) => getEntry(client, id as EntryId);
 const goalsOf = (rows: readonly Entry[]) =>
   Promise.all(rows.map(async ({ id }) => (await read(id))?.goalId));
 
-const restore = async (itemId: string) => {
+const restore = async (itemId: string, lost?: LostLinks) => {
   const { statements, outcome } = await planRestoreItem(client, itemId, NOW);
-  expect(outcome).toEqual({ kind: 'restored' });
+  expect(outcome).toStrictEqual(
+    lost === undefined ? { kind: 'restored' } : { kind: 'restored', lost },
+  );
   await client.transaction(statements);
 };
+/** The Goal of the rows no longer fits, so the Restore says so. */
+const restoreUnfit = (itemId: string) => restore(itemId, { budget: 0, goal: 1 });
 const undoDelete = async (itemId: string) => {
   const item = await getBinItem(client, itemId);
   const items = await undoableItems(client, item === null ? [] : [item]);
@@ -95,8 +100,8 @@ const restoreAll = async () => {
 
 describe('a restored Entry and a Goal whose currency changed (#700)', () => {
   it.each([
-    { name: 'Restore of an Entry', rows: [single], back: restore },
-    { name: 'Restore of a Transfer', rows: halves, back: restore },
+    { name: 'Restore of an Entry', rows: [single], back: restoreUnfit },
+    { name: 'Restore of a Transfer', rows: halves, back: restoreUnfit },
     { name: 'Undo of a delete', rows: [single], back: undoDelete },
     { name: 'Restore all', rows: halves, back: restoreAll },
   ])('$name: back in CAD with no Goal', async ({ rows, back }) => {
@@ -120,7 +125,7 @@ describe('a restored Entry and a Goal whose currency changed (#700)', () => {
       deleteGoalStatements({ ...goal, currency: 'EUR' as Entry['currency'] }, [], NOW, 'g2'),
     );
     const wrong = await read('beside');
-    await restore(itemId);
+    await restoreUnfit(itemId);
     expect(await read('beside')).toEqual(wrong);
     await restore('g2:goal-1');
     expect(await goalsOf(halves)).toEqual([null, null]);
