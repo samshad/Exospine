@@ -10,7 +10,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-context-cap.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/enforce-context-cap.mjs\"",
             "timeout": 10
           }
         ]

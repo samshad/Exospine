@@ -1,0 +1,16 @@
+{
+  "enforce-context-cap": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/enforce-context-cap.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

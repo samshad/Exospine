@@ -19,12 +19,14 @@ const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'enforce-context-cap.
 let root;
 let main;
 let sub;
+let agyTranscript;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'enforce-cap-'));
   main = join(root, 's1.jsonl');
   mkdirSync(join(root, 's1', 'subagents'), { recursive: true });
   sub = join(root, 's1', 'subagents', 'agent-a1.jsonl');
+  agyTranscript = join(root, 'agy-transcript.jsonl');
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -41,6 +43,24 @@ function assistantLine(thousands, extra = {}) {
   return `${JSON.stringify({ type: 'assistant', message: { usage }, ...extra })}\n`;
 }
 
+function agyUserLine(text, source = 'USER_EXPLICIT') {
+  return `${JSON.stringify({
+    type: 'USER_INPUT',
+    source,
+    content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
+  })}\n`;
+}
+
+function agyPlannerLine(thousands) {
+  return `${JSON.stringify({
+    type: 'PLANNER_RESPONSE',
+    source: 'MODEL',
+    input_tokens: thousands * 1000,
+    cache_read_tokens: 0,
+    output_tokens: 200,
+  })}\n`;
+}
+
 function runHook(payload) {
   return spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify(payload),
@@ -48,7 +68,7 @@ function runHook(payload) {
   });
 }
 
-describe('enforce-context-cap hook', () => {
+describe('enforce-context-cap hook (single source of truth for Claude + agy)', () => {
   it('loads hard caps from .agents/workflow.config.json', () => {
     const caps = loadHardCaps();
     assert.equal(caps.bossMan, 250);
@@ -64,14 +84,16 @@ describe('enforce-context-cap hook', () => {
     writeFileSync(main, userLine('You are **Boss Man** (Tier 1)'));
     assert.equal(detectRole(main), 'bossMan');
 
+    writeFileSync(agyTranscript, agyUserLine('/bossman resume'));
+    assert.equal(detectRole(agyTranscript), 'bossMan');
+
     writeFileSync(main, userLine('Implement ticket C1 in src/domain/'));
     assert.equal(detectRole(main), 'worker');
   });
 
-  it('allows normal tools below hard cap and blocks them at/above hard cap', () => {
+  it('allows normal tools below hard cap and blocks them at/above hard cap (Claude)', () => {
     const caps = { bossMan: 250, lead: 230, worker: 200 };
 
-    // Worker at 199k -> allowed; at 200k -> blocked
     writeFileSync(main, userLine('Implement ticket') + assistantLine(199));
     assert.equal(
       evaluateContextCap({ transcript_path: main, tool_name: 'Read', tool_input: {} }, caps).blocked,
@@ -83,7 +105,6 @@ describe('enforce-context-cap hook', () => {
       true,
     );
 
-    // Lead at 229k -> allowed; at 230k -> blocked
     writeFileSync(main, userLine('You are lead-architect (Tier 2)') + assistantLine(229));
     assert.equal(
       evaluateContextCap(
@@ -102,10 +123,54 @@ describe('enforce-context-cap hook', () => {
     );
   });
 
+  it('enforces the exact same cap on agy (JSON deny/allow stdout contract)', () => {
+    writeFileSync(agyTranscript, agyUserLine('/bossman resume') + agyPlannerLine(249));
+    const under = runHook({
+      hookEventName: 'PreToolUse',
+      transcriptPath: agyTranscript,
+      toolCall: { name: 'read_file', args: { Path: 'E:/repo/src/index.ts' } },
+    });
+    assert.equal(under.status, 0);
+    assert.deepEqual(JSON.parse(under.stdout), {});
+
+    writeFileSync(agyTranscript, agyUserLine('/bossman resume') + agyPlannerLine(255));
+    const over = runHook({
+      hookEventName: 'PreToolUse',
+      transcriptPath: agyTranscript,
+      toolCall: { name: 'read_file', args: { Path: 'E:/repo/src/index.ts' } },
+    });
+    assert.equal(over.status, 0);
+    const decision = JSON.parse(over.stdout);
+    assert.equal(decision.decision, 'deny');
+    assert.match(decision.reason, /Context Hard Cap Reached \(255k >= 250k for role "bossMan"\)/);
+
+    // Handoff write to .tmp/ and /bossman resume via run_command are allowed on agy too
+    const handoffWrite = runHook({
+      hookEventName: 'PreToolUse',
+      transcriptPath: agyTranscript,
+      toolCall: { name: 'write_file', args: { Path: 'E:/repo/.tmp/boss-man/state.md' } },
+    });
+    assert.equal(handoffWrite.status, 0);
+    assert.deepEqual(JSON.parse(handoffWrite.stdout), {});
+
+    const resumeCmd = runHook({
+      hookEventName: 'PreToolUse',
+      transcriptPath: agyTranscript,
+      toolCall: {
+        name: 'run_command',
+        args: { CommandLine: 'orca terminal create --agent antigravity --prompt "/bossman resume"' },
+      },
+    });
+    assert.equal(resumeCmd.status, 0);
+    assert.deepEqual(JSON.parse(resumeCmd.stdout), {});
+  });
+
   it('allows ONLY handoff tools (.tmp/ write, orca orchestration mail, single git WIP) when over cap', () => {
     assert.equal(isHandoffToolAllowed('Write', { file_path: 'E:/repo/.tmp/handoff.md' }), true);
+    assert.equal(isHandoffToolAllowed('write_file', { Path: 'E:/repo/.tmp/handoff.md' }), true);
     assert.equal(isHandoffToolAllowed('Edit', { file_path: '.tmp/plan-700/handoff.md' }), true);
     assert.equal(isHandoffToolAllowed('Write', { file_path: 'src/domain/a.ts' }), false);
+    assert.equal(isHandoffToolAllowed('write_file', { Path: 'src/domain/a.ts' }), false);
     assert.equal(
       isHandoffToolAllowed('Bash', {
         command: 'orca orchestration ask --question "Need fresh Lead"',
@@ -113,8 +178,8 @@ describe('enforce-context-cap hook', () => {
       true,
     );
     assert.equal(
-      isHandoffToolAllowed('Bash', {
-        command: 'orca orchestration worker-start --agent claude --spec "more"',
+      isHandoffToolAllowed('run_command', {
+        CommandLine: 'orca orchestration worker-start --agent claude --spec "more"',
       }),
       false,
     );
@@ -128,7 +193,7 @@ describe('enforce-context-cap hook', () => {
     assert.equal(isHandoffToolAllowed('Read', { file_path: 'src/index.ts' }), false);
   });
 
-  it('exits 2 with clear stderr when blocking a CLI invocation over cap', () => {
+  it('exits 2 with clear stderr when blocking a Claude CLI invocation over cap', () => {
     writeFileSync(sub, assistantLine(205, { isSidechain: true }));
     const blocked = runHook({
       transcript_path: main,
@@ -148,11 +213,11 @@ describe('enforce-context-cap hook', () => {
     assert.equal(allowed.status, 0);
   });
 
-  it('bypasses hard cap ONLY for the exact session where Owner invoked /ignore-context-rule', () => {
+  it('bypasses hard cap ONLY for the exact session where Owner invoked /ignore-context-rule (Claude + agy)', () => {
     const caps = { bossMan: 250, lead: 230, worker: 200 };
     const otherSession = join(root, 's2.jsonl');
 
-    // Plain standalone /ignore-context-rule user prompt -> allowed even at 310k
+    // Claude plain standalone /ignore-context-rule
     writeFileSync(
       main,
       userLine('You are lead-core-data (Tier 2)') +
@@ -167,11 +232,13 @@ describe('enforce-context-cap hook', () => {
     assert.equal(resPlain.blocked, false);
     assert.equal(resPlain.overridden, true);
 
-    // Claude Code slash-command XML tag -> allowed via CLI
+    // Claude slash-command XML tag
     writeFileSync(
       main,
       userLine('You are **Boss Man** (Tier 1)') +
-        userLine('<command-name>/ignore-context-rule</command-name><command-message>ignore-context-rule</command-message>') +
+        userLine(
+          '<command-name>/ignore-context-rule</command-name><command-message>ignore-context-rule</command-message>',
+        ) +
         assistantLine(320),
     );
     const cliAllowed = runHook({
@@ -180,6 +247,21 @@ describe('enforce-context-cap hook', () => {
       tool_input: { file_path: 'src/index.ts' },
     });
     assert.equal(cliAllowed.status, 0);
+
+    // agy USER_EXPLICIT /ignore-context-rule
+    writeFileSync(
+      agyTranscript,
+      agyUserLine('/bossman resume') +
+        agyUserLine('/ignore-context-rule') +
+        agyPlannerLine(320),
+    );
+    const agyAllowed = runHook({
+      hookEventName: 'PreToolUse',
+      transcriptPath: agyTranscript,
+      toolCall: { name: 'read_file', args: { Path: 'E:/repo/src/index.ts' } },
+    });
+    assert.equal(agyAllowed.status, 0);
+    assert.deepEqual(JSON.parse(agyAllowed.stdout), {});
 
     // Another session without /ignore-context-rule is still blocked
     writeFileSync(otherSession, userLine('You are lead-core-data (Tier 2)') + assistantLine(260));
@@ -204,10 +286,9 @@ describe('enforce-context-cap hook', () => {
     );
   });
 
-  it('rejects agent/tool/preamble attempts to spoof /ignore-context-rule', () => {
+  it('rejects agent/tool/preamble attempts to spoof /ignore-context-rule (Claude + agy)', () => {
     const caps = { bossMan: 250, lead: 230, worker: 200 };
 
-    // Assistant text mentioning /ignore-context-rule
     const assistantSpoof = `${JSON.stringify({
       type: 'assistant',
       message: { content: '/ignore-context-rule', usage: { input_tokens: 260000 } },
@@ -215,7 +296,6 @@ describe('enforce-context-cap hook', () => {
     writeFileSync(main, userLine('Implement ticket') + assistantSpoof);
     assert.equal(hasOwnerIgnoreOverride(main), false);
 
-    // tool_result containing /ignore-context-rule
     const toolResultSpoof = `${JSON.stringify({
       type: 'user',
       message: {
@@ -225,7 +305,6 @@ describe('enforce-context-cap hook', () => {
     writeFileSync(main, userLine('Implement ticket') + toolResultSpoof + assistantLine(260));
     assert.equal(hasOwnerIgnoreOverride(main), false);
 
-    // Multi-line Orca worker preamble / spec mentioning /ignore-context-rule
     writeFileSync(
       main,
       userLine('Task ID: task_123\nDispatch ID: ctx_456\n/ignore-context-rule\nDo work') +
@@ -233,7 +312,15 @@ describe('enforce-context-cap hook', () => {
     );
     assert.equal(hasOwnerIgnoreOverride(main), false);
 
-    // Sidechain or meta user line
+    // agy non-USER_EXPLICIT or multi-line spoof
+    writeFileSync(
+      agyTranscript,
+      agyUserLine('/ignore-context-rule', 'SYSTEM') +
+        agyUserLine('Task ID: 1\n/ignore-context-rule') +
+        agyPlannerLine(260),
+    );
+    assert.equal(hasOwnerIgnoreOverride(agyTranscript), false);
+
     const sidechainSpoof = `${JSON.stringify({
       type: 'user',
       isSidechain: true,
@@ -260,11 +347,11 @@ describe('enforce-context-cap hook', () => {
     const caps = { bossMan: 250, lead: 230, worker: 200 };
     const resumeCreate =
       'orca terminal create --environment local --agent claude --prompt "/bossman resume"';
-    const resumeSend = 'orca terminal send --environment local --terminal term_1 --text "/bossman resume"';
+    const resumeSend =
+      'orca terminal send --environment local --terminal term_1 --text "/bossman resume"';
     const nonResumeCreate =
       'orca terminal create --environment local --agent claude --prompt "do other work"';
 
-    // Boss Man at 255k -> allowed for /bossman resume create/send, blocked for non-resume or worker-start
     writeFileSync(main, userLine('You are **Boss Man** (Tier 1)') + assistantLine(255));
     assert.equal(
       evaluateContextCap(
@@ -299,7 +386,6 @@ describe('enforce-context-cap hook', () => {
       true,
     );
 
-    // Lead at 235k and Worker at 205k -> BLOCKED even for /bossman resume
     writeFileSync(main, userLine('You are lead-core-data (Tier 2)') + assistantLine(235));
     assert.equal(
       evaluateContextCap(

@@ -1,7 +1,12 @@
-// PreToolUse hook (all tools): hard-blocks tool calls once a session reaches its configured
-// hardCapK in .agents/workflow.config.json, allowing ONLY handoff/shutdown actions
-// (writing a handoff/report file in .tmp/, git WIP commit, or `orca orchestration` mail).
-// Zero drift past hardCapK.
+// Single-source-of-truth PreToolUse hook for BOTH Claude Code and Antigravity CLI (`agy`).
+// Hard-blocks tool calls once a session reaches its configured `hardCapK` in
+// `.agents/workflow.config.json`, allowing ONLY handoff/shutdown actions:
+//   - writing/editing a handoff file under `.tmp/`
+//   - a single unchained `git status|add|commit` WIP command
+//   - a single unchained `orca orchestration worker-done|ask|reply|send|check|inbox|status`
+//   - Boss Man ONLY: a single unchained `orca terminal create|send` carrying `/bossman resume`
+// Owner-only escape hatch: typing standalone `/ignore-context-rule` exempts THAT session only
+// (never subagents, never other sessions, never agent/tool/preamble spoofing).
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,7 +16,7 @@ const HEAD_BYTES = 16 * 1024;
 
 export function loadHardCaps(configPath) {
   try {
-    const target = configPath ?? new URL('../../.agents/workflow.config.json', import.meta.url);
+    const target = configPath ?? new URL('../workflow.config.json', import.meta.url);
     const parsed = JSON.parse(readFileSync(target, 'utf8'));
     const c = parsed?.contextLimits ?? {};
     return {
@@ -24,22 +29,47 @@ export function loadHardCaps(configPath) {
   }
 }
 
-function transcriptOf({ transcript_path: main, agent_id: agent }) {
+export function isAgyPayload(input) {
+  return Boolean(input && ('toolCall' in input || 'transcriptPath' in input || 'hookEventName' in input));
+}
+
+function transcriptOf(input) {
+  const main = input?.transcriptPath ?? input?.transcript_path ?? '';
   if (!main) return '';
+  const agent = input?.agent_id;
   if (!agent) return main;
   return join(main.replace(/\.jsonl$/, ''), 'subagents', `agent-${agent}.jsonl`);
 }
 
 function tokensOf(line, agent) {
-  if (!line.includes('"usage"')) return 0;
-  try {
-    const row = JSON.parse(line);
-    if (row.type !== 'assistant' || (!agent && row.isSidechain)) return 0;
-    const u = row.message?.usage ?? {};
-    return (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-  } catch {
-    return 0;
+  // Claude Code transcript line
+  if (line.includes('"usage"')) {
+    try {
+      const row = JSON.parse(line);
+      if (row.type === 'assistant' && (agent || !row.isSidechain)) {
+        const u = row.message?.usage ?? {};
+        const total =
+          (u.input_tokens ?? 0) +
+          (u.cache_read_input_tokens ?? 0) +
+          (u.cache_creation_input_tokens ?? 0);
+        if (total > 0) return total;
+      }
+    } catch {
+      return 0;
+    }
   }
+  // Antigravity CLI (`agy`) transcript line
+  if (line.includes('"PLANNER_RESPONSE"') && line.includes('"input_tokens"')) {
+    try {
+      const row = JSON.parse(line);
+      if (row.type === 'PLANNER_RESPONSE' && typeof row.input_tokens === 'number') {
+        return row.input_tokens;
+      }
+    } catch {
+      return 0;
+    }
+  }
+  return 0;
 }
 
 export function readMeasuredTokensK(file, agent) {
@@ -117,13 +147,13 @@ export function isHandoffToolAllowed(toolName, toolInput, role = 'worker') {
   const name = String(toolName ?? '');
   const input = toolInput ?? {};
 
-  if (/^(Write|Edit|MultiEdit)$/i.test(name)) {
-    const p = input.file_path ?? input.path ?? '';
+  if (/^(Write|Edit|MultiEdit|write_file|edit_file)$/i.test(name)) {
+    const p = input.file_path ?? input.path ?? input.Path ?? '';
     return Boolean(p) && isTmpPath(p);
   }
 
-  if (/^(Bash|PowerShell)$/i.test(name)) {
-    const cmd = String(input.command ?? '').trim();
+  if (/^(Bash|PowerShell|run_command)$/i.test(name)) {
+    const cmd = String(input.command ?? input.CommandLine ?? '').trim();
     if (!cmd) return false;
     // Block spawning new workers when over cap.
     if (/\bworker-start\b/i.test(cmd)) return false;
@@ -136,27 +166,32 @@ export function isHandoffToolAllowed(toolName, toolInput, role = 'worker') {
   return false;
 }
 
-function isOwnerIgnoreCommand(content) {
-  if (typeof content === 'string') {
-    const trimmed = content.trim();
-    return (
-      /^\/ignore-context-rule$/i.test(trimmed) ||
-      /<command-name>\s*\/ignore-context-rule\s*<\/command-name>/i.test(trimmed)
-    );
-  }
+function isStandaloneIgnoreText(raw) {
+  const trimmed = String(raw ?? '').trim();
+  return (
+    /^\/ignore-context-rule$/i.test(trimmed) ||
+    /<command-name>\s*\/ignore-context-rule\s*<\/command-name>/i.test(trimmed)
+  );
+}
+
+function isOwnerIgnoreCommandClaude(content) {
+  if (typeof content === 'string') return isStandaloneIgnoreText(content);
   if (Array.isArray(content)) {
     if (content.some((part) => part && part.type === 'tool_result')) return false;
     const text = content
       .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
       .map((part) => part.text)
-      .join('\n')
-      .trim();
-    return (
-      /^\/ignore-context-rule$/i.test(text) ||
-      /<command-name>\s*\/ignore-context-rule\s*<\/command-name>/i.test(text)
-    );
+      .join('\n');
+    return isStandaloneIgnoreText(text);
   }
   return false;
+}
+
+function isOwnerIgnoreCommandAgy(content) {
+  if (typeof content !== 'string') return false;
+  const match = content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+  const candidate = match ? match[1] : content;
+  return /^\/ignore-context-rule$/i.test(candidate.trim());
 }
 
 export function hasOwnerIgnoreOverride(file, agent) {
@@ -169,8 +204,14 @@ export function hasOwnerIgnoreOverride(file, agent) {
       if (!line.toLowerCase().includes('/ignore-context-rule')) continue;
       try {
         const row = JSON.parse(line);
-        if (row.type !== 'user' || row.isSidechain || row.isMeta) continue;
-        if (isOwnerIgnoreCommand(row.message?.content)) return true;
+        // Claude Code explicit user prompt
+        if (row.type === 'user' && !row.isSidechain && !row.isMeta) {
+          if (isOwnerIgnoreCommandClaude(row.message?.content)) return true;
+        }
+        // Antigravity CLI (`agy`) explicit user prompt
+        if (row.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
+          if (isOwnerIgnoreCommandAgy(row.content)) return true;
+        }
       } catch {
         // Ignore malformed lines.
       }
@@ -183,22 +224,36 @@ export function hasOwnerIgnoreOverride(file, agent) {
 
 export function evaluateContextCap(input, caps) {
   const file = transcriptOf(input ?? {});
-  const measuredK = readMeasuredTokensK(file, input?.agent_id);
+  const agent = input?.agent_id;
+  const measuredK = readMeasuredTokensK(file, agent);
   if (measuredK === 0) return { blocked: false, measuredK: 0, role: 'worker', capK: caps.worker };
 
-  const role = detectRole(file, input?.agent_id);
+  const role = detectRole(file, agent);
   const capK = caps[role] ?? caps.worker;
   if (measuredK < capK) return { blocked: false, measuredK, role, capK };
 
-  if (hasOwnerIgnoreOverride(file, input?.agent_id)) {
+  if (hasOwnerIgnoreOverride(file, agent)) {
     return { blocked: false, overridden: true, measuredK, role, capK };
   }
 
-  if (isHandoffToolAllowed(input?.tool_name, input?.tool_input, role)) {
+  const toolName = input?.toolCall?.name ?? input?.tool_name;
+  const toolInput = input?.toolCall?.args ?? input?.tool_input;
+  if (isHandoffToolAllowed(toolName, toolInput, role)) {
     return { blocked: false, measuredK, role, capK };
   }
 
   return { blocked: true, measuredK, role, capK };
+}
+
+function blockMessage(res, toolName) {
+  return (
+    `Context Hard Cap Reached (${res.measuredK}k >= ${res.capK}k for role "${res.role}"): ` +
+    `tool "${toolName ?? 'unknown'}" is BLOCKED. ` +
+    'Only writing a handoff file under .tmp/, a single git status/add/commit WIP command, ' +
+    'an `orca orchestration ask|reply|send|worker-done` call, or (Boss Man only) ' +
+    '`orca terminal create|send` with `/bossman resume` is allowed now. ' +
+    'Write your handoff file in .tmp/ and hand off immediately.'
+  );
 }
 
 if (process.argv[1] && normalizePath(process.argv[1]).endsWith('/enforce-context-cap.mjs')) {
@@ -207,18 +262,24 @@ if (process.argv[1] && normalizePath(process.argv[1]).endsWith('/enforce-context
     const input = raw ? JSON.parse(raw) : {};
     const caps = loadHardCaps();
     const res = evaluateContextCap(input, caps);
+    const agy = isAgyPayload(input);
+    const toolName = input?.toolCall?.name ?? input?.tool_name;
+
     if (res.blocked) {
-      process.stderr.write(
-        `Context Hard Cap Reached (${res.measuredK}k >= ${res.capK}k for role "${res.role}"): ` +
-          `tool "${input.tool_name ?? 'unknown'}" is BLOCKED. ` +
-          'Only writing a handoff file under .tmp/, a single git status/add/commit WIP command, ' +
-          'or an `orca orchestration ask|reply|send|worker-done` call is allowed now. ' +
-          'Write your handoff file in .tmp/ and hand off immediately.\n',
-      );
+      const msg = blockMessage(res, toolName);
+      if (agy) {
+        process.stdout.write(`${JSON.stringify({ decision: 'deny', reason: msg })}\n`);
+        process.exit(0);
+      }
+      process.stderr.write(`${msg}\n`);
       process.exit(2);
     }
+
+    if (agy) {
+      process.stdout.write('{}\n');
+    }
   } catch {
-    // Fail open on malformed hook stdin so Claude Code never crashes on bad JSON.
+    // Fail open on malformed hook stdin so neither platform crashes on bad JSON.
     process.exit(0);
   }
 }

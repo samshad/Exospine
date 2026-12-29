@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 The **Owner** has explicitly invoked `/ignore-context-rule` in this session.
 
-- `.claude/hooks/enforce-context-cap.mjs` now exempts **this session only** from the hard context-window tool block.
+- `.agents/hooks/enforce-context-cap.mjs` now exempts **this session only** from the hard context-window tool block (across both Claude Code and Antigravity CLI).
 - Subagents and all other sessions remain strictly bound by the configured `contextLimits` in `.agents/workflow.config.json`.
 - **Strict governance rule:** No agent (Boss Man, Lead, or Worker) may ever invoke, suggest invoking automatically, or pass `/ignore-context-rule` to another session. Only the Owner may type it directly.
 
