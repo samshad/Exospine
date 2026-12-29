@@ -3,6 +3,7 @@ import type { Book } from '../books/book';
 import { compareCivilDates } from '../dates/civil-date';
 import { formatPeriodLabel } from '../dates/date-display';
 import type { CategoryKind } from '../entries/entry-facts';
+import { EXPENSE_TEXT, INCOME_TEXT } from '../entries/entry-kind-texts';
 import { countedLabel, ENTRIES_USAGE_LABEL } from '../usage-message';
 import type { FiledTouch } from './filed-return';
 import type { TaxFiling } from './tax-filing';
@@ -119,7 +120,10 @@ export function filedQuestion(
   return { title, text, confirm, cancel };
 }
 
-export const KIND_WORD: Record<CategoryKind, string> = { expense: 'Expense', income: 'Income' };
+export const KIND_WORD: Record<CategoryKind, string> = {
+  expense: EXPENSE_TEXT,
+  income: INCOME_TEXT,
+};
 
 /** Why a Category cannot switch to `to`: its Entries are on returns already filed. */
 export function kindSwitchRefusal(

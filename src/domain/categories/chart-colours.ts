@@ -1,7 +1,7 @@
-import { ACCOUNT_SWATCHES, argbToCss } from '../accounts/account-colours';
+import { ACCOUNT_SWATCHES, argbToCss, RED_SWATCH_NAME } from '../accounts/account-colours';
 
 /** Colours for rows or series without their own: the preset swatches, but not Red (it reads as "over"; plan §10 item 4). */
-const PALETTE = ACCOUNT_SWATCHES.filter((swatch) => swatch.name !== 'Red').map((swatch) =>
+const PALETTE = ACCOUNT_SWATCHES.filter((swatch) => swatch.name !== RED_SWATCH_NAME).map((swatch) =>
   argbToCss(swatch.argb),
 );
 
