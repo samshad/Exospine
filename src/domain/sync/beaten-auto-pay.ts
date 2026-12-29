@@ -22,7 +22,10 @@ const itemKey = (row: BackupEntryRow): string => row.transfer_group ?? row.id;
 const byId = (rows: readonly BackupEntryRow[]) => new Map(rows.map((row) => [row.id, row]));
 
 /** Takes a row out, with a marker 1 ms after it: a later Auto-pay can make its id again. */
-function takeBack({ entries, markers }: Run, row: BackupEntryRow): void {
+function takeBack(
+  { entries, markers }: Pick<Run, 'entries' | 'markers'>,
+  row: BackupEntryRow,
+): void {
   entries.delete(row.id);
   markers.mark('entries', row.id, row.updated_at + 1);
 }
@@ -81,13 +84,27 @@ function dropBeatenPayments(run: Run, incomingIds: ReadonlySet<string>): void {
   }
 }
 
-/** No Installment is paid twice: one that still waits beside its stored payment goes. */
-function dropPaidInstallments(run: Run): void {
-  for (const row of [...run.entries.values()]) {
-    const kind = oneOf(ENTRY_KINDS, row.kind);
-    const status = oneOf(ENTRY_STATUSES, row.status);
-    if (kind === null || status === null || !isWaitingInstallment({ kind, status })) continue;
-    if (run.entries.has(derivedPaymentId(row.id))) takeBack(run, row);
+/** An Installment that still waits. */
+export function isWaitingRow(row: BackupEntryRow): boolean {
+  const kind = oneOf(ENTRY_KINDS, row.kind);
+  const status = oneOf(ENTRY_STATUSES, row.status);
+  return kind !== null && status !== null && isWaitingInstallment({ kind, status });
+}
+
+/**
+ * No Installment is paid twice: one that still waits beside its stored payment goes. Without
+ * that payment the marker a merge made for it no longer counts: it stays, stamped 1 ms above
+ * that marker, so that no Device takes it out again.
+ */
+function settleInstallments({ entries, markers }: Run): void {
+  for (const row of [...entries.values()]) {
+    if (!isWaitingRow(row)) continue;
+    if (entries.has(derivedPaymentId(row.id))) {
+      takeBack({ entries, markers }, row);
+      continue;
+    }
+    const made = markers.mergeMade('entries', row.id);
+    if (made >= row.updated_at) entries.set(row.id, { ...row, updated_at: made + 1 });
   }
 }
 
@@ -95,5 +112,5 @@ export function settleAutoPayments(run: Run): void {
   const incomingIds = new Set(run.incoming.flatMap((data) => data.entries.map((row) => row.id)));
   dropBillsAfterBeaten(run, incomingIds);
   dropBeatenPayments(run, incomingIds);
-  dropPaidInstallments(run);
+  settleInstallments(run);
 }

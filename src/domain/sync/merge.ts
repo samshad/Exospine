@@ -3,21 +3,21 @@ import { HOME_BOOK_ID } from '../books/book';
 import type {
   BackupData,
   BackupDeleteMarkerRow,
-  BackupEntryRow,
   BackupSyncedSettingRow,
 } from '../snapshot/backup-row-schemas';
 import { type BackupTableName, SYNCED_BACKUP_TABLES } from '../snapshot/backup-schema';
 import { settleAutoPayments } from './beaten-auto-pay';
 import { columnsOf, type DeviceFile } from './device-file';
 import { collectMarkers, type Markers } from './markers';
+import { mergeEntries } from './merge-entries';
 import {
-  type Candidate,
   filledFrom,
   rowKey,
   sameRow,
   type Side,
   stampOf,
   transferGroups,
+  versionsOf,
   winnerOf,
 } from './merge-row';
 import { countMissingLinks } from './missing-links';
@@ -70,48 +70,18 @@ const isKept = (table: BackupTableName, key: string): boolean =>
   (table === 'books' && key === HOME_BOOK_ID) ||
   (table === 'accounts' && key === DEFAULT_ACCOUNT_ID);
 
-/** The ids of every row that is half of this Transfer on any side. */
-function halvesOf(sides: readonly Side[], group: string | null): string[] {
-  if (group === null) return [];
-  return sides.flatMap((side) => side.groups.get(group)?.rows.map((row) => row.id) ?? []);
-}
-
+/** Every table but Entries: the newest version of each row, unless a marker removes it. */
 function mergeTable<R extends object>(
   table: BackupTableName,
   rows: (data: BackupData) => readonly R[],
   sides: readonly Side[],
   markers: Markers,
-  groupOf: (side: Side, row: R) => Candidate<R>['group'],
 ): R[] {
-  const versions = new Map<string, Candidate<R>[]>();
-  const stored = new Map<string, R>();
-  sides.forEach((side, at) => {
-    for (const row of rows(side.data)) {
-      const key = rowKey(table, row);
-      const list = versions.get(key) ?? [];
-      list.push({ row, columns: side.columns[table], group: groupOf(side, row) });
-      versions.set(key, list);
-      if (at === 0) stored.set(key, row);
-    }
+  return [...versionsOf(table, rows, sides, () => null)].flatMap(([key, version]) => {
+    const winner = winnerOf(version.candidates);
+    const removed = !isKept(table, key) && markers.newest(table, key) >= stampOf(winner);
+    return removed ? [] : [filledFrom(winner, version.stored)];
   });
-  return [...versions].flatMap(([key, candidates]) => {
-    const winner = winnerOf(candidates);
-    const row = filledFrom(winner, stored.get(key));
-    if (isKept(table, key)) return [row];
-    // A Transfer goes as one: the marker of either half counts for both.
-    const halves = winner.group === null ? [] : halvesOf(sides, groupNameOf(row));
-    const own = markers.newest(table, key);
-    const removedAt = Math.max(own, ...halves.map((id) => markers.newest(table, id)));
-    if (removedAt < stampOf(winner)) return [row];
-    // Without its own marker a half would come back once the other half is gone from every side.
-    if (own < stampOf(winner)) markers.mark(table, key, removedAt);
-    return [];
-  });
-}
-
-function groupNameOf(row: object): string | null {
-  const name: unknown = Reflect.get(row, 'transfer_group');
-  return typeof name === 'string' ? name : null;
 }
 
 /**
@@ -134,18 +104,9 @@ export function mergeData(
   const merged = byTable((table, rows) =>
     table === 'delete_markers' || table === 'entries'
       ? []
-      : mergeTable(table, rows, sides, markers, () => null),
+      : mergeTable(table, rows, sides, markers),
   );
-  const entries = new Map(
-    mergeTable<BackupEntryRow>(
-      'entries',
-      (data) => data.entries,
-      sides,
-      markers,
-      (side, row) =>
-        row.transfer_group === null ? null : (side.groups.get(row.transfer_group) ?? null),
-    ).map((row) => [row.id, row]),
-  );
+  const entries = mergeEntries(sides, markers);
   const incomingData = incoming.map((file) => file.data);
   settleAutoPayments({ local, incoming: incomingData, autoMade, entries, markers });
   const data: BackupData = {

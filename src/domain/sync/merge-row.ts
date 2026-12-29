@@ -87,6 +87,25 @@ export function winnerOf<R extends object>(candidates: readonly Candidate<R>[]):
   return winner.candidate;
 }
 
+/** Each row's versions from every side, and the one stored here. */
+export function versionsOf<R extends object>(
+  table: BackupTableName,
+  rows: (data: BackupData) => readonly R[],
+  sides: readonly Side[],
+  groupOf: (side: Side, row: R) => Group | null,
+): ReadonlyMap<string, { candidates: Candidate<R>[]; stored: R | undefined }> {
+  const versions = new Map<string, { candidates: Candidate<R>[]; stored: R | undefined }>();
+  sides.forEach((side, at) => {
+    for (const row of rows(side.data)) {
+      const key = rowKey(table, row);
+      const known = versions.get(key) ?? { candidates: [], stored: at === 0 ? row : undefined };
+      known.candidates.push({ row, columns: side.columns[table], group: groupOf(side, row) });
+      versions.set(key, known);
+    }
+  });
+  return versions;
+}
+
 /** The winner, with each column its file lacks taken from the row stored here. */
 export function filledFrom<R extends object>(winner: Candidate<R>, stored: R | undefined): R {
   if (stored === undefined) return winner.row;

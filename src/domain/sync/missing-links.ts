@@ -37,6 +37,13 @@ export function countMissingLinks(data: BackupData): number {
     ...data.accounts.map((row): Link[] => [[row.default_book_id, books]]),
     ...data.tax_filings.map((row): Link[] => [[row.book_id, books]]),
     ...data.categories.map((row): Link[] => [[row.parent_id, categories]]),
+    ...data.loans.map((row): Link[] => [
+      [row.account_id, accounts],
+      [row.book_id, books],
+      [row.counted_category_id, categories],
+      [row.interest_category_id, categories],
+    ]),
+    ...data.budgets.map((row): Link[] => [[row.book_id, books]]),
     ...data.saved_titles.map((row): Link[] => [
       [row.category_id, categories],
       [row.subcategory_id, categories],
