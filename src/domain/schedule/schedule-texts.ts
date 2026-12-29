@@ -1,6 +1,24 @@
 import { formatCivilDate } from '../dates/date-display';
 import type { CivilDate } from '../dates/civil-date';
-import type { RepeatUnit } from '../entries/entry';
+import type { RepeatUnit, ScheduleKind } from '../entries/entry';
+import type { EntryStatus } from '../entries/entry-facts';
+
+/** The word for a paid Entry, in the Paid status choices and on a paid-off Loan's figure. */
+export const PAID_TEXT = 'Paid';
+
+/** The words for the three schedule types, in the Schedule control and the Entry type choices. */
+export const SCHEDULE_KIND_LABELS = {
+  upcoming: 'Upcoming',
+  repeating: 'Repeating',
+  subscription: 'Subscription',
+} as const satisfies Readonly<Record<ScheduleKind, string>>;
+
+/** The words for each status, in the Paid status choices and on a row. */
+export const ENTRY_STATUS_LABELS = {
+  posted: PAID_TEXT,
+  scheduled: 'Not paid',
+  skipped: 'Skipped',
+} as const satisfies Readonly<Record<EntryStatus, string>>;
 
 const UNIT_WORD: Record<RepeatUnit, string> = {
   daily: 'day',

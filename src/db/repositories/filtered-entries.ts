@@ -5,7 +5,7 @@ import type { ReadClient } from '../client/db-client';
 import { ENTRY_PAGE_SIZE } from './entries-repository';
 import { ENTRY_COLUMNS } from './entry-columns';
 import { type EntryRow, rowToEntry } from './entry-row';
-import { type FilterSqlContext, filterWhere } from './entry-filter-sql';
+import { type FilterSqlContext, filterWhere, listedWhere } from './entry-filter-sql';
 import { type SortCursor, type SortSql, sortSql } from './entry-sort-sql';
 import { joinFragments, POSTED_ONLY, type SqlFragment, wherePart } from './sql-fragment';
 
@@ -77,8 +77,8 @@ export async function listFilteredPage(
   ctx: FilterSqlContext,
   cursor: SortCursor | null,
 ): Promise<FilteredPage> {
-  const { joins, where } = filterWhere(f, ctx);
-  return keysetPage(client, joins, wherePart(POSTED_ONLY, where), sortSql(f.sort, ctx), cursor);
+  const { joins, where } = listedWhere(f, ctx);
+  return keysetPage(client, joins, where, sortSql(f.sort, ctx), cursor);
 }
 
 /** The id and Transfer group of every match, in the filter's sort, loaded or not (for "Select all"). */
@@ -87,13 +87,12 @@ export async function listFilteredKeys(
   f: EntryFilter,
   ctx: FilterSqlContext,
 ): Promise<MatchRef[]> {
-  const { joins, where } = filterWhere(f, ctx);
-  const condition = wherePart(POSTED_ONLY, where);
+  const { joins, where } = listedWhere(f, ctx);
   const sort = sortSql(f.sort, ctx);
   const sql = `SELECT e.id AS id, e.transfer_group AS transfer_group FROM entries e ${joins}
-    WHERE ${condition.sql} ORDER BY ${sort.orderBy.sql}`;
+    WHERE ${where.sql} ORDER BY ${sort.orderBy.sql}`;
   const rows = await client.query<{ id: string; transfer_group: string | null }>(sql, [
-    ...condition.params,
+    ...where.params,
     ...sort.orderBy.params,
   ]);
   return rows.flatMap((row) => {

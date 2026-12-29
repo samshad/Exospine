@@ -42,7 +42,6 @@ export const STATUS_WORDS = {
 
 /** The Loan page (stories 77 to 81; 03 §2.5.17). */
 export const COLLECTED_TEXT = 'Collected';
-export const PAID_TEXT = 'Paid';
 export const BALANCE_LEFT_TEXT = 'Balance Left';
 export const ORIGINAL_LOAN_TEXT = 'Original Loan';
 export const INTEREST_AND_FEES_TEXT = 'Interest and fees';
