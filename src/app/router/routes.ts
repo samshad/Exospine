@@ -33,11 +33,9 @@ import { PageErrorPage } from '../pages/PageErrorPage';
 import { ReportsHubPage } from '../pages/ReportsHubPage';
 import { ReviewOnboardingPage } from '../pages/ReviewOnboardingPage';
 import { SummaryPage } from '../pages/SummaryPage';
-import { WorkspacePlaceholderPage } from '../pages/WorkspacePlaceholderPage';
 import { FirstRunGate } from './FirstRunGate';
 import { PlanRoutePage } from './plan-route-page';
 import { SettingsHubRoutePage } from './settings-route-page';
-import { VISIBLE_WORKSPACES } from './workspaces';
 
 const DataBackupPage = lazyNamed(() => import('../pages/DataBackupPage'), 'DataBackupPage');
 const CategoryEditorPage = lazyNamed(
@@ -105,7 +103,6 @@ const featureRoutes: RouteObject[] = [
   lazyRoute('settings/tax-rates/new', TaxRateEditorPage),
   lazyRoute('settings/tax-rates/:taxRateId', TaxRateEditorPage),
 ];
-const featurePaths = new Set(featureRoutes.map((route) => route.path));
 
 export const routes: RouteObject[] = [
   {
@@ -127,12 +124,6 @@ export const routes: RouteObject[] = [
               ...featureRoutes,
               { path: 'entries/new', Component: EntryEditorPage },
               { path: 'entries/:entryId', Component: EntryEditorPage },
-              ...VISIBLE_WORKSPACES.filter(
-                (workspace) => !featurePaths.has(workspace.path.slice(1)),
-              ).map((workspace): RouteObject => ({
-                path: workspace.path,
-                Component: WorkspacePlaceholderPage,
-              })),
               { path: '*', Component: NotFoundPage },
             ],
           },
