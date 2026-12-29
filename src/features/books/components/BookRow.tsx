@@ -1,4 +1,5 @@
 import { ColourDot } from '@/components/domain';
+import { Badge } from '@/components/ui/badge';
 import { argbToCss, type Book } from '@/domain';
 import { modalState } from '@/shared/lib/modal-route';
 import { cn } from 'cn';
@@ -15,9 +16,7 @@ export function BookRow({ book }: { book: Book }) {
       <div className={ROW}>
         {dot}
         <span className="min-w-0 font-medium wrap-anywhere">{book.name}</span>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          Built in
-        </span>
+        <Badge variant="secondary">Built in</Badge>
       </div>
     );
   }
