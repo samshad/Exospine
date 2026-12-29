@@ -92,10 +92,10 @@ export const useLoan = (id: LoanId | null): UseQueryResult<LoanWithAmounts | nul
 
 /** What the Loan editor reads beside the Loan: its Start date and its waiting Installments. */
 export interface LoanEditorRows {
-  /** The first Principal row's amount, tax and Account; null when there is none. */
+  /** The first Principal row's amount, tax, Account and `madeWithLoan`; null when there is none. */
   readonly first: Pick<
     NonNullable<LoanRows['first']>,
-    'id' | 'amount' | 'tax' | 'accountId'
+    'id' | 'amount' | 'tax' | 'accountId' | 'madeWithLoan'
   > | null;
   /** The date of the first Principal row (earliest date, then creation, then id, as every reader picks it); null when there is none. */
   readonly startOn: CivilDate | null;
@@ -121,6 +121,7 @@ export const useLoanEditorRows = (id: LoanId | null): UseQueryResult<LoanEditorR
             first: first && {
               id: first.id,
               amount: first.amount,
+              madeWithLoan: first.madeWithLoan,
               ...(first.tax && { tax: first.tax }),
               ...(first.accountId !== undefined && { accountId: first.accountId }),
             },

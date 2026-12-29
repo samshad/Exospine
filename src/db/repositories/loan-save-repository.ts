@@ -7,9 +7,9 @@ import {
   type LoanEditLists,
   type LoanEditRead,
   type LoanId,
-  type LoanSums,
   nextStamp,
   type MinorUnits,
+  startRowGone,
   sumsOfFirstRow,
 } from '@/domain';
 
@@ -113,17 +113,17 @@ export async function loanEditMarked(client: ReadClient, groupId: string): Promi
 
 /**
  * The columns an edit writes, with their values. The remembered count is never the form's: it is
- * written only when the edit of an archived Loan changes it. The Principal is not written when the
- * form showed another amount, the first row's, and it was left so.
+ * written only when the edit of an archived Loan changes it. The Principal is left as stored only
+ * while `startRowGone` holds: the amount shown is then a later row's. Every other save writes it,
+ * so a restored start row gives the Loan its amount.
  */
-function ownColumns(sums: LoanSums, loan: Loan, storedPrincipal: MinorUnits) {
+function ownColumns({ sums, startRow, storedPrincipal }: LoanEditBasis['read'], loan: Loan) {
   const archivedInstallmentCount = editedArchivedCount(sums, loan);
-  const shown = sums.loan.principal;
   const kept = new Set([
     ...(archivedInstallmentCount === sums.loan.archivedInstallmentCount
       ? ['archived_installment_count']
       : []),
-    ...(shown !== storedPrincipal && loan.principal === shown ? ['principal'] : []),
+    ...(startRowGone(storedPrincipal, startRow) ? ['principal'] : []),
   ]);
   const values = loanEditParams({ ...loan, archivedInstallmentCount });
   return LOAN_EDIT_COLUMNS.map((column, i) => ({ column, value: values[i] ?? null })).filter(
@@ -154,7 +154,7 @@ export function loanEditStatements(
   }: { readonly loan: Loan; readonly startOn: CivilDate; readonly tax?: StartTax },
   { groupId, nextId, now }: Pick<LoanActionEnv, 'groupId' | 'nextId' | 'now'>,
 ): Statement[] {
-  const own = ownColumns(read.sums, loan, read.storedPrincipal);
+  const own = ownColumns(read, loan);
   const columns = own.map(({ column }) => column);
   const values = own.map(({ value }) => value);
   const landed: SqlFragment = {
