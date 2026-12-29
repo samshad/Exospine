@@ -41,8 +41,20 @@ const press = (app: App, name: string, amount: number) =>
 
 const EDITS = [
   ['a new name', 'Till', 20000, 115000],
-  ['a new amount', 'Equipment', 25000, 25000],
 ] as const;
+
+describe('a new amount while the start row is deleted', () => {
+  it('is refused and nothing is written', async () => {
+    const app = await borrowMoreIsFirst();
+    const before = await stored(app);
+    expect(await press(app, 'Equipment', 25000)).toEqual({
+      kind: 'refused',
+      refusal: { reason: 'start-row-gone' },
+    });
+    expect(await stored(app)).toEqual(before);
+    expect(app.disk.writes).toBe(0);
+  });
+});
 
 describe.each(EDITS)('%s while the start row is deleted', (_, name, amount, principal) => {
   const expected = {
