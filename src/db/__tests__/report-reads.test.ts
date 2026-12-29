@@ -16,7 +16,6 @@ import {
   MAX_MINOR_UNITS,
   REPORT_POLICY,
   TOO_LARGE,
-  WAITING_TYPES,
   type WaitingRange,
 } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -27,7 +26,7 @@ import { listFilteredKeys, listUsedInRange } from '../repositories/filtered-entr
 import { filteredTotalGroups } from '../repositories/filtered-totals';
 import { accountStatement, testAccount } from '../testing/account-fixture';
 import { categorySeed, testCategory } from '../testing/catalog-fixtures';
-import { made, openLedger } from './overview-fixture';
+import { made, openLedger, transferHalves } from './overview-fixture';
 
 let client: DbClient;
 afterEach(async () => {
@@ -57,7 +56,6 @@ const GROCERIES = {
 const day = (text: string) => text as CivilDate;
 const amount = (n: number) => n as MinorUnits;
 const MARCH: EntryFilter = { ...EMPTY_FILTER, from: day('2026-03-01'), to: day('2026-03-31') };
-const WAITING_FILTER: EntryFilter = { ...EMPTY_FILTER, types: WAITING_TYPES };
 
 const waiting = (id: string, over: Partial<Entry>) =>
   made(id, '2026-03-02', {
@@ -72,7 +70,7 @@ async function open(entries: readonly Entry[]): Promise<void> {
   await client.transaction([...categorySeed([SALARY, OLD]), accountStatement(CLOSED)]);
 }
 
-async function waitingTotals(range: WaitingRange, filter: EntryFilter = WAITING_FILTER) {
+async function waitingTotals(range: WaitingRange, filter: EntryFilter = EMPTY_FILTER) {
   return filteredTotals(await filteredTotalGroups(client, filter, CTX, { waitingDue: range }));
 }
 
@@ -124,8 +122,18 @@ describe('Summary reads', () => {
       waiting('out', { dueOn: day('2026-03-20'), amount: amount(1000) }),
       waiting('refund', { dueOn: day('2026-03-21'), amount: amount(300), direction: 'inflow' }),
       waiting('skipped', { dueOn: day('2026-03-22'), status: 'skipped' }),
-      waiting('loan', { dueOn: day('2026-03-23'), kind: 'loan-payment', loanId: 'l1' }),
-      waiting('move', { dueOn: day('2026-03-24'), kind: 'transfer', categoryId: null }),
+      // A waiting Installment and both halves of a scheduled Transfer.
+      waiting('loan', {
+        dueOn: day('2026-03-23'),
+        kind: 'loan-payment',
+        loanId: 'l1',
+        scheduleKind: 'repeating',
+      }),
+      ...transferHalves('move', '2026-03-24', {
+        status: 'scheduled',
+        scheduleKind: 'upcoming',
+        dueOn: day('2026-03-24'),
+      }),
       made('posted', '2026-03-25', { dueOn: day('2026-03-25') }),
     ]);
     const all = { from: null, to: null };
@@ -143,10 +151,10 @@ describe('Summary reads', () => {
     const realized = filteredTotals(await filteredTotalGroups(client, narrowed, CTX));
     expect(realized).toMatchObject([{ expense: 200 }]);
     const range = { from: day('2026-03-10'), to: null };
-    const later = await waitingTotals(range, { ...WAITING_FILTER, accountIds: [CLOSED.id] });
+    const later = await waitingTotals(range, { ...EMPTY_FILTER, accountIds: [CLOSED.id] });
     expect(later).toMatchObject([{ expense: 20 }]);
     const overdue = { from: null, to: day('2026-03-25') };
-    const late = await waitingTotals(overdue, { ...WAITING_FILTER, accountIds: [CLOSED.id] });
+    const late = await waitingTotals(overdue, { ...EMPTY_FILTER, accountIds: [CLOSED.id] });
     expect(late).toMatchObject([{ expense: 20 }]);
   });
 
@@ -162,7 +170,7 @@ describe('Summary reads', () => {
       { expense: 200 },
     ]);
     const range = { from: null, to: null };
-    const chip = await waitingTotals(range, { ...WAITING_FILTER, categoryIds: [OLD.id] });
+    const chip = await waitingTotals(range, { ...EMPTY_FILTER, categoryIds: [OLD.id] });
     expect(chip).toMatchObject([{ expense: 20 }]);
   });
 

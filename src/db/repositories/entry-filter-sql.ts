@@ -12,6 +12,8 @@ import {
   type EntryFilterType,
   type NumberMarks,
   parseSearch,
+  SCHEDULE_KINDS,
+  type ScheduleKind,
   type WaitingRange,
 } from '@/domain';
 
@@ -25,7 +27,13 @@ import {
   REPORT_CATEGORY_SQL,
   REPORT_SUBCATEGORY_SQL,
 } from './report-narrowing-sql';
-import { joinFragments, placeholders, type SqlFragment } from './sql-fragment';
+import {
+  joinFragments,
+  placeholders,
+  POSTED_ONLY,
+  type SqlFragment,
+  wherePart,
+} from './sql-fragment';
 
 /** What the SQL needs besides the filter: the Book scope and the currencies in the ledger. */
 export interface FilterSqlContext {
@@ -52,8 +60,8 @@ export function scopeOnlyContext(scope: BookScope): FilterSqlContext {
 
 /**
  * The switches of a filtered totals read: `postedOnly: false` reads every status; `waitingDue`
- * reads the Scheduled rows (never Skipped) whose Due date lies in the range, in place of the
- * Posted ones. `amounts: 'full'` sums all that moved, for a balance; the default `'counted'` sums
+ * reads the Scheduled Standard rows (never Skipped) whose Due date lies in the range, in place of
+ * the Posted ones. `amounts: 'full'` sums all that moved, for a balance; the default `'counted'` sums
  * what each Entry adds to Income or Expense.
  */
 export interface TotalsOptions {
@@ -97,9 +105,13 @@ const PARTNER_JOINS = `LEFT JOIN entries p ON p.transfer_group = e.transfer_grou
   LEFT JOIN categories pc ON pc.id = p.category_id
   LEFT JOIN categories ps ON ps.id = p.subcategory_id`;
 
-/** The `entries.kind` values each Entry type choice stands for. */
-const TYPE_KINDS: Readonly<Record<EntryFilterType, readonly string[]>> = {
-  normal: ['standard'],
+/** Standard Entries only, on the `e` alias. */
+export const STANDARD_ONLY: SqlFragment = { sql: "e.kind = 'standard'", params: [] };
+
+/** The `entries.kind` values of each Entry type choice that stands for whole kinds. */
+const TYPE_KINDS: Readonly<
+  Record<Exclude<EntryFilterType, 'normal' | ScheduleKind>, readonly string[]>
+> = {
   transfer: ['transfer'],
   'balance-correction': ['balance-correction'],
   loan: ['loan-principal', 'loan-payment', 'loan-forgiveness'],
@@ -108,6 +120,28 @@ const TYPE_KINDS: Readonly<Record<EntryFilterType, readonly string[]>> = {
 
 function inList(column: string, values: readonly string[]): SqlFragment {
   return { sql: `${column} IN (${placeholders(values.length)})`, params: [...values] };
+}
+
+const isKindType = (type: EntryFilterType): type is keyof typeof TYPE_KINDS => type in TYPE_KINDS;
+
+/** Any chosen Entry type: a kind, "Normal" (Standard, never scheduled) or a schedule type of any kind. */
+function typeFragment(types: readonly EntryFilterType[]): SqlFragment | null {
+  if (types.length === 0) return null;
+  const kinds = types.flatMap((t) => (isKindType(t) ? TYPE_KINDS[t] : []));
+  const schedules = SCHEDULE_KINDS.filter((kind) => types.includes(kind));
+  const options: SqlFragment[] = [];
+  if (kinds.length > 0) options.push(inList('e.kind', kinds));
+  if (types.includes('normal')) {
+    options.push({ sql: `(${STANDARD_ONLY.sql} AND e.schedule_kind IS NULL)`, params: [] });
+  }
+  if (schedules.length > 0) options.push(inList('e.schedule_kind', schedules));
+  const either = joinFragments(options, ' OR ');
+  return { sql: `(${either.sql})`, params: either.params };
+}
+
+/** The status condition of a read that lists Entries: Posted while no status is chosen. */
+export function listStatus(f: EntryFilter): SqlFragment | null {
+  return f.statuses.length === 0 ? POSTED_ONLY : null;
 }
 
 /** Any chosen id links the Entry; "No ..." adds the Entries with no link (a Goal or Loan column). */
@@ -211,12 +245,8 @@ export function filterWhere(f: EntryFilter, ctx: FilterSqlContext): FilterSql {
     budgetFragment(f, ctx),
     linkFragment('e.goal_id', f.goalIds, f.noGoal),
     linkFragment('e.loan_id', f.loanIds, f.noLoan),
-    f.types.length === 0
-      ? null
-      : inList(
-          'e.kind',
-          f.types.flatMap((t) => TYPE_KINDS[t]),
-        ),
+    typeFragment(f.types),
+    f.statuses.length === 0 ? null : inList('e.status', f.statuses),
     f.currencies.length === 0 ? null : inList('e.currency', f.currencies),
     f.taxedOnly ? { sql: ENTRY_HAS_TAX_SQL, params: [] } : null,
     search,
@@ -227,4 +257,10 @@ export function filterWhere(f: EntryFilter, ctx: FilterSqlContext): FilterSql {
     joins: search === null ? BASE_JOINS : `${BASE_JOINS}\n  ${PARTNER_JOINS}`,
     where: present.length === 0 ? { sql: '1', params: [] } : joinFragments(present, ' AND '),
   };
+}
+
+/** `filterWhere` for a read that lists Entries, with `listStatus` added. */
+export function listedWhere(f: EntryFilter, ctx: FilterSqlContext): FilterSql {
+  const { joins, where } = filterWhere(f, ctx);
+  return { joins, where: wherePart(listStatus(f), where) };
 }

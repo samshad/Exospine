@@ -110,23 +110,44 @@ describe.each(BOTH)('%s of a "lend more" row', (_, remove) => {
     expect(stored && loanFault(stored.loan, rows)?.kind).toBe('doubled');
   });
 
-  it('changes no Installment for a payment, a forgiveness, an Installment or another Entry', async () => {
+  it('changes no Installment for a payment or a forgiveness', async () => {
     const payment = paid('payment', 10000);
     const app = await planOf1500(payment, forgiven);
     const old = await waitingRows(app);
-    await remove(app, payment, forgiven, ...old.slice(0, 1));
+    await remove(app, payment, forgiven);
+    expect((await app.bin()).sort()).toEqual(['forgiven', 'payment']);
+    expect(await waitingRows(app)).toEqual(old);
+  });
+});
+
+describe('a chosen waiting Installment', () => {
+  it('goes alone by the single delete', async () => {
+    const app = await planOf1500();
+    const old = await waitingRows(app);
+    await single(app, ...old.slice(0, 1));
     expect(await waitingRows(app)).toEqual(old.slice(1));
+  });
+
+  it('stays by the bulk delete, which still takes the other rows (#384)', async () => {
+    const payment = paid('payment', 10000);
+    const app = await planOf1500(payment);
+    const old = await waitingRows(app);
+    await bulk(app, payment, ...old.slice(0, 1));
+    expect(await app.bin()).toEqual(['payment']);
+    expect(await waitingRows(app)).toEqual(old);
   });
 });
 
 describe('a bulk delete', () => {
-  it('counts the rows of one Loan together, its Installments among them', async () => {
+  it('trims the plan for a "lend more" row and keeps a chosen Installment (#384)', async () => {
     const app = await planOf1500();
     const old = await waitingRows(app);
     await bulk(app, more, ...old.slice(0, 1));
+    expect(await app.bin()).toEqual(['more']);
     expect(await waitingRows(app)).toEqual([
-      ...old.slice(1, 3),
-      expect.objectContaining({ amount: 25000 }),
+      old[0],
+      old[1],
+      { ...old[2], amount: 25000, updatedAt: Date.now() },
     ]);
   });
 

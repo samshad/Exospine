@@ -1,9 +1,5 @@
 import { addDays, compareCivilDates, type CivilDate } from '../dates/civil-date';
 import type { Period } from '../dates/period';
-import type { EntryFilterType } from '../entries/entry-filter';
-
-/** Only Standard Entries wait: no Transfers, loan rows or Corrections. */
-export const WAITING_TYPES: readonly EntryFilterType[] = ['normal'];
 
 /** A range of Due dates, both ends included; null is open. */
 export interface WaitingRange {

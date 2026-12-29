@@ -537,6 +537,13 @@ describe('Custom Report view reads', () => {
       first: day('2026-02-10'),
       last: day('2027-01-05'),
     });
+    // Neither an earlier Loan payment nor an earlier Transfer is a first Posted date.
+    await client.transaction(
+      entrySeed([
+        made('early-loan', '2026-01-05', { kind: 'loan-payment', loanId: LOAN.id }),
+        ...transferHalves('early-move', '2026-01-06'),
+      ]),
+    );
     expect(await firstPostedOn(client, all, bare)).toBe(day('2026-02-10'));
   });
 
