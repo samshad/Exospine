@@ -12,6 +12,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 describe('Book write hooks', () => {
   it('archive returns the cleared Accounts and refreshes Books and Accounts; Undo restores', async () => {
@@ -21,6 +22,7 @@ describe('Book write hooks', () => {
       openClient: createMemoryClient,
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const { database } = started;

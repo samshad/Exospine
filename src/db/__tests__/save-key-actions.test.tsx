@@ -37,6 +37,7 @@ import { goalStatement, testGoal } from '../testing/goal-fixture';
 import { loanStatement, testLoan } from '../testing/loan-fixture';
 import { entrySeed } from '../testing/seeds';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 type MemoryClient = Awaited<ReturnType<typeof createMemoryClient>>;
 
@@ -68,6 +69,7 @@ async function openRig(): Promise<Rig> {
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   const wrapper = wrapperFor(result.database);

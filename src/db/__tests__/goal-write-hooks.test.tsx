@@ -19,6 +19,7 @@ import { testGoal } from '../testing/goal-fixture';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 describe('Goal write hooks', () => {
   it('create, update, archive, unarchive and reorder show up in the lists (stories 13, 14)', async () => {
@@ -28,6 +29,7 @@ describe('Goal write hooks', () => {
       openClient: createMemoryClient,
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

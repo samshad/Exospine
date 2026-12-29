@@ -16,18 +16,20 @@ export class StoppedTabClearError extends StorageError {}
 
 /**
  * Wipes all local SQLite tables and `device_preferences` and resets `SaveTracker`. It is tried
- * once. Once it is saved, empties the session parts, tells the other tabs, invokes
- * `onResetBookScope` if provided, asks for the file to be rewritten and clears the TanStack Query
- * cache.
+ * once. Once it is saved, empties the session parts, tells the other tabs, signs
+ * out of Google, invokes `onResetBookScope` if provided, asks for the file to be
+ * rewritten and clears the TanStack Query cache.
  */
 export function useClearDevice(
   options?: UseClearDeviceOptions,
 ): UseMutationResult<void, DbError, void> {
-  const { tracker, compactAfterClear } = useDatabase();
+  const { tracker, compactAfterClear, session } = useDatabase();
   const queryClient = useQueryClient();
 
   const finish = async () => {
     announceDeviceCleared(browserKeyValueStore());
+    // Not waited for: signing out takes effect here at once. It does nothing if never signed in.
+    void session.signOut();
     options?.onResetBookScope?.();
     // Asked before the queries, so the worker runs it before anything new can be saved.
     void compactAfterClear();

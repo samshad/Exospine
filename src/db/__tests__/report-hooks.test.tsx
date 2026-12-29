@@ -24,6 +24,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { entrySeed } from '../testing/seeds';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 let writer: DbClient | null = null;
 const day = (text: string) => text as CivilDate;
@@ -42,6 +43,7 @@ async function startWith(entries: readonly Entry[]) {
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   await writer?.transaction([

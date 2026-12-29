@@ -14,6 +14,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { testGoal } from '../testing/goal-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,6 +31,7 @@ async function withDatabase<T>(hook: () => T) {
     openClient: createMemoryClient,
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

@@ -2,7 +2,7 @@ import { type Entry, type ItemPayload } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
 import { GOAL_COLUMN_KINDS, goalSnapshot, rowToGoal } from './goal-row';
-import type { Json } from './json-guards';
+import type { Json } from '@/shared/lib/json-guards';
 import { rowWithEntriesFromJson, rowWithEntriesJson } from './row-snapshot';
 
 type GoalPayload = Extract<ItemPayload, { type: 'goal' }>;

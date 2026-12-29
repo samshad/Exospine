@@ -1,6 +1,7 @@
 import { useHeldHistory } from '@/shared/hooks/use-discard-blocker';
 import { type ReactNode } from 'react';
 
+import type { HubCardParts } from './components/HubLinkCard';
 import { SettingsHubView } from './components/SettingsHubView';
 import { useSettingsHub } from './hooks/use-settings-hub';
 
@@ -8,6 +9,8 @@ export interface SettingsHubPageProps {
   readonly onResetBookScope?: (() => void) | undefined;
   /** The Tax Rate list, shown in the Tax card while Tax is on (filled by the app). */
   readonly taxRates?: ReactNode;
+  /** Draws the Data & Backup card with the sign-in parts (filled by the app). */
+  readonly dataBackupCard?: ((render: (parts: HubCardParts) => ReactNode) => ReactNode) | undefined;
 }
 
 /**
@@ -20,12 +23,16 @@ function HoldBack({ busy }: { busy: () => boolean }) {
 }
 
 /** Route-level page for `/settings`. */
-export function SettingsHubPage({ onResetBookScope, taxRates }: SettingsHubPageProps) {
+export function SettingsHubPage({
+  onResetBookScope,
+  taxRates,
+  dataBackupCard,
+}: SettingsHubPageProps) {
   const hub = useSettingsHub({ onResetBookScope });
   return (
     <>
       {hub.clearDialogOpen && <HoldBack busy={hub.isClearRunning} />}
-      <SettingsHubView {...hub} taxRates={taxRates} />
+      <SettingsHubView {...hub} taxRates={taxRates} dataBackupCard={dataBackupCard} />
     </>
   );
 }

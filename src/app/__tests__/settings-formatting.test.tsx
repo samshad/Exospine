@@ -6,6 +6,7 @@ import {
   fixedOwnership,
   testAccount,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CurrencyCode } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -55,6 +56,7 @@ describe('Formatting & Regional (/settings/formatting)', () => {
         openClient: () => Promise.resolve(client),
         requestPersistence: () => Promise.resolve(),
         storage,
+        login: createFakeLoginPort(),
       });
       if (result.kind === 'ready' && !seeded) {
         seeded = true;

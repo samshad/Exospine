@@ -1,6 +1,7 @@
 // jscpd:ignore-start -- L3 route wrapper, same shape as DataBackupPage
 import { ALL_BOOKS_SCOPE } from '@/domain';
 import { SettingsHubPage as FeatureSettingsHubPage } from '@/features/settings';
+import { SignInHubSlot } from '@/features/sync';
 import { TaxRatesSection } from '@/features/tax';
 import { Suspense } from 'react';
 
@@ -16,6 +17,11 @@ export function SettingsHubPage() {
             <TaxRatesSection />
           </Suspense>
         }
+        dataBackupCard={(render) => (
+          <Suspense fallback={render({})}>
+            <SignInHubSlot render={render} />
+          </Suspense>
+        )}
         onResetBookScope={() => {
           useBookScopeStore.getState().setScope(ALL_BOOKS_SCOPE);
         }}

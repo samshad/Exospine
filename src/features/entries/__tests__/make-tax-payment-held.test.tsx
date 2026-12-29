@@ -13,6 +13,7 @@ import {
   wrapperFor,
 } from '@/db/testing';
 import { taxFilingStatement, testTaxFiling } from '@/db/testing/tax-filing-fixture';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CategoryId, CivilDate, EntryId, TaxFilingId, UtcMillis } from '@/domain';
 import { isRetryingSave } from '@/shared/lib/retrying-save';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -39,6 +40,7 @@ async function open() {
     openClient: () => Promise.resolve(client),
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

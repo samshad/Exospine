@@ -20,6 +20,7 @@ import { buildFormatSample } from '../testing/format-sample';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 async function openDatabase(
   storage = createMemoryStorage(),
@@ -33,6 +34,7 @@ async function openDatabase(
     openClient: () => Promise.resolve(client),
     requestPersistence: () => Promise.resolve(),
     storage,
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   return { database: result.database, client, storage };

@@ -9,6 +9,7 @@ import { createTabOwnership } from '../tabs/tab-ownership';
 import { createFakeBrowser } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -49,6 +50,7 @@ function tab(
       openClient,
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
   return { start, reload, ownership };
 }

@@ -25,7 +25,8 @@ import {
 } from './recently-deleted-budget-payload';
 import { goalPayloadFromJson, goalPayloadToJson } from './recently-deleted-goal-payload';
 import { loanPayloadFromJson, loanPayloadToJson } from './recently-deleted-loan-payload';
-import { allOf, isCount, isFlag, isRecord, isText, type Json, nullable } from './json-guards';
+import { isCount, isFlag, isRecord, isText, type Json, nullable } from '@/shared/lib/json-guards';
+import { allOf } from './json-guards';
 import { entriesOf, snapshotOf } from './recently-deleted-entry-rows';
 import { savedReportOf } from './recently-deleted-saved-report';
 import { taxFilingOf } from './recently-deleted-tax-filing';
