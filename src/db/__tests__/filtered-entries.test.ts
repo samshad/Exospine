@@ -4,6 +4,7 @@ import {
   type AccountId,
   type Budget,
   type BudgetId,
+  buildCurrencyRegistry,
   type GoalId,
   type LoanId,
   amountBounds,
@@ -11,7 +12,6 @@ import {
   type Category,
   type CategoryId,
   type CivilDate,
-  createCurrencyRegistry,
   type CurrencyCode,
   type CurrencyInfo,
   DEFAULT_MARKS,
@@ -49,7 +49,7 @@ afterEach(async () => {
   await client.close();
 });
 
-const made = createCurrencyRegistry();
+const made = buildCurrencyRegistry();
 if (!made.ok) throw new Error('registry');
 const registry = made.value;
 const info = (c: CurrencyCode): CurrencyInfo => {

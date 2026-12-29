@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
 import { StorageError } from '../client/storage-error';
-import { saveThroughTracker } from '../hooks/save-write';
+import { saveThroughTracker } from '../save/save-write';
 import { saveKeys } from '../save/save-keys';
 import { createSaveTracker } from '../save/save-tracker';
 import { createMemoryStorage } from '../testing/memory-storage';

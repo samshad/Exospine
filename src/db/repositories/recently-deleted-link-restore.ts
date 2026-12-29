@@ -184,29 +184,3 @@ export async function planLinkChoice(
   const open = [updateBinItemStatement(unlinked, now)];
   return settled(client, unlinked, { open }, found, now);
 }
-
-type Plan = (client: ReadClient, itemId: string, now: UtcMillis) => Promise<Planned>;
-
-/** Restore both: the Budget (with its limits and links) and the Entry. */
-export const planRestoreWithBudget: Plan = (client, itemId, now) =>
-  planLinkChoice('budget', 'with', client, itemId, now);
-
-/** Restore without budget: the Entry comes back with its Manual link cleared. */
-export const planRestoreWithoutBudget: Plan = (client, itemId, now) =>
-  planLinkChoice('budget', 'without', client, itemId, now);
-
-/** Restore both: the Goal (with its Scheduled Entries) and the Entry. */
-export const planRestoreWithGoal: Plan = (client, itemId, now) =>
-  planLinkChoice('goal', 'with', client, itemId, now);
-
-/** Restore without goal: the Entry comes back with its Goal link cleared. */
-export const planRestoreWithoutGoal: Plan = (client, itemId, now) =>
-  planLinkChoice('goal', 'without', client, itemId, now);
-
-/** Restore both: the Loan (with its first Principal row and Installments) and the Entry. */
-export const planRestoreWithLoan: Plan = (client, itemId, now) =>
-  planLinkChoice('loan', 'with', client, itemId, now);
-
-/** Restore without loan: the Entry comes back as an ordinary Entry with its Loan link cleared. */
-export const planRestoreWithoutLoan: Plan = (client, itemId, now) =>
-  planLinkChoice('loan', 'without', client, itemId, now);

@@ -1,4 +1,3 @@
-import { err, ok, type Result } from '../result';
 import type { CurrencyCode } from './currency-code';
 import { MAX_MINOR_UNITS, type MinorUnits } from './money';
 
@@ -69,13 +68,4 @@ export const barOf = (amount: TotalAmount): number | null =>
 export function anyTooLarge(amounts: Iterable<TotalAmount | null>): boolean {
   for (const amount of amounts) if (amount !== null && isTooLarge(amount)) return true;
   return false;
-}
-
-/** Adds two totals of the same currency; a too-large part or an overflowing sum is too large. */
-export function addTotals(
-  a: CurrencyTotal,
-  b: CurrencyTotal,
-): Result<CurrencyTotal, 'currency-mismatch'> {
-  if (a.currency !== b.currency) return err('currency-mismatch');
-  return ok({ amount: addTotalAmounts(a.amount, b.amount), currency: a.currency });
 }

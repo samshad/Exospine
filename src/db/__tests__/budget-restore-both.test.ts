@@ -15,10 +15,7 @@ import { createAccountStatements } from '../repositories/accounts-repository';
 import { deleteBudgetStatements } from '../repositories/budget-delete-repository';
 import { getBudget } from '../repositories/budgets-repository';
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
-import {
-  planRestoreWithBudget,
-  planRestoreWithoutBudget,
-} from '../repositories/recently-deleted-link-restore';
+import { planLinkChoice } from '../repositories/recently-deleted-link-restore';
 import { listAllBinItems } from '../repositories/recently-deleted-repository';
 import {
   deleteForeverStatements,
@@ -100,7 +97,13 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
 
   it('Restore both puts the Budget, its limit, its links and the Entry back in one write', async () => {
     const { database, entryItem } = await setup();
-    const { statements, outcome } = await planRestoreWithBudget(database.client, entryItem, NOW);
+    const { statements, outcome } = await planLinkChoice(
+      'budget',
+      'with',
+      database.client,
+      entryItem,
+      NOW,
+    );
     expect(outcome).toEqual({ kind: 'restored' });
     await writeBin(database, statements);
 
@@ -115,7 +118,7 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
 
   it('Restore both is all or nothing: the Entry failing keeps the Budget in the bin too', async () => {
     const { database, entryItem } = await setup();
-    const { statements } = await planRestoreWithBudget(database.client, entryItem, NOW);
+    const { statements } = await planLinkChoice('budget', 'with', database.client, entryItem, NOW);
     await writeBin(database, [
       {
         sql: `CREATE TRIGGER no_e1 BEFORE INSERT ON entries WHEN NEW.id = 'e1'
@@ -130,7 +133,13 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
 
   it('Restore without budget brings the Entry back unlinked and leaves the Budget in the bin', async () => {
     const { database, entryItem, budgetItem } = await setup();
-    const { statements, outcome } = await planRestoreWithoutBudget(database.client, entryItem, NOW);
+    const { statements, outcome } = await planLinkChoice(
+      'budget',
+      'without',
+      database.client,
+      entryItem,
+      NOW,
+    );
     expect(outcome).toEqual({ kind: 'restored' });
     await writeBin(database, statements);
 
@@ -163,7 +172,13 @@ describe('Entry whose Budget is in Recently Deleted (stories 88 to 90)', () => {
     const item = (await listAllBinItems(database.client)).find((i) => i.id === budgetItem);
     if (item === undefined) throw new Error('budget item missing');
     await writeBin(database, deleteForeverStatements(item, NOW));
-    const { statements, outcome } = await planRestoreWithBudget(database.client, entryItem, NOW);
+    const { statements, outcome } = await planLinkChoice(
+      'budget',
+      'with',
+      database.client,
+      entryItem,
+      NOW,
+    );
     expect(outcome).toEqual({ kind: 'restored', lost: { budget: 1, goal: 0 } });
     await writeBin(database, statements);
     expect(await link(database, 'e1')).toBeNull();

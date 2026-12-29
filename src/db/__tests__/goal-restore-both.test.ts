@@ -6,12 +6,7 @@ import { deleteBudgetStatements } from '../repositories/budget-delete-repository
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { deleteGoalStatements } from '../repositories/goal-delete-repository';
 import { getGoal } from '../repositories/goals-repository';
-import {
-  planRestoreWithBudget,
-  planRestoreWithGoal,
-  planRestoreWithoutBudget,
-  planRestoreWithoutGoal,
-} from '../repositories/recently-deleted-link-restore';
+import { planLinkChoice } from '../repositories/recently-deleted-link-restore';
 import {
   deleteBundleStatements,
   listAllBinItems,
@@ -72,7 +67,7 @@ describe('Entry whose Goal is in Recently Deleted (story 47)', () => {
 
   it('Restore both puts the Goal and the Entry back in one write', async () => {
     const { client, entryItem } = await setup();
-    const { statements, outcome } = await planRestoreWithGoal(client, entryItem, NOW);
+    const { statements, outcome } = await planLinkChoice('goal', 'with', client, entryItem, NOW);
     expect(outcome).toEqual({ kind: 'restored' });
     await client.transaction(statements);
     expect((await getGoal(client, goal.id))?.name).toBe('Holiday');
@@ -82,7 +77,7 @@ describe('Entry whose Goal is in Recently Deleted (story 47)', () => {
 
   it('Restore both is all or nothing: the Entry failing keeps the Goal in the bin too', async () => {
     const { client, entryItem } = await setup();
-    const { statements } = await planRestoreWithGoal(client, entryItem, NOW);
+    const { statements } = await planLinkChoice('goal', 'with', client, entryItem, NOW);
     await client.transaction([
       {
         sql: `CREATE TRIGGER no_e1 BEFORE INSERT ON entries WHEN NEW.id = 'e1'
@@ -96,7 +91,7 @@ describe('Entry whose Goal is in Recently Deleted (story 47)', () => {
 
   it('Restore without goal clears the link in the write and leaves the Goal in the bin', async () => {
     const { client, entryItem, goalItem } = await setup();
-    const { statements, outcome } = await planRestoreWithoutGoal(client, entryItem, NOW);
+    const { statements, outcome } = await planLinkChoice('goal', 'without', client, entryItem, NOW);
     expect(outcome).toEqual({ kind: 'restored' });
     await client.transaction(statements);
     expect(await goalOf(client)).toBeNull();
@@ -114,13 +109,13 @@ describe('Budget and Goal both in Recently Deleted (B26)', () => {
 
   it('Restore both for the Budget keeps the Entry in the bin and the Goal question follows', async () => {
     const { client, entryItem, goalItem, budgetItem } = await setup(true);
-    const first = await planRestoreWithBudget(client, entryItem, NOW);
+    const first = await planLinkChoice('budget', 'with', client, entryItem, NOW);
     expect(first.outcome).toMatchObject({ kind: 'refused', check: { goalItemId: goalItem } });
     await client.transaction(first.statements);
     expect((await binIds(client)).sort()).toEqual([entryItem, goalItem].sort());
     expect(await binIds(client)).not.toContain(budgetItem);
 
-    const second = await planRestoreWithGoal(client, entryItem, NOW);
+    const second = await planLinkChoice('goal', 'with', client, entryItem, NOW);
     expect(second.outcome).toEqual({ kind: 'restored' });
     await client.transaction(second.statements);
     const entry = await getEntry(client, 'e1' as EntryId);
@@ -130,11 +125,11 @@ describe('Budget and Goal both in Recently Deleted (B26)', () => {
 
   it('Restore without budget remembers the answer, then the Goal answer restores the Entry', async () => {
     const { client, entryItem, goalItem } = await setup(true);
-    const first = await planRestoreWithoutBudget(client, entryItem, NOW);
+    const first = await planLinkChoice('budget', 'without', client, entryItem, NOW);
     expect(first.outcome).toMatchObject({ kind: 'refused', check: { goalItemId: goalItem } });
     await client.transaction(first.statements);
 
-    const second = await planRestoreWithoutGoal(client, entryItem, NOW);
+    const second = await planLinkChoice('goal', 'without', client, entryItem, NOW);
     expect(second.outcome).toEqual({ kind: 'restored' });
     await client.transaction(second.statements);
     expect(await getEntry(client, 'e1' as EntryId)).toMatchObject({

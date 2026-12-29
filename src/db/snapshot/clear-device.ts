@@ -1,10 +1,10 @@
 import { SYNCED_BACKUP_TABLES } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { saveThroughTracker } from '../hooks/save-write';
 import { setDevicePreferenceStatement } from '../repositories/device-preferences-repository';
 import { saveKeys } from '../save/save-keys';
 import type { SaveTracker } from '../save/save-tracker';
+import { saveThroughTracker } from '../save/save-write';
 import { HOME_BOOK_SQL } from '../schema/home-book';
 
 /**

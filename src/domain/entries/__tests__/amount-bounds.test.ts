@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { amountBounds, createCurrencyRegistry, parseCurrencyCode, type CurrencyInfo } from '../..';
+import { amountBounds, buildCurrencyRegistry, parseCurrencyCode, type CurrencyInfo } from '../..';
 
 function info(code: string): CurrencyInfo {
-  const r = createCurrencyRegistry();
+  const r = buildCurrencyRegistry();
   const c = parseCurrencyCode(code);
   if (!r.ok || !c.ok) throw new Error('setup');
   const f = r.value.find(c.value);

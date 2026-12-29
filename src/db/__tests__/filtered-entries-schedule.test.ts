@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {
+  buildCurrencyRegistry,
   type CivilDate,
-  createCurrencyRegistry,
   type CurrencyCode,
   EMPTY_FILTER,
   type Entry,
@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 const CAD = 'CAD' as CurrencyCode;
-const made = createCurrencyRegistry();
+const made = buildCurrencyRegistry();
 if (!made.ok) throw new Error('registry');
 const info = (code: CurrencyCode) => {
   const found = made.value.find(code);

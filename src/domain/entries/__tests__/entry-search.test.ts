@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   amountTermRange,
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   DEFAULT_MARKS,
   parseCurrencyCode,
   parseSearch,
@@ -10,7 +10,7 @@ import {
 } from '../..';
 
 function info(code: string): CurrencyInfo {
-  const r = createCurrencyRegistry();
+  const r = buildCurrencyRegistry();
   const c = parseCurrencyCode(code);
   if (!r.ok || !c.ok) throw new Error('setup');
   const f = r.value.find(c.value);
