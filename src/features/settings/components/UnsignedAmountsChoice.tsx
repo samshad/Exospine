@@ -1,10 +1,11 @@
+import { DIRECTION_LABELS } from '@/components/domain/entry-filter/filter-chips';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { asksUnsignedAs, type BankColumnMap, type Direction, type ParsedCsvTable } from '@/domain';
 
 const LABEL = 'Amounts without a minus sign are';
 const OPTIONS = [
-  { value: 'inflow', label: 'Money in' },
-  { value: 'outflow', label: 'Money out' },
+  { value: 'inflow', label: DIRECTION_LABELS.inflow },
+  { value: 'outflow', label: DIRECTION_LABELS.outflow },
 ] as const;
 
 interface UnsignedAmountsChoiceProps {
