@@ -30,7 +30,7 @@ import { newId } from '@/shared/lib/new-id';
 import { useState } from 'react';
 
 import { buildLoan, type LoanEditorData, loanFormErrors, loanLocks } from '../model/loan-editor';
-import { loanFixed, withFixed } from '../model/loan-fixed';
+import { withFixed } from '../model/loan-fixed';
 import {
   countedChoice,
   earlierValues,
@@ -47,6 +47,7 @@ import { sayLateLoanSave, sayLoanSaveUnchecked } from './say-loan-save';
 import { useItemEditor } from './use-item-editor';
 import { useLoanArchive } from './use-loan-archive';
 import { useLoanDelete } from './use-loan-delete';
+import { useLoanFixed } from './use-loan-fixed';
 import { useLoanTax } from './use-loan-tax';
 
 const NO_ACCOUNTS: readonly Account[] = [];
@@ -103,8 +104,7 @@ export function useLoanEditor(
     stored !== null && startInfo !== null
       ? formFromLoan(stored, startOn, startInfo, marks)
       : newLoanForm({ currency: startCurrency, bookId: defaultBook?.id ?? null, today });
-  // Never `stored`: it has the first row's amount, so the lock would never hold.
-  const fixed = loanFixed(query.data?.loan ?? null, firstRow, accounts.data ?? NO_ACCOUNTS);
+  const fixed = useLoanFixed(query, rowsQuery, accounts.data ?? NO_ACCOUNTS);
   const counted = (typed: typeof start) => withFixed(typed, fixed, start);
   const tax = useLoanTax(rowsQuery.data?.first ?? null, startInfo, marks);
   const editor = useItemEditor({
