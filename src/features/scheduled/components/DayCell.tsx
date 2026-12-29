@@ -4,8 +4,10 @@ import {
   type CurrencyCode,
   formatLongDate,
   civilDateParts,
+  INCOME_TEXT,
   type TotalAmount,
 } from '@/domain';
+import { SPENDING_TEXT } from '@/shared/lib/common-texts';
 import { entryPath } from '@/shared/lib/new-entry-address';
 import { modalState } from '@/shared/lib/modal-route';
 import { cn } from 'cn';
@@ -71,10 +73,10 @@ export function DayCell({ cell, currency, today, selected, onSelect }: DayCellPr
           {civilDateParts(cell.date).day}
         </span>
         {currency !== null && cell.income !== null && (
-          <AmountLine label="Income" value={cell.income} currency={currency} />
+          <AmountLine label={INCOME_TEXT}value={cell.income} currency={currency} />
         )}
         {currency !== null && cell.spending !== null && (
-          <AmountLine label="Spending" value={cell.spending} currency={currency} />
+          <AmountLine label={SPENDING_TEXT}value={cell.spending} currency={currency} />
         )}
         {cell.transfer && <span className="w-full truncate text-muted-foreground">Transfer</span>}
         {cell.foreign && (

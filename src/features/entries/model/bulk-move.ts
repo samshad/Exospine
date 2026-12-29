@@ -14,6 +14,7 @@ import {
   type Rebooked,
   withSkipLines,
 } from '@/domain';
+import { BOOK_TEXT } from '@/shared/lib/common-texts';
 
 /** "Move to account · [N] of [M]" / "Move to Book · [N] of [M]": N eligible, M selected (D15). */
 export function bulkMoveTitle(
@@ -21,7 +22,7 @@ export function bulkMoveTitle(
   eligible: number,
   selected: number,
 ) {
-  return `Move to ${what === 'account' ? 'account' : 'Book'} · ${String(eligible)} of ${String(selected)}`;
+  return `Move to ${what === 'account' ? 'account' : BOOK_TEXT} ·${String(eligible)} of ${String(selected)}`;
 }
 
 /** Open Accounts in the one currency; the Account every eligible row already sits on is left out. */

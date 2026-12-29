@@ -8,7 +8,7 @@ import { EntryTimeField } from './EntryTimeField';
 import { TitleSuggestions } from './TitleSuggestions';
 import type { EntryEditorData } from '../model/entry-editor-data';
 import type { SectionSlot } from '../model/sections/section-model';
-import { ACCOUNT_MISSING_TEXT } from '../model/entry-messages';
+import { ACCOUNT_MISSING_TEXT, TITLE_PLACEHOLDER } from '../model/entry-messages';
 
 const LABEL = 'text-sm font-medium';
 
@@ -69,7 +69,7 @@ export function EntryCoreFields({
           <Input
             id="entry-title"
             maxLength={500}
-            placeholder="Add a title, or leave blank"
+            placeholder={TITLE_PLACEHOLDER}
             value={form.title}
             onChange={(event) => {
               data.changeTitle(event.target.value);

@@ -1,5 +1,13 @@
 import { MoneyAmount } from '@/components/domain';
-import { type AccountPeriodTotals, type CurrencyCode, negateTotal } from '@/domain';
+import {
+  type AccountPeriodTotals,
+  type CurrencyCode,
+  EXPENSE_TEXT,
+  INCOME_TEXT,
+  negateTotal,
+  NET_TEXT,
+} from '@/domain';
+import { BALANCE_CORRECTIONS_TEXT } from '@/shared/lib/correction-text';
 
 function Box({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-col gap-1 rounded-lg border p-3">{children}</div>;
@@ -32,16 +40,16 @@ export function AccountTotals({
 }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="Income">
+      <Stat label={INCOME_TEXT}>
         <MoneyAmount value={totals.income} currency={currency} />
       </Stat>
-      <Stat label="Expense">
+      <Stat label={EXPENSE_TEXT}>
         <MoneyAmount value={negateTotal(totals.expense)} currency={currency} />
       </Stat>
-      <Stat label="Net">
+      <Stat label={NET_TEXT}>
         <MoneyAmount value={totals.net} currency={currency} />
       </Stat>
-      <Stat label="Balance corrections">
+      <Stat label={BALANCE_CORRECTIONS_TEXT}>
         <span className="text-base font-medium">
           In <MoneyAmount value={totals.correctionsIn} currency={currency} /> · Out{' '}
           <MoneyAmount value={negateTotal(totals.correctionsOut)} currency={currency} />
