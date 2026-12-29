@@ -14,16 +14,21 @@ export interface LoanStartRow {
   readonly tax?: StartTax;
   /** Where the row is stored, not always the Loan's Account; left out, it is the Loan's. */
   readonly accountId?: AccountId | null;
+  /** Made at the same time as its Loan, so it is the start row; left out reads as false. */
+  readonly madeWithLoan?: boolean;
 }
 
 /**
  * The start row was deleted: the Principal row that is first now is a later one, for its amount is
- * not the Loan's own. `principal` is the one stored on the Loan, never that of `sumsOfFirstRow`.
+ * not the Loan's own and it was not made with the Loan. The amount alone is not enough: a start row
+ * can be deleted, the Loan's amount changed and the row restored. A Loan put back from Recently
+ * Deleted has a new `created_at`, so there only the amounts tell. `principal` is the one stored on
+ * the Loan, never that of `sumsOfFirstRow`.
  */
 export const startRowGone = (
   principal: MinorUnits,
-  startRow: Pick<LoanStartRow, 'amount'> | null,
-): boolean => startRow !== null && startRow.amount !== principal;
+  startRow: Pick<LoanStartRow, 'amount' | 'madeWithLoan'> | null,
+): boolean => startRow !== null && startRow.amount !== principal && startRow.madeWithLoan !== true;
 
 /** The Account the first Entry stands on; `accountId` left out, it is the stored Loan's. */
 const startRowAt = (
