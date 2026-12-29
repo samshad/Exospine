@@ -18,7 +18,8 @@ export interface RepairedBackupData {
 interface Targets {
   /** Categories after their own repair. */
   readonly categories: ReadonlyMap<string, BackupCategoryRow>;
-  readonly promoted: ReadonlySet<string>;
+  /** Subcategories whose main Category was lost. */
+  readonly orphans: ReadonlySet<string>;
   readonly goals: ReadonlySet<string>;
   readonly loans: ReadonlySet<string>;
   readonly budgets: ReadonlySet<string>;
@@ -59,8 +60,39 @@ function pairOf(category: BackupCategoryRow) {
     : { category_id: category.parent_id, subcategory_id: category.id };
 }
 
+/** Moves a row to the pair that names `sub`, unless it is there already. */
+function moveToPair<Row extends Pick<BackupEntryRow, 'category_id' | 'subcategory_id'>>(
+  row: Row,
+  sub: BackupCategoryRow,
+): [Row, number] {
+  const pair = pairOf(sub);
+  if (row.category_id === pair.category_id && row.subcategory_id === pair.subcategory_id) {
+    return [row, 0];
+  }
+  return [{ ...row, ...pair }, 1];
+}
+
+/** For each orphan, the live, unarchived main Categories that its Entries name. */
+function namedMains(data: BackupData, orphans: ReadonlySet<string>) {
+  const usable = new Map(
+    data.categories
+      .filter((row) => row.parent_id === null && row.is_archived === 0)
+      .map((row) => [row.id, row]),
+  );
+  const named = new Map<string, Set<BackupCategoryRow>>();
+  for (const { category_id, subcategory_id } of data.entries) {
+    if (subcategory_id === null || !orphans.has(subcategory_id)) continue;
+    const main = category_id === null ? undefined : usable.get(category_id);
+    if (!main) continue;
+    const mains = named.get(subcategory_id);
+    if (mains) mains.add(main);
+    else named.set(subcategory_id, new Set([main]));
+  }
+  return named;
+}
+
 function repairEntryCategory(row: BackupEntryRow, targets: Targets): [BackupEntryRow, number] {
-  const { categories, promoted, binnedCategories } = targets;
+  const { categories, orphans, binnedCategories } = targets;
   const subId = row.subcategory_id;
   const sub = subId === null ? undefined : categories.get(subId);
   const subMissing = isMissing(subId, categories, binnedCategories);
@@ -68,7 +100,7 @@ function repairEntryCategory(row: BackupEntryRow, targets: Targets): [BackupEntr
     if (sub) return [{ ...row, ...pairOf(sub) }, 1];
     return [{ ...row, category_id: null, subcategory_id: null }, subMissing ? 2 : 1];
   }
-  if (sub && promoted.has(sub.id)) return [{ ...row, ...pairOf(sub) }, 1];
+  if (sub && orphans.has(sub.id)) return moveToPair(row, sub);
   if (subMissing) return [{ ...row, subcategory_id: null }, 1];
   return [row, 0];
 }
@@ -96,39 +128,47 @@ function repairSavedTitle(
   row: BackupSavedTitleRow,
   targets: Targets,
 ): [BackupSavedTitleRow | null, number] {
-  const { categories, promoted } = targets;
+  const { categories, orphans } = targets;
   const subId = row.subcategory_id;
   const sub = subId === null ? undefined : categories.get(subId);
   if (!categories.has(row.category_id)) {
     const pair = sub && pairOf(sub);
     return pair && categories.has(pair.category_id) ? [{ ...row, ...pair }, 1] : [null, 1];
   }
-  if (sub && promoted.has(sub.id)) return [{ ...row, ...pairOf(sub) }, 1];
+  if (sub && orphans.has(sub.id)) return moveToPair(row, sub);
   if (subId !== null && !sub) return [{ ...row, subcategory_id: null }, 1];
   return [row, 0];
 }
 
 /**
  * Repairs the broken optional links of a Backup before it is restored. A Subcategory without its main
- * Category becomes a main one first, and carries its Entries and Saved Titles (ADR 0016).
+ * Category first goes under the one live, unarchived main that its Entries name, taking that main's
+ * Kind, or else becomes a main one (02 §4.5 item 7). Its Entries and Saved Titles follow it (ADR 0016).
  */
 export function repairBackupLinks(data: BackupData): RepairedBackupData {
   let repairedCount = 0;
   const binned = binnedIds(data);
 
   const liveCategories = new Set(data.categories.map((row) => row.id));
-  const promoted = new Set<string>();
+  const orphans = new Set(
+    data.categories
+      .filter((row) => isMissing(row.parent_id, liveCategories, binned.binnedCategories))
+      .map((row) => row.id),
+  );
+  const named = namedMains(data, orphans);
   const categories = data.categories.map((row) => {
-    if (!isMissing(row.parent_id, liveCategories, binned.binnedCategories)) return row;
-    promoted.add(row.id);
+    if (!orphans.has(row.id)) return row;
     repairedCount += 1;
-    return { ...row, parent_id: null };
+    const [main, ...others] = named.get(row.id) ?? [];
+    return main && others.length === 0
+      ? { ...row, parent_id: main.id, kind: main.kind }
+      : { ...row, parent_id: null };
   });
 
   const targets: Targets = {
     ...binned,
     categories: new Map(categories.map((row) => [row.id, row])),
-    promoted,
+    orphans,
     goals: new Set(data.goals.map((row) => row.id)),
     loans: new Set(data.loans.map((row) => row.id)),
     budgets: new Set(data.budgets.map((row) => row.id)),
