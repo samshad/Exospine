@@ -1,3 +1,4 @@
+import { CURRENCY_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
@@ -12,7 +13,7 @@ export function BudgetAccountsField({ data }: { data: BudgetEditorData }) {
   return (
     <div className="space-y-2">
       <SegmentedControl
-        label="Currency"
+        label={CURRENCY_TEXT}
         options={data.currencies.map((code) => ({ value: code, label: code }))}
         value={form.currency}
         onChange={(currency) => {
