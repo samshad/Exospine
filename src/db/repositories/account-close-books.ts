@@ -1,7 +1,7 @@
 import type { AccountId, BookId, EntryId, UtcMillis } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { SET_STAMP } from './sql-fragment';
+import { SET_STAMP, WAITING } from './sql-fragment';
 
 /** An Entry whose Book follows it to the new Account of a close (02 §4.2.4). */
 export interface BookMove {
@@ -20,7 +20,7 @@ function rebookStatement(
   now: UtcMillis,
   waitingOnly: boolean,
 ): Statement {
-  const waiting = waitingOnly ? " AND status = 'scheduled'" : '';
+  const waiting = waitingOnly ? ` AND ${WAITING}` : '';
   return {
     sql: `UPDATE entries SET book_id = ?, ${SET_STAMP}
       WHERE id = ? AND account_id = ? AND book_id = ?${waiting}
@@ -40,7 +40,7 @@ export function moveRowStatements(
   now: UtcMillis,
   waitingOnly: boolean,
 ): Statement[] {
-  const waiting = waitingOnly ? " AND status = 'scheduled'" : '';
+  const waiting = waitingOnly ? ` AND ${WAITING}` : '';
   return [
     ...(book === undefined ? [] : [rebookStatement(book, from, now, waitingOnly)]),
     {
