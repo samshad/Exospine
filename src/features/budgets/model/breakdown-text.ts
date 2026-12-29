@@ -1,5 +1,5 @@
 import { type CategoryKind, countedLabel, ENTRIES_USAGE_LABEL } from '@/domain';
-import { CATEGORY_BREAKDOWN_TEXT } from '@/shared/lib/common-texts';
+import { CATEGORY_BREAKDOWN_TEXT, CATEGORY_TEXT } from '@/shared/lib/common-texts';
 
 /** The Category breakdown card texts (plan M3.2c §6, stories 97, 98), built once here. */
 export const BREAKDOWN_TITLE = CATEGORY_BREAKDOWN_TEXT;
@@ -27,5 +27,5 @@ export const limitText = (amount: string): string => `Limit ${amount}`;
 
 /** The table's column headers (plan §10 item 3); the second is Spent or Earned. */
 export function breakdownColumns(amountColumn: string): string[] {
-  return ['Category', amountColumn, 'Entries', 'Share', 'Limit'];
+  return [CATEGORY_TEXT, amountColumn,'Entries', 'Share', 'Limit'];
 }

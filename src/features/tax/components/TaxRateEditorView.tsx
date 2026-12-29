@@ -2,6 +2,7 @@ import { ArchiveInsteadDialog, DeleteAction, EditorDialog, SwitchRow } from '@/c
 import { TextField } from '@/components/domain/TextField';
 import { TAX_RATE_FIELD_LABEL } from '@/domain';
 import { Button } from '@/components/ui/button';
+import { ARCHIVE_TEXT, UNARCHIVE_TEXT } from '@/shared/lib/manage-row-texts';
 import { useRef } from 'react';
 
 import type { TaxRateEditorData, TaxRateForm } from '../model/tax-rate-form';
@@ -36,7 +37,7 @@ export function TaxRateEditorView({ data }: { data: TaxRateEditorData }) {
               disabled={data.saving}
               onClick={data.archive.run}
             >
-              {data.archive.isArchived ? 'Unarchive' : 'Archive'}
+              {data.archive.isArchived ? UNARCHIVE_TEXT : ARCHIVE_TEXT}
             </Button>
             {data.remove.visible && (
               <DeleteAction variant="outline" disabled={data.saving} onDelete={data.remove.run} />

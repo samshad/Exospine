@@ -1,19 +1,20 @@
 import { ActiveRowActions, ArchivedRowItem, ROW_ICON_TOUCH, RowIconTip } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { RESTORE_ARCHIVED_TEXT } from '@/shared/lib/manage-row-texts';
 import { modalState } from '@/shared/lib/modal-route';
 import { PencilIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 
-import { budgetEditPath, budgetPath } from '../model/budget-text';
+import { budgetEditPath, budgetPath, EDIT_BUDGET_TEXT } from '../model/budget-text';
 import type { BudgetRowActions, ManageBudgetItem } from '../model/manage-budgets';
 import { RowMeterBody, RowStatus } from './BudgetRowBody';
 
 function EditIcon({ item }: { item: ManageBudgetItem }) {
   const location = useLocation();
   return (
-    <RowIconTip label="Edit budget">
+    <RowIconTip label={EDIT_BUDGET_TEXT}>
       <Button asChild variant="ghost" size="icon" className={ROW_ICON_TOUCH}>
-        <Link to={budgetEditPath(item.id)} state={modalState(location)} aria-label="Edit budget">
+        <Link to={budgetEditPath(item.id)} state={modalState(location)} aria-label={EDIT_BUDGET_TEXT}>
           <PencilIcon aria-hidden="true" />
         </Link>
       </Button>
@@ -76,7 +77,7 @@ export function ArchivedBudgetItem({
           </Link>
         </Button>
       }
-      unarchiveText="Restore"
+      unarchiveText={RESTORE_ARCHIVED_TEXT}
       deleteLabel="Delete budget"
       busy={actions.busy}
       onUnarchive={() => {

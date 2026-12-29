@@ -1,4 +1,5 @@
 import { ArchivedRowItem } from '@/components/domain';
+import { UNARCHIVE_TEXT } from '@/shared/lib/manage-row-texts';
 import { modalState } from '@/shared/lib/modal-route';
 import type { RowActions } from '@/shared/lib/row-actions';
 import type { ReactNode } from 'react';
@@ -54,7 +55,7 @@ export function ArchivedItemRow<Item extends { name: string }>({
       badge={badge}
       deleteOff={deleteOff}
       below={below}
-      unarchiveText="Unarchive"
+      unarchiveText={UNARCHIVE_TEXT}
       deleteLabel={deleteLabel}
       busy={actions.busy}
       onUnarchive={() => {

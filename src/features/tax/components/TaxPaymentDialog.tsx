@@ -13,6 +13,7 @@ import {
   ACCOUNT_PLACEHOLDER,
   type AccountId,
   type Book,
+  BOOK_PLACEHOLDER,
   type BookId,
   type CivilDate,
   type CurrencyInfo,
@@ -119,13 +120,13 @@ export function TaxPaymentDialog({
             books={data.books}
             value={data.bookId}
             alwaysShown
-            {...(data.bookMissing ? { error: 'Choose a book' } : {})}
+            {...(data.bookMissing ? { error: BOOK_PLACEHOLDER } : {})}
             onChange={(bookId) => {
               data.change({ bookId });
             }}
           />
         )}
-        {data.books.length === 0 && <p className={ERROR}>Choose a book</p>}
+        {data.books.length === 0 && <p className={ERROR}>{BOOK_PLACEHOLDER}</p>}
         <div className="space-y-1.5">
           <NoteField
             id="tax-payment-note"
