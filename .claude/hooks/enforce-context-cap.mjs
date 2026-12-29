@@ -132,6 +132,51 @@ export function isHandoffToolAllowed(toolName, toolInput) {
   return false;
 }
 
+function isOwnerIgnoreCommand(content) {
+  if (typeof content === 'string') {
+    const trimmed = content.trim();
+    return (
+      /^\/ignore-context-rule$/i.test(trimmed) ||
+      /<command-name>\s*\/ignore-context-rule\s*<\/command-name>/i.test(trimmed)
+    );
+  }
+  if (Array.isArray(content)) {
+    if (content.some((part) => part && part.type === 'tool_result')) return false;
+    const text = content
+      .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+      .map((part) => part.text)
+      .join('\n')
+      .trim();
+    return (
+      /^\/ignore-context-rule$/i.test(text) ||
+      /<command-name>\s*\/ignore-context-rule\s*<\/command-name>/i.test(text)
+    );
+  }
+  return false;
+}
+
+export function hasOwnerIgnoreOverride(file, agent) {
+  // Subagents NEVER inherit or activate the Owner's session override.
+  if (agent || !file) return false;
+  try {
+    const raw = readFileSync(file, 'utf8');
+    if (!raw.toLowerCase().includes('/ignore-context-rule')) return false;
+    for (const line of raw.split('\n')) {
+      if (!line.toLowerCase().includes('/ignore-context-rule')) continue;
+      try {
+        const row = JSON.parse(line);
+        if (row.type !== 'user' || row.isSidechain || row.isMeta) continue;
+        if (isOwnerIgnoreCommand(row.message?.content)) return true;
+      } catch {
+        // Ignore malformed lines.
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function evaluateContextCap(input, caps) {
   const file = transcriptOf(input ?? {});
   const measuredK = readMeasuredTokensK(file, input?.agent_id);
@@ -140,6 +185,10 @@ export function evaluateContextCap(input, caps) {
   const role = detectRole(file, input?.agent_id);
   const capK = caps[role] ?? caps.worker;
   if (measuredK < capK) return { blocked: false, measuredK, role, capK };
+
+  if (hasOwnerIgnoreOverride(file, input?.agent_id)) {
+    return { blocked: false, overridden: true, measuredK, role, capK };
+  }
 
   if (isHandoffToolAllowed(input?.tool_name, input?.tool_input)) {
     return { blocked: false, measuredK, role, capK };
