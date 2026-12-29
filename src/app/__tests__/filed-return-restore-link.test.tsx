@@ -200,7 +200,7 @@ describe.each(KINDS)(
 
 describe.each(KINDS.filter(({ noun }) => noun !== 'loan'))(
   'Restore both, once the $noun has left Recently Deleted',
-  ({ dialog, linked, entry }) => {
+  ({ noun, dialog, linked, entry }) => {
     it('still asks for the Entry that comes back alone, then writes it once', async () => {
       const app = openBin(entry, [linked]);
       await restore(app);
@@ -211,7 +211,8 @@ describe.each(KINDS.filter(({ noun }) => noun !== 'loan'))(
       expect(within(await dialogNamed(TITLE)).getByText(ASKS)).toBeVisible();
       expect(await entries(app)).toEqual([]);
       await press(app, TITLE, 'Restore anyway');
-      expect(await screen.findByText('Entry restored')).toBeVisible();
+      const told = `Entry restored. Its link to the ${noun} was removed.`;
+      expect(await screen.findByText(told)).toBeVisible();
       await closed();
       expect(await entries(app)).toHaveLength(1);
       expect(await app.rows('SELECT id FROM budgets UNION ALL SELECT id FROM goals')).toEqual([]);

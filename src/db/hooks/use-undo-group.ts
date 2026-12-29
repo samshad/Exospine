@@ -1,4 +1,5 @@
 import { type RecentlyDeletedItem, type UtcMillis, utcMillis } from '@/domain';
+import type { LostLinks } from '@/domain/recently-deleted/lost-link-text';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { UndoGoneError } from '@/shared/lib/undo-gone';
 import type { UseMutationResult } from '@tanstack/react-query';
@@ -33,11 +34,13 @@ export type LateUndoGroup =
     }
   | { readonly kind: 'unchecked' };
 
-type UndoGroupResult =
+export type UndoGroupResult =
   | {
       readonly kind: 'done';
       readonly guarded: readonly RecentlyDeletedItem[];
       readonly now: UtcMillis;
+      /** The links the rows came back without. */
+      readonly lost?: LostLinks;
       /** Lets the next late plan go; called as soon as this one is stored. */
       readonly endTurn?: () => void;
     }
@@ -45,12 +48,12 @@ type UndoGroupResult =
 
 const planned = (
   groupId: string,
-  { statements, guarded, now }: UndoGroupPlan,
+  { statements, guarded, now, lost }: UndoGroupPlan,
   endTurn?: () => void,
 ): PlannedWrite<UndoGroupResult> => ({
   key: saveKeys.recentlyDeletedGroup(groupId),
   statements,
-  result: { kind: 'done', guarded, now, ...(endTurn && { endTurn }) },
+  result: { kind: 'done', guarded, now, ...(lost && { lost }), ...(endTurn && { endTurn }) },
 });
 
 const notUndone = () => new StorageError(new Error('The Undo was not written.'));
@@ -66,7 +69,7 @@ const notUndone = () => new StorageError(new Error('The Undo was not written.'))
  */
 export function useUndoGroup(
   onLate?: (outcome: LateUndoGroup) => void,
-): UseMutationResult<unknown, DbError, string> {
+): UseMutationResult<UndoGroupResult, DbError, string> {
   const records = useTrimRecords();
   const planBack = (client: ReadClient, groupId: string, now: UtcMillis) =>
     trimsBack(client, records.get(groupId) ?? [], now);

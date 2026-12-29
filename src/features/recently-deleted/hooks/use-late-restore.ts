@@ -70,7 +70,7 @@ export function useLateRestore() {
       if (trouble !== null) toast.error(trouble);
       if (late.kind !== 'settled') return;
       const { restored, kept } = late.result;
-      if (kept > 0) toast(groupRestoreText(restored, kept));
+      if (kept > 0) toast(groupRestoreText(restored, kept, late.result.lost));
       else if (restored === 0) toast(goneTextFor(pressedGroups.current.get(late.input) ?? 1));
     },
   };

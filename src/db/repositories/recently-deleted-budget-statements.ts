@@ -82,8 +82,12 @@ function fitsFragment(budget: BudgetPayload['budget'], itemId: string): SqlFragm
   };
 }
 
+/** True for an `entries` row whose Manual Budget is not live. */
+export const BUDGET_LINK_GONE = `entries.manual_budget_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM budgets WHERE id = entries.manual_budget_id)`;
+
 /**
- * A restored Entry whose Manual Budget is not live drops that link, silently (story 89), so a live
+ * A restored Entry whose Manual Budget is not live drops that link (story 89), so a live
  * Entry never names a missing Budget. A Budget gone for good lands here; so does one in Recently
  * Deleted on the closed-Account path, which asks for the Account only. Restore both puts the
  * Budget back first. Runs right after the Entry insert, while the Entry's bin row exists.
@@ -91,8 +95,7 @@ function fitsFragment(budget: BudgetPayload['budget'], itemId: string): SqlFragm
 export function dropGoneBudgetLinkStatement(entryId: string, itemId: string): Statement {
   return {
     sql: `UPDATE entries SET manual_budget_id = NULL
-      WHERE id = ? AND manual_budget_id IS NOT NULL AND ${BIN_EXISTS}
-        AND NOT EXISTS (SELECT 1 FROM budgets WHERE id = entries.manual_budget_id)`,
+      WHERE id = ? AND ${BIN_EXISTS} AND ${BUDGET_LINK_GONE}`,
     params: [entryId, itemId],
   };
 }
