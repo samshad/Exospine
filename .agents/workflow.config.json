@@ -42,7 +42,7 @@
     "workerStallTimeoutMinutes": 15
   },
   "awayMode": {
-    "enabled": true,
+    "enabled": false,
     "allowAutoMergeGreenPr": true,
     "allowNonMajorDecisions": true,
     "preApprovedPrs": [],
