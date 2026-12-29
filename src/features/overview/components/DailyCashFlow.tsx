@@ -1,5 +1,6 @@
 import { BarChart, ChartTable, INCOME_COLOUR, SPENDING_COLOUR } from '@/components/domain/charts';
-import { INCOME_TEXT, SPENDING_TEXT } from '@/shared/lib/common-texts';
+import { INCOME_TEXT } from '@/domain';
+import { SPENDING_TEXT } from '@/shared/lib/common-texts';
 
 import { DAILY_CHART_HEIGHT, type DailyChart, type DailyCharts } from '../model/daily-cash-flow';
 

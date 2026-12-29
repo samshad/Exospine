@@ -12,8 +12,9 @@ import {
   barOf,
   mainCurrencyFirst,
   type TotalAmount,
+  INCOME_TEXT,
 } from '@/domain';
-import { DAY_COLUMN_TEXT, INCOME_TEXT, SPENDING_TEXT } from '@/shared/lib/common-texts';
+import { DAY_COLUMN_TEXT, SPENDING_TEXT } from '@/shared/lib/common-texts';
 
 import { cashFlowTitle } from './cash-flow';
 

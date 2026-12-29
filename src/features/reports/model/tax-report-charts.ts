@@ -1,5 +1,10 @@
-import { isTooLarge, netTaxText, type TaxPeriodBlock, type TotalAmount } from '@/domain';
-import { INCOME_TEXT } from '@/shared/lib/common-texts';
+import {
+  isTooLarge,
+  netTaxText,
+  type TaxPeriodBlock,
+  type TotalAmount,
+  INCOME_TEXT,
+} from '@/domain';
 
 import { NET_TAX_TEXT, TAX_COLLECTED_TEXT, TAX_PAID_TEXT } from './custom-report-texts';
 import type { TaxSectionShape } from './tax-report-tiles';
