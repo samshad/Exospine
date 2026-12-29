@@ -12,6 +12,7 @@ import {
   COLOUR_LABEL,
   SHOW_ON_OVERVIEW_LABEL,
   START_DATE_LABEL,
+  START_GONE_TEXT,
   TARGET_DATE_LABEL,
 } from '../model/loan-messages';
 
@@ -25,10 +26,12 @@ export function LoanMoreOptions({ data }: { data: LoanEditorData }) {
         value={form.startDate}
         today={data.today}
         error={errors.start ?? null}
+        disabled={data.startGone}
         onChange={(startDate) => {
           change({ startDate });
         }}
       />
+      {data.startGone && <p className="text-sm text-muted-foreground">{START_GONE_TEXT}</p>}
       {form.planKind === 'flexible' && (
         <CivilDateInput
           id="loan-target-date"

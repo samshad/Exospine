@@ -72,6 +72,8 @@ export interface LoanBuildContext {
   readonly storedMoreOn?: CivilDate | null;
   /** The saved Loan's waiting Installments, as a save reads them: the preview starts at the soonest. */
   readonly waiting?: readonly WaitingInstallment[];
+  /** See `LoanContext.amountFixed`: the start row is gone. */
+  readonly amountFixed?: boolean;
 }
 
 export interface BuiltLoan {
@@ -191,6 +193,7 @@ export function buildLoan(rawForm: LoanForm, ctx: LoanBuildContext): BuiltLoan {
     storedAccountId: stored?.accountId ?? null,
     storedBookId: stored?.bookId ?? null,
     stored: storedPlan,
+    amountFixed: ctx.amountFixed === true,
   });
   if (installments && every === null) problems.push('every-invalid');
   if (pay.bad) problems.push('payment-invalid');
@@ -258,7 +261,9 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly locks: LoanLocks;
   /** A saved Loan: the note that past payments stay shows with its plan. */
   readonly editing: boolean;
-  /** "Loan amount" is read-only: `loanAmountLocked` holds for the saved Loan. */
+  /** "Loan amount" and "Start date" are read-only: `startRowGone` holds for the saved Loan. */
+  readonly startGone: boolean;
+  /** "Loan amount" is read-only: `startGone`, or `loanAmountLocked` holds for the saved Loan. */
   readonly amountLocked: boolean;
   /** Side, start mode and currency are read-only: `startRowOnClosedAccount` holds for the saved Loan. */
   readonly rowLocked: boolean;

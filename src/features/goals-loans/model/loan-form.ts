@@ -174,6 +174,13 @@ export function suggestionPills(values: readonly string[], typed: string): strin
 export const withLockedAmount = (form: LoanForm, locked: boolean, stored: string): LoanForm =>
   locked ? { ...form, amountText: stored } : form;
 
+/** The same for a read-only Start date. */
+export const withLockedStartDate = (
+  form: LoanForm,
+  locked: boolean,
+  stored: CivilDate,
+): LoanForm => (locked ? { ...form, startDate: stored } : form);
+
 /**
  * The same for side, start mode and currency, which `startRowOnClosedAccount` fixes: they count as
  * in `start`, the form as it opened, with what a change of them cleared or picked. Gives `form`
