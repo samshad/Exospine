@@ -1,5 +1,4 @@
 import type { Category, CategoryId } from '../categories/category';
-import type { CategoryPair } from '../categories/level-move';
 import { nameKey } from '../name-key';
 import type { SavedTitle } from './saved-title';
 
@@ -17,7 +16,7 @@ export function matchSavedTitle(
   title: string,
   rules: readonly SavedTitle[],
   categories: readonly Category[],
-): CategoryPair | null {
+): Pick<SavedTitle, 'categoryId' | 'subcategoryId'> | null {
   const key = nameKey(title);
   if (key === '') return null;
   const usable = (id: CategoryId): boolean => {

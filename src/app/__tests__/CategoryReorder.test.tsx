@@ -1,10 +1,11 @@
+import { type StartupResult } from '@/db';
 import { categorySeed, testCategory } from '@/db/testing';
 import type { CategoryId } from '@/domain';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { ONBOARDED, renderApp } from './helpers/render-app';
+import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 
 const id = (text: string) => text as CategoryId;
 
@@ -104,8 +105,9 @@ describe('Subcategories in the Category editor', () => {
 });
 
 describe('Reorder mode on Manage Categories', () => {
-  const open = async () => {
-    const rendered = renderApp({ path: '/settings/categories', seed: SEED });
+  const open = async (start?: () => Promise<StartupResult>) => {
+    const path = '/settings/categories';
+    const rendered = renderApp(start === undefined ? { path, seed: SEED } : { path, start });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Reorder' }));
     return { user, ...rendered };
@@ -151,10 +153,24 @@ describe('Reorder mode on Manage Categories', () => {
   });
 
   it('Done with no change writes nothing and leaves the mode', async () => {
-    const { user } = await open();
+    const boot = memoryStart(SEED);
+    let started: Promise<StartupResult> | undefined;
+    // One start for the app and the reads, so both see the same database.
+    const start = () => (started ??= boot());
+    const orderRows = async () => {
+      const result = await start();
+      if (result.kind !== 'ready') throw new Error('database not ready');
+      return result.database.client.query(
+        'SELECT id, sort_order, updated_at FROM categories ORDER BY id',
+      );
+    };
+    const { user } = await open(start);
+    const before = await orderRows();
+    expect(before).toHaveLength(10);
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('button', { name: 'Reorder' })).toBeVisible();
     expect(screen.queryByText("Couldn't save the new order. Try again.")).not.toBeInTheDocument();
+    expect(await orderRows()).toEqual(before);
   });
 
   it('asks before leaving with an unsaved order, and keeps it on Keep Editing', async () => {
