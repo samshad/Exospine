@@ -133,6 +133,7 @@ export * from './goals/goal-validation';
 export * from './goals/pace';
 export * from './goals/progress';
 export * from './goals/remove-from-goal';
+export * from './json-string-list';
 export * from './loans';
 export * from './money/amount-expression';
 export * from './money/amount-field-text';

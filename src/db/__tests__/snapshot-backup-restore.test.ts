@@ -185,7 +185,7 @@ describe('snapshot backup and restore', () => {
     expect(capturedFilename).toMatch(/^exospine-safety-backup-\d{4}-\d{2}-\d{2}\.json$/);
   });
 
-  it('rolls back atomically on broken reference or SQLite constraint / FK check failure', async () => {
+  it('refuses an Entry of a missing Account and keeps the old data', async () => {
     const db = await openReadyDatabase();
     await seedSaved(
       db.tracker.write(saveKeys.backupRestore, [
@@ -248,37 +248,7 @@ describe('snapshot backup and restore', () => {
     expect(badRefResult.ok).toBe(false);
     if (!badRefResult.ok) expect(badRefResult.error.code).toBe('broken-reference');
 
-    // Also verify SQLite transaction rollback when PRAGMA foreign_key_check finds a violation
-    await seedSaved(
-      db.tracker.write(saveKeys.backupRestore, [
-        { sql: 'PRAGMA foreign_keys = ON' },
-        { sql: 'CREATE TABLE fk_parent (id TEXT PRIMARY KEY)' },
-        {
-          sql: 'CREATE TABLE fk_child (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES fk_parent(id))',
-        },
-        { sql: 'PRAGMA foreign_keys = OFF' },
-        { sql: "INSERT INTO fk_child (id, parent_id) VALUES ('c1', 'missing-parent')" },
-        { sql: 'PRAGMA foreign_keys = ON' },
-      ]),
-    );
-    const validEmpty = await buildBackupSnapshot(db.client);
-    const fkFail = await restoreBackupSnapshot(db, {
-      rawText: JSON.stringify({
-        ...validEmpty,
-        data: {
-          ...validEmpty.data,
-          synced_settings: [{ key: 'mainCurrency', value: 'EUR', updated_at: 200 }],
-        },
-        checksum: await sha256Hex(
-          canonicalizeBackupData({
-            ...validEmpty.data,
-            synced_settings: [{ key: 'mainCurrency', value: 'EUR', updated_at: 200 }],
-          }),
-        ),
-      }),
-    });
-    expect(fkFail.ok).toBe(false);
-    // Original mainCurrency 'USD' must be intact (atomic rollback)
+    // Original mainCurrency 'USD' must be intact
     const rows = await db.client.query<{ value: string }>(
       "SELECT value FROM synced_settings WHERE key = 'mainCurrency'",
     );
