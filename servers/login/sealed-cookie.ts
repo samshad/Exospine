@@ -2,6 +2,7 @@
  * The two cookies and their sealing: AES-256-GCM with a new IV each time and the cookie's name as
  * additional data, so one cookie can never be read as the other.
  */
+import { isRecord } from '../../src/shared/lib/json-guards';
 
 export interface CookieKind {
   name: string;
@@ -39,10 +40,6 @@ export function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
 export function toBase64Url(bytes: Uint8Array): string {
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
