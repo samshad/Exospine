@@ -73,6 +73,10 @@ describe.each(LOANS)('a new amount saved on $loan', ({ seed, later }) => {
       expect(gate.answered('rows')).toContainEqual(
         expect.objectContaining({ id: 'start', amount: 130000 }),
       );
+      // The Loan's sums were caught too, so the order holds them with the Loan.
+      expect(gate.asked('kinds')).toBeGreaterThan(0);
+      expect(gate.asked('due')).toBeGreaterThan(0);
+      expect(lock.amounts()).toEqual([]);
       expect(locked).toBe(false);
     },
     60_000,
@@ -99,7 +103,13 @@ describe('the start entry deleted elsewhere while a new amount is typed', () => 
       expect(form.form.queryAllByText(START_GONE_TEXT).length).toBeGreaterThan(0);
       expect(gate.answered('rows')).toContainEqual(expect.objectContaining({ id: 'more' }));
       expect(gate.answered('rows')).not.toContainEqual(expect.objectContaining({ id: 'start' }));
+      expect(gate.answered('loan')).toContainEqual(
+        expect.objectContaining({ id: 'l1', principal: 115000 }),
+      );
+      expect(gate.asked('kinds')).toBeGreaterThan(0);
+      expect(gate.asked('due')).toBeGreaterThan(0);
       expect(lock.sawLock()).toBe(true);
+      expect(lock.amounts()).toEqual(['200.00']);
       lock.stop();
     },
     60_000,
