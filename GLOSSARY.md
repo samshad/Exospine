@@ -296,6 +296,18 @@ _Avoid_: Phone, computer, client
 **Sync**:
 The automatic merge of data between **Devices** through the user's Google Drive.
 
+**Signed In**:
+A **Device** that holds a working Google sign-in. It stays Signed In while offline.
+_Avoid_: Logged in, connected, linked
+
+**Local Only**:
+A **Device** with no Google sign-in. All its data stays in this browser, and the whole app works.
+_Avoid_: Guest, offline mode, signed-out mode
+
+**Sign-in Expired**:
+The state of a **Device** that was **Signed In** until Google or the browser ended the sign-in. Its data stays, and signing in again brings it back.
+_Avoid_: Logged out, session timeout
+
 **Backup**:
 A dated snapshot of all data and synced settings. A **Safety Backup** is one made automatically before a risky action.
 
