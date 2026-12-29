@@ -22,7 +22,7 @@ export function bulkMoveTitle(
   eligible: number,
   selected: number,
 ) {
-  return `Move to ${what === 'account' ? 'account' : BOOK_TEXT} ·${String(eligible)} of ${String(selected)}`;
+  return `Move to ${what === 'account' ? 'account' : BOOK_TEXT} · ${String(eligible)} of ${String(selected)}`;
 }
 
 /** Open Accounts in the one currency; the Account every eligible row already sits on is left out. */
