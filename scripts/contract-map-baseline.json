@@ -6,7 +6,6 @@
   "accounts: AccountPeriodTotals",
   "accounts: AccountProblem",
   "accounts: AccountType",
-  "accounts: BALANCE_CORRECTION_TITLE",
   "accounts: CorrectionPlan",
   "accounts: DEFAULT_ACCOUNT_ID",
   "accounts: DEFAULT_ACCOUNT_NAME",
