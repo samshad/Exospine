@@ -215,6 +215,12 @@ describe('Kind switch dialog', () => {
 describe('Kind switch and the Entry counts read', () => {
   const COUNTS_READ = /FROM entries WHERE category_id = \? OR subcategory_id = \?/;
 
+  // All timers are fake here, not only the date, so the waits below take their full time.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T15:00:00Z'));
+  });
+
   /** "Zed Food" opened while the counts read is held or failed, as `arrange` sets it. */
   async function openFood(arrange: (control: StartControl, match: RegExp) => void) {
     const match = new RegExp(COUNTS_READ);
