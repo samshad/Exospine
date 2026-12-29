@@ -4,6 +4,7 @@ import {
   bookAfterAccountMove,
   type BookId,
   type Category,
+  type CategoryKind,
   type CategoryPair,
   type Entry,
   newEntryBook,
@@ -11,12 +12,12 @@ import {
   type SavedTitle,
 } from '@/domain';
 
-import type { EntryBuildContext, EntryForm, EntryMode } from './entry-form';
+import type { EntryBuildContext, EntryForm } from './entry-form';
 
 /** Switches Expense/Income; a Category of the other kind (and its Subcategory) is cleared. */
 export function withMode(
   form: EntryForm,
-  mode: EntryMode,
+  mode: CategoryKind,
   categories: readonly Category[],
 ): EntryForm {
   const chosen = categories.find((category) => category.id === form.categoryId);
@@ -104,7 +105,7 @@ export function withOriginalDate(
 ): EntryForm {
   return {
     ...form,
-    ...(fields.has('occurredOn') ? { date: stored.occurredOn } : {}),
+    ...(fields.has('occurredOn') ? { occurredOn: stored.occurredOn } : {}),
     ...(fields.has('timeOfDay') ? { timeOfDay: stored.timeOfDay } : {}),
   };
 }
@@ -130,7 +131,7 @@ export function isFormDirty(form: EntryForm, initial: EntryForm): boolean {
   return (
     form.mode !== initial.mode ||
     form.amountText !== initial.amountText ||
-    form.date !== initial.date ||
+    form.occurredOn !== initial.occurredOn ||
     form.title !== initial.title ||
     form.accountId !== initial.accountId ||
     form.categoryId !== initial.categoryId ||

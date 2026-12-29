@@ -207,7 +207,7 @@ describe('buildCorrectionFromForm', () => {
 
   it('replaces only the date and note, leaving amount, Account, Category and Book', () => {
     const built = buildCorrectionFromForm(
-      form({ date: '2026-11-01' as never, amountText: '1.00', categoryId: null }),
+      form({ occurredOn: '2026-11-01' as never, amountText: '1.00', categoryId: null }),
       stored,
       9 as UtcMillis,
       noteSection.patch(' fixed ', noteCore, null, noteCtx),
@@ -225,7 +225,7 @@ describe('buildCorrectionFromForm', () => {
 
   it('refuses a date after today, with the text under the date', () => {
     const built = buildCorrectionFromForm(
-      form({ date: '2026-12-13' as never }),
+      form({ occurredOn: '2026-12-13' as never }),
       stored,
       9 as UtcMillis,
       {},
@@ -240,7 +240,7 @@ describe('buildCorrectionFromForm', () => {
   it('keeps the future date the row already has when only the note changes', () => {
     const ahead = { ...stored, occurredOn: '2027-01-05' as never };
     const built = buildCorrectionFromForm(
-      form({ date: ahead.occurredOn }),
+      form({ occurredOn: ahead.occurredOn }),
       ahead,
       9 as UtcMillis,
       { note: 'fixed' },

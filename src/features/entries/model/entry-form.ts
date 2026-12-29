@@ -36,13 +36,10 @@ import {
   readFormAmount,
 } from './entry-messages';
 
-/** Expense or Income: the same two words as a Category's kind. */
-export type EntryMode = CategoryKind;
-
 export interface EntryForm {
-  mode: EntryMode;
+  mode: CategoryKind;
   amountText: string;
-  date: CivilDate;
+  occurredOn: CivilDate;
   title: string;
   accountId: AccountId | null;
   categoryId: CategoryId | null;
@@ -88,12 +85,12 @@ export function initialNewForm(input: {
   defaultAccountId: AccountId | null;
   bookId: BookId;
   /** Income when the address asks for it (a Budget's Side); Expense otherwise. */
-  mode?: EntryMode;
+  mode?: CategoryKind;
 }): EntryForm {
   return {
     mode: input.mode ?? 'expense',
     amountText: '',
-    date: input.today,
+    occurredOn: input.today,
     title: '',
     accountId: input.defaultAccountId,
     categoryId: null,
@@ -125,7 +122,7 @@ export function formFromEntry(
     categoryWasAutoFilled: false,
     titleChanged: false,
     amountText: formatAmount(entry.amount, currency, marks),
-    date: entry.occurredOn,
+    occurredOn: entry.occurredOn,
     title: entry.title,
     accountId: entry.accountId,
     categoryId: entry.categoryId,
@@ -161,7 +158,7 @@ export function buildEntryFromForm(
     categoryId: form.categoryId,
     direction: directionFor(form.mode, form.isRefund),
     amount: amount.value,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     title: form.title.trim(),
     // The Note section's patch sets the note before the Entry is checked.
     note: '',

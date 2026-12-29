@@ -6,6 +6,7 @@ import {
   BOOK_REFUSED_TEXT,
   type Book,
   type BookId,
+  type CategoryKind,
   type CivilDate,
   type CurrencyInfo,
   type Entry,
@@ -26,7 +27,7 @@ import {
   type UtcMillis,
 } from '@/domain';
 
-import type { EntryForm, EntryMode, FormErrors } from './entry-form';
+import type { EntryForm, FormErrors } from './entry-form';
 import { type EntryField, readFormAmount } from './entry-messages';
 import { transferBooks } from './transfer-books';
 
@@ -210,7 +211,7 @@ export function transferCarryFromEntry(form: EntryForm, note: string): Partial<T
   return {
     fromId: form.accountId,
     amountText: form.amountText,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     timeOfDay: form.timeOfDay,
     title: form.title,
     note,
@@ -220,7 +221,7 @@ export function transferCarryFromEntry(form: EntryForm, note: string): Partial<T
 /** Choosing Expense or Income on a new Transfer: the shared fields carry over, From becomes the Account. */
 export function entryCarryFromTransfer(
   form: TransferForm,
-  mode: EntryMode,
+  mode: CategoryKind,
   ctx: { accounts: readonly Account[]; books: readonly Book[]; viewedBook: Book | undefined },
 ): Partial<EntryForm> & CarriedNote {
   const account = ctx.accounts.find((a) => a.id === form.fromId);
@@ -229,7 +230,7 @@ export function entryCarryFromTransfer(
     mode,
     accountId: form.fromId,
     amountText: form.amountText,
-    date: form.occurredOn,
+    occurredOn: form.occurredOn,
     timeOfDay: form.timeOfDay,
     title: form.title,
     note: form.note,

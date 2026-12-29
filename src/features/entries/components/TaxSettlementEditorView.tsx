@@ -90,10 +90,10 @@ export function TaxSettlementEditorView({
             <EditableGroup view={view} field="occurredOn">
               <div data-field="date">
                 <DateField
-                  value={form.date}
+                  value={form.occurredOn}
                   today={data.today}
                   onChange={(date) => {
-                    change({ date });
+                    change({ occurredOn: date });
                   }}
                 />
               </div>

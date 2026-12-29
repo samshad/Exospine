@@ -1,19 +1,18 @@
 import {
   type Category,
+  type CategoryKind,
   nameKey,
   type SavedTitle,
   savedTitlesOfKind,
   suggestSavedTitles,
 } from '@/domain';
 
-import type { EntryMode } from './entry-form';
-
 const MAX_SUGGESTIONS = 5;
 
 /** Saved Titles offered under the title field: mode's Kind, at most 5, never the text itself. */
 export function titleSuggestions(
   title: string,
-  mode: EntryMode,
+  mode: CategoryKind,
   rules: readonly SavedTitle[],
   categories: readonly Category[],
 ): SavedTitle[] {

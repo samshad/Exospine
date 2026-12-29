@@ -5,6 +5,7 @@ import {
   type BookId,
   type Category,
   type CategoryId,
+  type CategoryKind,
   type Entry,
   type OriginalDateFields,
   type SavedTitle,
@@ -13,7 +14,7 @@ import {
 import type { Dispatch, SetStateAction } from 'react';
 
 import { deviceNowMinutes } from '@/shared/lib/device-clock';
-import type { EntryForm, EntryMode, FormErrors } from '../model/entry-form';
+import type { EntryForm, FormErrors } from '../model/entry-form';
 import type { SectionCore } from '../model/sections/section-model';
 import {
   withAccount,
@@ -27,7 +28,7 @@ import {
 
 const FIELD_OF: Partial<Record<keyof EntryForm, keyof FormErrors>> = {
   amountText: 'amount',
-  date: 'date',
+  occurredOn: 'date',
   accountId: 'account',
   categoryId: 'category',
   bookId: 'book',
@@ -92,7 +93,7 @@ export function createFormActions(input: FormActionsInput) {
     );
   };
 
-  const changeMode = (mode: EntryMode) => {
+  const changeMode = (mode: CategoryKind) => {
     const next = withMode(form, mode, categories);
     change({
       mode,
@@ -139,7 +140,7 @@ export function createFormActions(input: FormActionsInput) {
   const restoreOriginalDate = () => {
     if (stored === null) return;
     const next = withOriginalDate(form, stored, originalDate);
-    change({ date: next.date, timeOfDay: next.timeOfDay });
+    change({ occurredOn: next.occurredOn, timeOfDay: next.timeOfDay });
   };
 
   return {
