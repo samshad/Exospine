@@ -40,15 +40,15 @@ function stillDueAsRead(rows: readonly Entry[]): SqlFragment {
 }
 
 /**
- * A guard that holds only while no row is stamped above what this plan gives it. An Undo always
- * stores a higher stamp, so the same write sent again after it does nothing, also when the plan
- * makes no next row. A row written by the plan carries just that stamp, so the guard stays true
- * through the statements of its own write, and both halves of a Transfer are paid or neither.
+ * A guard that holds only while no waiting row is stamped above what this plan gives it. An Undo
+ * stores the row waiting with a higher stamp, so the same write sent again after it does nothing,
+ * also when the plan makes no next row. A half this plan has just paid no longer waits, so it does
+ * not hold back the other half of its Transfer.
  */
 function notStampedSince({ before, rows }: ResolutionPlan): SqlFragment {
   return wherePart(
     ...before.map((row, index) => ({
-      sql: 'NOT EXISTS (SELECT 1 FROM entries WHERE id = ? AND updated_at > ?)',
+      sql: `NOT EXISTS (SELECT 1 FROM entries WHERE ${WAITING} AND id = ? AND updated_at > ?)`,
       params: [row.id, nextStamp(rows[index]?.updatedAt ?? row.updatedAt, row.updatedAt)],
     })),
   );
