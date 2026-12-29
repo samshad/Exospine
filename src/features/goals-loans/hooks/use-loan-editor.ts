@@ -17,12 +17,10 @@ import {
   currencyChoices,
   isActiveBook,
   keepsStoredPayment,
-  loanAmountLocked,
   viewedBookOf,
   type LoanId,
   parseLoanId,
   pickableBooks,
-  startRowOnClosedAccount,
   sumsOfFirstRow,
   type WaitingInstallment,
 } from '@/domain';
@@ -32,6 +30,7 @@ import { newId } from '@/shared/lib/new-id';
 import { useState } from 'react';
 
 import { buildLoan, type LoanEditorData, loanFormErrors, loanLocks } from '../model/loan-editor';
+import { loanFixed, withFixed } from '../model/loan-fixed';
 import {
   countedChoice,
   earlierValues,
@@ -39,7 +38,6 @@ import {
   isLoanFormDirty,
   newLoanForm,
   pinStartRow,
-  withLockedAmount,
   withLockedStart,
 } from '../model/loan-form';
 import { EDIT_LOAN_TEXT, NEW_LOAN_TEXT } from '../model/loan-text';
@@ -105,12 +103,9 @@ export function useLoanEditor(
     stored !== null && startInfo !== null
       ? formFromLoan(stored, startOn, startInfo, marks)
       : newLoanForm({ currency: startCurrency, bookId: defaultBook?.id ?? null, today });
-  const amountLocked =
-    stored !== null && loanAmountLocked(stored, firstRow, accounts.data ?? NO_ACCOUNTS);
-  const rowLocked =
-    stored !== null && startRowOnClosedAccount(stored, firstRow, accounts.data ?? NO_ACCOUNTS);
-  const counted = (typed: typeof start) =>
-    withLockedStart(withLockedAmount(typed, amountLocked, start.amountText), rowLocked, start);
+  // Never `stored`: it has the first row's amount, so the lock would never hold.
+  const fixed = loanFixed(query.data?.loan ?? null, firstRow, accounts.data ?? NO_ACCOUNTS);
+  const counted = (typed: typeof start) => withFixed(typed, fixed, start);
   const tax = useLoanTax(rowsQuery.data?.first ?? null, startInfo, marks);
   const editor = useItemEditor({
     start,
@@ -145,6 +140,7 @@ export function useLoanEditor(
     storedStartOn: rowsQuery.data?.startOn ?? null,
     storedMoreOn: rowsQuery.data?.moreOn ?? null,
     waiting: rowsQuery.data?.waiting ?? NO_WAITING,
+    amountFixed: fixed.startGone,
   });
   const { loan, problems } = built;
   const taxed = loanTax({
@@ -212,8 +208,9 @@ export function useLoanEditor(
     today,
     locks: loanLocks(stored, paymentsMade > 0, (sums?.otherRows ?? 0) > 0),
     editing: stored !== null,
-    amountLocked,
-    rowLocked,
+    startGone: fixed.startGone,
+    amountLocked: fixed.amountLocked,
+    rowLocked: fixed.rowLocked,
     preview: built.preview,
     paymentHint: built.paymentHint,
     invalid,
@@ -251,7 +248,7 @@ export function useLoanEditor(
       const checked = withTaxToCheck(form, patch);
       const sent = pinStartRow(form, checked, firstRow?.id ?? null);
       // A locked start that was typed is put right in the raw form too, else it comes back.
-      const putBack = withLockedStart(editor.form, rowLocked, start) !== editor.form;
+      const putBack = withLockedStart(editor.form, fixed.rowLocked, start) !== editor.form;
       editor.shared.change(putBack ? { ...form, ...sent } : sent);
       // An amount the new currency cannot take says so at once.
       const next = counted({ ...form, ...sent });
