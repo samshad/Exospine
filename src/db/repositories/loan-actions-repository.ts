@@ -2,6 +2,7 @@ import {
   type AccountId,
   type CategoryId,
   type CivilDate,
+  type Entry,
   type EntryId,
   err,
   installmentPaid,
@@ -136,19 +137,29 @@ export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
  * Entries changed meanwhile and the SQL guard held the payment back. Another payment of the same
  * Installment has the same id, so it asks for the row made at this time, or for a Delete Marker at
  * or after it: a row removed since counts as written. `created` holds the rows as first written.
+ *
+ * `paid` is the planned payment row. Another payment can have its time too (a slow clock), so the
+ * stored row must hold its amount and interest, or have been edited since.
  */
 export async function paymentLanded(
   client: ReadClient,
   { created }: Pick<LoanUndo, 'created'>,
+  paid?: Pick<Entry, 'amount' | 'loanInterestAmount'>,
 ): Promise<boolean> {
   const [first] = created;
   if (first === undefined) return false;
   const { id, updatedAt } = first;
+  const asPlanned =
+    paid === undefined
+      ? { sql: '', params: [] }
+      : {
+          sql: ' AND ((? = amount AND loan_interest_amount IS ?) OR updated_at > ?)',
+          params: [paid.amount, paid.loanInterestAmount, updatedAt],
+        };
   const rows = await client.query<{ n: number }>(
-    `SELECT EXISTS (SELECT 1 FROM entries WHERE id = ? AND created_at = ?)
-      OR EXISTS (SELECT 1 FROM delete_markers
-        WHERE table_name = 'entries' AND row_id = ? AND deleted_at >= ?) AS n`,
-    [id, updatedAt, id, updatedAt],
+    `SELECT EXISTS (SELECT 1 FROM entries WHERE id = ? AND created_at = ?${asPlanned.sql})
+      OR EXISTS (SELECT 1 FROM delete_markers WHERE table_name = 'entries' AND row_id = ? AND deleted_at >= ?) AS n`,
+    [id, updatedAt, ...asPlanned.params, id, updatedAt],
   );
   return rows[0]?.n === 1;
 }

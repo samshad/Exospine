@@ -12,7 +12,7 @@ import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import { loanActionEnv } from './loan-action-env';
-import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
+import { landedAs, landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type ReadAgain, readThreeTimes, readUntilAnswered } from './read-again';
 
 /**
@@ -85,7 +85,7 @@ export async function payInstallment(
   };
   /** Its Undo record when it was written; held back, it is planned and written again on the Loan as it is now. */
   const settle = async (
-    { undo }: LoanActionDone,
+    { undo, created: [row] }: LoanActionDone,
     step: AfterStep,
     again: ReadAgain,
   ): Promise<Settled> => {
@@ -93,10 +93,11 @@ export async function payInstallment(
       if (onHeldBack) step.notWritten();
     };
     const tools = { again, notWritten, saidUnchecked: () => told, plans: () => plans };
-    const planned = await planIfNotLanded(client, undo, pressed, tools, async () => {
+    const planNext = async () => {
       const outcome = await plan();
       return { outcome, created: outcome.ok ? outcome.value.created : [] };
-    });
+    };
+    const planned = await planIfNotLanded(client, undo, pressed, tools, planNext, landedAs(row));
     if (planned === null) return { undo };
     if (planned === 'not-recorded') return { refused: planned };
     const next = planned.outcome;

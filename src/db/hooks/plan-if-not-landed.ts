@@ -94,7 +94,13 @@ export async function planActionIfNotLanded<Plan extends PlannedRows>(
   return saidUnchecked() || !sameMoney(first, next) ? 'not-recorded' : next;
 }
 
-/** `didLand` is given for a stored row that was changed. The same for a payment, Lend more and Borrow more: each gives the others on its Loan one plan more. */
+/** The check of a payment whose planned row is `row` (`paymentLanded`). */
+export const landedAs =
+  (row: Entry | undefined): typeof paymentLanded =>
+  (client, undo) =>
+    paymentLanded(client, undo, row);
+
+/** `didLand` is given for a payment and for a stored row that was changed. The same for a payment, Lend more and Borrow more: each gives the others on its Loan one plan more. */
 export const planIfNotLanded = <Plan extends PlannedRows>(
   client: ReadClient,
   undo: LoanUndo,

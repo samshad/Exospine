@@ -40,8 +40,8 @@ function stillDueAsRead(rows: readonly Entry[]): SqlFragment {
 }
 
 /**
- * A pressed plan with every written row stamped `now`. An Auto-pay plan is never stamped here: it
- * carries the stamps of its source rows.
+ * A pressed plan with every written row stamped `now`. An Auto-pay plan is never stamped here: its
+ * stamps come from its source rows (`planResolution`).
  */
 export function stampPlan(plan: ResolutionPlan, now: UtcMillis): ResolutionPlan {
   const stamp = (row: Entry): Entry => ({ ...row, updatedAt: now });

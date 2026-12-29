@@ -23,7 +23,7 @@ import { type SaveKey, saveKeys } from '../save/save-keys';
 import { LEDGER_REFRESH } from './ledger-refresh';
 import { loanActionEnv } from './loan-action-env';
 import type { PlannedWrite } from './planned-write';
-import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
+import { landedAs, landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type AfterWriteTools, useReadThenWrite, type writeThenCheck } from './read-then-write';
 
 /**
@@ -147,6 +147,10 @@ export const lateHearers = (onLate?: OnLate) =>
 
 const planPay = planLoanAction<PayLoanInput>(payLoan);
 
+/** `first` of `landOrPlanAgain` holds the rows of the plan that was just written. */
+const planPayIfNotLanded: typeof planIfNotLanded = (client, undo, first, tools, plan) =>
+  planIfNotLanded(client, undo, first, tools, plan, landedAs(first.created[0]));
+
 /**
  * Collect or Pay: records a payment on a Loan (stories 82 to 84). When the Loan changed meanwhile,
  * it is planned again on the Loan as it is now, with the amount the person said. When its
@@ -176,7 +180,7 @@ export const usePayLoan = (
       };
     },
     REFRESH,
-    landOrPlanAgain(planPay, planIfNotLanded),
+    landOrPlanAgain(planPay, planPayIfNotLanded),
     late,
     unchecked,
     writeWith,
