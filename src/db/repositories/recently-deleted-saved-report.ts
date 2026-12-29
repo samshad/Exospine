@@ -8,7 +8,7 @@ import {
 } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { isCount, isRecord, isText } from './json-guards';
+import { isCount, isRecord, isText } from '@/shared/lib/json-guards';
 import { BIN_EXISTS } from './recently-deleted-row';
 import { SAVED_REPORT_COLUMNS } from './table-columns';
 

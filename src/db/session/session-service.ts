@@ -2,7 +2,7 @@ import { deviceNow } from '@/shared/lib/device-clock';
 import { createEmitter } from '@/shared/lib/emitter';
 import type { RefreshAnswer, SignInOutcome } from '@/shared/lib/login-contract';
 
-import { isCount, isRecord, isText } from '../repositories/json-guards';
+import { isCount, isRecord, isText } from '@/shared/lib/json-guards';
 import type { KeyValueStore } from '../save/ports';
 import type { SaveTracker } from '../save/save-tracker';
 import { LOGIN_WAIT_MS, type LoginPort } from './login-port';

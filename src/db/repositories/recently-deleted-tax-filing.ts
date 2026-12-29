@@ -10,7 +10,7 @@ import {
 } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { isCount, isRecord, isText, nullable } from './json-guards';
+import { isCount, isRecord, isText, nullable } from '@/shared/lib/json-guards';
 import { BIN_EXISTS } from './recently-deleted-row';
 import { placeholders } from './sql-fragment';
 import { TAX_FILING_COLUMNS } from './table-columns';

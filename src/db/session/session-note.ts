@@ -1,4 +1,4 @@
-import { isRecord, isText, nullable } from '../repositories/json-guards';
+import { isRecord, isText, nullable } from '@/shared/lib/json-guards';
 import type { KeyValueStore } from '../save/ports';
 
 export const SIGNED_IN_KEY = 'exospine.signedIn';

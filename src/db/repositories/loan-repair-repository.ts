@@ -13,7 +13,7 @@ import {
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { gated, groupBegun, guardedGroupStatements } from './guarded-delete-statements';
-import { isCount, isRecord } from './json-guards';
+import { isCount, isRecord } from '@/shared/lib/json-guards';
 import { listLoanFaults } from './loan-faults-repository';
 import { holds, loanStandsAs, sameStamps, type StampedEntry } from './loan-guards';
 import { type LoanEditBasis, readLoanEdit } from './loan-save-repository';
