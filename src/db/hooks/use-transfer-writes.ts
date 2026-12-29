@@ -11,9 +11,9 @@ import {
   updateTransferStatements,
 } from '../repositories/transfer-statements';
 import { saveKeys } from '../save/save-keys';
+import { saveThroughTracker } from '../save/save-write';
 import { useDatabase } from './database-context';
 import { LEDGER_REFRESH } from './ledger-refresh';
-import { saveThroughTracker } from './save-write';
 import { writeSwitch } from './write-switch';
 
 export { isSwitchNotMade } from './write-switch';

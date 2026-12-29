@@ -21,7 +21,7 @@ import {
 import { undoLanded, undoLoanAction } from '../repositories/loan-undo-repository';
 import { type SaveKey, saveKeys } from '../save/save-keys';
 import { LEDGER_REFRESH } from './ledger-refresh';
-import { newEntryId } from './new-entry-id';
+import { loanActionEnv } from './loan-action-env';
 import type { PlannedWrite } from './planned-write';
 import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type AfterWriteTools, useReadThenWrite, type writeThenCheck } from './read-then-write';
@@ -61,13 +61,6 @@ export type PaymentResult = LoanActionResult | NotRecorded;
  */
 export type LatePayment =
   LoanActionResult | { readonly kind: 'unchecked' } | { readonly kind: 'not-recorded' };
-
-/** The environment of one Loan action written at `now`: new Entry ids and a new group for its rows. */
-export const loanActionEnv = (now: UtcMillis): LoanActionEnv => ({
-  nextId: newEntryId,
-  groupId: newId(),
-  now,
-});
 
 /** One key per action: a second payment must not replace a first one still waiting to save. */
 export const ownKey = (): SaveKey => saveKeys.loanAction(newId());

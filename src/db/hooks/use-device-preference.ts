@@ -15,7 +15,7 @@ import {
 import { useDatabase } from './database-context';
 import { queryKeys } from './query-keys';
 import { saveKeys } from '../save/save-keys';
-import { saveThroughTracker } from './save-write';
+import { saveThroughTracker } from '../save/save-write';
 
 export function useDevicePreference(key: DevicePreferenceKey): UseQueryResult<string | null> {
   const { client } = useDatabase();

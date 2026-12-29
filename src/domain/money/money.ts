@@ -18,7 +18,7 @@ export interface MoneyTotal {
   readonly currency: CurrencyCode;
 }
 
-export type MoneyError = 'not-whole' | 'negative' | 'too-large' | 'currency-mismatch';
+export type MoneyError = 'not-whole' | 'negative' | 'too-large';
 
 export function minorUnits(n: number): Result<MinorUnits, MoneyError> {
   if (!Number.isInteger(n)) return err('not-whole');
@@ -36,34 +36,6 @@ export function money(n: number, currency: CurrencyCode): Result<Money, MoneyErr
   const amount = minorUnits(n);
   if (!amount.ok) return amount;
   return ok({ amount: amount.value, currency });
-}
-
-export function sameCurrency(
-  a: { currency: CurrencyCode },
-  b: { currency: CurrencyCode },
-): boolean {
-  return a.currency === b.currency;
-}
-
-/** Adds two amounts of the same currency; nothing is ever converted. */
-export function addMoney(a: Money, b: Money): Result<Money, MoneyError> {
-  if (!sameCurrency(a, b)) return err('currency-mismatch');
-  const sum = BigInt(a.amount) + BigInt(b.amount);
-  if (sum > BigInt(MAX_MINOR_UNITS)) return err('too-large');
-  return money(Number(sum), a.currency);
-}
-
-/** Takes `b` from `a` in the same currency; a result below zero is refused. */
-export function subtractMoney(a: Money, b: Money): Result<Money, MoneyError> {
-  if (!sameCurrency(a, b)) return err('currency-mismatch');
-  return money(a.amount - b.amount, a.currency);
-}
-
-/** Orders two amounts of the same currency; different currencies never compare. */
-export function compareMoney(a: Money, b: Money): Result<-1 | 0 | 1, 'currency-mismatch'> {
-  if (!sameCurrency(a, b)) return err('currency-mismatch');
-  if (a.amount === b.amount) return ok(0);
-  return ok(a.amount < b.amount ? -1 : 1);
 }
 
 /** Inflow counts as plus, outflow as minus. */

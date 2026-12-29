@@ -159,6 +159,3 @@ export function currencyLookup(registry: CurrencyRegistry): (code: CurrencyCode)
     return found.ok ? found.value : currencyInfoFor(code);
   };
 }
-
-/** Alias of `buildCurrencyRegistry` kept for existing callers. */
-export const createCurrencyRegistry = buildCurrencyRegistry;
