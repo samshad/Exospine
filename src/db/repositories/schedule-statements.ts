@@ -111,12 +111,16 @@ const atStamp = (id: EntryId, stamp: UtcMillis): SqlFragment => ({
   params: [id, stamp],
 });
 
-/** Every row the Undo touches: still as written, or already handled by an earlier statement of it. */
+/**
+ * Every row the Undo touches: still as written, or already handled by an earlier statement of it.
+ * A handled row also waits again: when the clock is behind, a row that is still paid or skipped
+ * can have the very stamp the Undo gives.
+ */
 function undoSteps(undo: ResolutionUndo, now: UtcMillis): Step[] {
   return [
     ...undo.written.map((row) => ({
       before: atStamp(row.id, row.updatedAt),
-      after: atStamp(row.id, nextStamp(now, row.updatedAt)),
+      after: wherePart(stillWaiting([row.id]), atStamp(row.id, nextStamp(now, row.updatedAt))),
     })),
     ...undo.next.map(({ id, updatedAt }) => ({
       before: atStamp(id, updatedAt),
