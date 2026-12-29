@@ -1,5 +1,6 @@
 import type { BackupCustomCurrencyRow, BackupData } from '../snapshot/backup-row-schemas';
 import { canonicalizeBackupData } from '../snapshot/backup-schema';
+import { derivedCurrencyId } from './derived-ids';
 import type { DeviceFile } from './device-file';
 import { mapFields, mapJsonFields } from './json-fields';
 import { collectMarkers } from './markers';
@@ -46,25 +47,46 @@ function usedCodes(data: BackupData): ReadonlySet<string> {
 /** The newer edit first; a tie goes by the texts, so that the order of the sides never matters. */
 const newerFirst = (a: BackupCustomCurrencyRow, b: BackupCustomCurrencyRow): number => {
   if (a.updated_at !== b.updated_at) return b.updated_at - a.updated_at;
-  const [left, right] = [a, b].map((row) => canonicalizeBackupData([row.name, row.symbol, row.id]));
+  const [left, right] = [a, b].map((row) =>
+    canonicalizeBackupData([row.name, row.symbol, row.id, row.code]),
+  );
   return (left ?? '') > (right ?? '') ? -1 : 1;
 };
 
-/** A deleted currency that a kept row still uses stays, stamped 1 ms after its marker. */
-function keptUsed(data: BackupData, sides: readonly Side[]): BackupCustomCurrencyRow[] {
+/**
+ * The currencies of `data`, with every one that a kept row still uses and `data` lacks: it was
+ * deleted, or its id now holds another code. Then it gets an id worked out from both, so that no
+ * two rows have one id. It is stamped past its markers, so that it stays.
+ */
+export function keptUsed(
+  data: BackupData,
+  sides: readonly Pick<Side, 'data'>[],
+): BackupCustomCurrencyRow[] {
   const markers = collectMarkers([data]);
   const used = usedCodes(data);
   const live = new Set(data.custom_currencies.map((row) => spelled(row.code)));
+  const holders = new Map(data.custom_currencies.map((row) => [row.id, spelled(row.code)]));
   const versions = sides
     .flatMap((side) => side.data.custom_currencies)
     .filter((row) => !live.has(spelled(row.code)) && used.has(spelled(row.code)))
     .sort(newerFirst);
-  const byId = new Map<string, BackupCustomCurrencyRow>();
+  const seen = new Set<string>();
+  const added: BackupCustomCurrencyRow[] = [];
   for (const row of versions) {
-    const deletedAt = markers.newest('custom_currencies', row.id);
-    if (!byId.has(row.id)) byId.set(row.id, { ...row, updated_at: deletedAt + 1 });
+    const code = spelled(row.code);
+    if (seen.has(`${row.id}\n${code}`)) continue;
+    seen.add(`${row.id}\n${code}`);
+    let id = row.id;
+    while ((holders.get(id) ?? code) !== code) id = derivedCurrencyId(id, code);
+    if (holders.has(id)) continue;
+    holders.set(id, code);
+    const deletedAt = Math.max(
+      markers.newest('custom_currencies', row.id),
+      markers.newest('custom_currencies', id),
+    );
+    added.push({ ...row, id, updated_at: Math.max(row.updated_at, deletedAt + 1) });
   }
-  return [...data.custom_currencies, ...byId.values()];
+  return [...data.custom_currencies, ...added];
 }
 
 /** The first code that stands for two numbers of decimals, among rows kept or in use. */

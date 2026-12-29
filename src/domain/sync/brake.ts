@@ -1,6 +1,8 @@
+import { oneOf } from '../one-of';
+import { ITEM_TYPES, type ItemType } from '../recently-deleted/item';
 import type { BackupData, BackupEntryRow } from '../snapshot/backup-row-schemas';
 import type { BackupTableName } from '../snapshot/backup-schema';
-import type { NamedFile } from './currency-merge';
+import { keptUsed, type NamedFile } from './currency-merge';
 import { derivedInstallmentId, derivedPaymentId } from './derived-ids';
 import { collectMarkers, type Markers } from './markers';
 import { changesFrom, type MergeResult } from './merge';
@@ -23,7 +25,7 @@ const BRAKE_TABLES = [
 type BrakeTable = (typeof BRAKE_TABLES)[number];
 
 /** The table of what each kind of Recently Deleted item holds. */
-const ITEM_TABLES: Readonly<Record<string, BrakeTable>> = {
+const ITEM_TABLES: Readonly<Record<ItemType, BrakeTable>> = {
   entry: 'entries',
   transfer: 'entries',
   account: 'accounts',
@@ -152,7 +154,8 @@ function heldIds(item: BackupData['recently_deleted'][number]): readonly string[
 
 /**
  * "Keep them": the items the merge would remove stay, stamped past their markers so that they
- * stay on every Device, and their deleted copies go. All else is as `plan` has it.
+ * stay on every Device, and their deleted copies go. A Custom Currency that the kept items use
+ * stays with them; all else is as `plan` has it.
  */
 export function keepItems(local: BackupData, plan: MergeResult): MergeResult {
   const markers = collectMarkers([plan.data]);
@@ -180,12 +183,12 @@ export function keepItems(local: BackupData, plan: MergeResult): MergeResult {
         kept.get('categories')?.has(row.category_id) === true),
   );
   const copies = plan.data.recently_deleted.filter((item) => {
-    const table = ITEM_TABLES[item.item_type];
-    return table !== undefined && heldIds(item).some((id) => kept.get(table)?.has(id));
+    const type = oneOf(ITEM_TYPES, item.item_type);
+    return type !== null && heldIds(item).some((id) => kept.get(ITEM_TABLES[type])?.has(id));
   });
   for (const copy of copies) markers.mark('recently_deleted', copy.id, copy.updated_at + 1);
   const gone = new Set(copies.map((copy) => copy.id));
-  return changesFrom(local, {
+  const data: BackupData = {
     ...plan.data,
     books: back('books'),
     accounts: back('accounts'),
@@ -205,5 +208,7 @@ export function keepItems(local: BackupData, plan: MergeResult): MergeResult {
     saved_reports: back('saved_reports'),
     recently_deleted: plan.data.recently_deleted.filter((item) => !gone.has(item.id)),
     delete_markers: markers.all(),
-  });
+  };
+  const currencies = keptUsed(data, [{ data: local }]);
+  return changesFrom(local, { ...data, custom_currencies: currencies });
 }

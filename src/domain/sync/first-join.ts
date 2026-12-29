@@ -82,14 +82,33 @@ function moveDefault(data: BackupData, to: string, now: UtcMillis): BackupData |
   return named ? moved : null;
 }
 
-/** The Default Account as the Drive files hold it. */
-function driveDefault(files: readonly NamedFile[]): BackupAccountRow | null {
+/** The newest version of one Account in the Drive files, with the columns its file has. */
+function driveAccount(files: readonly NamedFile[], id: string) {
   const versions = files.flatMap((file) =>
     file.data.accounts
-      .filter((account) => account.id === DEFAULT_ACCOUNT_ID)
+      .filter((account) => account.id === id)
       .map((row) => ({ row, columns: file.columns.accounts, group: null })),
   );
-  return versions.length === 0 ? null : winnerOf(versions).row;
+  return versions.length === 0 ? null : winnerOf(versions);
+}
+
+/**
+ * The row of `default_<currency>` to add. A Device that joined in this currency before made one:
+ * its newest row has what the person set, so those fields stay.
+ */
+function otherDefault(
+  mine: BackupAccountRow,
+  files: readonly NamedFile[],
+  id: string,
+  now: UtcMillis,
+): BackupAccountRow {
+  const name = `${mine.name} (${mine.currency})`;
+  const made = { ...mine, id, name, is_default: 0, updated_at: now };
+  const theirs = driveAccount(files, id);
+  if (theirs?.row.currency !== mine.currency) return made;
+  const held = Object.entries(theirs.row).filter(([column]) => theirs.columns.has(column));
+  // Stamped `now`, so that an old marker cannot remove an Account that rows still name.
+  return { ...made, ...(Object.fromEntries(held) as Partial<BackupAccountRow>), updated_at: now };
 }
 
 /**
@@ -102,15 +121,13 @@ function keepOtherDefault(
   now: UtcMillis,
 ): BackupData {
   const mine = local.accounts.find((account) => account.id === DEFAULT_ACCOUNT_ID);
-  const theirs = driveDefault(files);
+  const theirs = driveAccount(files, DEFAULT_ACCOUNT_ID)?.row ?? null;
   if (mine === undefined || theirs === null || mine.currency === theirs.currency) return local;
   const id = `${DEFAULT_ACCOUNT_ID}_${mine.currency}`;
   const moved = moveDefault(local, id, now);
   if (moved === null) return local;
   if (local.accounts.some((account) => account.id === id)) return moved;
-  const name = `${mine.name} (${mine.currency})`;
-  const kept = { ...mine, id, name, is_default: 0, updated_at: now };
-  return { ...moved, accounts: [...moved.accounts, kept] };
+  return { ...moved, accounts: [...moved.accounts, otherDefault(mine, files, id, now)] };
 }
 
 /** The rows of which the Drive version wins over this Device's, however old it is. */
