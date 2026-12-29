@@ -35,6 +35,7 @@
     "test:scripts": "node --test scripts",
     "check:sql": "node scripts/check-no-sql-in-hooks.mjs && node scripts/check-sql-once.mjs",
     "check:text-once": "node scripts/check-text-once.mjs",
+    "check:words": "node scripts/check-avoided-words.mjs",
     "check": "node scripts/check.mjs",
     "test:browser": "vite build && playwright test",
     "deploy": "npm run build && wrangler deploy"
