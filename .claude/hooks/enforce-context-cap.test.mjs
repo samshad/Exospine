@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  detectRole,
+  evaluateContextCap,
+  isHandoffToolAllowed,
+  loadHardCaps,
+} from './enforce-context-cap.mjs';
+
+const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'enforce-context-cap.mjs');
+
+let root;
+let main;
+let sub;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'enforce-cap-'));
+  main = join(root, 's1.jsonl');
+  mkdirSync(join(root, 's1', 'subagents'), { recursive: true });
+  sub = join(root, 's1', 'subagents', 'agent-a1.jsonl');
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function userLine(text) {
+  return `${JSON.stringify({ type: 'user', message: { content: text } })}\n`;
+}
+
+function assistantLine(thousands, extra = {}) {
+  const usage = {
+    input_tokens: 1000,
+    cache_read_input_tokens: (thousands - 2) * 1000,
+    cache_creation_input_tokens: 1000,
+  };
+  return `${JSON.stringify({ type: 'assistant', message: { usage }, ...extra })}\n`;
+}
+
+function runHook(payload) {
+  return spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+  });
+}
+
+describe('enforce-context-cap hook', () => {
+  it('loads hard caps from .agents/workflow.config.json', () => {
+    const caps = loadHardCaps();
+    assert.equal(caps.bossMan, 250);
+    assert.equal(caps.lead, 230);
+    assert.equal(caps.worker, 200);
+  });
+
+  it('detects bossMan, lead, and worker roles (subagents are always worker)', () => {
+    writeFileSync(main, userLine('You are lead-core-data (Tier 2 Specialized Lead)'));
+    assert.equal(detectRole(main), 'lead');
+    assert.equal(detectRole(main, 'a1'), 'worker');
+
+    writeFileSync(main, userLine('You are **Boss Man** (Tier 1)'));
+    assert.equal(detectRole(main), 'bossMan');
+
+    writeFileSync(main, userLine('Implement ticket C1 in src/domain/'));
+    assert.equal(detectRole(main), 'worker');
+  });
+
+  it('allows normal tools below hard cap and blocks them at/above hard cap', () => {
+    const caps = { bossMan: 250, lead: 230, worker: 200 };
+
+    // Worker at 199k -> allowed; at 200k -> blocked
+    writeFileSync(main, userLine('Implement ticket') + assistantLine(199));
+    assert.equal(
+      evaluateContextCap({ transcript_path: main, tool_name: 'Read', tool_input: {} }, caps).blocked,
+      false,
+    );
+    writeFileSync(main, userLine('Implement ticket') + assistantLine(200));
+    assert.equal(
+      evaluateContextCap({ transcript_path: main, tool_name: 'Read', tool_input: {} }, caps).blocked,
+      true,
+    );
+
+    // Lead at 229k -> allowed; at 230k -> blocked
+    writeFileSync(main, userLine('You are lead-architect (Tier 2)') + assistantLine(229));
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: 'npm run check' } },
+        caps,
+      ).blocked,
+      false,
+    );
+    writeFileSync(main, userLine('You are lead-architect (Tier 2)') + assistantLine(230));
+    assert.equal(
+      evaluateContextCap(
+        { transcript_path: main, tool_name: 'Bash', tool_input: { command: 'npm run check' } },
+        caps,
+      ).blocked,
+      true,
+    );
+  });
+
+  it('allows ONLY handoff tools (.tmp/ write, orca orchestration mail, single git WIP) when over cap', () => {
+    assert.equal(isHandoffToolAllowed('Write', { file_path: 'E:/repo/.tmp/handoff.md' }), true);
+    assert.equal(isHandoffToolAllowed('Edit', { file_path: '.tmp/plan-700/handoff.md' }), true);
+    assert.equal(isHandoffToolAllowed('Write', { file_path: 'src/domain/a.ts' }), false);
+    assert.equal(
+      isHandoffToolAllowed('Bash', {
+        command: 'orca orchestration ask --question "Need fresh Lead"',
+      }),
+      true,
+    );
+    assert.equal(
+      isHandoffToolAllowed('Bash', {
+        command: 'orca orchestration worker-start --agent claude --spec "more"',
+      }),
+      false,
+    );
+    assert.equal(
+      isHandoffToolAllowed('PowerShell', {
+        command: 'orca orchestration ask --question "hi"; npm run check',
+      }),
+      false,
+    );
+    assert.equal(isHandoffToolAllowed('Bash', { command: 'git commit -F .tmp/wip.txt' }), true);
+    assert.equal(isHandoffToolAllowed('Read', { file_path: 'src/index.ts' }), false);
+  });
+
+  it('exits 2 with clear stderr when blocking a CLI invocation over cap', () => {
+    writeFileSync(sub, assistantLine(205, { isSidechain: true }));
+    const blocked = runHook({
+      transcript_path: main,
+      agent_id: 'a1',
+      tool_name: 'Bash',
+      tool_input: { command: 'npm run check' },
+    });
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /Context Hard Cap Reached \(205k >= 200k for role "worker"\)/);
+
+    const allowed = runHook({
+      transcript_path: main,
+      agent_id: 'a1',
+      tool_name: 'Write',
+      tool_input: { file_path: '.tmp/handoff-worker.md' },
+    });
+    assert.equal(allowed.status, 0);
+  });
+});
