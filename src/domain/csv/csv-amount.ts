@@ -73,6 +73,9 @@ const CODES = {
 
 const MAX_MAJOR_UNITS = 1_000_000_000_000n;
 
+/** The refusal of an imported amount that cannot be read. */
+export const UNPARSED_AMOUNT_TEXT = 'Unable to parse amount';
+
 /** Formats Minor Units as signed dot-decimal with exact currency exponent and no grouping or symbol. */
 export function formatCsvAmount(
   amount: MinorUnits | number,
@@ -124,12 +127,12 @@ function readAmountText(
   options: ParseCsvAmountOptions,
 ): Result<{ readonly read: ReadCsvAmount; readonly unclear: string | null }, string> {
   const trimmed = withoutSignJoiner(raw).trim();
-  if (trimmed === '') return err('Unable to parse amount');
+  if (trimmed === '') return err(UNPARSED_AMOUNT_TEXT);
 
   const mapped = options.mapped ?? false;
   const { body, marked } = mapped ? cutDirectionMark(trimmed) : { body: trimmed, marked: null };
   const stripped = stripSigns(body, mapped);
-  if (!stripped) return err('Unable to parse amount');
+  if (!stripped) return err(UNPARSED_AMOUNT_TEXT);
 
   const registry = options.registry ?? ISO_REGISTRY;
   const defaultCurrency = options.defaultCurrency ?? null;
@@ -146,16 +149,16 @@ function readAmountText(
   const { detectedCode, unclear } = extracted.value;
   // A bank may write the sign or the brackets inside its currency: "$-20.00", "$(20.00)".
   const inner = mapped ? stripSigns(extracted.value.numericPart, true) : null;
-  if (mapped && !inner) return err('Unable to parse amount');
+  if (mapped && !inner) return err(UNPARSED_AMOUNT_TEXT);
   const sign = readSign(stripped, inner, marked);
-  if (!sign) return err('Unable to parse amount');
+  if (!sign) return err(UNPARSED_AMOUNT_TEXT);
   const numericPart = inner?.body ?? extracted.value.numericPart;
   let resolvedCode: CurrencyCode | null = columnCurrency;
 
   if (detectedCode !== null) {
     const parsedCode = parseCurrencyCode(detectedCode);
     if (!parsedCode.ok) return err(`Unknown currency: ${detectedCode}`);
-    if (resolvedCode && resolvedCode !== parsedCode.value) return err('Unable to parse amount');
+    if (resolvedCode && resolvedCode !== parsedCode.value) return err(UNPARSED_AMOUNT_TEXT);
     resolvedCode = parsedCode.value;
   } else {
     resolvedCode ??= defaultCurrency;
@@ -174,7 +177,7 @@ function readAmountText(
   if (!mapped) normalized = normalizeNumberString(numericPart, decimalComma);
   else if (currencyInfo?.exponent === 0) normalized = normalizeWholeNumberString(numericPart);
   else normalized = readMappedNumber(numericPart, decimalComma, currencyInfo?.exponent ?? null);
-  if (!normalized) return err('Unable to parse amount');
+  if (!normalized) return err(UNPARSED_AMOUNT_TEXT);
 
   const [wholeStr = '0', fracStr = ''] = normalized.split('.');
   const majorBig = BigInt(wholeStr);
@@ -193,7 +196,7 @@ function readAmountText(
   const parsed = parseAmount(normalized, currencyInfo, { decimal: '.', thousands: '' });
   if (!parsed.ok) {
     if (parsed.error === 'too-large') return err('Amount is too large');
-    return err('Unable to parse amount');
+    return err(UNPARSED_AMOUNT_TEXT);
   }
 
   if (parsed.value > MAX_MINOR_UNITS) return err('Amount is too large');
@@ -218,6 +221,6 @@ export function parseCsvAmount(
   const res = readAmountText(raw, options);
   if (!res.ok) return res;
   const { amount, isNegative, currency } = res.value.read;
-  if (amount === null) return err(res.value.unclear ?? 'Unable to parse amount');
+  if (amount === null) return err(res.value.unclear ?? UNPARSED_AMOUNT_TEXT);
   return ok({ amount, isNegative, currency });
 }

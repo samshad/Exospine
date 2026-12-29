@@ -55,6 +55,8 @@ export function isBookRefused(
 
 /** The text beside a Book that `isBookRefused` refuses. */
 export const BOOK_REFUSED_TEXT = 'This Book is archived. Choose another.';
+/** What a Book picker shows before a Book is chosen. */
+export const BOOK_PLACEHOLDER = 'Choose a book';
 
 /** New Entry Book: Account default if active, else viewed Book if active, else Home. */
 export function bookForNewEntry(input: {

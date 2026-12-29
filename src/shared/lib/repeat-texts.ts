@@ -5,6 +5,13 @@ export const END_BEFORE_START_TEXT = 'The end date is before the start date';
 export const EVERY_LABEL = 'Every';
 /** The accessible name of the repeat unit choices (Scheduled Entry editor and Loan editor). */
 export const UNIT_LABEL = 'Unit';
+/** The names of the ready-made repeats. */
+export const REPEAT_PRESET_LABELS = {
+  weekly: 'Weekly',
+  'every-2-weeks': 'Every 2 weeks',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+} as const;
 /** The repeat unit choices, in the order they are offered. */
 export const UNIT_LABELS: Readonly<Record<'daily' | 'weekly' | 'monthly' | 'yearly', string>> = {
   daily: 'Days',
