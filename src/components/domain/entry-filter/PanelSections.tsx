@@ -1,3 +1,4 @@
+import { CURRENCY_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { Input } from '@/components/ui/input';
 import {
@@ -11,12 +12,12 @@ import {
 import { useId } from 'react';
 
 import { ChoiceList, PanelSection } from './ChoiceList';
-import { MAXIMUM_TEXT, MINIMUM_TEXT, TYPE_LABELS } from './filter-chips';
+import { DIRECTION_LABELS, MAXIMUM_TEXT, MINIMUM_TEXT, TYPE_LABELS } from './filter-chips';
 import { amountProblemText, isAmountText, typedAmount } from './panel-draft';
 
 const DIRECTION_OPTIONS: readonly { value: Direction; label: string }[] = [
-  { value: 'inflow', label: 'Money in' },
-  { value: 'outflow', label: 'Money out' },
+  { value: 'inflow', label: DIRECTION_LABELS.inflow },
+  { value: 'outflow', label: DIRECTION_LABELS.outflow },
 ];
 
 /** What a panel section reads and writes: a draft holding the fields it needs (`D`) and its change. */
@@ -111,9 +112,9 @@ export function KindSections({
           </PanelSection>
         </>
       )}
-      <PanelSection title="Currency">
+      <PanelSection title={CURRENCY_TEXT}>
         <ChoiceList<CurrencyCode>
-          legend="Currency"
+          legend={CURRENCY_TEXT}
           options={currencies.map((c) => ({ value: c, label: c }))}
           selected={draft.currencies}
           onToggle={(c) => {
