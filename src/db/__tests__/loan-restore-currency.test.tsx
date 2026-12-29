@@ -130,7 +130,8 @@ const GROCERIES = 'groceries' as EntryId;
 /** Deletes `row` the way that `way` takes back; returns the delete's group. */
 async function deleteRow(app: App, row: Entry, way: Way): Promise<string> {
   const { deleteEntry, bulkDelete, addEntry } = app.hooks.current;
-  if (way !== 'bulk Restore') {
+  // Bulk Delete skips a waiting Installment (#384), so its group comes from the single delete.
+  if (way !== 'bulk Restore' || row.status === 'scheduled') {
     return act(() => deleteEntry.mutateAsync({ entry: row, categoryName: null }));
   }
   await act(() => addEntry.mutateAsync(testEntry({ id: GROCERIES })));
@@ -154,7 +155,7 @@ async function bringBack(app: App, row: Entry, way: Way, group: string): Promise
   }
   if (way === 'bulk Restore') {
     const { restored, kept } = await act(() => restoreGroup.mutateAsync(group));
-    expect(restored + kept).toBe(2);
+    expect(restored + kept).toBe(row.status === 'scheduled' ? 1 : 2);
     return kept === 0 ? 'back' : 'refused';
   }
   const itemId = await app.binItem(row.id);

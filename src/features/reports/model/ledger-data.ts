@@ -90,12 +90,15 @@ export function isEmptyLedgerSession(session: LedgerSession): boolean {
 /**
  * The Filters-panel choices a session holds (no dates, search, Side or Sort live in it). One Account's
  * ledger (`oneAccount`) drops stored Account choices: its Account comes from the address alone.
+ * Paid status is always dropped: reports read Posted Entries only, so an edited session or address
+ * cannot bring in waiting rows.
  */
 export function panelFilterOf(session: PanelSession, oneAccount = false): EntryFilter {
   const held = filterFromSearch(session.panel);
   return {
     ...EMPTY_FILTER,
     ...held,
+    statuses: [],
     accountIds: oneAccount ? [] : (held.accountIds ?? []),
     from: null,
     to: null,

@@ -7,6 +7,7 @@ import {
   type CivilDate,
   type CurrencyCode,
   type Entry,
+  ENTRY_STATUS_LABELS,
   type EntryId,
   formatDayHeader,
   labelFor,
@@ -26,7 +27,7 @@ export interface DayRowData {
   readonly accountName: string;
   readonly categoryName: string | null;
   readonly pair: { fromName: string; toName: string } | null;
-  readonly tag: 'Planned' | 'Skipped' | null;
+  readonly tag: 'Planned' | typeof ENTRY_STATUS_LABELS.skipped | null;
 }
 
 /** The selected day: its date, Realized totals in the chosen currency and every row. */
@@ -105,7 +106,7 @@ export function buildDay(input: DayInput): DayCardData {
       ...representatives(planned).map((e) =>
         rowFor({ ...e, occurredOn: date, dueOn: date }, input.waiting, e.id, 'Planned'),
       ),
-      ...representatives(skipped).map((e) => rowFor(e, skipped, e.id, 'Skipped')),
+      ...representatives(skipped).map((e) => rowFor(e, skipped, e.id, ENTRY_STATUS_LABELS.skipped)),
     ],
   };
 }

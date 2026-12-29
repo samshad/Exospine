@@ -104,10 +104,14 @@ export function EntriesPageView({ page }: { page: EntriesPageData }) {
         accounts={page.accounts}
         currencies={page.currencies}
         showTaxedOnly={page.panel.showTaxedOnly}
+        showStatus
         onOpenChange={page.panel.setOpen}
         onApply={page.setFilter}
         onCloseAutoFocus={panelFocus.onCloseAutoFocus}
       />
+      {page.filter.statuses.some((status) => status !== 'posted') && (
+        <p className="text-sm text-muted-foreground">Totals count paid entries only.</p>
+      )}
       {page.filtered && <SummaryLine rows={page.summary} />}
       {page.bulk.categoryDialog && <BulkCategoryDialog data={page.bulk.categoryDialog} />}
       {page.bulk.accountDialog && <BulkAccountDialog data={page.bulk.accountDialog} />}

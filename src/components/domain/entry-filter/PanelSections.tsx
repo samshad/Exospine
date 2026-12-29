@@ -3,10 +3,13 @@ import { toggled } from '@/shared/lib/list-sets';
 import { Input } from '@/components/ui/input';
 import {
   ENTRY_FILTER_TYPES,
+  ENTRY_STATUS_LABELS,
+  ENTRY_STATUSES,
   type CurrencyCode,
   type Direction,
   type EntryFilter,
   type EntryFilterType,
+  type EntryStatus,
   type NumberMarks,
 } from '@/domain';
 import { useId } from 'react';
@@ -76,6 +79,52 @@ export function AmountSection<D extends Pick<EntryFilter, 'minAmount' | 'maxAmou
   );
 }
 
+/** A checkbox list over fixed values and their words; a tick or untick hands back the new choice. */
+function LabelledChoices<T extends string>({
+  legend,
+  values,
+  labels,
+  selected,
+  onSelect,
+}: {
+  legend: string;
+  values: readonly T[];
+  labels: Readonly<Record<T, string>>;
+  selected: readonly T[];
+  onSelect: (selected: T[]) => void;
+}) {
+  return (
+    <ChoiceList<T>
+      legend={legend}
+      options={values.map((value) => ({ value, label: labels[value] }))}
+      selected={selected}
+      onToggle={(value) => {
+        onSelect(toggled(selected, value));
+      }}
+    />
+  );
+}
+
+export function StatusSection<D extends Pick<EntryFilter, 'statuses'>>({
+  draft,
+  onDraft,
+}: SectionProps<D>) {
+  return (
+    <PanelSection title="Paid status">
+      <LabelledChoices<EntryStatus>
+        legend="Paid status"
+        values={ENTRY_STATUSES}
+        labels={ENTRY_STATUS_LABELS}
+        selected={draft.statuses}
+        onSelect={(statuses) => {
+          onDraft({ ...draft, statuses });
+        }}
+      />
+      <p className="text-xs text-muted-foreground">With none ticked, only paid entries show.</p>
+    </PanelSection>
+  );
+}
+
 export function KindSections({
   draft,
   onDraft,
@@ -101,12 +150,13 @@ export function KindSections({
             />
           </PanelSection>
           <PanelSection title="Entry type">
-            <ChoiceList<EntryFilterType>
+            <LabelledChoices<EntryFilterType>
               legend="Entry type"
-              options={ENTRY_FILTER_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }))}
+              values={ENTRY_FILTER_TYPES}
+              labels={TYPE_LABELS}
               selected={draft.types}
-              onToggle={(t) => {
-                onDraft({ ...draft, types: toggled(draft.types, t) });
+              onSelect={(types) => {
+                onDraft({ ...draft, types });
               }}
             />
           </PanelSection>

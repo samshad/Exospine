@@ -41,6 +41,8 @@ export const entryKeys = {
     ['entries', 'category-months', filter, scope] as const,
   entriesFirstPosted: (filter: EntryFilter, scope: BookScope, narrowing?: ReportNarrowing) =>
     ['entries', 'first-posted', filter, scope, ...(narrowing ? [narrowing] : [])] as const,
+  entriesFirstStandard: (filter: EntryFilter, scope: BookScope, narrowing?: ReportNarrowing) =>
+    ['entries', 'first-standard', filter, scope, ...(narrowing ? [narrowing] : [])] as const,
   reportBreakdown: (filter: EntryFilter, scope: BookScope, narrowing?: ReportNarrowing) =>
     ['entries', 'report-breakdown', filter, scope, ...(narrowing ? [narrowing] : [])] as const,
   reportTrend: (
