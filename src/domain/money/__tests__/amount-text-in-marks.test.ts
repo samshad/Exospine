@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   amountTextInMarks,
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   type CurrencyInfo,
   isAmountSyntax,
   type NumberMarks,
@@ -11,7 +11,7 @@ import {
 } from '../..';
 import { must } from '../../entries/__tests__/transfer-fixtures';
 
-const registry = must(createCurrencyRegistry());
+const registry = must(buildCurrencyRegistry());
 const info = (code: string): CurrencyInfo => must(registry.find(must(parseCurrencyCode(code))));
 const CURRENCIES = ['USD', 'KWD', 'JPY'].map(info);
 
