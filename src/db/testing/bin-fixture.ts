@@ -13,6 +13,7 @@ import { createEntryStatement } from '../repositories/entries-repository';
 import { deleteBundleStatements } from '../repositories/recently-deleted-repository';
 import { type Database, startDatabase } from '../startup/start-database';
 import { testEntry } from './entry-fixture';
+import { createFakeLoginPort } from './fake-login-port';
 import { fixedOwnership } from './fake-tabs';
 import { createMemoryClient } from './memory-client';
 import { createMemoryStorage } from './memory-storage';
@@ -35,6 +36,7 @@ export async function openBinDatabase(
     openClient,
     requestPersistence: () => Promise.resolve(),
     storage: counts,
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   await result.database.tracker.write('entry:seed', firstRunSeed('CAD' as CurrencyCode));

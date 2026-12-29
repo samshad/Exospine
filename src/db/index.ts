@@ -188,6 +188,7 @@ export {
   useSetPrimaryAccount,
 } from './hooks/use-primary-account';
 export { useRecentlyDeleted } from './hooks/use-recently-deleted';
+export { type SessionActions, useSession, useSessionActions } from './hooks/use-session';
 export {
   type LateRestore,
   type RestoreGroupResult,
@@ -219,6 +220,8 @@ export type { SelectionRow } from './repositories/selection-rows';
 export { browserKeyValueStore, type KeyValueStore } from './save/ports';
 export { type SaveKey, saveKeys } from './save/save-keys';
 export type { SaveState } from './save/save-state';
+export type { LoginPort } from './session/login-port';
+export type { ReturnResult, SessionService, SessionState } from './session/session-service';
 export { clearDeviceStatements } from './snapshot/clear-device';
 export { watchDeviceCleared } from './snapshot/device-cleared';
 export {
