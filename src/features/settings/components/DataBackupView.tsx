@@ -2,6 +2,7 @@ import { SettingsPageHeader } from '@/components/domain';
 import { CsvButton } from '@/components/domain/CsvButton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DATA_BACKUP_TEXT } from '@/shared/lib/settings-texts';
 import { AlertTriangleIcon, DownloadIcon, UploadIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { Link } from 'react-router';
@@ -53,7 +54,7 @@ export function DataBackupView({
   return (
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
-        title="Data & Backup"
+        title={DATA_BACKUP_TEXT}
         subtitle="Download a full Backup, restore from a file, or export and import CSV."
       />
       <p className="text-sm text-muted-foreground">{DATA_STAYS_TEXT}</p>

@@ -10,9 +10,9 @@
 // IGNORED (Save, Cancel and the like), which many screens share. Fails too when
 // src/ holds no file.
 // scripts/text-once-baseline.json maps each accepted copy to
-// `same word, different job: <reason>` or `real copy: <the one home it should move
-// to>`; any other value fails. It only shrinks: an entry no longer copied fails as
-// stale. Texts typed inline are not scanned: JSX text between tags, and, outside the
+// `same word, different job: <reason>`; any other value fails, since a real copy
+// gets one home instead. It only shrinks: an entry no longer copied fails as stale.
+// Texts typed inline are not scanned: JSX text between tags, and, outside the
 // consts above, whatever a function does not return (its parameter defaults too).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -21,7 +21,7 @@ import ts from 'typescript';
 const root = resolve(process.argv[2] ?? process.cwd());
 const SKIP_DIRS = new Set(['__tests__', 'dev']);
 const USER_FACING = /^[A-Z][\s\S]*[a-z]/;
-const BASELINE_VALUE = /^(same word, different job|real copy): \S/;
+const BASELINE_VALUE = /^same word, different job: \S/;
 const IGNORED = new Set([
   'Save',
   'Cancel',
@@ -125,7 +125,7 @@ const copies = [...seen].filter(([text, files]) => {
 const stale = baseline.filter((text) => !copied.has(text));
 if (unjudged.length > 0) {
   console.error(
-    'Entries in scripts/text-once-baseline.json need a class and a reason, as "same word, different job: <reason>" or "real copy: <home>":',
+    'Entries in scripts/text-once-baseline.json need a reason, as "same word, different job: <reason>"; give a real copy one home instead:',
   );
   for (const [text, value] of unjudged) console.error(`  '${text}': ${JSON.stringify(value)}`);
 }
