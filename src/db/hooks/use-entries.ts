@@ -61,7 +61,7 @@ export type SaveEntryInput = {
 export function useEntry(id: EntryId | null): UseQueryResult<Entry | null> {
   const { client } = useDatabase();
   return useQuery({
-    queryKey: id === null ? queryKeys.entries : queryKeys.entry(id),
+    queryKey: id === null ? [...queryKeys.entries, null] : queryKeys.entry(id),
     queryFn: () => (id === null ? null : getEntry(client, id)),
     enabled: id !== null,
   });
@@ -71,7 +71,8 @@ export function useEntry(id: EntryId | null): UseQueryResult<Entry | null> {
 export function useTransferHalves(group: string | null): UseQueryResult<Entry[]> {
   const { client } = useDatabase();
   return useQuery({
-    queryKey: group === null ? queryKeys.entries : queryKeys.transferHalves(group),
+    queryKey:
+      group === null ? [...queryKeys.entries, null, 'transfer'] : queryKeys.transferHalves(group),
     queryFn: () => (group === null ? [] : getTransferHalves(client, group)),
     enabled: group !== null,
   });
