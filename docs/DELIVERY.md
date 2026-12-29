@@ -9,7 +9,7 @@ Work is split across five Tier 2 Specialized Leads (Depth 1), coordinated by **B
 | Lead Skill | Exclusive Ownership | Typical Work |
 | --- | --- | --- |
 | **`lead-architect`** | `docs/specs/`, `docs/adr/`, `GLOSSARY.md`, `docs/ROADMAP.md` (on `dev` only; zero `src/` edits) | Grilling prep, Spec, Build Plan, Tickets, `plan-check`, post-merge ADRs/Glossary/contract map |
-| **`lead-core-data`** | `src/domain/`, `src/db/`, `src/shared/`, root app/build configs (`package.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json`, `scripts/*-baseline.json`) | Domain rules, schema & additive migrations, repositories, data hooks, shared non-UI helpers |
+| **`lead-core-data`** | `src/domain/`, `src/db/`, `src/shared/`, `servers/login/`, root app/build configs (`package.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json`, `wrangler.jsonc`, `.jscpd.json`, `scripts/*-baseline.json`) | Domain rules, schema & additive migrations, repositories, data hooks, shared non-UI helpers, stateless login server (reviewed by `lead-release-security`) |
 | **`lead-frontend-ux`** | `src/components/ui/`, `src/components/domain/`, `src/features/`, `src/app/`, CSS/Tailwind configs | UI component library, shared domain UI blocks, feature `hooks/model/components`, forms, charts, routing, 320px & a11y |
 | **`lead-qa-verification`** | `**/__tests__/`, `*.test.ts(x)`, `src/test/`, `e2e/`, `playwright.config.ts`, walk reports in `.tmp/` (**100% blind to impl**) | Spec-driven tests at the 3 public seams, Orca browser walks, full `npm run check` |
 | **`lead-release-security`** | Release gate, PR lifecycle, worktree hygiene, `.github/workflows/**`, `public/_headers`, `public/privacy.html`, `public/robots.txt`, `scripts/headers.test.mjs` | `origin/master` sync, whole-branch Standards/Spec/Security/Drift reviews, PR open, post-merge `dev` sync |
@@ -95,7 +95,7 @@ Preconditions (after `git fetch`): (a) `git rev-parse origin/master^{tree}` equa
 ## 8. Done means
 
 - `npm run check` passes with zero errors and zero warnings.
-- Every acceptance criterion is covered by a blind test at one of the three seams: domain exports, the database client, or the rendered app.
+- Every acceptance criterion is covered by a blind test at one of the three client seams (domain exports, the database client, or the rendered app) or, for server code, the server's public HTTP request handler seam with a fake upstream.
 - No new helper duplicates one in the contract map.
 - Screens use real buttons and links, labelled controls, keyboard access and theme tokens only. The M6 audit should find nothing structural.
 - `GLOSSARY.md`, the ADRs and the contract map are updated on `dev` when the work changed them, right after its pull request is merged, and `node scripts/check-domain-contract-map.mjs` passes there.
