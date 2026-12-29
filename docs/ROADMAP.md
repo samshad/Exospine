@@ -79,7 +79,7 @@ M4.1 and M4.2 run in parallel, and neither waits for M3.
 | M5.2 | Drive Sync engine         | #33   | Platform | M5.1       | 0520-0529     |
 | M5.3 | Needs Attention           | #34   | Platform | M5.2       | 0530-0539     |
 | M5.4 | Drive Backups and Restore | #35   | Platform | M5.2, M2.7 | none          |
-| M5.5 | Entry Attachments         | #36   | Ledger   | M5.1       | 0550-0559     |
+| M5.5 | Entry Attachments         | #36   | Ledger   | M5.2       | 0550-0559     |
 | M5.6 | Remote MCP server         | #852  | Platform | M5.2, M5.3 | 0560-0569     |
 
 ## M6: Atelier UI & Polish
