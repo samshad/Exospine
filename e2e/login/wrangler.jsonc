@@ -1,0 +1,16 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // For `wrangler dev` in the browser test only. Never deployed.
+  "name": "e2e-fake-google-never-deploy",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "./worker.ts",
+  // As in the root wrangler.jsonc, so that the app is served the same way.
+  "assets": {
+    "directory": "../../dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/auth/*", "/fake-google/*"],
+    "not_found_handling": "single-page-application",
+  },
+}
