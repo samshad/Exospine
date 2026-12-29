@@ -14,11 +14,12 @@ export function TitleSuggestions({
   return (
     <ul aria-label="Saved titles" className="flex flex-wrap gap-1.5">
       {suggestions.map((suggestion) => (
-        <li key={suggestion.id}>
+        <li key={suggestion.id} className="max-w-full">
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="h-auto min-h-8 max-w-full text-left wrap-anywhere whitespace-normal"
             onClick={() => {
               onPick(suggestion.pattern);
             }}

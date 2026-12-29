@@ -90,9 +90,12 @@ export function withBook(form: EntryForm, bookId: BookId): EntryForm {
   return { ...form, bookId, bookPickedByHand: true };
 }
 
+/** Whole minutes since midnight as an Entry's `timeOfDay`, which counts seconds. */
+export const timeOfDayFromMinutes = (minutes: number): number => minutes * 60;
+
 /** Sets the time to the device's current time, to the minute. */
 export function withEditTime(form: EntryForm, nowMinutes: number): EntryForm {
-  return { ...form, timeOfDay: nowMinutes * 60 };
+  return { ...form, timeOfDay: timeOfDayFromMinutes(nowMinutes) };
 }
 
 const BOTH_DATE_FIELDS: OriginalDateFields = new Set(['occurredOn', 'timeOfDay']);
