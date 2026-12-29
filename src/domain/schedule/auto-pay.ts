@@ -50,18 +50,24 @@ export function autoPaySwitchedOn(settings: AutoPaySettings, kind: ScheduleKind 
  *
  * What is left stays waiting for the next run.
  *
+ * Each step is stamped `after-source` and fitted to `states`: a next row that is stored already
+ * ends the walk of its Series (if it is due, it is in `waiting` and is paid from there, once), and
+ * one that a person deleted is not made again.
+ *
  * `goalStops` counts the series `stopAtGoal` ended in this run (owner text 25): each payment is
  * planned without the Goal check, then `stopAtGoal` applies it once, so the count is the stop
  * decision itself.
  */
 export function planAutoPay(
   waiting: readonly Entry[],
-  ctx: PayContext & { settings: AutoPaySettings; today: CivilDate },
+  ctx: PayContext &
+    Required<Pick<PayContext, 'states'>> & { settings: AutoPaySettings; today: CivilDate },
 ): { plans: ResolutionPlan[]; loans: LoanStep[]; paid: number; goalStops: number } {
   const plans: ResolutionPlan[] = [];
   let goalStops = 0;
   const pay = (rows: readonly Entry[], paidOn: CivilDate): ResolutionPlan | null => {
-    const given = payGroup(rows, paidOn, { newId: ctx.newId, now: ctx.now });
+    const { fallbackId, now, states } = ctx;
+    const given = payGroup(rows, paidOn, { fallbackId, now, states, stamp: 'after-source' });
     // Before the Goal is asked: it counts every payment it hears of.
     if (nextRefused(given, ctx.accounts)) return null;
     const plan = stopAtGoal(given, ctx.goalReached);

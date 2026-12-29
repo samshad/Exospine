@@ -10,17 +10,21 @@ import type { UndoRefusal } from './resolution-texts';
 export interface ResolutionUndo {
   readonly before: readonly Entry[];
   readonly written: readonly { id: EntryId; updatedAt: UtcMillis }[];
-  readonly next: readonly EntryId[];
-  readonly nextAt: UtcMillis;
+  readonly next: readonly { id: EntryId; updatedAt: UtcMillis }[];
 }
 
-/** The Undo record of `plan` written at `now`: each row's stamp through `nextStamp` (the SQL `SET_STAMP` rule). */
-export function undoOf(plan: ResolutionPlan, now: UtcMillis): ResolutionUndo {
+/**
+ * The Undo record of `plan` as it is written: each paid row's stamp through `nextStamp` (the SQL
+ * `SET_STAMP` rule), each next row's as planned.
+ */
+export function undoOf(plan: ResolutionPlan): ResolutionUndo {
   return {
     before: plan.before,
-    written: plan.before.map((row) => ({ id: row.id, updatedAt: nextStamp(now, row.updatedAt) })),
-    next: plan.next.map((row) => row.id),
-    nextAt: now,
+    written: plan.before.map((row, index) => ({
+      id: row.id,
+      updatedAt: nextStamp(plan.rows[index]?.updatedAt ?? row.updatedAt, row.updatedAt),
+    })),
+    next: plan.next.map((row) => ({ id: row.id, updatedAt: row.updatedAt })),
   };
 }
 
@@ -37,10 +41,7 @@ export function checkUndo(
   current: readonly (Entry | null)[],
   ctx: { accounts: readonly Account[]; nextHasLinks: boolean },
 ): UndoRefusal | null {
-  const wanted = [
-    ...undo.written.map((row) => ({ ...row })),
-    ...undo.next.map((id) => ({ id, updatedAt: undo.nextAt })),
-  ];
+  const wanted = [...undo.written, ...undo.next];
   const unchanged =
     current.length === wanted.length &&
     wanted.every((row, index) => {

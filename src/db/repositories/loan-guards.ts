@@ -13,10 +13,20 @@ export interface StampedEntry {
 export const ENTRY_WAS_DELETED =
   "EXISTS (SELECT 1 FROM delete_markers WHERE table_name = 'entries' AND row_id = ?)";
 
-/** A new Entry was never written and removed since: an id is not used twice. */
+/** A new Entry with this id was never written and removed since, so a late write adds nothing. */
 export const notDeleted = ({ id }: Pick<StampedEntry, 'id'>): SqlFragment => ({
   sql: `NOT ${ENTRY_WAS_DELETED}`,
   params: [id],
+});
+
+/**
+ * No Delete Marker of this row at or after its stamp. For a row whose id is worked out, and so may
+ * be used again after an Undo: a later payment has a later stamp, the old write does not.
+ */
+export const notDeletedSince = ({ id, updatedAt }: StampedEntry): SqlFragment => ({
+  sql: `NOT EXISTS (SELECT 1 FROM delete_markers
+      WHERE table_name = 'entries' AND row_id = ? AND deleted_at >= ?)`,
+  params: [id, updatedAt],
 });
 
 /** The Entry is there, whatever its stamp. */
