@@ -9,7 +9,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { type CategoryId, type CategoryKind, subcategoryChoices } from '@/domain';
+import {
+  type CategoryId,
+  type CategoryKind,
+  EXPENSE_TEXT,
+  INCOME_TEXT,
+  subcategoryChoices,
+} from '@/domain';
 import { useState } from 'react';
 
 import { bulkCategoryTitle, refundsText } from '../model/bulk-category';
@@ -17,8 +23,8 @@ import type { BulkCategoryDialogData } from '../model/bulk-category-dialog';
 import { SubcategoryChips } from './SubcategoryChips';
 
 const KINDS = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
+  { value: 'expense', label: EXPENSE_TEXT },
+  { value: 'income', label: INCOME_TEXT },
 ] as const;
 
 /**

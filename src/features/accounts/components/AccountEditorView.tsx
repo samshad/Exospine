@@ -2,6 +2,7 @@ import { EditorDialog } from '@/components/domain';
 import { useEffect, useRef } from 'react';
 
 import type { AccountEditorData, FocusRequest } from '../model/account-editor-data';
+import { ACCOUNT_INFO_TEXT, EDIT_ACCOUNT_TEXT } from '../model/account-messages';
 import { AccountEditorFields } from './AccountEditorFields';
 import { DuplicateDialog } from './DuplicateDialog';
 
@@ -12,7 +13,7 @@ const FOCUS_TARGET: Record<FocusRequest['field'], string> = {
   asOf: '[aria-label="Pick a date"]',
 };
 
-const TITLES = { new: 'Add account', edit: 'Edit account', info: 'Account info' } as const;
+const TITLES = { new: 'Add account', edit: EDIT_ACCOUNT_TEXT, info: ACCOUNT_INFO_TEXT } as const;
 
 /** The "Add account", "Edit account" or "Account info" dialog. */
 export function AccountEditorView({ data }: { data: AccountEditorData }) {

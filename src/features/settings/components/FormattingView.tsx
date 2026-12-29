@@ -2,7 +2,8 @@ import { CurrencyPicker, SettingsPageHeader } from '@/components/domain';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
-import type { PercentPrecision, TimeFormat } from '@/domain';
+import { type PercentPrecision, type TimeFormat, WEEKDAY_NAMES } from '@/domain';
+import { FORMATTING_HINT, FORMATTING_TEXT } from '@/shared/lib/settings-texts';
 import { cn } from 'cn';
 import { Check } from 'lucide-react';
 import { useId } from 'react';
@@ -13,6 +14,7 @@ import {
   type FormattingPageState,
   formatPreviewSamples,
   NUMBER_FORMAT_PRESETS,
+  SYSTEM_TEXT,
 } from '../model/formatting-view-model';
 import { CustomCurrenciesSection, type CustomCurrencyItem } from './CustomCurrenciesSection';
 import { CustomCurrencyDialog, type CustomCurrencyDraft } from './CustomCurrencyDialog';
@@ -50,8 +52,8 @@ export function FormattingView(state: FormattingViewProps) {
   return (
     <div className="space-y-6">
       <SettingsPageHeader
-        title="Formatting & Regional"
-        subtitle="Main currency, number format, short numbers, percentages, clock, and week start."
+        title={FORMATTING_TEXT}
+        subtitle={FORMATTING_HINT}
         actions={
           <span
             aria-live="polite"
@@ -188,7 +190,7 @@ export function FormattingView(state: FormattingViewProps) {
               value={settings.timeFormat}
               onChange={state.onChangeTimeFormat}
               options={[
-                { value: 'system', label: 'System' },
+                { value: 'system', label: SYSTEM_TEXT },
                 { value: '12-hour', label: '12-hour' },
                 { value: '24-hour', label: '24-hour' },
               ]}
@@ -205,9 +207,9 @@ export function FormattingView(state: FormattingViewProps) {
                 state.onChangeFirstDayOfWeek(Number(value));
               }}
               options={[
-                { value: '-1', label: `System (${detectedDay})` },
-                { value: '0', label: 'Sunday' },
-                { value: '1', label: 'Monday' },
+                { value: '-1', label: `${SYSTEM_TEXT} (${detectedDay})` },
+                { value: '0', label: WEEKDAY_NAMES[0] },
+                { value: '1', label: WEEKDAY_NAMES[1] },
               ]}
             />
           </div>

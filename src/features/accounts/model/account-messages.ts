@@ -36,3 +36,9 @@ export const NEGATIVE_TYPED_TEXT = `Type the amount without a minus sign and tur
 export const DETAILS_LOAD_FAILED_TEXT = 'Could not load this Account.';
 
 export const LOAD_FAILED_LIST_TEXT = 'Could not load your Accounts.';
+
+/** A Closed Account's details: the action that opens them and the dialog's title. */
+export const ACCOUNT_INFO_TEXT = 'Account info';
+
+/** The action that edits an open Account and the dialog's title. */
+export const EDIT_ACCOUNT_TEXT = 'Edit account';
