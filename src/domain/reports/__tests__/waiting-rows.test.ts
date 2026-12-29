@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { periodOf, waitingRanges, WAITING_TYPES, cycleOf, customPeriod } from '../..';
+import * as domain from '../..';
+import { periodOf, waitingRanges, cycleOf, customPeriod } from '../..';
 import { day } from '../../__tests__/standard-entry-fixtures';
 
 const today = day('2026-03-10');
@@ -49,8 +50,8 @@ describe('waitingRanges', () => {
   });
 });
 
-describe('WAITING_TYPES', () => {
-  it('is Standard only', () => {
-    expect(WAITING_TYPES).toEqual(['normal']);
+describe('the domain exports (#384 rule 4)', () => {
+  it('no longer names a list of waiting types', () => {
+    expect(Object.keys(domain)).not.toContain('WAITING_TYPES');
   });
 });
