@@ -91,11 +91,13 @@ describe('Back while a Book write is in flight', () => {
     await settle();
     expect(app.at()).toBe('/settings/books');
 
+    expect(await app.query(alphaArchived)).toEqual([{ is_archived: 1 }]);
+    expect(await app.query(defaults)).toEqual([{ default_book_id: null }]);
     await app.user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => {
       expect(await app.query(alphaArchived)).toEqual([{ is_archived: 0 }]);
+      expect(await app.query(defaults)).toEqual([{ default_book_id: 'b-alpha' }]);
     });
-    expect(await app.query(defaults)).toEqual([{ default_book_id: 'b-alpha' }]);
     expect(app.at()).toBe('/settings/books');
   });
 
