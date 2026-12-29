@@ -1,0 +1,99 @@
+import { isWaitingInstallment } from '../loans/installment-changes';
+import { ENTRY_KINDS, ENTRY_STATUSES } from '../entries/entry-facts';
+import { oneOf } from '../one-of';
+import type { BackupData, BackupEntryRow } from '../snapshot/backup-row-schemas';
+import { derivedInstallmentId, derivedNextId, derivedPaymentId } from './derived-ids';
+import type { Markers } from './markers';
+import { sameRow } from './merge-row';
+
+interface Run {
+  readonly local: BackupData;
+  readonly incoming: readonly BackupData[];
+  /** Item keys of the Entries that Auto-pay made and nobody has touched since. */
+  readonly autoMade: ReadonlySet<string>;
+  /** The merged Entries by id; rows are removed from it here. */
+  readonly entries: Map<string, BackupEntryRow>;
+  readonly markers: Markers;
+}
+
+/** A Transfer's two halves are one item. */
+const itemKey = (row: BackupEntryRow): string => row.transfer_group ?? row.id;
+
+const byId = (rows: readonly BackupEntryRow[]) => new Map(rows.map((row) => [row.id, row]));
+
+/** Takes a row out, with a marker 1 ms after it: a later Auto-pay can make its id again. */
+function takeBack({ entries, markers }: Run, row: BackupEntryRow): void {
+  entries.delete(row.id);
+  markers.mark('entries', row.id, row.updated_at + 1);
+}
+
+/**
+ * The bills that Auto-pay made after a payment that another Device has beaten: `_n1`, `_n2` and so
+ * on, up to the first row that a person or an upload has seen.
+ */
+function dropBillsAfterBeaten(run: Run, incomingIds: ReadonlySet<string>): void {
+  const local = byId(run.local.entries);
+  const beaten = run.local.entries.filter((row) => {
+    if (row.status === 'scheduled' || !run.autoMade.has(itemKey(row))) return false;
+    const merged = run.entries.get(row.id);
+    return merged === undefined || !sameRow(merged, row);
+  });
+  const starts = new Map<string, string[]>();
+  for (const row of beaten) {
+    starts.set(itemKey(row), [...(starts.get(itemKey(row)) ?? []), row.id]);
+  }
+  for (const start of starts.values()) {
+    let ids: readonly string[] = start;
+    while (ids.length > 0) {
+      const rows = ids.flatMap((id) => local.get(derivedNextId(id) ?? '') ?? []);
+      if (rows.some((row) => !run.autoMade.has(itemKey(row)) || incomingIds.has(row.id))) break;
+      for (const row of rows) takeBack(run, row);
+      ids = rows.map((row) => row.id);
+    }
+  }
+}
+
+/**
+ * The payment of an Installment goes when another Device changed the Installment after Auto-pay
+ * removed it, or removed it too (a marker wins a tie), and no file holds that payment.
+ */
+function dropBeatenPayments(run: Run, incomingIds: ReadonlySet<string>): void {
+  const here = byId(run.local.entries);
+  for (const payment of run.local.entries) {
+    const id = derivedInstallmentId(payment.id);
+    if (id === null || here.has(id)) continue;
+    if (!run.autoMade.has(payment.id) || incomingIds.has(payment.id)) continue;
+    const paidAt = Math.max(
+      -1,
+      ...run.local.delete_markers
+        .filter((m) => m.table_name === 'entries' && m.row_id === id)
+        .map((m) => m.deleted_at),
+    );
+    if (paidAt < 0) continue;
+    const beaten = run.incoming.some(
+      (data) =>
+        data.entries.some((row) => row.id === id && row.updated_at > paidAt) ||
+        data.delete_markers.some(
+          (m) => m.table_name === 'entries' && m.row_id === id && m.deleted_at >= paidAt,
+        ),
+    );
+    if (beaten && run.entries.has(payment.id)) takeBack(run, payment);
+  }
+}
+
+/** No Installment is paid twice: one that still waits beside its stored payment goes. */
+function dropPaidInstallments(run: Run): void {
+  for (const row of [...run.entries.values()]) {
+    const kind = oneOf(ENTRY_KINDS, row.kind);
+    const status = oneOf(ENTRY_STATUSES, row.status);
+    if (kind === null || status === null || !isWaitingInstallment({ kind, status })) continue;
+    if (run.entries.has(derivedPaymentId(row.id))) takeBack(run, row);
+  }
+}
+
+export function settleAutoPayments(run: Run): void {
+  const incomingIds = new Set(run.incoming.flatMap((data) => data.entries.map((row) => row.id)));
+  dropBillsAfterBeaten(run, incomingIds);
+  dropBeatenPayments(run, incomingIds);
+  dropPaidInstallments(run);
+}
