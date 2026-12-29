@@ -16,8 +16,6 @@ export const GOALS_TEXT = 'Goals';
 export const BUDGETS_TEXT = 'Budgets';
 /** The Spending word: the Category report's kind switch and the Overview cash-flow legend. */
 export const SPENDING_TEXT = 'Spending';
-/** The Income word, shared by every screen that names the income side. */
-export const INCOME_TEXT = 'Income';
 /** The Day column heading of a trajectory or daily table. */
 export const DAY_COLUMN_TEXT = 'Day';
 /** The Daily choice of the trajectory and cash-flow toggles. */
