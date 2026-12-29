@@ -77,7 +77,9 @@ export function SavedTitlesView({ page }: { page: SavedTitlesPageData }) {
           </ul>
           {page.empty && <p className="text-sm text-muted-foreground">{EMPTY_TEXT}</p>}
           {!page.empty && searching && page.rows.length === 0 && (
-            <p className="text-sm text-muted-foreground">{noMatchText(page.search)}</p>
+            <p className="text-sm wrap-anywhere text-muted-foreground">
+              {noMatchText(page.search)}
+            </p>
           )}
         </>
       )}

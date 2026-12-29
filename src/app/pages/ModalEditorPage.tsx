@@ -1,8 +1,9 @@
 import { backgroundKeyOf, backgroundOf } from '@/shared/lib/modal-route';
 import { type JSX, Suspense } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 
 import { BackgroundPage } from '../router/background-page';
+import { useEditorClose } from './use-editor-close';
 
 /** An editor dialog over the page the user was on, or over `fallback` when opened by address. */
 export function ModalEditorPage({
@@ -13,12 +14,8 @@ export function ModalEditorPage({
   render: (onClose: () => void) => JSX.Element;
 }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const background = backgroundOf(location.state);
-  const close = () => {
-    if (background !== null) void navigate(-1);
-    else void navigate(fallback, { replace: true });
-  };
+  const close = useEditorClose(background, fallback);
   return (
     <>
       <BackgroundPage

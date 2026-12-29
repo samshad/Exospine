@@ -6,7 +6,7 @@ import { deviceNow, deviceNowMinutes } from '@/shared/lib/device-clock';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import { useState } from 'react';
 
-import { openStoredAccount } from '../model/entry-form-edits';
+import { openStoredAccount, timeOfDayFromMinutes } from '../model/entry-form-edits';
 import { equivalentSection } from '../model/sections/equivalent';
 import { editorView } from '../model/entry-editor-mode';
 import { filedRowsOfSave } from '../model/filed-question';
@@ -164,7 +164,7 @@ export function useTaxSettlementEditor(
         : { choices: lookups.choices, mainCurrency: mainCurrency.data ?? currency.code },
     change,
     editTime: () => {
-      change({ timeOfDay: deviceNowMinutes() });
+      change({ timeOfDay: timeOfDayFromMinutes(deviceNowMinutes()) });
     },
     restoreOriginalDate: () => {
       change({ occurredOn: stored.occurredOn, timeOfDay: stored.timeOfDay });
