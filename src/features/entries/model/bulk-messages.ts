@@ -17,7 +17,10 @@ export function bulkDeletedText(
   return withSkipLines(`Deleted ${parts.join(' and ')}.`, skipped);
 }
 
-/** Delete's nothing-eligible text (ADR 0019, Q4); its only skip reason is a closed Account. */
+/**
+ * Delete's nothing-eligible text (ADR 0019, Q4), for skipped closed Account rows. Delete also skips
+ * a waiting Installment, as a loan entry.
+ */
 export const NOTHING_DELETED_TEXT = 'Nothing deleted. Closed accounts are read-only history.';
 
 /**
