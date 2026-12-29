@@ -1,5 +1,6 @@
 /** Loan `l1` whose start entry may be deleted, the app over it, and what its Edit loan form shows. */
 import type { Statement } from '@/db';
+import type { DbClient } from '@/db/client/db-client';
 import { createLoanStatements } from '@/db/repositories/loan-writes-repository';
 import {
   bookSeed,
@@ -85,9 +86,15 @@ export function carLoan(over: Partial<Loan> = {}): Statement[] {
   ];
 }
 
-/** The app at `path`; `reload` mounts it again over the same stored data. */
-export async function openStored(path: string, seed: readonly Statement[]) {
+/** The app at `path`; `reload` remounts it. `tap` wraps the client first; `query` stays unwrapped. */
+export async function openStored(
+  path: string,
+  seed: readonly Statement[],
+  tap?: (client: DbClient) => void,
+) {
   const client = await createMemoryClient();
+  const query = client.query.bind(client);
+  tap?.(client);
   const storage = createMemoryStorage();
   const mount = (at: string, statements: readonly Statement[]) =>
     renderApp({
@@ -99,7 +106,7 @@ export async function openStored(path: string, seed: readonly Statement[]) {
   return {
     user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }),
     settle,
-    query: client.query.bind(client),
+    query,
     /** Written past the app, as a second tab writes; then the person comes back to this one. */
     elsewhere: async (...statements: Statement[]) => {
       await client.transaction(statements);
