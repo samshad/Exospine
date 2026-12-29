@@ -31,7 +31,9 @@ export interface LoanFaultNoticeText {
 export interface LoanFaultState extends LoanSums {
   readonly settled: boolean;
   readonly waiting: TotalAmount;
-  /** The Loan's amount is read-only (`loanAmountLocked`); left out reads as false. */
+  /** The start row is gone (`startRowGone`); left out reads as false. */
+  readonly startGone?: boolean;
+  /** The Loan's amount is read-only (`loanAmountLocked`, or `startGone`); left out reads as false. */
   readonly amountLocked?: boolean;
   /** Its side and currency are read-only (`startRowOnClosedAccount`); left out reads as false. */
   readonly rowLocked?: boolean;
@@ -64,6 +66,8 @@ interface Mixed {
    * where `LoanFaultState.rowLocked` holds.
    */
   readonly startOpen: boolean;
+  /** See `LoanFaultState.startGone`. */
+  readonly startGone: boolean;
   /** See `LoanFaultState.amountLocked`. */
   readonly amountLocked: boolean;
 }
@@ -85,6 +89,7 @@ function readMixed(state: LoanFaultState, payments: readonly Entry[]): Mixed {
     old: oneCurrency && rightSide ? first : null,
     room: loanRemaining(state.started, matching, state.forgiven),
     startOpen: !loanLocks(loan, others, others).start && state.rowLocked !== true,
+    startGone: state.startGone === true,
     amountLocked: state.amountLocked === true,
   };
 }
@@ -130,6 +135,9 @@ function tooMuchText(mixed: Mixed): string {
   const check = one
     ? "This payment is more than this loan can take. Don't delete it: you couldn't put it back. Check the amount of the payment"
     : "These payments are more than this loan can take. Don't delete them: you couldn't put them back. Check the amounts of the payments";
+  if (mixed.startGone) {
+    return `${check}. An entry added later now comes first on this loan, so the loan amount can't be changed.`;
+  }
   if (mixed.amountLocked) {
     return `${check}. The loan's account is closed, so the loan amount can't be changed.`;
   }

@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { itemRow } from './helpers/bin-app';
-import { formWithoutStart } from './helpers/loan-start-deleted';
+import { formWithoutStart, lockedAt } from './helpers/loan-start-deleted';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -31,23 +31,18 @@ const principalRows = ({ app }: Awaited<ReturnType<typeof formWithoutStart>>) =>
   );
 
 describe('the deleted start row after a save of the Loan form', () => {
-  it('is refused once its 1,150.00 was typed and saved, so it does not count twice', async () => {
+  it('comes back, for 1,150.00 can not be typed over the locked amount', async () => {
     const form = await formWithoutStart();
-    await form.type('Loan amount', '1150');
+    expect(form.lock()).toEqual(lockedAt('200.00'));
     expect(await form.save()).toEqual({
       principal: 115000,
-      rows: [['more', 115000, '2026-03-01']],
+      rows: [['more', 20000, '2026-03-01']],
     });
     await restoreStart(form);
-    const dialog = await screen.findByRole('dialog', { name: 'Cannot restore entry' });
-    expect(
-      within(dialog).getByText(
-        'This entry is dated before the loan starts, so it cannot be restored.',
-      ),
-    ).toBeVisible();
-    expect(await principalRows(form)).toEqual([{ id: 'more', amount: 115000 }]);
-    expect(await form.app.query('SELECT item_id FROM recently_deleted')).toEqual([
-      { item_id: 'start' },
+    expect(await screen.findByText('Entry restored')).toBeVisible();
+    expect(await principalRows(form)).toEqual([
+      { id: 'start', amount: 115000 },
+      { id: 'more', amount: 20000 },
     ]);
   }, 60_000);
 

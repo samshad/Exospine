@@ -18,6 +18,9 @@ export const AMOUNT_BELOW_SETTLED_TEXT = 'Enter at least what was already paid o
 export const amountAtLeastText = (amount: string): string => `Enter at least ${amount}`;
 export const BORROW_MORE_NOTE = 'To borrow or lend more, use the loan page.';
 export const AMOUNT_CLOSED_TEXT = "This account is closed, so the amount can't be changed.";
+/** Under the amount and the Start date while `startRowGone` holds. */
+export const START_GONE_TEXT =
+  "An entry added later now comes first on this loan, so the amount and the start date can't be changed. Restore the loan's first entry from Recently Deleted. If you can't, delete the later entry and add it again on the loan page.";
 export const SOURCE_LABEL = 'Source';
 export const SOURCE_HINT = 'Who it came from or went to (optional)';
 export const PRODUCT_LABEL = 'Product';

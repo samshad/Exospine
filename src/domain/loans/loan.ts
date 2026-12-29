@@ -147,6 +147,8 @@ export interface LoanContext {
   readonly startDate: CivilDate;
   /** The amount can not go below this (`loanFloor`); zero for a new Loan. */
   readonly floor: RunningSum;
+  /** This save can't change the amount, so it is not judged against `floor`. */
+  readonly amountFixed?: boolean;
   /** The custom term in months the person typed; null when none is chosen. */
   readonly termMonths: number | null;
   /** The Accounts the Loan's Account is checked against. */
@@ -289,7 +291,8 @@ export function validateLoan(
     problems.push('book-missing');
   }
   const { floor, stored } = ctx;
-  if (floor !== TOO_LARGE && loan.principal > 0 && BigInt(loan.principal) < floor) {
+  const floorJudged = !ctx.amountFixed && floor !== TOO_LARGE;
+  if (floorJudged && loan.principal > 0 && BigInt(loan.principal) < floor) {
     problems.push('amount-below-settled');
   }
   const { termMonths } = ctx;
