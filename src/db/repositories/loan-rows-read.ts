@@ -25,6 +25,8 @@ export interface LoanRows {
     readonly amount: MinorUnits;
     readonly occurredOn: CivilDate;
     readonly createdAt: UtcMillis;
+    /** See `LoanStartRow.madeWithLoan`. */
+    readonly madeWithLoan: boolean;
     readonly hasTax: boolean;
     readonly tax?: StartTax;
     readonly accountId?: AccountId | null;
@@ -46,6 +48,8 @@ interface RowsRow extends Record<string, string | number | null> {
   /** The date the row is due, read by `DUE_DATE`. */
   due_on: string;
   first_id: string | null;
+  /** The Loan's own `created_at`; null when the Loan is not there. */
+  loan_created_at: number | null;
   /** 1 when the row has a tax rate or amount. */
   taxed: number;
 }
@@ -58,12 +62,13 @@ export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<
   const rows = await client.query<RowsRow>(
     `SELECT id, kind, amount, occurred_on, loan_interest_amount, ${DUE_DATE} AS due_on, created_at, updated_at,
        ${TAX_SET_SQL} AS taxed,
-       (${FIRST_PRINCIPAL_OF_LOAN}) AS first_id
+       (${FIRST_PRINCIPAL_OF_LOAN}) AS first_id,
+       (SELECT created_at FROM loans WHERE id = ?) AS loan_created_at
      FROM entries e
      WHERE id = (${FIRST_PRINCIPAL_OF_LOAN}) OR id = (${FIRST_PRINCIPAL_OF_LOAN} OFFSET 1)
        OR (${WAITING_OF_LOAN})
      ORDER BY occurred_on, created_at, id`,
-    [loanId, loanId, loanId, loanId],
+    [loanId, loanId, loanId, loanId, loanId],
   );
   let first: LoanRows['first'] = null;
   let moreOn: CivilDate | null = null;
@@ -80,6 +85,7 @@ export async function readLoanRows(client: ReadClient, loanId: LoanId): Promise<
           amount: amount.value,
           occurredOn: occurredOn.value,
           createdAt: utcMillis(row.created_at),
+          madeWithLoan: row.created_at === row.loan_created_at,
           hasTax: row.taxed === 1,
         };
       } else {

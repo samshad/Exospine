@@ -18,6 +18,7 @@ import {
   PRODUCT_LABEL,
   SOURCE_HINT,
   SOURCE_LABEL,
+  START_GONE_TEXT,
 } from '../model/loan-messages';
 import { LoanTaxGoneLine } from './LoanTaxGoneLine';
 
@@ -69,10 +70,11 @@ function TextWithPills(props: {
 }
 
 /**
- * The read-only amount where `loanAmountLocked` holds, with why it cannot be changed. An error on
- * the amount only colours that reason: its own text would ask for another amount.
+ * The read-only amount where `LoanFixed.amountLocked` holds, with why it cannot be changed. An
+ * error on the amount only colours that reason: its own text would ask for another amount.
  */
-function LockedAmount({ text, invalid }: { text: string; invalid: boolean }) {
+function LockedAmount(props: { text: string; reason: string; invalid: boolean }) {
+  const { text, reason, invalid } = props;
   return (
     <>
       <span className="text-sm font-medium">{LOAN_AMOUNT_LABEL}</span>
@@ -80,7 +82,7 @@ function LockedAmount({ text, invalid }: { text: string; invalid: boolean }) {
         {text}
       </p>
       <p className={cn('text-sm', invalid ? 'text-destructive' : 'text-muted-foreground')}>
-        {AMOUNT_CLOSED_TEXT}
+        {reason}
       </p>
     </>
   );
@@ -136,7 +138,11 @@ export function LoanBasicsFields({ data }: { data: LoanEditorData }) {
       {currency !== null && (
         <div className="space-y-1.5">
           {data.amountLocked ? (
-            <LockedAmount text={form.amountText} invalid={errors.amount !== undefined} />
+            <LockedAmount
+              text={form.amountText}
+              reason={data.startGone ? START_GONE_TEXT : AMOUNT_CLOSED_TEXT}
+              invalid={errors.amount !== undefined}
+            />
           ) : (
             <TouchedAmountField
               id="loan-amount"

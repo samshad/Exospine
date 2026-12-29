@@ -7,9 +7,9 @@ import {
   type LoanEditLists,
   type LoanEditRead,
   type LoanId,
-  type LoanSums,
   nextStamp,
   type MinorUnits,
+  startRowGone,
   sumsOfFirstRow,
 } from '@/domain';
 
@@ -34,9 +34,10 @@ import { type SqlFragment, updateRowStatement, wherePart } from './sql-fragment'
 /** All that the write of a Loan edit rests on, read at one time. */
 export interface LoanEditBasis {
   /** For `checkLoanEdit` and `answerLoanEdit`; its sums are `sumsOfFirstRow`. */
-  readonly read: LoanEditRead & { readonly sums: LoanWithAmounts };
-  /** The Loan's own Principal, as stored. */
-  readonly storedPrincipal: MinorUnits;
+  readonly read: LoanEditRead & {
+    readonly sums: LoanWithAmounts;
+    readonly storedPrincipal: MinorUnits;
+  };
   readonly lists: LoanEditLists;
   readonly rows: LoanRows;
   readonly asRead: LoanAsRead;
@@ -91,12 +92,12 @@ export async function readLoanEdit(
       waiting: rows.waiting,
       createdAt,
       updatedAt,
+      storedPrincipal: sums.loan.principal,
     },
     lists: { accounts, books },
     rows,
     asRead,
     principals,
-    storedPrincipal: sums.loan.principal,
   };
 }
 
@@ -112,17 +113,17 @@ export async function loanEditMarked(client: ReadClient, groupId: string): Promi
 
 /**
  * The columns an edit writes, with their values. The remembered count is never the form's: it is
- * written only when the edit of an archived Loan changes it. The Principal is not written when the
- * form showed another amount, the first row's, and it was left so.
+ * written only when the edit of an archived Loan changes it. The Principal is left as stored only
+ * while `startRowGone` holds: the amount shown is then a later row's. Every other save writes it,
+ * so a restored start row gives the Loan its amount.
  */
-function ownColumns(sums: LoanSums, loan: Loan, storedPrincipal: MinorUnits) {
+function ownColumns({ sums, startRow, storedPrincipal }: LoanEditBasis['read'], loan: Loan) {
   const archivedInstallmentCount = editedArchivedCount(sums, loan);
-  const shown = sums.loan.principal;
   const kept = new Set([
     ...(archivedInstallmentCount === sums.loan.archivedInstallmentCount
       ? ['archived_installment_count']
       : []),
-    ...(shown !== storedPrincipal && loan.principal === shown ? ['principal'] : []),
+    ...(startRowGone(storedPrincipal, startRow) ? ['principal'] : []),
   ]);
   const values = loanEditParams({ ...loan, archivedInstallmentCount });
   return LOAN_EDIT_COLUMNS.map((column, i) => ({ column, value: values[i] ?? null })).filter(
@@ -145,7 +146,7 @@ const entryAsRead = (stamps: string, expected: SqlFragment): SqlFragment => ({
  * stamp. Each Entry also needs its own stamp, so the batch sent again changes nothing.
  */
 export function loanEditStatements(
-  { read, rows, asRead, lists, storedPrincipal }: LoanEditBasis,
+  { read, rows, asRead, lists }: LoanEditBasis,
   {
     loan,
     startOn,
@@ -153,7 +154,7 @@ export function loanEditStatements(
   }: { readonly loan: Loan; readonly startOn: CivilDate; readonly tax?: StartTax },
   { groupId, nextId, now }: Pick<LoanActionEnv, 'groupId' | 'nextId' | 'now'>,
 ): Statement[] {
-  const own = ownColumns(read.sums, loan, storedPrincipal);
+  const own = ownColumns(read, loan);
   const columns = own.map(({ column }) => column);
   const values = own.map(({ value }) => value);
   const landed: SqlFragment = {

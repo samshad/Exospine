@@ -10,13 +10,7 @@ import {
   useLoanHeroShows,
   useLoanRepairChoice,
 } from '@/db/loans';
-import {
-  type CurrencyCode,
-  loanAmountLocked,
-  parseLoanId,
-  startRowOnClosedAccount,
-  type TotalAmount,
-} from '@/domain';
+import { type CurrencyCode, parseLoanId, type TotalAmount } from '@/domain';
 import { useRowRun } from '@/shared/hooks/use-row-run';
 import { loadState } from '@/shared/lib/load-status';
 import { useMemo } from 'react';
@@ -29,6 +23,7 @@ import {
   waitingSum,
 } from '../model/loan-detail';
 import { loanFaultNotice, type LoanFaultNoticeText } from '../model/loan-fault-text';
+import { loanFixed } from '../model/loan-fixed';
 import { type LoanRepairText, loanRepairText } from '../model/loan-repair-text';
 import { type ItemLookup, useItemLookup } from './use-item-page';
 import { useLinkedEntries } from './use-linked-entries';
@@ -67,14 +62,9 @@ function useFaultNotice(item: LoanItem, rows: ReturnType<typeof useLoanEditorRow
   const money = (amount: TotalAmount, code: CurrencyCode) =>
     totalAmountText(amount, findCurrency(code), { settings });
   const waiting = waitingSum(rows.data.waiting);
-  const amountLocked = loanAmountLocked(loan, rows.data.first, accounts.data);
-  const rowLocked = startRowOnClosedAccount(loan, rows.data.first, accounts.data);
+  const fixed = loanFixed(loan, rows.data.first, accounts.data);
   return {
-    notice: loanFaultNotice(
-      fault.data,
-      { ...item, waiting, amountLocked, rowLocked },
-      { findCurrency, money },
-    ),
+    notice: loanFaultNotice(fault.data, { ...item, waiting, ...fixed }, { findCurrency, money }),
     repair:
       doubled && choice.data
         ? loanRepairText(choice.data, loan.installmentCount, (amount) =>

@@ -39,10 +39,20 @@ const stored = async (app: App) => ({
 const press = (app: App, name: string, amount: number) =>
   app.save(financedLoan({ name, principal: amount as MinorUnits }), undefined, MARCH_1, 'more');
 
-const EDITS = [
-  ['a new name', 'Till', 20000, 115000],
-  ['a new amount', 'Equipment', 25000, 25000],
-] as const;
+const EDITS = [['a new name', 'Till', 20000, 115000]] as const;
+
+describe('a new amount while the start row is deleted', () => {
+  it('is refused and nothing is written', async () => {
+    const app = await borrowMoreIsFirst();
+    const before = await stored(app);
+    expect(await press(app, 'Equipment', 25000)).toEqual({
+      kind: 'refused',
+      refusal: { reason: 'start-row-gone' },
+    });
+    expect(await stored(app)).toEqual(before);
+    expect(app.disk.writes).toBe(0);
+  });
+});
 
 describe.each(EDITS)('%s while the start row is deleted', (_, name, amount, principal) => {
   const expected = {
@@ -60,6 +70,7 @@ describe.each(EDITS)('%s while the start row is deleted', (_, name, amount, prin
     expect(await stored(app)).toMatchObject(expected);
     expect(app.late).toContainEqual({ kind: 'saved' });
     expect(app.tracker.getState().unsavedCount).toBe(0);
+    expect(app.disk.writes).toBe(1);
   });
 
   it('is written once when the answer is lost', async () => {
