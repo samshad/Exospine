@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCurrencyCode } from '../../money/currency-code';
-import { createCurrencyRegistry } from '../../money/currency-registry';
+import { buildCurrencyRegistry } from '../../money/currency-registry';
 import { minorUnits } from '../../money/money';
 import {
   CSV_DATE_FORMATS,
@@ -24,7 +24,7 @@ function mustOk<T>(res: { ok: true; value: T } | { ok: false; error: unknown }):
 }
 
 describe('formatCsvAmount', () => {
-  const registry = mustOk(createCurrencyRegistry());
+  const registry = mustOk(buildCurrencyRegistry());
 
   it('formats signed dot-decimal with exact currency exponent and no grouping', () => {
     const usdInfo = mustOk(registry.find(mustOk(usd)));
@@ -100,7 +100,7 @@ describe('parseCsvAmount', () => {
     expect(overMinor).toEqual({ ok: false, error: 'Amount is too large' });
   });
 
-  it('enforces strict ISO 4217 validation via createCurrencyRegistry().find()', () => {
+  it('enforces strict ISO 4217 validation via buildCurrencyRegistry().find()', () => {
     const unknown = parseCsvAmount('XYZ 10.00');
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) {

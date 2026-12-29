@@ -18,10 +18,10 @@ import {
   setDevicePreferenceStatement,
 } from '../repositories/device-preferences-repository';
 import { saveKeys } from '../save/save-keys';
+import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import { useDatabase } from './database-context';
 import { queryKeys } from './query-keys';
-import { saveThroughTracker } from './save-write';
 
 interface Match {
   readonly accountId: AccountId;

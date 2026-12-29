@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   mainCurrencyFirst,
   orderCurrencies,
   parseCurrencyCode,
@@ -12,7 +12,7 @@ const code = (t: string): CurrencyCode => {
   if (!r.ok) throw new Error(t);
   return r.value;
 };
-const made = createCurrencyRegistry([{ code: 'ABC', name: 'Abc', symbol: 'A', exponent: 2 }]);
+const made = buildCurrencyRegistry([{ code: 'ABC', name: 'Abc', symbol: 'A', exponent: 2 }]);
 if (!made.ok) throw new Error(made.error);
 const all = made.value.all();
 const codes = (list: readonly { code: string }[]) => list.map((c) => c.code);

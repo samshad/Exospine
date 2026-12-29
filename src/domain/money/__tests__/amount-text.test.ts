@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   currencyInfoFor,
   formatAmount,
   isAmountSyntax,
@@ -10,7 +10,7 @@ import {
 } from '../..';
 
 const reg = (() => {
-  const r = createCurrencyRegistry();
+  const r = buildCurrencyRegistry();
   if (!r.ok) throw new Error(r.error);
   return r.value;
 })();

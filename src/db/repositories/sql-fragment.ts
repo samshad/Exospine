@@ -8,8 +8,6 @@ export interface SqlFragment {
   readonly params: readonly SqlValue[];
 }
 
-export const NO_SQL: SqlFragment = { sql: '', params: [] };
-
 export function placeholders(count: number): string {
   return Array.from({ length: count }, () => '?').join(', ');
 }

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Account,
+  buildCurrencyRegistry,
   type CurrencyCode,
   type CurrencyInfo,
-  createCurrencyRegistry,
   EMPTY_EQUIVALENT,
   equivalentCurrencies,
   equivalentProblem,
@@ -14,7 +14,7 @@ import {
 } from '../..';
 
 const registry = (() => {
-  const made = createCurrencyRegistry();
+  const made = buildCurrencyRegistry();
   if (!made.ok) throw new Error('registry');
   return made.value;
 })();

@@ -2,9 +2,9 @@
 import {
   type AccountId,
   type BookId,
+  buildCurrencyRegistry,
   type CategoryId,
   type CivilDate,
-  createCurrencyRegistry,
   type CurrencyCode,
   type CurrencyInfo,
   EMPTY_FILTER,
@@ -36,7 +36,7 @@ afterEach(async () => {
   }
 });
 
-const made = createCurrencyRegistry();
+const made = buildCurrencyRegistry();
 if (!made.ok) throw new Error('registry');
 const registry = made.value;
 const info = (c: CurrencyCode): CurrencyInfo => {

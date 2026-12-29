@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbClient, Statement } from '../client/db-client';
 import { AnswerLostError, StorageError } from '../client/storage-error';
 import { createWorkerClient } from '../client/worker-client';
-import { saveThroughTracker } from '../hooks/save-write';
+import { saveThroughTracker } from '../save/save-write';
 import { saveKeys } from '../save/save-keys';
 import { createSaveTracker, NOTICE_MS, RETRY_MS, UNSAVED_KEY } from '../save/save-tracker';
 import { clearDeviceStatements, clearThisDevice } from '../snapshot/clear-device';

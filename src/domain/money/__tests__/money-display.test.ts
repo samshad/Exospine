@@ -1,7 +1,7 @@
 import { moneyText } from '@/test/money-text';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   currencySymbol,
   DEFAULT_FORMATTING_SETTINGS,
   DEFAULT_MARKS,
@@ -12,7 +12,7 @@ import {
 } from '../..';
 
 const reg = (() => {
-  const r = createCurrencyRegistry();
+  const r = buildCurrencyRegistry();
   if (!r.ok) throw new Error(r.error);
   return r.value;
 })();

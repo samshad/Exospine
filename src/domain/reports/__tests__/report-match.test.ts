@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   DEFAULT_MARKS,
   EMPTY_REPORT_FILTER,
   HOME_BOOK_ID,
@@ -30,7 +30,7 @@ import {
 } from '../../__tests__/standard-entry-fixtures';
 import { biz, must } from '../../entries/__tests__/transfer-fixtures';
 
-const registry = must(createCurrencyRegistry());
+const registry = must(buildCurrencyRegistry());
 const december: Period = { kind: 'month', from: day('2026-12-01'), to: day('2026-12-31') };
 const cat = (id: string) => must(parseCategoryId(id));
 const acct = (id: string) => must(parseAccountId(id));
