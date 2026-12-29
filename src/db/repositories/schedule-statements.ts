@@ -40,6 +40,21 @@ function stillDueAsRead(rows: readonly Entry[]): SqlFragment {
 }
 
 /**
+ * A guard that holds only while no row is stamped above what this plan gives it. An Undo always
+ * stores a higher stamp, so the same write sent again after it does nothing, also when the plan
+ * makes no next row. A row written by the plan carries just that stamp, so the guard stays true
+ * through the statements of its own write, and both halves of a Transfer are paid or neither.
+ */
+function notStampedSince({ before, rows }: ResolutionPlan): SqlFragment {
+  return wherePart(
+    ...before.map((row, index) => ({
+      sql: 'NOT EXISTS (SELECT 1 FROM entries WHERE id = ? AND updated_at > ?)',
+      params: [row.id, nextStamp(rows[index]?.updatedAt ?? row.updatedAt, row.updatedAt)],
+    })),
+  );
+}
+
+/**
  * A pressed plan with every written row stamped `now`. An Auto-pay plan is never stamped here: it
  * carries the stamps of its source rows.
  */
@@ -52,8 +67,8 @@ export function stampPlan(plan: ResolutionPlan, now: UtcMillis): ResolutionPlan 
  * One Pay or Skip, edits and next occurrence in one write (Q11), guarded in SQL: each next row is
  * inserted only while its source row is still waiting, then each row is updated only while it is
  * still waiting. A row settled elsewhere since the read gets neither, and writes nothing. `fields`
- * is everything the write sets, so a column changed elsewhere since is never overwritten. Once a
- * next row was removed at or after its stamp (Undo), the same write sent again does nothing.
+ * is everything the write sets, so a column changed elsewhere since is never overwritten. Once the
+ * resolution was taken back (Undo), the same write sent again does nothing.
  *
  * `onlyIfDueAsRead` is for a write nobody pressed (Auto-pay): it may be sent long after the read,
  * so a row moved to another day, or given another amount, meanwhile leaves the whole plan
@@ -65,8 +80,9 @@ export function resolutionStatements(
   { onlyIfDueAsRead = false }: { readonly onlyIfDueAsRead?: boolean } = {},
 ): Statement[] {
   const due = onlyIfDueAsRead ? stillDueAsRead(plan.before) : null;
+  const unstamped = notStampedSince(plan);
   const waits = (id: EntryId) =>
-    wherePart(stillWaiting([id]), due, ...plan.next.map(notDeletedSince));
+    wherePart(stillWaiting([id]), due, unstamped, ...plan.next.map(notDeletedSince));
   const inserts = plan.next.flatMap((row, index) => {
     const source = plan.before[index] ?? plan.before[0];
     return source === undefined ? [] : [insertEntryWhenStatement(row, waits(source.id))];
