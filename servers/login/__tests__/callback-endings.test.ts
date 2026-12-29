@@ -10,6 +10,7 @@ import {
   unreadable,
   type Reply,
 } from './helpers/fake-google';
+import { captureConsole } from './helpers/logs';
 import {
   callbackPath,
   CLEARED_LOGIN,
@@ -67,6 +68,13 @@ describe('GET /auth/callback without a sign-in', () => {
     expect(server.google.calls).toEqual([]);
   });
 
+  it('says cancelled for access_denied even after the login cookie has expired', async () => {
+    const server = createServer();
+    const query = (state: string) => ({ state, error: 'access_denied' });
+    expectEnding(await comeBack(server, { query, later: 301_000 }), 'cancelled');
+    expect(server.google.calls).toEqual([]);
+  });
+
   it.each<[string, Return]>([
     ['the state is missing', { query: () => ({ code: '4/auth-code' }) }],
     ['the state is wrong', { query: () => ({ state: 'not-it', code: '4/auth-code' }) }],
@@ -110,6 +118,15 @@ describe('GET /auth/callback without a sign-in', () => {
     expectEnding(await comeBack(server), 'failed');
   });
 
+  it('fails, not scopes, with neither a refresh token nor a Drive permission', async () => {
+    const server = createServer();
+    const scope = GRANTED.split(' ')
+      .filter((granted) => granted !== DRIVE_APPDATA && granted !== DRIVE_FILE)
+      .join(' ');
+    server.google.replies.token = answer(200, tokenBody({ scope }));
+    expectEnding(await comeBack(server), 'failed');
+  });
+
   it.concurrent(
     'fails when the token address stays silent for 10 seconds',
     async () => {
@@ -136,8 +153,10 @@ describe('GET /auth/callback without a sign-in', () => {
     expectEnding(await comeBack(server), 'scopes');
   });
 
-  it.each(SECRET_NAMES)('fails when %s is missing', async (name) => {
+  it.each(SECRET_NAMES)('fails and logs only the name when %s is missing', async (name) => {
+    const lines = captureConsole();
     expectEnding(await comeBack(createServer(), { env: envWithout(name) }), 'failed');
+    expect(lines).toEqual([[name]]);
   });
 
   it('fails when SESSION_KEY is not 32 bytes', async () => {

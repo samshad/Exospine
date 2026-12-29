@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { answer, fault, idToken, tokenBody, unreadable, type Reply } from './helpers/fake-google';
+import {
+  answer,
+  fault,
+  idToken,
+  silence,
+  tokenBody,
+  unreadable,
+  type Reply,
+} from './helpers/fake-google';
 import { createServer, refresh, signIn } from './helpers/server';
 
 /** A refresh whose token answer carries this ID token, with user info naming someone else. */
@@ -48,4 +56,18 @@ describe('who the refresh answer names', () => {
     expect(response.status).toBe(502);
     expect(response.headers.getSetCookie()).toEqual([]);
   });
+
+  it.concurrent(
+    'answers 502 without a cookie when user info stays silent for 10 seconds',
+    async () => {
+      const before = performance.now();
+      const { server, response } = await refreshWith(undefined, silence);
+      expect(server.google.callsTo('userInfo')).toHaveLength(1);
+      expect(response.status).toBe(502);
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(performance.now() - before).toBeGreaterThan(9_500);
+      expect(performance.now() - before).toBeLessThan(15_000);
+    },
+    30_000,
+  );
 });

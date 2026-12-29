@@ -85,7 +85,7 @@ async function walkEveryPath(): Promise<string[]> {
     await refresh(server, session);
   }
   server.google.replies.token = answer(200, tokenBody({ id_token: undefined, scope: GRANTED }));
-  for (const reply of [fault, unreadable, answer(500, {})]) {
+  for (const reply of [fault, unreadable, silence, answer(500, {})]) {
     server.google.replies.userInfo = reply;
     await refresh(server, session);
   }

@@ -146,6 +146,7 @@ describe('POST /auth/refresh: with a session', () => {
     ['answers another 400 error', answer(400, { error: 'invalid_client' })],
     ['cannot be reached', fault],
     ['answers unreadable JSON', unreadable],
+    ['answers 200 without an access token', answer(200, tokenBody({ access_token: undefined }))],
   ])('answers 502 and keeps the cookie when Google %s', async (_name, reply) => {
     const { server, session } = await signedIn();
     server.google.replies.token = reply;

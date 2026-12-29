@@ -27,7 +27,7 @@ async function broken(route: (typeof ROUTES)[number][1], env: LoginEnv) {
   server.google.calls.length = 0;
   const lines = captureConsole();
   const response = await route(server, session, env);
-  return { server, response, log: textOf(lines) };
+  return { server, response, lines, log: textOf(lines) };
 }
 
 async function expectSetupError(
@@ -50,7 +50,10 @@ describe.each(ROUTES)('%s with a broken setup', (_route, send) => {
   const values = [CLIENT_ID, CLIENT_SECRET, SESSION_KEY];
 
   it.each(SECRET_NAMES)('answers 500 and logs only the name when %s is missing', async (name) => {
-    await expectSetupError(await broken(send, envWithout(name)), name, values);
+    const result = await broken(send, envWithout(name));
+    await expectSetupError(result, name, values);
+    // One line that holds the name and nothing else.
+    expect(result.lines).toEqual([[name]]);
   });
 
   it.each([
