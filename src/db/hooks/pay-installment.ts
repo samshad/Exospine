@@ -61,9 +61,11 @@ export async function payInstallment(
   onHeldBack?: OnHeldBack,
   refresh?: () => void,
 ): Promise<LoanUndo | 'refused' | 'loan-changed' | null> {
-  // Fresh ids and time for each plan: an id is never used twice.
+  // Only Auto-pay, where no person pressed, asks for the payment as read.
+  const stamp = input.onlyAsRead ? 'after-source' : 'now';
+  // Each plan has its own time; the payment's id is its Installment's (`paymentIdOf`).
   const plan = () =>
-    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow())));
+    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow()), stamp));
   const landedBefore = landedPayments(client, input.loanId);
   const first = await plan();
   if (!first.ok) return 'refused';

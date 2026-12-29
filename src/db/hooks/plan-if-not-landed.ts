@@ -1,4 +1,4 @@
-import { type Entry, type EntryId, type LoanId, type LoanUndo, sameMoneySide } from '@/domain';
+import { type Entry, type LoanId, type LoanUndo, sameMoneySide } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
 import { paymentLanded } from '../repositories/loan-actions-repository';
@@ -8,12 +8,15 @@ import type { AfterWriteTools } from './read-then-write';
 /** How often one payment is planned when its Loan keeps changing under it, for another reason than a payment of this page (here and below, Lend more and Borrow more count as payments); an Undo of deleted Entries counts every plan. */
 export const MAX_PLANS = 5;
 
-const MAX_IDS = 200;
+const MAX_ROWS = 200;
 
-/** The payments of one Loan: how many landed, and the newest row ids, so that each counts once. */
+/**
+ * The payments of one Loan: how many landed, and the newest rows, so that each counts once. A row
+ * is its id and time: an Installment paid again after an Undo has the same id.
+ */
 interface Landed {
   count: number;
-  readonly ids: Set<EntryId>;
+  readonly rows: Set<string>;
 }
 
 /** Per open database and Loan: the payments of this page known to have landed; a Restore forgets them. */
@@ -27,14 +30,15 @@ export const landedPayments = (client: ReadClient, loanId: LoanId): number =>
 function noteLanded(client: ReadClient, loanId: LoanId, { created }: LoanUndo): void {
   const loans = landed.get(client) ?? new Map<LoanId, Landed>();
   landed.set(client, loans);
-  const loan = loans.get(loanId) ?? { count: 0, ids: new Set<EntryId>() };
+  const loan = loans.get(loanId) ?? { count: 0, rows: new Set<string>() };
   loans.set(loanId, loan);
-  for (const { id } of created) {
-    if (loan.ids.has(id)) continue;
+  for (const { id, updatedAt } of created) {
+    const row = `${id}@${String(updatedAt)}`;
+    if (loan.rows.has(row)) continue;
     loan.count += 1;
-    loan.ids.add(id);
-    const [oldest] = loan.ids;
-    if (loan.ids.size > MAX_IDS && oldest !== undefined) loan.ids.delete(oldest);
+    loan.rows.add(row);
+    const [oldest] = loan.rows;
+    if (loan.rows.size > MAX_ROWS && oldest !== undefined) loan.rows.delete(oldest);
   }
 }
 
