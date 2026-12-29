@@ -16,6 +16,15 @@ export interface LoanStartRow {
   readonly accountId?: AccountId | null;
 }
 
+/**
+ * The start row was deleted: the Principal row that is first now is a later one, for its amount is
+ * not the Loan's own. `principal` is the one stored on the Loan, never that of `sumsOfFirstRow`.
+ */
+export const startRowGone = (
+  principal: MinorUnits,
+  startRow: Pick<LoanStartRow, 'amount'> | null,
+): boolean => startRow !== null && startRow.amount !== principal;
+
 /** The Account the first Entry stands on; `accountId` left out, it is the stored Loan's. */
 const startRowAt = (
   stored: Pick<Loan, 'accountId'>,

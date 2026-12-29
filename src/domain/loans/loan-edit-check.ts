@@ -2,6 +2,7 @@ import type { Account } from '../accounts/account';
 import type { Book } from '../books/book';
 import type { CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
+import type { MinorUnits } from '../money/money';
 import { type StartTax, startRowTax } from '../tax/financed-start';
 import { err, ok, type Result } from '../result';
 import type { WaitingInstallment } from './installment-changes';
@@ -12,6 +13,7 @@ import {
   loanAmountLocked,
   type LoanStartRow,
   startRowAmount,
+  startRowGone,
   startRowOnClosedAccount,
 } from './loan-start-row';
 
@@ -63,6 +65,8 @@ export interface LoanEditRead {
   /** The Loan's own times. One that was deleted and put back has a new `createdAt`. */
   readonly createdAt: UtcMillis;
   readonly updatedAt: UtcMillis;
+  /** The Loan's own Principal as stored; left out, it is that of `sums`. */
+  readonly storedPrincipal?: MinorUnits;
 }
 
 /** What the person saved: the Loan the form describes and its Start date. */
@@ -85,6 +89,7 @@ export interface LoanEditLists {
  * Why a Loan edit is not written. `gone`: the Loan is not there. `changed`: it was changed since
  * the edit was first planned, or another row is first than the one the form spoke of.
  * `start-locked`: it has money now and the edit changes its side, start, Account or currency.
+ * `start-row-gone`: the edit changes the amount or the Start date and `startRowGone` holds.
  * `account-closed`: the edit changes the amount and `loanAmountLocked` holds, or the side, currency
  * or start mode and `startRowOnClosedAccount` holds.
  * `invalid`: `validateLoan` finds problems on the Loan as it is now.
@@ -92,7 +97,12 @@ export interface LoanEditLists {
 export type LoanEditRefusal =
   | {
       readonly reason:
-        'gone' | 'changed' | 'start-locked' | 'account-closed' | 'tax-exceeds-amount';
+        | 'gone'
+        | 'changed'
+        | 'start-locked'
+        | 'start-row-gone'
+        | 'account-closed'
+        | 'tax-exceeds-amount';
     }
   | { readonly reason: 'invalid'; readonly problems: readonly LoanProblem[] };
 
@@ -108,10 +118,12 @@ export const loanEditProblems = (
   waiting: number,
   lists: LoanEditLists,
   moreOn: CivilDate | null = null,
+  amountFixed = false,
 ): LoanProblem[] =>
   validateLoan(wish.loan, {
     startDate: wish.startOn,
     floor: loanFloor(sums),
+    amountFixed,
     termMonths: null,
     accounts: lists.accounts,
     books: lists.books,
@@ -165,6 +177,10 @@ export function checkLoanEdit(
     otherMoney: sums.otherRows > 0,
   });
   if (locked && changesStart(wish.loan, stored)) return err({ reason: 'start-locked' });
+  const gone = startRowGone(now.storedPrincipal ?? stored.principal, now.startRow);
+  const movesStart =
+    wish.loan.principal !== stored.principal || wish.startOn !== now.startRow?.occurredOn;
+  if (gone && movesStart) return err({ reason: 'start-row-gone' });
   const amountRefused =
     wish.loan.principal !== stored.principal &&
     loanAmountLocked(stored, now.startRow, lists.accounts);
@@ -175,7 +191,15 @@ export function checkLoanEdit(
     return err({ reason: 'account-closed' });
   }
   const storedStart = now.startRow?.occurredOn ?? null;
-  const problems = loanEditProblems(wish, sums, storedStart, waiting.length, lists, now.moreOn);
+  const problems = loanEditProblems(
+    wish,
+    sums,
+    storedStart,
+    waiting.length,
+    lists,
+    now.moreOn,
+    gone,
+  );
   if (problems.length > 0) return err({ reason: 'invalid', problems });
   if (!taxAfter(wish, sums, now.startRow, lists).ok) return err({ reason: 'tax-exceeds-amount' });
   if (keepsStoredPayment(wish.loan)) {

@@ -34,9 +34,10 @@ import { type SqlFragment, updateRowStatement, wherePart } from './sql-fragment'
 /** All that the write of a Loan edit rests on, read at one time. */
 export interface LoanEditBasis {
   /** For `checkLoanEdit` and `answerLoanEdit`; its sums are `sumsOfFirstRow`. */
-  readonly read: LoanEditRead & { readonly sums: LoanWithAmounts };
-  /** The Loan's own Principal, as stored. */
-  readonly storedPrincipal: MinorUnits;
+  readonly read: LoanEditRead & {
+    readonly sums: LoanWithAmounts;
+    readonly storedPrincipal: MinorUnits;
+  };
   readonly lists: LoanEditLists;
   readonly rows: LoanRows;
   readonly asRead: LoanAsRead;
@@ -91,12 +92,12 @@ export async function readLoanEdit(
       waiting: rows.waiting,
       createdAt,
       updatedAt,
+      storedPrincipal: sums.loan.principal,
     },
     lists: { accounts, books },
     rows,
     asRead,
     principals,
-    storedPrincipal: sums.loan.principal,
   };
 }
 
@@ -145,7 +146,7 @@ const entryAsRead = (stamps: string, expected: SqlFragment): SqlFragment => ({
  * stamp. Each Entry also needs its own stamp, so the batch sent again changes nothing.
  */
 export function loanEditStatements(
-  { read, rows, asRead, lists, storedPrincipal }: LoanEditBasis,
+  { read, rows, asRead, lists }: LoanEditBasis,
   {
     loan,
     startOn,
@@ -153,7 +154,7 @@ export function loanEditStatements(
   }: { readonly loan: Loan; readonly startOn: CivilDate; readonly tax?: StartTax },
   { groupId, nextId, now }: Pick<LoanActionEnv, 'groupId' | 'nextId' | 'now'>,
 ): Statement[] {
-  const own = ownColumns(read.sums, loan, storedPrincipal);
+  const own = ownColumns(read.sums, loan, read.storedPrincipal);
   const columns = own.map(({ column }) => column);
   const values = own.map(({ value }) => value);
   const landed: SqlFragment = {
