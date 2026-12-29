@@ -16,6 +16,7 @@ const STEPS = [
   'lint',
   'check:sql',
   'check:text-once',
+  'check:words',
   'test:scripts',
   'test',
   'dupes',
@@ -74,7 +75,7 @@ async function assertChildGone() {
 }
 
 describe('check', () => {
-  it('holds the nine steps, each a script of package.json, and `check` calls it', () => {
+  it('holds the ten steps, each a script of package.json, and `check` calls it', () => {
     const { scripts } = JSON.parse(readFileSync(join(SCRIPTS, '..', 'package.json'), 'utf8'));
     assert.deepEqual(Object.values(LANES).flat().sort(), [...STEPS].sort());
     for (const name of STEPS) assert.ok(scripts[name], `package.json has no script ${name}`);
