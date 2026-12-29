@@ -1,4 +1,5 @@
 import type { Category, CategoryId } from '@/domain';
+import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
 import { XIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -65,8 +66,8 @@ export function CategoryMoreDialog({
         <Input
           type="search"
           className="mr-10 w-auto"
-          aria-label="Search categories"
-          placeholder="Search categories"
+          aria-label={SEARCH_CATEGORIES_TEXT}
+          placeholder={SEARCH_CATEGORIES_TEXT}
           value={text}
           onChange={(event) => {
             setText(event.target.value);

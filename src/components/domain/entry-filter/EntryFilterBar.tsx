@@ -18,6 +18,7 @@ import {
   type EntrySort,
 } from '@/domain';
 import { ArrowUpDownIcon, SearchIcon, XIcon } from 'lucide-react';
+import { CLEAR_SEARCH_TEXT } from '@/shared/lib/common-texts';
 import { useReturnFocus } from '@/shared/hooks/use-return-focus';
 import { useState, type ReactNode } from 'react';
 
@@ -96,7 +97,7 @@ export function EntryFilterBar({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Clear search"
+                aria-label={CLEAR_SEARCH_TEXT}
                 onClick={() => {
                   onChange({ ...filter, search: '' });
                 }}

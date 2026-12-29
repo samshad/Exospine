@@ -14,6 +14,7 @@ import {
   businessChoices,
   scopeLabel,
 } from '@/domain';
+import { BOOK_TEXT } from '@/shared/lib/common-texts';
 import { SEGMENT_CLASS, SEGMENT_GROUP_CLASS } from '@/shared/lib/segment-classes';
 import { nextSegmentIndex } from '@/shared/lib/segment-keys';
 import { cn } from 'cn';
@@ -121,7 +122,7 @@ export function BookSwitcher({ books, scope, onChange, className }: BookSwitcher
   }
 
   return (
-    <div role="radiogroup" aria-label="Book" className={cn(SEGMENT_GROUP_CLASS, className)}>
+    <div role="radiogroup" aria-label={BOOK_TEXT} className={cn(SEGMENT_GROUP_CLASS, className)}>
       {options.map((option, index) => {
         const button = (
           <button
