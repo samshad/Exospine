@@ -45,12 +45,13 @@ async function removed(rows: readonly Entry[]) {
  * Taken from the code without the two inputs: a changed digest is a changed Undo. Taken again when
  * the clearing of a Goal link changed (#700), and when entries gained `goal_takes_out` (#704)
  * and `loan_interest_amount` (#744).
+ * Taken again when the Budget link rule got its own name, `BUDGET_LINK_GONE` (#700).
  */
 it.each([
-  ['one Entry', PLAIN.slice(0, 1), 5, '462cabeb34834ef2'],
-  ['several Entries', PLAIN, 10, 'aa6fca40ee5878db'],
-  ['one Loan row', PAID.slice(0, 1), 5, 'c181d15a1caabefa'],
-  ['Loan rows and others', [...PAID, ...PLAIN], 20, '31b81d507463badd'],
+  ['one Entry', PLAIN.slice(0, 1), 5, '70b8c084354e1c76'],
+  ['several Entries', PLAIN, 10, 'aa09e1d5b1f138d2'],
+  ['one Loan row', PAID.slice(0, 1), 5, '28749455a270e563'],
+  ['Loan rows and others', [...PAID, ...PLAIN], 20, '92df9284e7cc1f27'],
 ])('writes the same statements as before for %s', async (_name, rows, count, digest) => {
   await removed(rows);
   const { statements } = await planUndoGroup(client, 'g', NOW);
