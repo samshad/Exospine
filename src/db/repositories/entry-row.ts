@@ -5,6 +5,7 @@ import {
   ENTRY_DIRECTIONS,
   ENTRY_KINDS,
   ENTRY_STATUSES,
+  jsonStringList,
   REPEAT_UNITS,
   SCHEDULE_KINDS,
   type CivilDate,
@@ -92,28 +93,18 @@ export function optionalRate(n: number | null): TaxRate | null {
   return parsed.ok ? parsed.value : null;
 }
 
-/** A JSON text list of strings; anything else reads as an empty list. */
-export function jsonStringList(text: string): string[] {
-  try {
-    const value: unknown = JSON.parse(text);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * The only place that knows the entries column names; null if the row is unreadable. A waiting row
  * stored without a Due date (a CSV file or a Backup can bring one) is due on its own date.
  */
 export function rowToEntry(row: EntryRow): Entry | null {
+  const kind = oneOf(ENTRY_KINDS, row.kind);
+  const direction = oneOf(ENTRY_DIRECTIONS, row.direction);
+  const status = oneOf(ENTRY_STATUSES, row.status);
   const id = parseEntryId(row.id);
   const currency = parseCurrencyCode(row.currency);
   const occurredOn = parseCivilDate(row.occurred_on);
   const amount = minorUnits(row.amount);
-  const kind = oneOf(ENTRY_KINDS, row.kind);
-  const direction = oneOf(ENTRY_DIRECTIONS, row.direction);
-  const status = oneOf(ENTRY_STATUSES, row.status);
   if (!id.ok || !currency.ok || !occurredOn.ok || !amount.ok) return null;
   if (kind === null || direction === null || status === null) return null;
   const account = row.account_id === null ? null : parseAccountId(row.account_id);

@@ -1,7 +1,6 @@
-import { ITEM_TYPES, oneOf, type RecentlyDeletedItem, utcMillis } from '@/domain';
+import { ITEM_TYPES, jsonStringList, oneOf, type RecentlyDeletedItem, utcMillis } from '@/domain';
 
 import type { SqlValue } from '../client/db-client';
-import { jsonStringList } from './entry-row';
 import { payloadFromJson, payloadToJson } from './recently-deleted-payload';
 
 /** True while the bin item `?` is still in the bin: a restore or Undo guard (one `?` param). */
