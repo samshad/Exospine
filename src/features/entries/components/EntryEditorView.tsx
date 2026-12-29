@@ -1,4 +1,5 @@
 import { type EntryEditorData, footerActions, frameProps } from '../model/entry-editor-data';
+import { EDIT_ENTRY_TEXT, NEW_ENTRY_TEXT } from '../model/entry-messages';
 import { CopyToAccountDialog } from './CopyToAccountDialog';
 import { EditorNotices } from './EditorBanner';
 import { EditorFooter } from './EditorFooter';
@@ -32,7 +33,7 @@ export function EntryEditorView({
 
   return (
     <EditorFrame
-      title={data.mode === 'edit' ? 'Edit entry' : 'New entry'}
+      title={data.mode === 'edit' ? EDIT_ENTRY_TEXT : NEW_ENTRY_TEXT}
       loadFailed={data.loadFailed}
       ready={data.status === 'ready' && currency !== null}
       mode={{

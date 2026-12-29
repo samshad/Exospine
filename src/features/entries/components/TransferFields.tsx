@@ -1,10 +1,17 @@
 import { AccountPicker, AmountInput, BookPicker, DateField, NoteField } from '@/components/domain';
 import { Input } from '@/components/ui/input';
-import { type CurrencyInfo, onlyCurrencyAccountsText, withoutSignJoiner } from '@/domain';
+import {
+  type CurrencyInfo,
+  onlyCurrencyAccountsText,
+  TRANSFER_FROM_TEXT,
+  TRANSFER_TO_TEXT,
+  withoutSignJoiner,
+} from '@/domain';
 import type { ReactNode } from 'react';
 
 import type { SectionSlot } from '../model/sections/section-model';
 import type { TransferEditorData } from '../model/transfer-editor-data';
+import { TITLE_PLACEHOLDER } from '../model/entry-messages';
 import { EntryTimeField } from './EntryTimeField';
 
 const LABEL = 'text-sm font-medium';
@@ -25,7 +32,7 @@ export function TransferFields({
     <>
       <div data-field="from">
         <AccountPicker
-          label="From"
+          label={TRANSFER_FROM_TEXT}
           accounts={data.accounts}
           value={form.fromId}
           onChange={data.changeFrom}
@@ -34,7 +41,7 @@ export function TransferFields({
       </div>
       <div data-field="to" className="space-y-1.5">
         <AccountPicker
-          label="To"
+          label={TRANSFER_TO_TEXT}
           accounts={targets}
           value={form.toId}
           onChange={(toId) => {
@@ -82,7 +89,7 @@ export function TransferFields({
         <Input
           id="transfer-title"
           maxLength={500}
-          placeholder="Add a title, or leave blank"
+          placeholder={TITLE_PLACEHOLDER}
           value={form.title}
           onChange={(event) => {
             change({ title: withoutSignJoiner(event.target.value) });
