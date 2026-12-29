@@ -31,11 +31,20 @@ function takeBack(
 }
 
 /**
+ * A person changed this row before Auto-pay paid it (and so marked it `autoMade`): Auto-pay makes a
+ * row with `updated_at = created_at` and pays it 1 ms later, and any edit adds at least 1 ms more.
+ */
+const changedByPerson = (row: BackupEntryRow): boolean => row.updated_at > row.created_at + 1;
+
+/**
  * The bills that Auto-pay made after a payment that another Device has beaten: `_n1`, `_n2` and so
- * on, up to the first row that a person or an upload has seen.
+ * on, up to the first row that is not in `autoMade`, that an incoming file has or that a person
+ * changed.
  */
 function dropBillsAfterBeaten(run: Run, incomingIds: ReadonlySet<string>): void {
   const local = byId(run.local.entries);
+  // By item: a change to either half of a Transfer keeps both.
+  const changed = new Set(run.local.entries.filter(changedByPerson).map(itemKey));
   const beaten = run.local.entries.filter((row) => {
     if (row.status === 'scheduled' || !run.autoMade.has(itemKey(row))) return false;
     const merged = run.entries.get(row.id);
@@ -49,7 +58,9 @@ function dropBillsAfterBeaten(run: Run, incomingIds: ReadonlySet<string>): void 
     let ids: readonly string[] = start;
     while (ids.length > 0) {
       const rows = ids.flatMap((id) => local.get(derivedNextId(id) ?? '') ?? []);
-      if (rows.some((row) => !run.autoMade.has(itemKey(row)) || incomingIds.has(row.id))) break;
+      const stops = (row: BackupEntryRow) =>
+        !run.autoMade.has(itemKey(row)) || incomingIds.has(row.id) || changed.has(itemKey(row));
+      if (rows.some(stops)) break;
       for (const row of rows) takeBack(run, row);
       ids = rows.map((row) => row.id);
     }
