@@ -1,4 +1,6 @@
 /** Undo of deleted Entries says which links it could not keep (#700, slice D row 15). */
+import { accountStatement, testAccount, testTransfer } from '@/db/testing';
+import { type AccountId, type CivilDate, DEFAULT_ACCOUNT_ID } from '@/domain';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
@@ -53,6 +55,28 @@ describe('Undo with a lost link', () => {
     expect(said()).toEqual([text]);
     expect(await links(app)).toEqual(
       ['a', 'b', 'c'].map((id) => ({ id, goal: null, budget: null })),
+    );
+  });
+
+  it('a Transfer whose Goal no longer fits counts as one, though both halves lose it', async () => {
+    const sav = 'sav' as AccountId;
+    const halves = testTransfer('mv', sav, DEFAULT_ACCOUNT_ID, {
+      ...ON_GOAL,
+      occurredOn: '2026-12-05' as CivilDate,
+    });
+    const app = await openKeptApp('/entries', [
+      accountStatement(testAccount({ id: sav, name: 'Savings' })),
+      ...linkedSeed(halves),
+    ]);
+    const undo = await deleteEntries(app, ['Savings → Cash']);
+    await app.meanwhile([GOAL_TO_EUR]);
+    await app.user.click(undo);
+    const text = '1 entry restored. Its link to the goal was removed.';
+    expect(await screen.findByText(text)).toBeVisible();
+    await app.settle();
+    expect(said()).toEqual([text]);
+    expect(await links(app)).toEqual(
+      ['mv-in', 'mv-out'].map((id) => ({ id, goal: null, budget: null })),
     );
   });
 
