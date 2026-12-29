@@ -9,7 +9,7 @@ import {
   useHasAnyTaxFilings,
   useStoragePersistence,
 } from '@/db';
-import { err, MAX_BACKUP_BYTES, ok, type Result } from '@/domain';
+import { err, MAX_BACKUP_BYTES, ok, type Result, UNSUPPORTED_FILE_TEXT } from '@/domain';
 import { useHeldHistory } from '@/shared/hooks/use-discard-blocker';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { downloadBackupOrSay } from '@/shared/lib/download-backup-or-say';
@@ -30,8 +30,8 @@ export interface PendingRestoreFile {
 }
 
 function formatRestoreError(message: string): string {
-  return message === 'Unsupported file'
-    ? 'Unsupported file'
+  return message === UNSUPPORTED_FILE_TEXT
+    ? UNSUPPORTED_FILE_TEXT
     : `Couldn't restore backup: ${message}`;
 }
 

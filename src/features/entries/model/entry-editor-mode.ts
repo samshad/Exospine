@@ -13,6 +13,7 @@ import {
   type Entry,
   isWaitingInstallment,
   mayHaveSchedule,
+  TRANSFER_TEXT,
   type TransferLock,
   transferLock,
 } from '@/domain';
@@ -133,7 +134,7 @@ function plainView(
       kind === 'balance-correction'
         ? BALANCE_CORRECTION_TITLE
         : kind === 'transfer'
-          ? 'Transfer'
+          ? TRANSFER_TEXT
           : kind === 'tax-settlement' && entry !== null
             ? taxSettlementName(entry.direction)
             : null,

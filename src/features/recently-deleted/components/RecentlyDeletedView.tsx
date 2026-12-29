@@ -1,5 +1,6 @@
 import { LoadError, SettingsPageHeader } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { RECENTLY_DELETED_TEXT } from '@/shared/lib/settings-texts';
 import type { ReactNode } from 'react';
 
 import { LOAD_FAILED_LIST_TEXT } from '../model/restore-messages';
@@ -25,7 +26,7 @@ export function RecentlyDeletedView({ page, retentionPicker }: RecentlyDeletedVi
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
         kicker="Workspace Tool"
-        title="Recently Deleted"
+        title={RECENTLY_DELETED_TEXT}
         subtitle={introText(page.days)}
         actions={
           empty ? undefined : (

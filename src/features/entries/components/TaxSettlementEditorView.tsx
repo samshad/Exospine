@@ -2,6 +2,7 @@ import { AccountPicker, AmountInput, DateField, NoteField } from '@/components/d
 import { Input } from '@/components/ui/input';
 
 import { footerActions, frameProps } from '../model/entry-editor-data';
+import { EDIT_ENTRY_TEXT } from '../model/entry-messages';
 import type { TaxSettlementEditorData } from '../model/tax-settlement-form';
 import { EditableGroup } from './EditableGroup';
 import { EditorFooter } from './EditorFooter';
@@ -30,7 +31,7 @@ export function TaxSettlementEditorView({
   const { form, view, currency, errors, change } = data;
   return (
     <EditorFrame
-      title="Edit entry"
+      title={EDIT_ENTRY_TEXT}
       loadFailed={data.loadFailed}
       ready={data.ready && currency !== null}
       mode={{ tabs: null, text: view.modeText }}

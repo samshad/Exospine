@@ -18,6 +18,13 @@ import {
   withLostLinks,
 } from '@/domain/recently-deleted/lost-link-text';
 import { REFUSED_WRITE_TEXT } from '@/domain/refused-write';
+import {
+  ACCOUNT_TEXT,
+  BOOK_TEXT,
+  CATEGORY_TEXT,
+  LOAN_TEXT,
+  SUBCATEGORY_TEXT,
+} from '@/shared/lib/common-texts';
 import { savedReportsFullText } from '@/shared/lib/name-texts';
 
 /** A dialog that only says why an item stays in Recently Deleted; its one button is OK (D6). */
@@ -59,11 +66,11 @@ export const emptyFailedText = (reason: string) => `Could not empty: ${reason}`;
 export { goneText } from '@/shared/lib/undo-gone';
 
 const PARENT_NAMES: Record<ParentKind, string> = {
-  account: 'Account',
-  category: 'Category',
-  subcategory: 'Subcategory',
-  book: 'Book',
-  loan: 'Loan',
+  account: ACCOUNT_TEXT,
+  category: CATEGORY_TEXT,
+  subcategory: SUBCATEGORY_TEXT,
+  book: BOOK_TEXT,
+  loan: LOAN_TEXT,
 };
 
 /**

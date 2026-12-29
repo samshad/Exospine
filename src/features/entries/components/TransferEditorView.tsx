@@ -1,4 +1,7 @@
+import { TRANSFER_TEXT } from '@/domain';
+
 import { footerActions, frameProps } from '../model/entry-editor-data';
+import { EDIT_ENTRY_TEXT, NEW_ENTRY_TEXT } from '../model/entry-messages';
 import type { TransferEditorData } from '../model/transfer-editor-data';
 import { EditorNotices } from './EditorBanner';
 import { EditorFooter } from './EditorFooter';
@@ -33,7 +36,7 @@ export function TransferEditorView({
 
   return (
     <EditorFrame
-      title={isNew || duplicated ? 'New entry' : 'Edit entry'}
+      title={isNew || duplicated ? NEW_ENTRY_TEXT : EDIT_ENTRY_TEXT}
       ready={ready && currency !== null}
       loadFailed={data.status === 'error'}
       mode={{
@@ -46,7 +49,7 @@ export function TransferEditorView({
               },
             }
           : null,
-        text: switchable ? null : (view.modeText ?? 'Transfer'),
+        text: switchable ? null : (view.modeText ?? TRANSFER_TEXT),
       }}
       {...frameProps(data)}
       focusTargets={FOCUS_TARGETS}
