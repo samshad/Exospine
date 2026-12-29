@@ -210,6 +210,7 @@ export * from './schedule/waiting-window';
 export * from './snapshot/backup-reminder';
 export * from './snapshot/backup-schema';
 export * from './sort-order';
+export * from './sync';
 export * from './tax/books-in-period';
 export * from './tax/entry-tax';
 export * from './tax/entry-tax-figures';
