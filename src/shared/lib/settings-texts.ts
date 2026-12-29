@@ -1,7 +1,5 @@
 // Names and hints of the Settings pages. Kept apart from `common-texts` so the main chunk does not carry them.
 
-/** The Saved Titles page's name. */
-export const SAVED_TITLES_TEXT = 'Saved Titles';
 /** The Category management page's name. */
 export const MANAGE_CATEGORIES_TEXT = 'Manage Categories';
 /** The line under the Manage Categories name. */

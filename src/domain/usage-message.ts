@@ -59,8 +59,11 @@ export const DELETED_ITEMS_USAGE_LABEL = {
   plural: 'deleted items in Recently Deleted',
 } as const satisfies UsageLabel<'deletedItems'>;
 
+/** The Saved Titles page's name and the plural in the usage label. */
+export const SAVED_TITLES_TEXT = 'Saved Titles';
+
 export const SAVED_TITLES_USAGE_LABEL = {
   check: 'savedTitles',
   singular: 'Saved Title',
-  plural: 'Saved Titles',
+  plural: SAVED_TITLES_TEXT,
 } as const satisfies UsageLabel<'savedTitles'>;
