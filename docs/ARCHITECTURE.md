@@ -70,10 +70,12 @@ src/
     testing/              In-memory client for tests only (`@/db/testing`)
     schema/               Migration runner and additive migrations
     repositories/         Queries (filter, aggregate, paginate in SQL)
-    save/                 Save Tracker, typed save keys and the browser ports
+    save/                 Save Tracker, `saveThroughTracker` (`save-write.ts`), typed save keys and the browser ports
+    snapshot/             Backup, Restore and Clear this device
     tabs/                 One tab at a time: tab ownership, messages and adapters
     startup/              Storage support check and `startDatabase`
     hooks/                Database provider, query keys, TanStack Query hooks
+    dev/                  Demo data for development
   shared/                 Generic non-domain utilities
     lib/  hooks/
   test/setup.ts           Vitest setup (jest-dom matchers, cleanup)
