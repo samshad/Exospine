@@ -6,15 +6,23 @@
   // would turn these on when they are left out, so pin them off.
   "workers_dev": false,
   "preview_urls": false,
-  // Static assets only for now. The Google sign-in Worker (M5.1) adds
-  // "main", "run_worker_first" for its login routes, and observability with
-  // invocation_logs off (callback URLs carry `?code=`).
+  // Static assets, plus the Google sign-in server, which only answers /auth/.
+  "main": "./servers/login/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/auth/*"],
     // Deep links such as /accounts/chq load index.html; the app router takes over.
     "not_found_handling": "single-page-application",
   },
   "previews": {},
+  // Callback addresses carry `?code=`, the login code: no invocation logs, and
+  // no query string in what is logged.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "invocation_logs": false },
+  },
   // Never send COOP or COEP headers (here or in public/_headers): they break
   // the Google sign-in popup.
 }
