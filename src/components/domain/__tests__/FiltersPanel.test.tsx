@@ -118,7 +118,8 @@ describe('FiltersPanel', () => {
     expect(screen.getByRole('switch', { name: 'Not these categories' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Money in' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Money out' })).toBeVisible();
-    for (const name of ['Normal', 'Transfer', 'Balance correction']) {
+    const types = ['Normal', 'Upcoming', 'Repeating', 'Subscription', 'Transfer'];
+    for (const name of [...types, 'Balance correction']) {
       expect(screen.getByRole('checkbox', { name })).toBeVisible();
     }
     expect(screen.getByRole('checkbox', { name: 'Chequing ••1234' })).toBeVisible();
@@ -351,6 +352,51 @@ describe('FiltersPanel', () => {
     expect(min).toHaveValue('1.2.3');
     expect(min).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  });
+});
+
+describe('FiltersPanel "Paid status"', () => {
+  const show = (filter: EntryFilter) => {
+    const onApply = vi.fn();
+    render(
+      <FiltersPanel
+        open
+        showStatus
+        filter={filter}
+        categories={categories}
+        accounts={accounts}
+        budgets={budgets}
+        goals={goals}
+        loans={loans}
+        currencies={currencies}
+        onOpenChange={vi.fn()}
+        onApply={onApply}
+      />,
+    );
+    return { onApply, user: userEvent.setup() };
+  };
+
+  it('is not offered by default', () => {
+    setup();
+    expect(screen.queryByRole('heading', { name: 'Paid status' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Not paid' })).toBeNull();
+  });
+
+  it('applies the ticked statuses', async () => {
+    const { user, onApply } = show(EMPTY_FILTER);
+    await user.click(screen.getByRole('checkbox', { name: 'Not paid' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Skipped' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onApply).toHaveBeenCalledWith({ ...EMPTY_FILTER, statuses: ['scheduled', 'skipped'] });
+  });
+
+  it('Reset then Apply clears the statuses', async () => {
+    const { user, onApply } = show({ ...EMPTY_FILTER, statuses: ['posted', 'scheduled'] });
+    expect(screen.getByRole('checkbox', { name: 'Paid' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Not paid' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onApply).toHaveBeenCalledWith(EMPTY_FILTER);
   });
 });
 
