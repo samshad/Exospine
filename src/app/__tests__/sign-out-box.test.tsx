@@ -30,7 +30,8 @@ describe('the sign-out box', () => {
       .getAllByRole('button')
       .map((button) => button.textContent)
       .sort();
-    expect(names).toEqual(['Cancel', 'Clear This Device', 'Sign out']);
+    // "Close" is the corner button every shared dialog has; the other three are the spec's.
+    expect(names).toEqual(['Cancel', 'Clear This Device', 'Close', 'Sign out']);
   });
 
   it('changes nothing on "Cancel"', async () => {
