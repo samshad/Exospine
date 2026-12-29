@@ -8,6 +8,7 @@ import {
   resolveNumberMarks,
   type SeparatorError,
   type TimeFormat,
+  WEEKDAY_NAMES,
 } from '@/domain';
 import { localeFirstDayOfWeek } from '@/shared/lib/first-day-of-week';
 
@@ -35,11 +36,14 @@ export interface FormattingPageState {
 export type NumberFormatChipId = 'system' | 'comma-dot' | 'dot-comma' | 'space-comma' | 'custom';
 export type NumberFormatPresetId = Exclude<NumberFormatChipId, 'custom'>;
 
+/** The choice that follows the device, as a chip, a segment or the start of one. */
+export const SYSTEM_TEXT = 'System';
+
 export const NUMBER_FORMAT_PRESETS: readonly {
   readonly id: NumberFormatPresetId;
   readonly label: string;
 }[] = [
-  { id: 'system', label: 'System' },
+  { id: 'system', label: SYSTEM_TEXT },
   { id: 'comma-dot', label: '1,234.56' },
   { id: 'dot-comma', label: '1.234,56' },
   { id: 'space-comma', label: '1 234,56' },
@@ -145,17 +149,7 @@ export function formatCustomSeparatorPreview(
   });
 }
 
-const WEEKDAY_NAMES = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-] as const;
-
 /** Detects the browser locale's first day of week name (e.g. "Sunday" or "Monday"). */
 export function detectSystemFirstDay(localeTag?: string): string {
-  return WEEKDAY_NAMES[localeFirstDayOfWeek(localeTag)] ?? 'Sunday';
+  return WEEKDAY_NAMES[localeFirstDayOfWeek(localeTag)] ?? WEEKDAY_NAMES[0];
 }

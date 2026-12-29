@@ -1,5 +1,5 @@
 import { type AmountBasis, formatMonthYear, type CivilDate } from '@/domain';
-import { DAY_COLUMN_TEXT } from '@/shared/lib/common-texts';
+import { ACCOUNT_TEXT, DAY_COLUMN_TEXT } from '@/shared/lib/common-texts';
 
 import { FILTERS_TEXT, TAX_COLLECTED_TEXT, TAX_PAID_TEXT } from './custom-report-texts';
 import { PRE_TAX_TEXT } from './tax-report-texts';
@@ -11,7 +11,7 @@ export const LEDGER_TITLE_TEXT = 'Monthly Notebook Ledger';
 export const LEDGER_TOTAL_TEXT = 'Total';
 /** The four column heads, left to right. */
 export function ledgerColumns(): readonly [string, string, string, string] {
-  return [DAY_COLUMN_TEXT, 'Description', 'Account', LEDGER_TOTAL_TEXT];
+  return [DAY_COLUMN_TEXT, 'Description', ACCOUNT_TEXT, LEDGER_TOTAL_TEXT];
 }
 /** The three heads that stand before Total while Tax is on. */
 export function ledgerTaxColumns(): readonly [string, string, string] {

@@ -9,14 +9,26 @@ import {
   signedAmount,
   type RecentlyDeletedItem,
   type RetentionDays,
+  TRANSFER_FROM_TEXT,
+  TRANSFER_TEXT,
+  TRANSFER_TO_TEXT,
 } from '@/domain';
+import {
+  ACCOUNT_TEXT,
+  BOOK_TEXT,
+  BUDGET_TEXT,
+  CATEGORY_TEXT,
+  GOAL_TEXT,
+  LOAN_TEXT,
+  SUBCATEGORY_TEXT,
+} from '@/shared/lib/common-texts';
 
 import { isSubcategoryItem } from './restore-messages';
 
 /** One side of a deleted Transfer, as the contents dialog lists it. */
 export interface DeletedHalf {
   id: string;
-  label: 'From' | 'To';
+  label: typeof TRANSFER_FROM_TEXT | typeof TRANSFER_TO_TEXT;
   accountName: string;
   /** Signed Minor Units: negative leaves the Account. */
   value: number;
@@ -47,13 +59,13 @@ export interface DeletedGroup {
 
 const BADGES: Record<ItemType, string> = {
   entry: 'Entry',
-  transfer: 'Transfer',
-  account: 'Account',
-  category: 'Category',
-  book: 'Book',
-  budget: 'Budget',
-  goal: 'Goal',
-  loan: 'Loan',
+  transfer: TRANSFER_TEXT,
+  account: ACCOUNT_TEXT,
+  category: CATEGORY_TEXT,
+  book: BOOK_TEXT,
+  budget: BUDGET_TEXT,
+  goal: GOAL_TEXT,
+  loan: LOAN_TEXT,
   'tax-rate': 'Tax Rate',
   'saved-report': 'Saved Report',
   'tax-filing': 'Tax Filing',
@@ -73,7 +85,7 @@ export const emptyText = 'Nothing was deleted lately.';
 
 /** A Subcategory is a `category` item whose Category has a parent. */
 const badgeOf = (item: RecentlyDeletedItem): string =>
-  isSubcategoryItem(item) ? 'Subcategory' : BADGES[item.itemType];
+  isSubcategoryItem(item) ? SUBCATEGORY_TEXT : BADGES[item.itemType];
 
 function contentsOf(item: RecentlyDeletedItem): string[] {
   if (item.payload.type !== 'category') return [];
@@ -95,7 +107,7 @@ function halvesOf(item: RecentlyDeletedItem, names: (id: string | null) => strin
   if (item.payload.type !== 'transfer') return [];
   return item.payload.halves.map((half) => ({
     id: half.id,
-    label: half.direction === 'outflow' ? 'From' : 'To',
+    label: half.direction === 'outflow' ? TRANSFER_FROM_TEXT : TRANSFER_TO_TEXT,
     accountName: names(half.accountId),
     value: signed(half),
     currency: half.currency,

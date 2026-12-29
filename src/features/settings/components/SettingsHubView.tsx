@@ -9,13 +9,15 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { HOME_AND_BUSINESS_BOOKS_TEXT } from '@/shared/lib/common-texts';
+import { SETTINGS_TEXT } from '@/shared/lib/common-texts';
+import { DATA_BACKUP_TEXT, FORMATTING_HINT, FORMATTING_TEXT } from '@/shared/lib/settings-texts';
 import { ChevronRightIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { ScheduledSettingsState } from '../model/scheduled-settings';
 import type { SettingsTaxState } from '../model/settings-tax';
+import { WORKSPACE_TOOLS } from '../model/workspace-tools';
 import { ClearDeviceDialog } from './ClearDeviceDialog';
 import { ScheduledEntriesRows, SettingSwitchRow } from './ScheduledEntriesRows';
 import { SettingsPlanCard } from './SettingsPlanCard';
@@ -77,29 +79,6 @@ export interface SettingsHubViewProps {
   readonly onConfirmClearDevice: () => void;
 }
 
-const WORKSPACE_TOOLS = [
-  {
-    to: '/settings/categories',
-    label: 'Manage Categories',
-    description: 'Groups, subcategories & icons',
-  },
-  {
-    to: '/settings/books',
-    label: 'Books',
-    description: HOME_AND_BUSINESS_BOOKS_TEXT,
-  },
-  {
-    to: '/settings/saved-titles',
-    label: 'Saved Titles',
-    description: 'Auto-title rules & defaults',
-  },
-  {
-    to: '/settings/recently-deleted',
-    label: 'Recently Deleted',
-    description: 'Restore anything you deleted',
-  },
-] as const;
-
 /** 6-card Settings hub (`/settings`) matching 03 §2.7.1 responsive layout. */
 export function SettingsHubView({
   tax,
@@ -130,14 +109,14 @@ export function SettingsHubView({
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
         kicker="Workspace Preferences"
-        title="Settings"
+        title={SETTINGS_TEXT}
         subtitle="Formatting, entries, backup, and workspace tools."
       />
 
       <div className="grid grid-cols-1 gap-4 min-[880px]:grid-cols-2">
         <HubLinkCard
-          title="Formatting & Regional"
-          description="Main currency, number format, short numbers, percentages, clock, and week start."
+          title={FORMATTING_TEXT}
+          description={FORMATTING_HINT}
           to="/settings/formatting"
         />
 
@@ -167,7 +146,7 @@ export function SettingsHubView({
         </Card>
 
         <HubLinkCard
-          title="Data & Backup"
+          title={DATA_BACKUP_TEXT}
           description="Download a Backup, restore from a file, or export and import CSV."
           to="/settings/data-backup"
           action={

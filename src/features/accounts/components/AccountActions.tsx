@@ -7,6 +7,7 @@ import { accountYearLedgerPath } from '@/shared/lib/report-paths';
 import { Link, useLocation } from 'react-router';
 
 import type { AccountDetailsData } from '../model/account-details-data';
+import { ACCOUNT_INFO_TEXT, EDIT_ACCOUNT_TEXT } from '../model/account-messages';
 
 /** The action row: Edit, Year ledger, Correct balance, Transfer and Close. */
 export function AccountActions({ data }: { data: AccountDetailsData }) {
@@ -15,7 +16,7 @@ export function AccountActions({ data }: { data: AccountDetailsData }) {
     <div className="flex flex-wrap items-center gap-2">
       <Button asChild variant="outline">
         <Link to={`/accounts/${data.id}/edit`} state={modalState(location)}>
-          {data.isClosed ? 'Account info' : 'Edit account'}
+          {data.isClosed ? ACCOUNT_INFO_TEXT : EDIT_ACCOUNT_TEXT}
         </Link>
       </Button>
       <Button asChild variant="outline">
