@@ -5,12 +5,15 @@ export interface AccountSwatch {
   readonly argb: number;
 }
 
+/** The name of the red swatch, which charts leave out. */
+export const RED_SWATCH_NAME = 'Red';
+
 /** The 8 preset colours, same in both themes. */
 export const ACCOUNT_SWATCHES: readonly AccountSwatch[] = [
   { name: 'Green', argb: 0xff2e7d32 },
   { name: 'Blue', argb: 0xff1565c0 },
   { name: 'Purple', argb: 0xff6a1b9a },
-  { name: 'Red', argb: 0xffc62828 },
+  { name: RED_SWATCH_NAME, argb: 0xffc62828 },
   { name: 'Orange', argb: 0xffef6c00 },
   { name: 'Yellow', argb: 0xfff9a825 },
   { name: 'Teal', argb: 0xff00838f },

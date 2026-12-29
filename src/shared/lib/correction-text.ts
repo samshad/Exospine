@@ -1,5 +1,8 @@
 export const CORRECTION_FAILED_TEXT = "Couldn't save the correction.";
 
+/** The name of the Balance Corrections figure and of its counting switch. */
+export const BALANCE_CORRECTIONS_TEXT = 'Balance corrections';
+
 /** Beside the button that is off while a change waits and nothing has failed. */
 export const CORRECTION_WAITS_TEXT =
   'A change is still being saved. You can correct the balance once it is saved.';

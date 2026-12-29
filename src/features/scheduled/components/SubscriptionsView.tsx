@@ -1,6 +1,6 @@
 import { LoadError } from '@/components/domain';
 import { Button } from '@/components/ui/button';
-import { INCOME_TEXT } from '@/shared/lib/common-texts';
+import { INCOME_TEXT } from '@/domain';
 import { ENTRIES_LOAD_FAILED_TEXT } from '@/shared/lib/load-texts';
 
 import type { SubscriptionsPageData } from '../model/subscriptions-page';

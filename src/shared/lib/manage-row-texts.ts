@@ -1,6 +1,13 @@
 // Texts of the Budget and Goal Manage rows. Kept apart from common-texts so only those lazy
 // pages carry them, not the main chunk.
 
+/** The button that brings an archived item back. */
+export const UNARCHIVE_TEXT = 'Unarchive';
+/** The button that archives an item. */
+export const ARCHIVE_TEXT = 'Archive';
+/** The button that un-archives a Budget or Goal; not the Backup Restore. */
+export const RESTORE_ARCHIVED_TEXT = 'Restore';
+
 /** The drag handle's label of a Manage row. */
 export const reorderHandleText = (name: string) => `Reorder ${name}`;
 /** Toast when Archive was refused or failed. */

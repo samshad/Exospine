@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '../money/currency-code';
 import { anyTooLarge, type TotalAmount } from '../money/total-amount';
+import { EXPENSE_TEXT, INCOME_TEXT, NET_TEXT } from './entry-kind-texts';
 import type { CurrencyTotals } from './filter-totals';
 
 /** One labelled figure of a summary line. */
@@ -43,9 +44,9 @@ export function summaryRows(totals: readonly CurrencyTotals[]): SummaryRow[] {
     parts: total.taxOnly
       ? []
       : [
-          { label: 'Income', value: total.income, plusSign: false, spending: false },
-          { label: 'Expense', value: total.expense, plusSign: false, spending: true },
-          { label: 'Net', value: total.net, plusSign: true, spending: false },
+          { label: INCOME_TEXT, value: total.income, plusSign: false, spending: false },
+          { label: EXPENSE_TEXT, value: total.expense, plusSign: false, spending: true },
+          { label: NET_TEXT, value: total.net, plusSign: true, spending: false },
         ],
     corrections:
       total.correctionsIn === null || total.correctionsOut === null

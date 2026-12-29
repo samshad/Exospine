@@ -4,8 +4,9 @@ import {
   type CategoryKind,
   LOOK_BACKS,
   type LookBack,
+  INCOME_TEXT,
 } from '@/domain';
-import { EARNED_TEXT, INCOME_TEXT, SPENDING_TEXT, SPENT_TEXT } from '@/shared/lib/common-texts';
+import { EARNED_TEXT, SPENDING_TEXT, SPENT_TEXT } from '@/shared/lib/common-texts';
 
 /** The Category report's words (docs/srs/03 §2.6.4; plan §5 and non-spec texts). */
 export const CATEGORY_KICKER_TEXT = 'Benchmarks';

@@ -14,6 +14,7 @@ import {
   type Result,
   stampBounds,
   todayIn,
+  UNSUPPORTED_FILE_TEXT,
   utcMillis,
   validateBackupEnvelope,
   validateRestoredReferences,
@@ -88,7 +89,7 @@ export async function parseAndVerifyBackup(
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return err({ code: 'invalid-envelope', message: 'Unsupported file' });
+    return err({ code: 'invalid-envelope', message: UNSUPPORTED_FILE_TEXT });
   }
 
   const envelopeResult = validateBackupEnvelope(parsed, {

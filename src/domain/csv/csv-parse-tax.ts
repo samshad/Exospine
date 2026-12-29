@@ -7,7 +7,7 @@ import { err, ok, type Result } from '../result';
 import { inclusiveTax } from '../tax/inclusive-tax';
 import { type TaxFieldsProblem, validateTaxFields } from '../tax/tax-fields';
 import { parseTaxRate, type TaxRate } from '../tax/tax-rate';
-import { parseCsvAmount, readCsvAmount } from './csv-amount';
+import { parseCsvAmount, readCsvAmount, UNPARSED_AMOUNT_TEXT } from './csv-amount';
 import type { BankColumnMap, CsvFormat } from './csv-detect';
 import {
   parseBankDirection,
@@ -194,7 +194,7 @@ export function parseBankAmountAndDirection(input: {
       }
       return ok({ amount: c.value.amount, direction: 'inflow', currency: c.value.currency });
     }
-    return err('Unable to parse amount');
+    return err(UNPARSED_AMOUNT_TEXT);
   }
 
   const rawAmount = reader.getExact(bankMap.amountColumn);

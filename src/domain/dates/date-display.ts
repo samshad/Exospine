@@ -2,7 +2,8 @@ import { addDays, civilDateParts, type CivilDate, weekdayOf } from './civil-date
 import { MONTH_NAMES } from './month-names';
 import { quarterNumber, type Period } from './period';
 
-const WEEKDAYS = [
+/** The weekday names, Sunday first, in the order of `weekdayOf`. */
+export const WEEKDAY_NAMES = [
   'Sunday',
   'Monday',
   'Tuesday',
@@ -67,5 +68,5 @@ export function formatMonthYear(date: CivilDate): string {
 /** 'Sunday, December 13, 2026'. Fixed English; no Intl, no Date. */
 export function formatLongDate(date: CivilDate): string {
   const { year, day } = civilDateParts(date);
-  return `${WEEKDAYS[weekdayOf(date)] ?? ''}, ${formatMonthName(date)} ${String(day)}, ${String(year)}`;
+  return `${WEEKDAY_NAMES[weekdayOf(date)] ?? ''}, ${formatMonthName(date)} ${String(day)}, ${String(year)}`;
 }
