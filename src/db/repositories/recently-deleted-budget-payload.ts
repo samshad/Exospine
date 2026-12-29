@@ -10,7 +10,8 @@ import {
   rowToBudget,
   rowToBudgetLimit,
 } from './budget-row';
-import { allOf, type Json, rowOfKinds } from './json-guards';
+import { type Json } from '@/shared/lib/json-guards';
+import { allOf, rowOfKinds } from './json-guards';
 
 type BudgetPayload = Extract<ItemPayload, { type: 'budget' }>;
 const isTextList = (value: unknown): value is string[] =>

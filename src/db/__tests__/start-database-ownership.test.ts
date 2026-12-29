@@ -7,6 +7,7 @@ import { startDatabase, type StartupResult } from '../startup/start-database';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 import type { OwnershipState, TabOwnership } from '../tabs/tab-ownership';
 
 const PREFERENCE = [{ sql: "INSERT INTO device_preferences (key, value) VALUES ('a', '1')" }];
@@ -62,6 +63,7 @@ async function started(
     },
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error(`expected ready, got ${result.kind}`);
   return result.database;

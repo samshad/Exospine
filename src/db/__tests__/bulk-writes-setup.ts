@@ -6,6 +6,7 @@ import { testEntry } from '../testing/entry-fixture';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 export async function openDatabase(): Promise<Database> {
   const result = await startDatabase({
@@ -14,6 +15,7 @@ export async function openDatabase(): Promise<Database> {
     openClient: createMemoryClient,
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   return result.database;

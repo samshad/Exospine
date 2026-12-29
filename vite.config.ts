@@ -17,11 +17,15 @@ import { mainModulesPlugin } from './scripts/main-modules-plugin.ts';
 // `server.headers` / `preview.headers` that set such policies; ESLint rejects
 // those header names anywhere in the repo.
 // Addresses the service worker must never answer with the app shell.
-// M5.1 adds its login route prefix here (for example /^\/auth\//), beside run_worker_first in wrangler.jsonc, so the service worker never answers a login address with the app shell.
-const NAVIGATE_FALLBACK_DENYLIST: RegExp[] = [];
+// The login server's addresses, as in run_worker_first in wrangler.jsonc.
+const NAVIGATE_FALLBACK_DENYLIST: RegExp[] = [/^\/auth\//];
 
 // Test files that never touch the DOM run in plain Node (no jsdom setup per file). A new DOM-free folder joins by adding its glob here; a test here that comes to need the DOM moves out of these folders, never gets skipped.
-const NODE_TEST_GLOBS = ['src/domain/**/*.test.{ts,tsx}', 'src/**/model/**/*.test.{ts,tsx}'];
+const NODE_TEST_GLOBS = [
+  'src/domain/**/*.test.{ts,tsx}',
+  'src/**/model/**/*.test.{ts,tsx}',
+  'servers/**/*.test.ts',
+];
 
 // An installed app keeps each file with the headers it came with. A new cache name whenever public/_headers changes makes it fetch every file again.
 const HEADERS_HASH = createHash('sha256')

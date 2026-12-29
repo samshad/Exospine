@@ -7,6 +7,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 describe('useSetCycleStartDay', () => {
   it('saves the start day at once and refreshes the read', async () => {
@@ -16,6 +17,7 @@ describe('useSetCycleStartDay', () => {
       openClient: createMemoryClient,
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
+      login: createFakeLoginPort(),
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     const { result } = renderHook(

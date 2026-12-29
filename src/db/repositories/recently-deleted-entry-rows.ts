@@ -3,7 +3,7 @@ import type { Entry } from '@/domain';
 import type { SqlValue } from '../client/db-client';
 import { ENTRY_COLUMNS } from './entry-columns';
 import { type EntryRow, entryParams, rowToEntry } from './entry-row';
-import { isCount, isRecord, isText, nullable } from './json-guards';
+import { isCount, isRecord, isText, nullable } from '@/shared/lib/json-guards';
 
 /** Stored `entries` columns that must hold text, a number, or a number or null (the rest: text or null). */
 const TEXT_COLUMNS = [

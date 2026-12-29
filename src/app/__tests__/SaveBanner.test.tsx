@@ -1,5 +1,6 @@
 import { startDatabase, type StartupResult } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,7 @@ function flakyStart(
       },
       requestPersistence: () => Promise.resolve(),
       storage,
+      login: createFakeLoginPort(),
     });
 }
 

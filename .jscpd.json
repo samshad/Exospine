@@ -1,5 +1,5 @@
 {
-  "path": ["src"],
+  "path": ["src", "servers"],
   "ignore": [
     "**/__tests__/**",
     "**/*.test.*",

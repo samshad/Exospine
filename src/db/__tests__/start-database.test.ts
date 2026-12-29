@@ -8,6 +8,7 @@ import { checkStorageSupport } from '../startup/storage-support';
 import { createMemoryClient } from '../testing/memory-client';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { createFakeLoginPort } from '../testing/fake-login-port';
 
 function deps(overrides: Partial<StartupDeps> = {}, calls: string[] = []): StartupDeps {
   return {
@@ -31,6 +32,7 @@ function deps(overrides: Partial<StartupDeps> = {}, calls: string[] = []): Start
       return Promise.resolve();
     },
     storage: createMemoryStorage(),
+    login: createFakeLoginPort(),
     ...overrides,
   };
 }

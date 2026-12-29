@@ -10,6 +10,7 @@ import {
   testCategory,
   testEntry,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CategoryId, CivilDate, CurrencyCode, EntryId, MinorUnits } from '@/domain';
 import * as downloadMod from '@/shared/lib/download-csv';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -186,6 +187,7 @@ describe('CSV export flows', () => {
         openClient: () => Promise.resolve(wrappedClient),
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
+        login: createFakeLoginPort(),
       });
       if (result.kind === 'ready') {
         await result.database.tracker.write(saveKeys.preference('seed'), seedLedger());

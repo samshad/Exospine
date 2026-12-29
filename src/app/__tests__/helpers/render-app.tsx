@@ -1,5 +1,6 @@
 import {
   type KeyValueStore,
+  type LoginPort,
   saveKeys,
   type Statement,
   startDatabase,
@@ -11,6 +12,7 @@ import {
   firstRunSeed,
   fixedOwnership,
 } from '@/db/testing';
+import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { CurrencyCode } from '@/domain';
 import { preloadLazyPages } from '@/shared/lib/lazy-page';
 import { render } from '@testing-library/react';
@@ -63,6 +65,7 @@ export function memoryStart(
   seed: readonly Statement[] = [],
   storage: KeyValueStore = createMemoryStorage(),
   openClient: () => ReturnType<typeof createMemoryClient> = createMemoryClient,
+  login: LoginPort = createFakeLoginPort(),
 ): () => Promise<StartupResult> {
   return async () => {
     const result = await startDatabase({
@@ -71,6 +74,7 @@ export function memoryStart(
       openClient,
       requestPersistence: () => Promise.resolve(),
       storage,
+      login,
     });
     if (result.kind === 'ready' && seed.length > 0) {
       const seeded = await result.database.tracker.write(saveKeys.preference('seed'), seed);

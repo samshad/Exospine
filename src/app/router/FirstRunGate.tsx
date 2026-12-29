@@ -18,6 +18,7 @@ import { OnboardingPage } from '../pages/OnboardingPage';
 import { StorageFailurePage } from '../pages/StorageFailurePage';
 import { useLeaveWarning } from '../providers/use-leave-warning';
 import { useSaveNotice } from '../providers/use-save-notice';
+import { useSignInReturn } from '../state/use-sign-in-return';
 
 const RefusedNote = lazyNamed(() => import('../layouts/RefusedNote'), 'RefusedNote');
 
@@ -39,6 +40,7 @@ export function FirstRunGate() {
   // Every page sits under this layout, so the save warnings are mounted once, here.
   useLeaveWarning();
   useSaveNotice();
+  useSignInReturn();
   // Held here and shown by the App Shell, so one that comes during /onboarding waits for the way back.
   const refusedSaves = useRefusedSaves();
   const { saves } = refusedSaves;
