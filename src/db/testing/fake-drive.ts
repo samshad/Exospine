@@ -92,8 +92,9 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
 
   function add(name: string, properties: DriveProperties, text: string): DriveFile {
     made += 1;
-    // Later files get later times, so "created first" can be told apart.
-    const createdTime = `2026-01-01T00:00:00.${String(made).padStart(6, '0')}Z`;
+    // Each file is a millisecond later than the one before, so "created first" can be told apart.
+    const seconds = String(Math.floor(made / 1000)).padStart(2, '0');
+    const createdTime = `2026-01-01T00:00:${seconds}.${String(made % 1000).padStart(3, '0')}Z`;
     return write(`file-${String(made)}`, name, createdTime, properties, text);
   }
 
