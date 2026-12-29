@@ -156,7 +156,7 @@ export async function paymentLanded(
           params: [id, updatedAt, id, updatedAt],
         }
       : markerStands(paidMarker);
-  const rows = await client.query<{ n: number }>(`SELECT ${sql} AS n /* payment check */`, [
+  const rows = await client.query<{ n: number }>(`SELECT /* payment check */ ${sql} AS n`, [
     ...params,
   ]);
   return rows[0]?.n === 1;
