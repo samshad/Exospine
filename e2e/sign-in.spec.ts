@@ -54,8 +54,13 @@ for (const { name, viewport } of SIZES) {
       await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
       await expect(page).toHaveURL(`${APP}/overview`);
 
+      // Start-up is over once the refresh has answered: no second message by then.
+      const refreshed = page.waitForResponse(`${APP}/auth/refresh`);
       await page.reload();
+      await refreshed;
       await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+      // Counted once: `toHaveCount(0)` would wait until a message had closed by itself.
+      expect(await toasts(page).count()).toBe(0);
       await page.goto('/settings');
       await expectSignedInPage(page, `Signed in as ${email}`);
       await expect(toasts(page)).toHaveCount(0);
@@ -120,10 +125,14 @@ for (const { name, viewport } of SIZES) {
       if (narrow) await layout.expectTapHeight(...boxButtons);
       if (viewport.width === 320) await layout.expectStackedFullWidth(...boxButtons);
       await button(box, 'Cancel').click();
+      expect((await account(request, email)).revokes).toBe(0);
       await signOut(page);
       await expectNoControls(page);
       await expect.poll(() => sessionCookie(context)).toBeUndefined();
       await expect.poll(async () => (await account(request, email)).revokes).toBe(1);
+      await page.reload();
+      await expectNoControls(page);
+      expect((await account(request, email)).revokes).toBe(1);
     });
   });
 }
