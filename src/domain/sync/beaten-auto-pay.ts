@@ -1,8 +1,9 @@
 import { isWaitingInstallment } from '../loans/installment-changes';
 import { ENTRY_KINDS, ENTRY_STATUSES } from '../entries/entry-facts';
 import { oneOf } from '../one-of';
+import { nextIdOf, paymentIdOf } from '../schedule/next-id';
 import type { BackupData, BackupEntryRow } from '../snapshot/backup-row-schemas';
-import { derivedInstallmentId, derivedNextId, derivedPaymentId } from './derived-ids';
+import { derivedInstallmentId } from './derived-ids';
 import type { Markers } from './markers';
 import { sameRow } from './merge-row';
 
@@ -57,7 +58,7 @@ function dropBillsAfterBeaten(run: Run, incomingIds: ReadonlySet<string>): void 
   for (const start of starts.values()) {
     let ids: readonly string[] = start;
     while (ids.length > 0) {
-      const rows = ids.flatMap((id) => local.get(derivedNextId(id) ?? '') ?? []);
+      const rows = ids.flatMap((id) => local.get(nextIdOf(id) ?? '') ?? []);
       const stops = (row: BackupEntryRow) =>
         !run.autoMade.has(itemKey(row)) || incomingIds.has(row.id) || changed.has(itemKey(row));
       if (rows.some(stops)) break;
@@ -110,7 +111,7 @@ export function isWaitingRow(row: BackupEntryRow): boolean {
 function settleInstallments({ entries, markers }: Run): void {
   for (const row of [...entries.values()]) {
     if (!isWaitingRow(row)) continue;
-    if (entries.has(derivedPaymentId(row.id))) {
+    if (entries.has(paymentIdOf(row.id) ?? '')) {
       takeBack({ entries, markers }, row);
       continue;
     }

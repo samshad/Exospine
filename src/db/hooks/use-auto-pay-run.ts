@@ -14,6 +14,7 @@ import { listCategories } from '../repositories/categories-repository';
 import { listWaitingEntries, readNextStates } from '../repositories/schedule-queries';
 import { resolutionStatements } from '../repositories/schedule-statements';
 import { getAutoPaySettings } from '../repositories/settings-repository';
+import { markAutoPaid } from '../repositories/sync-state-repository';
 import { saveKeys } from '../save/save-keys';
 import { goalReachedCheck } from './goal-reached-check';
 import type { HeldInstallments, InstallmentRun } from './installment-run';
@@ -95,8 +96,11 @@ function useAutoPayPlans(): UseMutationResult<
     });
     return {
       key: saveKeys.autoPay(today),
-      statements: plans.flatMap((plan) =>
-        resolutionStatements(plan, RESOLUTION_FIELDS, { onlyIfDueAsRead: true }),
+      statements: markAutoPaid(
+        plans.flatMap((plan) =>
+          resolutionStatements(plan, RESOLUTION_FIELDS, { onlyIfDueAsRead: true }),
+        ),
+        plans.flatMap((plan) => [...plan.rows, ...plan.next]),
       ),
       result: {
         paid,

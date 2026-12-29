@@ -9,9 +9,14 @@ import { HOME_BOOK_SQL } from '../schema/home-book';
 
 /**
  * Every synced table (Budgets, Category Limits, Goals and Loans included) plus the local-only
- * preferences.
+ * tables. `sync_state` comes first: without its `recording` the triggers note nothing of the rest.
  */
-const LOCAL_TABLES = [...SYNCED_BACKUP_TABLES, 'device_preferences'] as const;
+const LOCAL_TABLES = [
+  'sync_state',
+  ...SYNCED_BACKUP_TABLES,
+  'device_preferences',
+  'sync_changes',
+] as const;
 
 /** Empties one local table. */
 export function clearTableStatement(table: string): Statement {
@@ -19,8 +24,8 @@ export function clearTableStatement(table: string): Statement {
 }
 
 /**
- * SQL statements that wipe all local ledger, settings, and device preference tables, and make the
- * built-in Home Book again.
+ * SQL statements that wipe all local ledger, settings, Sync and device preference tables, and
+ * make the built-in Home Book again.
  */
 export function clearDeviceStatements(): readonly Statement[] {
   return [
