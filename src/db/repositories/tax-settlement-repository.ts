@@ -15,7 +15,7 @@ import { listBooks } from './books-repository';
 import { getEntry, updateEntryEditorFieldsStatement } from './entries-repository';
 import type { EntryEditFields } from './entry-columns';
 import { insertEntryOnceStatement } from './repeat-statements';
-import { readSafeSum, safeSum } from './sql-fragment';
+import { POSTED, readSafeSum, safeSum } from './sql-fragment';
 
 /** What an edit of a tax payment or refund writes: never its kind, side, Book or filed period. */
 const TAX_SETTLEMENT_SAVE_FIELDS: EntryEditFields = [
@@ -95,7 +95,7 @@ export async function listTaxPaid(
     `SELECT tax_filing_id AS filing, currency,
        ${safeSum("CASE direction WHEN 'outflow' THEN amount ELSE -amount END", 'paid')}
      FROM entries
-     WHERE kind = 'tax-settlement' AND status = 'posted'
+     WHERE kind = 'tax-settlement' AND ${POSTED}
      GROUP BY tax_filing_id, currency, CASE WHEN tax_filing_id IS NULL THEN direction END
      ORDER BY tax_filing_id, currency, CASE WHEN tax_filing_id IS NULL THEN direction END`,
   );

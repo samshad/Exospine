@@ -14,12 +14,12 @@ import { ENTRY_EDIT_COLUMNS, type EntryEditField, type EntryEditFields } from '.
 import { gated } from './guarded-delete-statements';
 import { notDeleted } from './loan-guards';
 import { guardedMarkerStatement } from './marker-statements';
-import { DUE_DATE, placeholders, type SqlFragment, wherePart } from './sql-fragment';
+import { DUE_DATE, placeholders, type SqlFragment, WAITING, wherePart } from './sql-fragment';
 
 /** The rows as ids, and a guard that holds only while every one is still waiting (status scheduled). */
 export function stillWaiting(ids: readonly string[]): SqlFragment {
   return {
-    sql: `(SELECT COUNT(*) FROM entries WHERE status = 'scheduled' AND id IN (${placeholders(ids.length)})) = ?`,
+    sql: `(SELECT COUNT(*) FROM entries WHERE ${WAITING} AND id IN (${placeholders(ids.length)})) = ?`,
     params: [...ids, ids.length],
   };
 }
