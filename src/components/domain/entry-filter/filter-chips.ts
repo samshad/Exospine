@@ -2,6 +2,7 @@ import {
   BALANCE_CORRECTION_TITLE,
   DEFAULT_MARKS,
   EMPTY_FILTER,
+  ENTRY_STATUS_LABELS,
   EXPENSE_TEXT,
   formatCivilDate,
   formatDateRange,
@@ -233,6 +234,10 @@ export function filterChips(
   if (filter.directions.length > 0) {
     const list = filter.directions.map((d) => DIRECTION_LABELS[d]).join(', ');
     add('directions', `Direction: ${list}`, (f) => ({ ...f, directions: EMPTY_FILTER.directions }));
+  }
+  if (filter.statuses.length > 0) {
+    const list = filter.statuses.map((s) => ENTRY_STATUS_LABELS[s]).join(', ');
+    add('statuses', `Status: ${list}`, (f) => ({ ...f, statuses: [] }));
   }
   if (filter.types.length > 0) {
     add('types', `Type: ${filter.types.map((t) => TYPE_LABELS[t]).join(', ')}`, (f) => ({
