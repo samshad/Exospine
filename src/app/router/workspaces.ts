@@ -1,6 +1,9 @@
 import { ACCOUNTS_TEXT, OVERVIEW_TEXT, PLAN_TEXT, REPORTS_TEXT } from '@/shared/lib/common-texts';
 import { PLAN_PATH } from '@/shared/lib/new-entry-address';
 
+/** The name of the Workspace bars' navigation. */
+export const WORKSPACES_TEXT = 'Workspaces';
+
 /** One main area of the app. `visible` false keeps it out of the bars and the routes. */
 export interface Workspace {
   readonly id: string;

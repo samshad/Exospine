@@ -1,4 +1,10 @@
-import { type Book, type BookId, isBookPickerShown, pickableBooks } from '@/domain';
+import {
+  BOOK_PLACEHOLDER,
+  type Book,
+  type BookId,
+  isBookPickerShown,
+  pickableBooks,
+} from '@/domain';
 
 import { SelectItem } from '../ui/select';
 import { SelectField } from './SelectField';
@@ -37,7 +43,7 @@ export function BookPicker(props: BookPickerProps) {
   return (
     <SelectField
       label={label}
-      placeholder="Choose a book"
+      placeholder={BOOK_PLACEHOLDER}
       value={value ?? (props.allowFollow ? FOLLOW_VALUE : '')}
       error={error}
       onValueChange={(id) => {

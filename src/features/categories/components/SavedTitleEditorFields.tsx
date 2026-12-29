@@ -3,6 +3,8 @@ import { Input } from '@/components/ui/input';
 import { SelectGroup, SelectItem, SelectLabel } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { type MatchMode, mainCategoryChoices, subcategoryChoices } from '@/domain';
+import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
+import { CATEGORY_TEXT, SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
 import { backgroundOf } from '@/shared/lib/modal-route';
 import { Link, useLocation } from 'react-router';
 
@@ -75,8 +77,8 @@ export function SavedTitleEditorFields({ data }: { data: SavedTitleEditorData })
         </div>
       </div>
       <SelectField
-        label="Category"
-        placeholder="Choose a category"
+        label={CATEGORY_TEXT}
+        placeholder={CHOOSE_CATEGORY_TEXT}
         value={form.categoryId ?? ''}
         error={errors.category ?? undefined}
         onValueChange={(id) => {
@@ -96,7 +98,7 @@ export function SavedTitleEditorFields({ data }: { data: SavedTitleEditorData })
         ))}
       </SelectField>
       <SelectField
-        label="Subcategory"
+        label={SUBCATEGORY_TEXT}
         placeholder={NO_SUBCATEGORY_TEXT}
         value={form.subcategoryId ?? NONE}
         onValueChange={(id) => {

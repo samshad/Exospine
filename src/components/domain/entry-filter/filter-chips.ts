@@ -2,9 +2,12 @@ import {
   BALANCE_CORRECTION_TITLE,
   DEFAULT_MARKS,
   EMPTY_FILTER,
+  EXPENSE_TEXT,
   formatCivilDate,
   formatDateRange,
+  INCOME_TEXT,
   isAmountSyntax,
+  TRANSFER_TEXT,
   type AccountId,
   type BudgetId,
   type CategoryId,
@@ -23,7 +26,7 @@ import {
   NO_GOAL_TEXT,
   NO_LOAN_TEXT,
 } from '@/shared/lib/chip-text';
-import { LOAN_TEXT, NO_SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
+import { CATEGORIES_TEXT, LOAN_TEXT, NO_SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
 
 import { isAmountText } from './panel-draft';
 
@@ -55,7 +58,7 @@ export const TAXED_ONLY_TEXT = 'Taxed only';
 /** The words for each Entry type, in the panel's Type choices and in the chip. */
 export const TYPE_LABELS: Record<EntryFilterType, string> = {
   normal: 'Normal',
-  transfer: 'Transfer',
+  transfer: TRANSFER_TEXT,
   'balance-correction': BALANCE_CORRECTION_TITLE,
   loan: LOAN_TEXT,
   'tax-settlement': 'Tax payments',
@@ -64,11 +67,11 @@ export const TYPE_LABELS: Record<EntryFilterType, string> = {
 /** The Type choices of the Entries toolbar and the Report Filters panel. */
 export const SIDE_OPTIONS: readonly { value: EntrySide; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'income', label: 'Income' },
-  { value: 'expense', label: 'Expense' },
+  { value: 'income', label: INCOME_TEXT },
+  { value: 'expense', label: EXPENSE_TEXT },
 ];
 
-const DIRECTION_LABELS = { inflow: 'Money in', outflow: 'Money out' } as const;
+export const DIRECTION_LABELS = { inflow: 'Money in', outflow: 'Money out' } as const;
 
 /** "[from] – [to]", "From [from]" or "Until [to]"; null when no date is set. */
 export function dateRangeLabel(from: CivilDate | null, to: CivilDate | null): string | null {
@@ -109,7 +112,7 @@ export const searchChipLabel = (text: string): string => `Search: ${text.trim()}
 
 /** The chip for chosen Categories: "Categories: <names>", or "Not: <names>" for "Not these categories". */
 export const categoriesChipLabel = (names: string, notThese: boolean): string =>
-  `${notThese ? 'Not' : 'Categories'}: ${names}`;
+  `${notThese ? 'Not' : CATEGORIES_TEXT}: ${names}`;
 
 /** A bound no currency can read is ignored by the match, so this chip leaves it out; it gets its own. */
 function amountLabel(min: string, max: string, marks: NumberMarks): string | null {

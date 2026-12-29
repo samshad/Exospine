@@ -1,5 +1,4 @@
-import type { CompareLineName, ReportTotals, TotalAmount } from '@/domain';
-import { INCOME_TEXT } from '@/shared/lib/common-texts';
+import { type CompareLineName, type ReportTotals, type TotalAmount, INCOME_TEXT } from '@/domain';
 
 import type { TileText } from './category-view';
 import {

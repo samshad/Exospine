@@ -1,6 +1,13 @@
-import { NO_SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
+import { CATEGORIES_TEXT, NO_SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
+import { SUBCATEGORIES_TEXT } from '@/shared/lib/field-texts';
 import { toggled } from '@/shared/lib/list-sets';
-import type { Category, CategoryId, CategoryKind } from '@/domain';
+import {
+  EXPENSE_TEXT,
+  INCOME_TEXT,
+  type Category,
+  type CategoryId,
+  type CategoryKind,
+} from '@/domain';
 
 import { ChoiceList, PanelSection } from './ChoiceList';
 import {
@@ -15,8 +22,8 @@ import { SwitchRow } from './SwitchRow';
 
 /** The Categories list is grouped by Kind: Expense, then Income. */
 const KIND_GROUPS: readonly { kind: CategoryKind; title: string }[] = [
-  { kind: 'expense', title: 'Expense' },
-  { kind: 'income', title: 'Income' },
+  { kind: 'expense', title: EXPENSE_TEXT },
+  { kind: 'income', title: INCOME_TEXT },
 ];
 
 /**
@@ -37,7 +44,7 @@ export function CategoriesSection<D extends CategoryFields>({
       ? subcategoryOptionsOf(categories, only, draft.subcategoryIds, archivedGroup)
       : null;
   return (
-    <PanelSection title="Categories">
+    <PanelSection title={CATEGORIES_TEXT}>
       {KIND_GROUPS.map(({ kind, title }) => {
         const group = mains.filter((c) => c.kind === kind);
         if (group.length === 0) return null;
@@ -66,9 +73,9 @@ export function CategoriesSection<D extends CategoryFields>({
       />
       {subs === null ? null : (
         <div className="grid gap-1 border-l-2 pl-3">
-          <h4 className="text-sm font-medium">Subcategories</h4>
+          <h4 className="text-sm font-medium">{SUBCATEGORIES_TEXT}</h4>
           <ChoiceList<CategoryId>
-            legend="Subcategories"
+            legend={SUBCATEGORIES_TEXT}
             options={categoryOptions(subs, archivedGroup)}
             selected={draft.subcategoryIds}
             onToggle={(id) => {

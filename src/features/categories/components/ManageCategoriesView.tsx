@@ -1,6 +1,8 @@
 import { ArchivedSection, LoadError, SettingsPageHeader } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { EXPENSE_TEXT, INCOME_TEXT } from '@/domain';
 import { modalState } from '@/shared/lib/modal-route';
+import { MANAGE_CATEGORIES_HINT, MANAGE_CATEGORIES_TEXT } from '@/shared/lib/settings-texts';
 import { Link, useLocation } from 'react-router';
 
 import { LOAD_FAILED_LIST_TEXT } from '../model/category-messages';
@@ -17,8 +19,8 @@ export function ManageCategoriesView({ page }: { page: ManageCategoriesData }) {
   return (
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
-        title="Manage Categories"
-        subtitle="Groups, subcategories & icons"
+        title={MANAGE_CATEGORIES_TEXT}
+        subtitle={MANAGE_CATEGORIES_HINT}
         actions={
           reorder.active ? (
             <>
@@ -54,13 +56,13 @@ export function ManageCategoriesView({ page }: { page: ManageCategoriesData }) {
       {page.status === 'ready' && reorder.active && (
         <>
           <CategoryReorderSection
-            title="Expense"
+            title={EXPENSE_TEXT}
             emptyText="No expense categories yet."
             items={reorder.expense}
             onMoveTo={reorder.moveTo}
           />
           <CategoryReorderSection
-            title="Income"
+            title={INCOME_TEXT}
             emptyText="No income categories yet."
             items={reorder.income}
             onMoveTo={reorder.moveTo}
@@ -70,11 +72,15 @@ export function ManageCategoriesView({ page }: { page: ManageCategoriesData }) {
       {page.status === 'ready' && !reorder.active && (
         <>
           <CategorySection
-            title="Expense"
+            title={EXPENSE_TEXT}
             emptyText="No expense categories yet."
             groups={expense}
           />
-          <CategorySection title="Income" emptyText="No income categories yet." groups={income} />
+          <CategorySection
+            title={INCOME_TEXT}
+            emptyText="No income categories yet."
+            groups={income}
+          />
           <ArchivedSection count={archived.length}>
             <ul className="flex flex-col gap-1">
               {archived.map(({ category, label }) => (

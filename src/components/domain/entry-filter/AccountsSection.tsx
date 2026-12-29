@@ -1,3 +1,4 @@
+import { ACCOUNTS_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { accountLabel, type Account, type AccountId, type EntryFilter } from '@/domain';
 
@@ -27,9 +28,9 @@ export function AccountsSection<D extends Pick<EntryFilter, 'accountIds'>>({
       ]
     : accounts.map(option);
   return (
-    <PanelSection title="Accounts">
+    <PanelSection title={ACCOUNTS_TEXT}>
       <ChoiceList<AccountId>
-        legend="Accounts"
+        legend={ACCOUNTS_TEXT}
         options={options}
         selected={draft.accountIds}
         onToggle={(id) => {
