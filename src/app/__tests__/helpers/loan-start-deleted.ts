@@ -2,9 +2,43 @@
 import { createLoanStatements } from '@/db/repositories/loan-writes-repository';
 import { bookSeed, entrySeed, testBook, testEntry, testLoan } from '@/db/testing';
 import { type CategoryId, type CivilDate, type EntryId, type LoanId, utcMillis } from '@/domain';
-import { fireEvent, screen, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  fireEvent,
+  type queries,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import { openKeptApp } from './kept-app';
+
+/** The reason the Loan form gives while the start row is gone, under both locked fields. */
+export const START_GONE =
+  "An entry added later now comes first on this loan, so the amount and the start date can't be changed. Restore the loan's first entry from Recently Deleted. If you can't, delete the later entry and add it again on the loan page.";
+
+type Queries = BoundFunctions<typeof queries>;
+
+/** The Loan amount the form shows, typed in a field or read-only. */
+export const shownAmount = (form: Queries) =>
+  form.queryByLabelText<HTMLInputElement>('Loan amount')?.value ??
+  form.getByTestId('loan-amount-readonly').textContent;
+
+/** How locked the amount and the Start date are. Needs "More options" open. */
+export const lockOf = (form: Queries) => ({
+  amountField: form.queryByLabelText('Loan amount'),
+  amount: form.queryByTestId('loan-amount-readonly')?.textContent ?? null,
+  dateDisabled: [
+    ...form.getByRole('group', { name: 'Start date' }).querySelectorAll('button, input'),
+  ].every((control) => control.matches(':disabled')),
+  reasons: form.queryAllByText(START_GONE).length,
+});
+
+export const lockedAt = (amount: string) => ({
+  amountField: null,
+  amount,
+  dateDisabled: true,
+  reasons: 2,
+});
 
 const loan = testLoan({
   id: 'l1' as LoanId,
@@ -70,8 +104,9 @@ export async function formWithoutStart() {
   const startDate = within(form).getByRole('group', { name: 'Start date' });
   return {
     app,
+    lock: () => lockOf(within(form)),
     shown: () => ({
-      amount: within(form).getByLabelText<HTMLInputElement>('Loan amount').value,
+      amount: shownAmount(within(form)),
       onMarch1: startDate.textContent.includes('Mar 1, 2026'),
     }),
     type: async (label: string, value: string) => {

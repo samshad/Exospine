@@ -1,11 +1,11 @@
 /** Waiting Installments of a Loan whose start row is deleted, through a save of the form. */
 import { entrySeed, loanRow } from '@/db/testing';
 import { type CivilDate, type LoanId, utcMillis } from '@/domain';
-import { fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installmentLoanSeed } from './helpers/installment-seed';
 import { openLoanEdit } from './helpers/loan-edit-app';
+import { lockedAt, lockOf } from './helpers/loan-start-deleted';
 import { startClock } from './helpers/schedule-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
@@ -58,47 +58,30 @@ describe('the waiting Installments while the start row is deleted', () => {
     expect(await app.loan()).toMatchObject({ name: 'Van loan', principal: 100000 });
   });
 
-  it('are split again over what is left after the typed amount', async () => {
+  it('stay as they are, for the amount is locked at the 200.00 shown', async () => {
     const app = await open();
-    await app.type('Loan amount', '600');
+    const before = await app.installments();
+    await app.user.click(app.editor().getByRole('button', { name: 'More options' }));
+    expect(lockOf(app.editor())).toEqual(lockedAt('200.00'));
     await app.save();
-    // 600.00 typed over the 200.00 shown, plus the 300.00 borrowed later, nothing paid: 900.00
-    // left, in four of 225.00.
-    expect((await app.installments()).map((row) => row.amount)).toEqual([
-      22500, 22500, 22500, 22500,
-    ]);
-    expect(await app.loan()).toMatchObject({ principal: 60000 });
+    expect(await app.installments()).toEqual(before);
+    expect(await app.loan()).toMatchObject({ principal: 100000 });
   });
 });
 
 describe('the Start date while the start row is deleted', () => {
-  it('may not pass the later "Borrow more" row, and may move up to it', async () => {
+  it('is locked, and a save moves no "Borrow more" row', async () => {
     const app = await open();
     await app.user.click(app.editor().getByRole('button', { name: 'More options' }));
-    const pick = async (value: string) => {
-      const group = within(app.editor().getByRole('group', { name: 'Start date' }));
-      fireEvent.change(group.getByLabelText('Pick a date'), { target: { value } });
-      await app.settle();
-    };
-    const dates = async () =>
-      (
-        await app.query<{ occurred_on: string }>(
-          `SELECT occurred_on FROM entries WHERE loan_id = 'l1' AND kind = 'loan-principal'
-           ORDER BY occurred_on`,
-        )
-      ).map((row) => row.occurred_on);
-
-    await pick('2026-11-25');
-    expect(
-      app
-        .editor()
-        .getByText('Pick a start date on or before Nov 20, 2026, when you borrowed more.'),
-    ).toBeVisible();
-    expect(app.editor().getByRole('button', { name: /^Save$/ })).toBeDisabled();
-    expect(await dates()).toEqual(['2026-11-15', '2026-11-20']);
-
-    await pick('2026-11-18');
+    const principalRows = () =>
+      app.query<{ id: string; amount: number; occurred_on: string }>(
+        `SELECT id, amount, occurred_on FROM entries
+         WHERE loan_id = 'l1' AND kind = 'loan-principal' ORDER BY occurred_on`,
+      );
+    const before = await principalRows();
+    expect(before.map((row) => row.occurred_on)).toEqual(['2026-11-15', '2026-11-20']);
+    expect(lockOf(app.editor())).toEqual(lockedAt('200.00'));
     await app.save();
-    expect(await dates()).toEqual(['2026-11-18', '2026-11-20']);
+    expect(await principalRows()).toEqual(before);
   });
 });

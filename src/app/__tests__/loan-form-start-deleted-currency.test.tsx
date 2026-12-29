@@ -86,6 +86,11 @@ async function saveAs(from: string, started: number, more: number, to: string) {
   const form = await screen.findByRole('dialog', { name: 'Edit loan' });
   await within(form).findByDisplayValue('Car loan');
   await app.settle();
+  const stored = async () => ({
+    entries: await app.query("SELECT * FROM entries WHERE loan_id = 'l1' ORDER BY id"),
+    loans: await app.query("SELECT * FROM loans WHERE id = 'l1'"),
+  });
+  const before = await stored();
   await app.user.click(within(form).getByRole('radio', { name: to }));
   const save = within(form).getByRole<HTMLButtonElement>('button', { name: /^Save$/ });
   await app.user.click(save);
@@ -94,13 +99,21 @@ async function saveAs(from: string, started: number, more: number, to: string) {
     `SELECT id, amount, currency FROM entries
      WHERE loan_id = 'l1' AND kind = 'loan-principal'`,
   );
-  return { rows, save, form };
+  return { rows, save, form, before, after: await stored() };
 }
 
 describe('a new currency while the start row is deleted', () => {
-  it('stores the 200 it shows in dollars, not the 1,150 of the deleted start', async () => {
-    const { rows } = await saveAs('JPY', 1150, 200, 'CAD');
-    expect(rows).toEqual([{ id: 'more', amount: 20000, currency: 'CAD' }]);
+  // 200 yen is not 200.00 dollars as stored: the save would change the locked amount.
+  it('refuses the change from yen to dollars and writes nothing', async () => {
+    const { rows, form, before, after } = await saveAs('JPY', 1150, 200, 'CAD');
+    expect(
+      await screen.findByText(
+        "Couldn't save Car loan. An entry added later now comes first on this loan, so the loan amount and the start date can't be changed.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(form).queryByLabelText('Loan amount')).toBeNull();
+    expect(rows).toEqual([{ id: 'more', amount: 200, currency: 'JPY' }]);
+    expect(after).toEqual(before);
   }, 60_000);
 
   // An amount with cents is no yen amount: the form blocks Save.

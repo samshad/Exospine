@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHANGED } from './helpers/loan-edit-app';
+import { lockedAt, lockOf, shownAmount } from './helpers/loan-start-deleted';
 import { openLoanTax, SEED, storedTax, till } from './helpers/loan-tax-app';
 import { startClock } from './helpers/schedule-app';
 import { SHOP } from './helpers/tax-entry-seed';
@@ -71,7 +72,7 @@ async function openForm(way: Way) {
       fireEvent.change(startDate().getByLabelText('Pick a date'), { target: { value } });
     },
     shown: () => ({
-      amount: app.editor().getByLabelText<HTMLInputElement>('Loan amount').value,
+      amount: shownAmount(app.editor()),
       date: app.editor().getByRole('group', { name: 'Start date' }).textContent,
       tax: app.editor().queryByLabelText<HTMLInputElement>(/^(Tax|HST) Amount$/)?.value ?? '',
     }),
@@ -107,7 +108,10 @@ const AFTER = {
 } as const;
 
 describe.each(['deleted', 'back'] as const)('the start row is %s under the open form', (way) => {
-  it.each(CHANGES)('stores nothing when %s was changed', async (_, change) => {
+  // A form opened without the start row takes no new amount and no date: see the lock below.
+  const taken = way === 'deleted' ? CHANGES : CHANGES.filter(([what]) => what === 'the tax');
+
+  it.each(taken)('stores nothing when %s was changed', async (_, change) => {
     const form = await openForm(way);
     await change(form);
     await form.move();
@@ -149,6 +153,31 @@ describe.each(['deleted', 'back'] as const)('the start row is %s under the open 
     expect(await form.rows()).toEqual(rows);
     expect(await form.loan()).toEqual({ name: 'Till', principal: 115000 });
     expect(form.said()).toEqual([CHANGED('Van')]);
+  });
+});
+
+describe('the amount and the Start date around the start row', () => {
+  it('turn read-only when the start is deleted under a typed amount', async () => {
+    const form = await openForm('deleted');
+    await form.type('Loan amount', '250');
+    await form.type('Loan name', 'Van');
+    await form.move();
+    await form.lookAgain();
+    expect(lockOf(form.editor())).toEqual(lockedAt('200.00'));
+    const rows = await form.rows();
+    await form.save();
+    expect(await form.rows()).toEqual(rows);
+    expect(await form.loan()).toEqual({ name: 'Till', principal: 115000 });
+    expect(form.said()).toEqual([CHANGED('Van')]);
+  });
+
+  it('are locked in a form opened without the start, until the row is back', async () => {
+    const form = await openForm('back');
+    expect(lockOf(form.editor())).toEqual(lockedAt('200.00'));
+    await form.move();
+    await form.lookAgain();
+    expect(form.shown().amount).toBe('1150.00');
+    expect(lockOf(form.editor())).toMatchObject({ amount: null, dateDisabled: false, reasons: 0 });
   });
 });
 
