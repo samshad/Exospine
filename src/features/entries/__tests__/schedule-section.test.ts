@@ -32,7 +32,7 @@ const coreOn = (date: string): SectionCore => ({
   form: 'entry',
   core: {
     ...initialNewForm({ today: TODAY, defaultAccountId: null, bookId: HOME_BOOK_ID }),
-    date: date as CivilDate,
+    occurredOn: date as CivilDate,
   },
 });
 

@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { deviceNowMinutes } from '@/shared/lib/device-clock';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import type { EditorSectionFrame } from '../components/sections/section-view';
-import type { EntryMode, FormErrors } from '../model/entry-form';
+import type { FormErrors } from '../model/entry-form';
 import { editorView } from '../model/entry-editor-mode';
 import { editorStatus } from '../model/query-status';
 import {
@@ -238,7 +238,7 @@ export function useTransferEditor(options: TransferEditorOptions): {
     editTime: () => {
       change({ timeOfDay: deviceNowMinutes() * 60 });
     },
-    switchMode: (mode: EntryMode) => {
+    switchMode: (mode) => {
       if (session.locked()) return;
       const shared = { accounts: accountList, books: bookList, viewedBook: viewedBookValue };
       onLeave({

@@ -88,7 +88,7 @@ export function loanChoices(
   const linked = linkedLoan(slice, ctx);
   const own = linked === undefined ? [] : [linked];
   // A Loan link needs a Posted, non-repeating Entry (story 95).
-  if (ctx.scheduled === true || compareCivilDates(core.core.date, ctx.today) > 0) return own;
+  if (ctx.scheduled === true || compareCivilDates(core.core.occurredOn, ctx.today) > 0) return own;
   const entry = {
     currency: ctx.currency.code,
     direction: directionFor(core.core.mode, core.core.isRefund),
@@ -248,7 +248,7 @@ export const loanSection: SectionModel<
     // The question comes before every other message of the Loan.
     if (view !== null && view.question !== null) errors.loanQuestion = view.question.text;
     else if (amount !== null) {
-      const next = { amount, date: core.core.date };
+      const next = { amount, date: core.core.occurredOn };
       const stored = isSavedLoanRow(slice) ? slice.stored : null;
       const interest = interestOf(slice, core, ctx);
       const message =

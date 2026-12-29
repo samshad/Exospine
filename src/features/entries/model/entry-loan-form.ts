@@ -50,7 +50,7 @@ export function buildLoanRowFromForm(
   if (!amount.ok || errors.account !== undefined) return err(errors);
   const edits = {
     amount: amount.value,
-    occurredOn: form.date,
+    occurredOn: form.occurredOn,
     title: form.title.trim(),
     timeOfDay: form.timeOfDay,
     updatedAt: ctx.now,

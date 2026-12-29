@@ -131,10 +131,13 @@ describe('Subcategory', () => {
 describe('time', () => {
   it('Edit time fills the current time; Use original date restores date and time', () => {
     const stored = testEntry({ timeOfDay: 3600, occurredOn: '2026-12-01' as CivilDate });
-    const edited = withEditTime({ ...fresh(), date: '2026-12-12' as CivilDate }, 14 * 60 + 30);
+    const edited = withEditTime(
+      { ...fresh(), occurredOn: '2026-12-12' as CivilDate },
+      14 * 60 + 30,
+    );
     expect(edited.timeOfDay).toBe(52200);
     const back = withOriginalDate(edited, stored);
-    expect(back.date).toBe('2026-12-01');
+    expect(back.occurredOn).toBe('2026-12-01');
     expect(back.timeOfDay).toBe(3600);
   });
   it('is saved on the Entry', () => {
@@ -194,7 +197,7 @@ describe('after Save & add another', () => {
     expect(next).toMatchObject({
       mode: 'income',
       accountId: cash.id,
-      date: '2026-12-12',
+      occurredOn: '2026-12-12',
       bookId: shop.id,
       bookPickedByHand: true,
       amountText: '',
