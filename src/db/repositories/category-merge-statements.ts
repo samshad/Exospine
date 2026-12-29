@@ -17,7 +17,7 @@ import { categoryMergeBudget, mergeBinItem } from '@/domain/categories/category-
 
 import type { ReadClient, Statement } from '../client/db-client';
 import {
-  getBudget,
+  listBudgetLimits,
   listBudgets,
   removeLimit,
   updateBudgetStatement,
@@ -79,11 +79,13 @@ async function budgetStatements(
   now: UtcMillis,
 ): Promise<Statement[]> {
   const statements: Statement[] = [];
-  for (const { id } of await listBudgets(client)) {
-    const stored = await getBudget(client, id);
-    if (stored === null) continue;
-    const merged = categoryMergeBudget(stored.budget, stored.limits, plan);
-    if (merged.budget !== stored.budget) {
+  const stored = await listBudgets(client);
+  const storedLimits = await listBudgetLimits(client);
+  for (const budget of stored) {
+    const { id } = budget;
+    const limits = storedLimits.filter((limit) => limit.budgetId === id);
+    const merged = categoryMergeBudget(budget, limits, plan);
+    if (merged.budget !== budget) {
       statements.push(updateBudgetStatement(merged.budget, now));
     }
     statements.push(

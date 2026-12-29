@@ -8,7 +8,7 @@ import {
 } from '@/domain';
 
 import { anyPartWhere, budgetFitWhere, PART_CATEGORY, PART_SUBCATEGORY } from './budget-side-sql';
-import { placeholders, type SqlFragment, wherePart } from './sql-fragment';
+import { placeholders, type SqlFragment, WAITING, wherePart } from './sql-fragment';
 
 const plain = (sql: string, params: FragmentParams = []): SqlFragment => ({ sql, params });
 type FragmentParams = SqlFragment['params'];
@@ -60,7 +60,7 @@ function countWhere(budget: Budget, window: Window, status: SqlFragment): SqlFra
     budget.countBalanceCorrections ? null : plain("e.kind <> 'balance-correction'"),
     // A waiting row of a kind that never has a schedule never counts, the opt-in or not.
     plain(
-      `NOT (e.kind IN (${placeholders(NEVER_SCHEDULED.length)}) AND e.status = 'scheduled')`,
+      `NOT (e.kind IN (${placeholders(NEVER_SCHEDULED.length)}) AND e.${WAITING})`,
       NEVER_SCHEDULED,
     ),
     budget.countLoanEntries

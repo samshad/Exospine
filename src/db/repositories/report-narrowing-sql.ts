@@ -14,14 +14,14 @@ import {
 
 import { ENTRY_BOOK_SQL } from './book-scope-sql';
 import { FIRST_PRINCIPALS } from './loan-statements';
-import { joinFragments, placeholders, type SqlFragment } from './sql-fragment';
+import { joinFragments, placeholders, POSTED, type SqlFragment } from './sql-fragment';
 
 const TAXED_KINDS_SQL = TAXED_ENTRY_KINDS.map((kind) => `'${kind}'`).join(', ');
 
 export const TAX_SET_SQL = '(e.tax_rate IS NOT NULL OR e.tax_amount IS NOT NULL)';
 
 /** The SQL twin of `financedStarts`, on the `e` alias. */
-export const FINANCED_START_SQL = `(e.kind = 'loan-principal' AND e.status = 'posted'
+export const FINANCED_START_SQL = `(e.kind = 'loan-principal' AND e.${POSTED}
   AND e.account_id IS NULL AND ${TAX_SET_SQL}
   AND e.id IN (SELECT fp.id FROM (${FIRST_PRINCIPALS}) fp
     JOIN loans fs ON fs.id = fp.loan_id JOIN books fb ON fb.id = fp.book_id

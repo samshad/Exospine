@@ -23,7 +23,7 @@ import {
 import type { Statement } from '../client/db-client';
 import { createEntryStatement } from './entries-repository';
 import { guardedMarkerStatement } from './marker-statements';
-import { SET_STAMP } from './sql-fragment';
+import { SET_STAMP, WAITING } from './sql-fragment';
 
 type RowFields = Pick<Entry, 'id' | 'kind' | 'direction' | 'status' | 'amount' | 'occurredOn'> &
   Partial<
@@ -143,7 +143,7 @@ export function installmentStatements(
 }
 
 /** A waiting Installment: a scheduled Loan payment. */
-export const WAITING_ROW = `kind = 'loan-payment' AND status = 'scheduled'`;
+export const WAITING_ROW = `kind = 'loan-payment' AND ${WAITING}`;
 
 /** A Loan's waiting Installments (`?` is the Loan id). */
 export const WAITING_OF_LOAN = `loan_id = ? AND ${WAITING_ROW}`;
