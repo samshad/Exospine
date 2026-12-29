@@ -85,7 +85,7 @@ export async function payInstallment(
   };
   /** Its Undo record when it was written; held back, it is planned and written again on the Loan as it is now. */
   const settle = async (
-    { undo, created: [row] }: LoanActionDone,
+    { undo, paidMarker }: LoanActionDone,
     step: AfterStep,
     again: ReadAgain,
   ): Promise<Settled> => {
@@ -97,7 +97,14 @@ export async function payInstallment(
       const outcome = await plan();
       return { outcome, created: outcome.ok ? outcome.value.created : [] };
     };
-    const planned = await planIfNotLanded(client, undo, pressed, tools, planNext, landedAs(row));
+    const planned = await planIfNotLanded(
+      client,
+      undo,
+      pressed,
+      tools,
+      planNext,
+      landedAs(paidMarker),
+    );
     if (planned === null) return { undo };
     if (planned === 'not-recorded') return { refused: planned };
     const next = planned.outcome;

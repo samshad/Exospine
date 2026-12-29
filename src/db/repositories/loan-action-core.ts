@@ -37,6 +37,7 @@ import {
   notDeletedSince,
   readUnchanged,
 } from './loan-guards';
+import { markerStands } from './marker-statements';
 import { type ActionStamps, stampPayment } from './loan-payment-stamp';
 import { installmentChangeStatements, WAITING_OF_LOAN } from './loan-statements';
 import type { LoanWithAmounts } from './loan-totals-sql';
@@ -84,6 +85,8 @@ export interface LoanActionDone {
   readonly settles: boolean;
   /** The rows it creates, as written. */
   readonly created: readonly Entry[];
+  /** For a payment of an Installment: the Delete Marker only this plan's write makes. */
+  readonly paidMarker?: string | undefined;
   /**
    * With no statements, why it must not be said to be done. `gone`: nothing proves that its
    * Installment was paid. `loan-changed`: the Loan has another currency or side than was seen.
@@ -170,21 +173,31 @@ function editLanded(entry: Entry, fields: EntryEditFields): SqlFragment {
 }
 
 /**
+ * The id of the marker that removing the paid Installment writes. `groupId` is new for each plan and
+ * markers are never removed, so it proves that this very payment was written.
+ */
+const paidMarkerOf = ({ ofInstallment, paying }: Planned, groupId: string): string | undefined =>
+  ofInstallment && paying !== null ? `${planPrefix(groupId)}:entries:${paying}` : undefined;
+
+/**
  * The statements of an action, guarded in SQL, all of it or nothing: the first
  * row is written only while the Loan and all its Entries are as they were read, and the rest only
  * once that row stands. So an action planned twice (kept by the Save Tracker and pressed again, or from
  * another tab), or on a Loan that changed since, writes nothing and has to be planned again. Sent
  * again after it was written, it changes nothing, also when the person removed it since: its row
  * then has a Delete Marker at or after its time. An Installment's payment made later has the same
- * id and a later time, so that one is written (`notDeletedSince`).
+ * id and a later time, so that one is written (`notDeletedSince`). Two payments of one Installment
+ * can have the same row, so after the payment of an Installment its removal comes next, and the rest
+ * also needs the marker that removal wrote (`paidMarkerOf`).
  */
 function actionStatements(
   basis: Basis,
   made: readonly Entry[],
-  { changes, paying, needs = null, edit, beside = [], after = [] }: Planned,
+  planned: Planned,
   groupId: string,
   { at, changedAt }: ActionStamps,
 ): Statement[] {
+  const { changes, paying, needs = null, edit, beside = [], after = [] } = planned;
   const [first, ...others] = made;
   if (first === undefined) throw new Error('A Loan action must write a row');
   const begun = edit === undefined ? entryStandsAs(first) : editLanded(first, edit.fields);
@@ -192,15 +205,24 @@ function actionStatements(
   const fresh =
     edit === undefined ? notDeletedSince(first) : asRead([{ id: first.id, updatedAt: edit.base }]);
   const guard = wherePart(basis.unchanged, waits, needs, fresh);
+  const marker = paidMarkerOf(planned, groupId);
+  const own = marker === undefined ? begun : wherePart(begun, markerStands(marker));
+  const removesPaid = ({ id }: InstallmentChange) => marker !== undefined && id === paying;
+  const write = (some: readonly InstallmentChange[], also: SqlFragment) =>
+    changesWhileAsRead(basis.loan, basis.waiting, some, groupId, at, also, changedAt);
   return [
     // Ahead of the first row: once that stands, the Loan is no longer unchanged.
     ...beside.map((one) => gated(one, guard)),
     edit === undefined
       ? insertEntryWhenStatement(first, guard)
       : gated(updateEntryEditorFieldsStatement(first, edit.fields), guard),
-    ...others.map((row) => insertEntryWhenStatement(row, wherePart(begun, notDeletedSince(row)))),
-    ...changesWhileAsRead(basis.loan, basis.waiting, changes, groupId, at, begun, changedAt),
-    ...after.map((one) => gated(one, begun)),
+    ...write(changes.filter(removesPaid), begun),
+    ...others.map((row) => insertEntryWhenStatement(row, wherePart(own, notDeletedSince(row)))),
+    ...write(
+      changes.filter((change) => !removesPaid(change)),
+      own,
+    ),
+    ...after.map((one) => gated(one, own)),
   ];
 }
 
@@ -220,6 +242,7 @@ async function finish(
     statements: actionStatements(basis, made, planned, env.groupId, stamps),
     settles: planned.settles,
     created: made,
+    paidMarker: paidMarkerOf(planned, env.groupId),
     undo: loanUndoOf(
       {
         created: made,

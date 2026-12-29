@@ -52,6 +52,8 @@ interface FirstPlan extends PlannedRows {
   readonly loanId: LoanId;
   /** `landedPayments` right before its first plan. */
   readonly landedBefore: number;
+  /** `paidMarker` of the plan that made these rows, for a payment of an Installment. */
+  readonly paidMarker?: string | undefined;
 }
 
 /**
@@ -94,11 +96,11 @@ export async function planActionIfNotLanded<Plan extends PlannedRows>(
   return saidUnchecked() || !sameMoney(first, next) ? 'not-recorded' : next;
 }
 
-/** The check of a payment whose planned row is `row` (`paymentLanded`). */
+/** The check of a payment whose plan writes the marker `paidMarker` (`paymentLanded`). */
 export const landedAs =
-  (row: Entry | undefined): typeof paymentLanded =>
+  (paidMarker: string | undefined): typeof paymentLanded =>
   (client, undo) =>
-    paymentLanded(client, undo, row);
+    paymentLanded(client, undo, paidMarker);
 
 /** `didLand` is given for a payment and for a stored row that was changed. The same for a payment, Lend more and Borrow more: each gives the others on its Loan one plan more. */
 export const planIfNotLanded = <Plan extends PlannedRows>(
