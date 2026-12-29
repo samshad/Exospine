@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   currencyForRegion,
   REGION_CURRENCY,
   type CurrencyRegistry,
 } from '../..';
 
 const registry = (): CurrencyRegistry => {
-  const r = createCurrencyRegistry();
+  const r = buildCurrencyRegistry();
   if (!r.ok) throw new Error(r.error);
   return r.value;
 };

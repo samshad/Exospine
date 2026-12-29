@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   amountMessage,
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   type CurrencyInfo,
   DEFAULT_MARKS,
   evaluateAmountExpression,
@@ -15,7 +15,7 @@ import {
 } from '../..';
 import { must } from '../../entries/__tests__/transfer-fixtures';
 
-const registry = must(createCurrencyRegistry());
+const registry = must(buildCurrencyRegistry());
 const info = (code: string): CurrencyInfo => must(registry.find(must(parseCurrencyCode(code))));
 const CAD = info('CAD');
 const DOT_COMMA: NumberMarks = { thousands: '.', decimal: ',' };

@@ -2,12 +2,7 @@
 // A Restore reports the links the rows come back without (#700): the report equals the stored rows.
 import { describe, expect, it } from 'vitest';
 
-import {
-  planRestoreWithBudget,
-  planRestoreWithGoal,
-  planRestoreWithoutBudget,
-  planRestoreWithoutGoal,
-} from '../repositories/recently-deleted-link-restore';
+import { type LinkKind, planLinkChoice } from '../repositories/recently-deleted-link-restore';
 import { planRestoreItem } from '../repositories/recently-deleted-restore';
 import {
   BUDGET,
@@ -117,12 +112,12 @@ describe('the single Restore', () => {
 });
 
 describe('Restore both and Restore without', () => {
-  it.each([
-    ['Budget', (a: App) => a.binBudget(), planRestoreWithBudget],
-    ['Goal', (a: App) => a.binGoal(), planRestoreWithGoal],
-  ])('Restore both of the %s loses nothing', async (_name, meanwhile, planFor) => {
+  it.each<[string, (a: App) => Promise<unknown>, LinkKind]>([
+    ['Budget', (a: App) => a.binBudget(), 'budget'],
+    ['Goal', (a: App) => a.binGoal(), 'goal'],
+  ])('Restore both of the %s loses nothing', async (_name, meanwhile, link) => {
     const app = await deleted(meanwhile);
-    const plan = await planFor(app.client, ITEM, NOW);
+    const plan = await planLinkChoice(link, 'with', app.client, ITEM, NOW);
     expect(plan.outcome).toStrictEqual(NOTHING_LOST);
     await app.write(plan);
     expect(await app.links('e1')).toStrictEqual({ goal: GOAL, budget: BUDGET });
@@ -133,7 +128,7 @@ describe('Restore both and Restore without', () => {
       await a.goalToEuro();
       await a.binGoal('EUR');
     });
-    const plan = await planRestoreWithGoal(app.client, ITEM, NOW);
+    const plan = await planLinkChoice('goal', 'with', app.client, ITEM, NOW);
     expect(plan.outcome).toStrictEqual(restored(0, 1));
     await app.write(plan);
     expect(await app.links('e1')).toStrictEqual({ goal: null, budget: BUDGET });
@@ -145,7 +140,7 @@ describe('Restore both and Restore without', () => {
       await a.binBudget();
       await a.goalToEuro();
     });
-    const plan = await planRestoreWithBudget(app.client, ITEM, NOW);
+    const plan = await planLinkChoice('budget', 'with', app.client, ITEM, NOW);
     expect(plan.outcome).toStrictEqual(restored(0, 1));
     await app.write(plan);
     expect(await app.links('e1')).toStrictEqual({ goal: null, budget: BUDGET });
@@ -156,17 +151,25 @@ describe('Restore both and Restore without', () => {
       await budgetGone(a);
       await a.binGoal();
     });
-    const plan = await planRestoreWithGoal(app.client, ITEM, NOW);
+    const plan = await planLinkChoice('goal', 'with', app.client, ITEM, NOW);
     expect(plan.outcome).toStrictEqual(restored(1, 0));
     await app.write(plan);
     expect(await app.links('e1')).toStrictEqual({ goal: GOAL, budget: null });
   });
 
-  it.each([
+  it.each<
+    [
+      string,
+      (a: App) => Promise<unknown>,
+      LinkKind,
+      unknown,
+      { goal: string | null; budget: string | null },
+    ]
+  >([
     [
       'budget does not report the link the person left',
       (a: App) => a.binBudget(),
-      planRestoreWithoutBudget,
+      'budget',
       NOTHING_LOST,
       { goal: GOAL, budget: null },
     ],
@@ -176,14 +179,14 @@ describe('Restore both and Restore without', () => {
         await a.binBudget();
         await a.goalToEuro();
       },
-      planRestoreWithoutBudget,
+      'budget',
       restored(0, 1),
       { goal: null, budget: null },
     ],
     [
       'goal does not report the Goal the person left',
       (a: App) => a.binGoal(),
-      planRestoreWithoutGoal,
+      'goal',
       NOTHING_LOST,
       { goal: null, budget: BUDGET },
     ],
@@ -193,13 +196,13 @@ describe('Restore both and Restore without', () => {
         await budgetGone(a);
         await a.binGoal();
       },
-      planRestoreWithoutGoal,
+      'goal',
       restored(1, 0),
       { goal: null, budget: null },
     ],
-  ])('Restore without %s', async (_name, meanwhile, planFor, outcome, stored) => {
+  ])('Restore without %s', async (_name, meanwhile, link, outcome, stored) => {
     const app = await deleted(meanwhile);
-    const plan = await planFor(app.client, ITEM, NOW);
+    const plan = await planLinkChoice(link, 'without', app.client, ITEM, NOW);
     expect(plan.outcome).toStrictEqual(outcome);
     await app.write(plan);
     expect(await app.links('e1')).toStrictEqual(stored);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   currencyLookup,
   ISO_REGISTRY,
   registryWithFallback,
@@ -14,8 +14,8 @@ const code = (t: string): CurrencyCode => {
   if (!r.ok) throw new Error(t);
   return r.value;
 };
-const registry = (custom: Parameters<typeof createCurrencyRegistry>[0] = []): CurrencyRegistry => {
-  const r = createCurrencyRegistry(custom);
+const registry = (custom: Parameters<typeof buildCurrencyRegistry>[0] = []): CurrencyRegistry => {
+  const r = buildCurrencyRegistry(custom);
   if (!r.ok) throw new Error(r.error);
   return r.value;
 };
@@ -112,25 +112,25 @@ describe('Custom Currencies', () => {
   });
 
   it('need a code of 2 to 10 letters or digits and exponent 0 to 8', () => {
-    expect(createCurrencyRegistry([{ ...gold, code: 'G' }])).toEqual({
+    expect(buildCurrencyRegistry([{ ...gold, code: 'G' }])).toEqual({
       ok: false,
       error: 'invalid-currency-code',
     });
-    expect(createCurrencyRegistry([{ ...gold, exponent: 9 }])).toEqual({
+    expect(buildCurrencyRegistry([{ ...gold, exponent: 9 }])).toEqual({
       ok: false,
       error: 'invalid-exponent',
     });
-    expect(createCurrencyRegistry([{ ...gold, exponent: -1 }]).ok).toBe(false);
-    expect(createCurrencyRegistry([{ ...gold, exponent: 1.5 }]).ok).toBe(false);
-    expect(createCurrencyRegistry([{ ...gold, code: 'AB', exponent: 0 }]).ok).toBe(true);
+    expect(buildCurrencyRegistry([{ ...gold, exponent: -1 }]).ok).toBe(false);
+    expect(buildCurrencyRegistry([{ ...gold, exponent: 1.5 }]).ok).toBe(false);
+    expect(buildCurrencyRegistry([{ ...gold, code: 'AB', exponent: 0 }]).ok).toBe(true);
   });
 
   it('refuse duplicates of ISO or other custom codes', () => {
-    expect(createCurrencyRegistry([{ ...gold, code: 'usd' }])).toEqual({
+    expect(buildCurrencyRegistry([{ ...gold, code: 'usd' }])).toEqual({
       ok: false,
       error: 'duplicate-code',
     });
-    expect(createCurrencyRegistry([gold, { ...gold, code: 'GLD' }])).toEqual({
+    expect(buildCurrencyRegistry([gold, { ...gold, code: 'GLD' }])).toEqual({
       ok: false,
       error: 'duplicate-code',
     });

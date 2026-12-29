@@ -1,8 +1,8 @@
 // @vitest-environment node
 import {
   ALL_BOOKS_SCOPE,
+  buildCurrencyRegistry,
   type CivilDate,
-  createCurrencyRegistry,
   type CsvExportRow,
   type CurrencyCode,
   parseCsvRow,
@@ -32,7 +32,7 @@ afterEach(async () => {
   await client.close();
 });
 
-const registry = createCurrencyRegistry();
+const registry = buildCurrencyRegistry();
 if (!registry.ok) throw new Error('registry');
 
 async function open(currency: CurrencyCode, payments: number): Promise<void> {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createCurrencyRegistry, currencyChoices, type Account, type CurrencyCode } from '../..';
+import { buildCurrencyRegistry, currencyChoices, type Account, type CurrencyCode } from '../..';
 
-const made = createCurrencyRegistry([{ code: 'ABC', name: 'Abc', symbol: 'A', exponent: 2 }]);
+const made = buildCurrencyRegistry([{ code: 'ABC', name: 'Abc', symbol: 'A', exponent: 2 }]);
 if (!made.ok) throw new Error(made.error);
 const all = made.value.all();
 const code = (text: string) => text as CurrencyCode;

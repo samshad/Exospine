@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DbClient, Statement } from '../client/db-client';
 import { type Refusal, RefusedWriteError } from '../client/refused-write-error';
-import { saveThroughTracker } from '../hooks/save-write';
+import { saveThroughTracker } from '../save/save-write';
 import { type SaveKey, saveKeys } from '../save/save-keys';
 import {
   createSaveTracker,

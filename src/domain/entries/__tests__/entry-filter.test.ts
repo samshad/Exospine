@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeFilterCount,
   amountBounds,
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   DEFAULT_MARKS,
   EMPTY_FILTER,
   entryHasTax,
@@ -30,7 +30,7 @@ import { account, category, day, standardEntry } from '../../__tests__/standard-
 import { budget, budgetId } from '../../budgets/__tests__/budget-fixtures';
 import { must } from './transfer-fixtures';
 
-const registry = must(createCurrencyRegistry());
+const registry = must(buildCurrencyRegistry());
 const code = (c: string) => must(parseCurrencyCode(c));
 const info = (c: CurrencyCode): CurrencyInfo => must(registry.find(c));
 const cat = (id: string) => must(parseCategoryId(id));

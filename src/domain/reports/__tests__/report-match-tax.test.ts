@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  createCurrencyRegistry,
+  buildCurrencyRegistry,
   DEFAULT_MARKS,
   EMPTY_REPORT_FILTER,
   ENTRY_KINDS,
@@ -18,7 +18,7 @@ import {
 import { account, category, day, standardEntry } from '../../__tests__/standard-entry-fixtures';
 import { must } from '../../entries/__tests__/transfer-fixtures';
 
-const registry = must(createCurrencyRegistry());
+const registry = must(buildCurrencyRegistry());
 const cash = must(parseAccountId('cash'));
 const food = category('food');
 

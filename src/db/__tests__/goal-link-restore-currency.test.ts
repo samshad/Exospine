@@ -15,7 +15,7 @@ import type { DbClient } from '../client/db-client';
 import { bulkFieldStatements, undoBulkStatements } from '../repositories/bulk-statements';
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { deleteGoalStatements } from '../repositories/goal-delete-repository';
-import { planRestoreWithGoal } from '../repositories/recently-deleted-link-restore';
+import { planLinkChoice } from '../repositories/recently-deleted-link-restore';
 import {
   deleteBundleStatements,
   getBinItem,
@@ -135,7 +135,7 @@ describe('a restored Entry and a Goal whose currency changed (#700)', () => {
     await open([single]);
     const [itemId = ''] = await deleteRows([single]);
     await client.transaction(deleteGoalStatements(goal, [], utcMillis(6000), 'g2'));
-    const { statements } = await planRestoreWithGoal(client, itemId, NOW);
+    const { statements } = await planLinkChoice('goal', 'with', client, itemId, NOW);
     await client.transaction(statements);
     expect(await goalsOf([single, beside])).toEqual([goal.id, goal.id]);
   });
