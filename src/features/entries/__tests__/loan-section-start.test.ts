@@ -41,7 +41,7 @@ const coreOn = (date: string): SectionCore => ({
   core: {
     ...initialNewForm({ today: day('2026-12-12'), defaultAccountId: null, bookId: HOME_BOOK_ID }),
     amountText: '20',
-    date: day(date),
+    occurredOn: day(date),
   },
 });
 const noInterest = { interestText: '', interestCategoryId: null };
