@@ -23,10 +23,11 @@ import {
   requestedTransferTo,
 } from '@/shared/lib/new-entry-address';
 import { Suspense } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 
 import { useBookScopeStore } from '../state/book-scope-store';
 import { BackgroundPage } from '../router/background-page';
+import { useEditorClose } from './use-editor-close';
 
 /** A parameter of the address as its own type; undefined when it is absent or not valid. */
 function validParam<T>(
@@ -40,7 +41,6 @@ function validParam<T>(
 /** An editor dialog over the page the user was on. */
 export function EntryEditorPage() {
   const location = useLocation();
-  const navigate = useNavigate();
   const { entryId } = useParams();
   const viewedBook = useBookScopeStore((state) => state.scope);
   const accountParam = requestedAccountParam(location.search);
@@ -56,8 +56,7 @@ export function EntryEditorPage() {
     amountMinor: heldEntryAmount(location.state),
     categoryId: validParam(requestedCategoryParam(location.search), parseCategoryId),
   };
-  const close = () =>
-    void (background === null ? navigate('/entries', { replace: true }) : navigate(-1));
+  const close = useEditorClose(background, '/entries');
   return (
     <>
       <BackgroundPage

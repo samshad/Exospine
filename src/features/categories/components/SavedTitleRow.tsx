@@ -11,12 +11,14 @@ export function SavedTitleRow({ row }: { row: SavedTitleRowData }) {
     <Link
       to={`/settings/saved-titles/${row.id}`}
       state={modalState(location)}
-      className="flex items-center gap-3 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      <span className="font-medium">{row.pattern}</span>
+      <span className="min-w-0 font-medium wrap-anywhere">{row.pattern}</span>
       {row.exact && <Badge variant="secondary">Exact</Badge>}
       {row.path !== null && (
-        <span className="ml-auto text-sm text-muted-foreground">{row.path}</span>
+        <span className="ml-auto min-w-0 text-sm wrap-anywhere text-muted-foreground">
+          {row.path}
+        </span>
       )}
     </Link>
   );
