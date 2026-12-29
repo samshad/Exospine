@@ -185,8 +185,8 @@ export interface ResolutionContext {
   readonly fallbackId: () => string;
   readonly now: UtcMillis;
   /**
-   * `after-source` (Auto-pay) stamps each paid row, and the row made from it, 1 ms after the row
-   * that was paid, so a change made by a person wins. A press takes `now`.
+   * `after-source` (Auto-pay) stamps the paid rows, and the rows made from them, 1 ms after the
+   * newest row that was paid, so a change made by a person wins. A press takes `now`.
    */
   readonly stamp: 'now' | 'after-source';
   /** What is stored under the next ids; a press leaves it out, and its write settles the plan. */
@@ -204,8 +204,12 @@ export interface ResolutionContext {
 export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): ResolutionPlan {
   const first = rows[0];
   const nextDue = first === undefined ? null : nextDueDate(first);
-  const stampOf = (row: Entry) =>
-    ctx.stamp === 'after-source' ? utcMillis(row.updatedAt + 1) : ctx.now;
+  // One stamp for both halves of a Transfer: a half stamped before a marker that a merge left on
+  // the next ids would read as deleted by a person (`settleNext`).
+  const stamp =
+    ctx.stamp === 'after-source'
+      ? utcMillis(rows.reduce((newest, row) => Math.max(newest, row.updatedAt), 0) + 1)
+      : ctx.now;
   // A skipped row stays on its due date, even when the Date field was edited (story 41).
   const savedOf = (row: Entry) => ctx.planned?.find((one) => one.id === row.id);
   // A skipped row keeps the stored amount, tax and Equivalent: nothing was paid (story 41).
@@ -221,7 +225,7 @@ export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): 
     occurredOn: ctx.action === 'pay' ? ctx.paidOn : (savedOf(row)?.occurredOn ?? row.occurredOn),
     nextOccurrenceCreated: nextDue !== null || row.nextOccurrenceCreated,
     // A press is stamped by its write (`stampPlan`).
-    ...(ctx.stamp === 'after-source' && { updatedAt: stampOf(row) }),
+    ...(ctx.stamp === 'after-source' && { updatedAt: stamp }),
   }));
   const group = first === undefined ? null : nextGroupOf(first.transferGroup, ctx.fallbackId);
   const next =
@@ -238,7 +242,7 @@ export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): 
             id: nextEntryId(row.id, ctx.fallbackId),
             dueOn: nextDue,
             transferGroup: row.transferGroup === null ? null : group,
-            now: stampOf(row),
+            now: stamp,
           });
         });
   const plan = { before: rows, rows: settled, next };

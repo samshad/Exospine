@@ -12,7 +12,7 @@ import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import { loanActionEnv } from './loan-action-env';
-import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
+import { landedAs, landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type ReadAgain, readThreeTimes, readUntilAnswered } from './read-again';
 
 /**
@@ -61,9 +61,11 @@ export async function payInstallment(
   onHeldBack?: OnHeldBack,
   refresh?: () => void,
 ): Promise<LoanUndo | 'refused' | 'loan-changed' | null> {
-  // Fresh ids and time for each plan: an id is never used twice.
+  // Only Auto-pay, where no person pressed, asks for the payment as read.
+  const stamp = input.onlyAsRead ? 'after-source' : 'now';
+  // Each plan has its own time; the payment's id is its Installment's (`paymentIdOf`).
   const plan = () =>
-    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow())));
+    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow()), stamp));
   const landedBefore = landedPayments(client, input.loanId);
   const first = await plan();
   if (!first.ok) return 'refused';
@@ -83,7 +85,7 @@ export async function payInstallment(
   };
   /** Its Undo record when it was written; held back, it is planned and written again on the Loan as it is now. */
   const settle = async (
-    { undo }: LoanActionDone,
+    { undo, paidMarker }: LoanActionDone,
     step: AfterStep,
     again: ReadAgain,
   ): Promise<Settled> => {
@@ -91,10 +93,18 @@ export async function payInstallment(
       if (onHeldBack) step.notWritten();
     };
     const tools = { again, notWritten, saidUnchecked: () => told, plans: () => plans };
-    const planned = await planIfNotLanded(client, undo, pressed, tools, async () => {
+    const planNext = async () => {
       const outcome = await plan();
       return { outcome, created: outcome.ok ? outcome.value.created : [] };
-    });
+    };
+    const planned = await planIfNotLanded(
+      client,
+      undo,
+      pressed,
+      tools,
+      planNext,
+      landedAs(paidMarker),
+    );
     if (planned === null) return { undo };
     if (planned === 'not-recorded') return { refused: planned };
     const next = planned.outcome;

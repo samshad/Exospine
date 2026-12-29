@@ -19,16 +19,11 @@ import { deleteStampedEntryStatement } from './bulk-statements';
 import { getEntry, insertEntryWhenStatement } from './entries-repository';
 import { gated } from './guarded-delete-statements';
 import { changesWhileAsRead } from './loan-action-core';
-import { allGone, asRead, loanExists } from './loan-guards';
+import { allGone, asRead, loanExists, readMarkerTimes } from './loan-guards';
 import { guardedMarkerStatement, markerStands } from './marker-statements';
 import { liveLoan } from './restore-plan-trim';
 import { getLiveStamps } from './selection-rows';
-import { placeholders, SET_STAMP, type SqlFragment, wherePart } from './sql-fragment';
-
-interface MarkerRow extends Record<string, string | number | null> {
-  row_id: string;
-  deleted_at: number;
-}
+import { SET_STAMP, type SqlFragment, wherePart } from './sql-fragment';
 
 /** The stored stamp of each id, or null when the row is not there, in the order of `ids`. */
 async function readStamps(
@@ -41,21 +36,6 @@ async function readStamps(
     const at = stamps.get(id);
     return at === undefined ? null : { id, updatedAt: utcMillis(at) };
   });
-}
-
-/** When each removed row's newest Delete Marker was stamped (a restored row must beat it, 02 §4.12.4). */
-async function readMarkerTimes(
-  client: ReadClient,
-  ids: readonly EntryId[],
-): Promise<Map<string, number>> {
-  if (ids.length === 0) return new Map();
-  const rows = await client.query<MarkerRow>(
-    `SELECT row_id, MAX(deleted_at) AS deleted_at FROM delete_markers
-     WHERE table_name = 'entries' AND row_id IN (${placeholders(ids.length)})
-     GROUP BY row_id`,
-    [...ids],
-  );
-  return new Map(rows.map((row) => [row.row_id, row.deleted_at]));
 }
 
 /** The Entry rows an Undo puts back, in the order `LoanUndo.before` holds them. */
@@ -76,6 +56,7 @@ export async function installmentsBackStatements(
   now: UtcMillis,
 ): Promise<Statement[]> {
   const { changed, removed } = restoredRows(undo);
+  // A removed row goes back stamped after its newest Delete Marker (02 §4.12.4).
   const markers = await readMarkerTimes(client, undo.removed);
   return [
     ...undo.changed.map(({ id, updatedAt }, index) => {

@@ -1,5 +1,5 @@
 import { utcMillis, type UtcMillis } from '../dates/instant';
-import type { Entry } from '../entries/entry';
+import { type Entry, type EntryId, parseEntryId } from '../entries/entry';
 import { hasIdShape } from '../id-shape';
 import type { ResolutionPlan } from './resolution';
 
@@ -19,6 +19,15 @@ export function nextIdOf(id: string): string | null {
   const number = NUMBERED.exec(id)?.[1];
   const next = `${idBaseOf(id)}_n${number === undefined ? '1' : String(BigInt(number) + 1n)}`;
   return hasIdShape(next) ? next : null;
+}
+
+/**
+ * The id of the payment of the Installment `installmentId`: `<id>_p`, the same on every Device.
+ * Null past 64 characters: the caller then uses a random id.
+ */
+export function paymentIdOf(installmentId: string): EntryId | null {
+  const id = parseEntryId(`${installmentId}_p`);
+  return id.ok ? id.value : null;
 }
 
 /** What is stored under one occurrence id: a row, and the time of its newest Delete Marker. */

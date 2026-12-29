@@ -23,7 +23,7 @@ import { type SaveKey, saveKeys } from '../save/save-keys';
 import { LEDGER_REFRESH } from './ledger-refresh';
 import { loanActionEnv } from './loan-action-env';
 import type { PlannedWrite } from './planned-write';
-import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
+import { landedAs, landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type AfterWriteTools, useReadThenWrite, type writeThenCheck } from './read-then-write';
 
 /**
@@ -42,6 +42,8 @@ export type LoanActionResult =
       readonly created: readonly Entry[];
       /** Only while this very payment is being checked: `landedPayments` before its first plan. */
       readonly landedBefore?: number;
+      /** `paidMarker` of its plan, for the check of a payment of an Installment. */
+      readonly paidMarker?: string | undefined;
     }
   | { readonly kind: 'refused'; readonly reason: LoanActionRefusal };
 
@@ -93,8 +95,8 @@ export function planLoanAction<Input>(
         created: [],
       };
     }
-    const { statements, undo, settles, created, notRecorded } = outcome.value;
-    const done = { kind: 'done', undo, settled: settles, created } as const;
+    const { statements, undo, settles, created, paidMarker, notRecorded } = outcome.value;
+    const done = { kind: 'done', undo, settled: settles, created, paidMarker } as const;
     return { key, statements, result: notRecorded ? NOT_RECORDED : done, created };
   };
 }
@@ -116,9 +118,9 @@ export const landOrPlanAgain =
     tools: AfterWriteTools<PaymentResult>,
   ): Promise<PaymentResult> => {
     if (result.kind === 'refused') return result;
-    const { landedBefore = 0, ...done } = result;
+    const { landedBefore = 0, paidMarker, ...done } = result;
     // This plan has the money of the first one: one that differs is never written.
-    const first = { created: done.created, loanId: input.loanId, landedBefore };
+    const first = { created: done.created, loanId: input.loanId, landedBefore, paidMarker };
     const next = await ifNotLanded(client, done.undo, first, tools, () =>
       plan(client, input, utcMillis(deviceNow())),
     );
@@ -146,6 +148,10 @@ export const lateHearers = (onLate?: OnLate) =>
   ] as const;
 
 const planPay = planLoanAction<PayLoanInput>(payLoan);
+
+/** `first` of `landOrPlanAgain` holds the rows of the plan that was just written. */
+const planPayIfNotLanded: typeof planIfNotLanded = (client, undo, first, tools, plan) =>
+  planIfNotLanded(client, undo, first, tools, plan, landedAs(first.paidMarker));
 
 /**
  * Collect or Pay: records a payment on a Loan (stories 82 to 84). When the Loan changed meanwhile,
@@ -176,7 +182,7 @@ export const usePayLoan = (
       };
     },
     REFRESH,
-    landOrPlanAgain(planPay, planIfNotLanded),
+    landOrPlanAgain(planPay, planPayIfNotLanded),
     late,
     unchecked,
     writeWith,
