@@ -19,43 +19,17 @@ import type { ScheduledSettingsState } from '../model/scheduled-settings';
 import type { SettingsTaxState } from '../model/settings-tax';
 import { WORKSPACE_TOOLS } from '../model/workspace-tools';
 import { ClearDeviceDialog } from './ClearDeviceDialog';
+import { type HubCardParts, HubLinkCard } from './HubLinkCard';
 import { ScheduledEntriesRows, SettingSwitchRow } from './ScheduledEntriesRows';
 import { SettingsPlanCard } from './SettingsPlanCard';
 import { SettingsTaxCard } from './SettingsTaxCard';
 import { VersionLine } from './VersionLine';
 
-interface HubLinkCardProps {
-  readonly title: string;
-  readonly description: string;
-  readonly to: string;
-  readonly action?: ReactNode;
-}
-
-function HubLinkCard({ title, description, to, action }: HubLinkCardProps) {
-  return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>
-          <h2>{title}</h2>
-        </CardTitle>
-        <CardDescription className="break-words">{description}</CardDescription>
-        {action}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Button asChild variant="outline" className="w-full justify-between sm:w-auto">
-          <Link to={to}>
-            <span>{title}</span>
-            <ChevronRightIcon aria-hidden="true" className="size-4" />
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 export interface SettingsHubViewProps {
   readonly tax: SettingsTaxState;
   readonly taxRates?: ReactNode;
+  /** Draws the Data & Backup card with what the app adds to it. */
+  readonly dataBackupCard?: ((render: (parts: HubCardParts) => ReactNode) => ReactNode) | undefined;
   readonly autoAddTitles: boolean;
   readonly isAutoAddPending: boolean;
   readonly justSavedAutoAdd: boolean;
@@ -83,6 +57,7 @@ export interface SettingsHubViewProps {
 export function SettingsHubView({
   tax,
   taxRates,
+  dataBackupCard,
   autoAddTitles,
   isAutoAddPending,
   justSavedAutoAdd,
@@ -105,6 +80,22 @@ export function SettingsHubView({
   onClearDialogOpenChange,
   onConfirmClearDevice,
 }: SettingsHubViewProps) {
+  const protection =
+    persisted === null ? undefined : (
+      <Badge variant={persisted ? 'secondary' : 'outline'}>
+        {persisted ? 'Protected' : 'Not protected'}
+      </Badge>
+    );
+  const renderDataBackupCard = (parts: HubCardParts) => (
+    <HubLinkCard
+      title={DATA_BACKUP_TEXT}
+      description="Download a Backup, restore from a file, or export and import CSV."
+      to="/settings/data-backup"
+      {...parts}
+      badge={parts.badge ?? protection}
+    />
+  );
+
   return (
     <section className="flex flex-col gap-6">
       <SettingsPageHeader
@@ -145,20 +136,7 @@ export function SettingsHubView({
           </CardContent>
         </Card>
 
-        <HubLinkCard
-          title={DATA_BACKUP_TEXT}
-          description="Download a Backup, restore from a file, or export and import CSV."
-          to="/settings/data-backup"
-          action={
-            persisted !== null ? (
-              <CardAction>
-                <Badge variant={persisted ? 'secondary' : 'outline'}>
-                  {persisted ? 'Protected' : 'Not protected'}
-                </Badge>
-              </CardAction>
-            ) : undefined
-          }
-        />
+        {dataBackupCard ? dataBackupCard(renderDataBackupCard) : renderDataBackupCard({})}
 
         <SettingsPlanCard
           spent={budgetTotalSpent}

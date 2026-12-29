@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { restoredText } from '../model/restored-text';
 import { forgetImportToast } from './held-imports';
 import { setRestoreNotice, useRestoreNotice } from './restore-notice';
+import { type ClearDeviceDialogState, useClearDeviceDialog } from './use-clear-device-dialog';
 
 export interface PendingRestoreFile {
   readonly fileName: string;
@@ -50,7 +51,7 @@ async function validateBackupFile(file: File): Promise<Result<PendingRestoreFile
   return ok({ fileName: file.name, rawText, byteLength: file.size });
 }
 
-export interface DataBackupState {
+export interface DataBackupState extends ClearDeviceDialogState {
   readonly isExporting: boolean;
   readonly isExportingBackup: boolean;
   readonly isRestoring: boolean;
@@ -69,7 +70,7 @@ export interface DataBackupState {
   readonly onRequestPersistence: () => void;
 }
 
-/** Container hook for `/settings/data-backup`: Backup/Restore, CSV export, and storage persistence. */
+/** Container hook for `/settings/data-backup`: Backup/Restore, CSV export, storage and clearing. */
 export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
   const { isExporting, exportAll } = useCsvExport();
   const {
@@ -128,7 +129,9 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
   const restoreOnce = useWriteOnce();
   // Set at the press: a save made after Back could book again what the file brings (#706).
   const restoring = useRef(false);
-  useHeldHistory(() => restoring.current);
+  const clearDevice = useClearDeviceDialog(onResetBookScope);
+  // One blocker for the page: it holds Back for a restore and for a clear.
+  useHeldHistory(() => restoring.current || clearDevice.isClearRunning());
   const onConfirmRestore = useCallback(
     (safetyBackup: boolean) => {
       if (!pendingRestore) return;
@@ -178,6 +181,7 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
   }, [requestPersistence]);
 
   return {
+    ...clearDevice,
     isExporting,
     isExportingBackup,
     isRestoring: restoreBackup.isPending,

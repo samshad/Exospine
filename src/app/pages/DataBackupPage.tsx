@@ -1,5 +1,6 @@
 import { ALL_BOOKS_SCOPE } from '@/domain';
 import { DataBackupPage as FeatureDataBackupPage } from '@/features/settings';
+import { SignInPageSlot } from '@/features/sync';
 import { Suspense } from 'react';
 
 import { useBookScopeStore } from '../state/book-scope-store';
@@ -9,6 +10,11 @@ export function DataBackupPage() {
   return (
     <Suspense fallback={null}>
       <FeatureDataBackupPage
+        signIn={(openClearDevice) => (
+          <Suspense fallback={null}>
+            <SignInPageSlot openClearDevice={openClearDevice} />
+          </Suspense>
+        )}
         onResetBookScope={() => {
           useBookScopeStore.getState().setScope(ALL_BOOKS_SCOPE);
         }}
