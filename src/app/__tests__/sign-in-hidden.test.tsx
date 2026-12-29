@@ -29,8 +29,7 @@ async function expectNothingOnSettings() {
 
 async function expectNothingOnData() {
   expect(await screen.findByText('Backup & Restore')).toBeInTheDocument();
-  // Nothing visible marks a hidden sign-in part as loaded, so give it its turn before looking.
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+  // Nothing visible marks a hidden sign-in part as loaded; the helper loads it before the tests.
   expect(screen.queryByRole('heading', { name: 'Google Sync' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: SIGN_IN_BUTTON })).not.toBeInTheDocument();

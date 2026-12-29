@@ -1,9 +1,9 @@
 import { createMemoryStorage } from '@/db/testing';
 import type { FakeLoginPort } from '@/db/testing/fake-login-port';
-import { act, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import { beforeAll, vi } from 'vitest';
 
-import { NOTE_KEY, signedInStorage } from './sign-in-app';
+import { device, NOTE_KEY, signedInStorage } from './sign-in-app';
 
 export const DATA = '/settings/data-backup';
 export const SIGN_IN_BUTTON = 'Sign in with Google';
@@ -46,8 +46,6 @@ export function namelessStorage() {
 export async function settingsCard() {
   const title = { name: 'Data & Backup', level: 2 } as const;
   await screen.findByRole('heading', title);
-  // The sign-in parts load lazily and replace the plain card, so take the card after that.
-  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
   let box: HTMLElement = screen.getByRole('heading', title);
   while (box.parentElement?.querySelectorAll('h2').length === 1) box = box.parentElement;
   return box;
@@ -67,3 +65,19 @@ export const dataLinks = (box: HTMLElement) =>
 /** Every message on screen now. */
 export const toasts = () =>
   Array.from(document.querySelectorAll('[data-sonner-toast]'), (toast) => toast.textContent);
+
+/**
+ * Loads the lazy sign-in parts before a file's first test, as `renderApp` does for the pages. A part
+ * that loads later replaces the plain card, or has not had its turn when a test looks for nothing.
+ */
+async function preloadSignInParts() {
+  const view = device(signedInStorage()).open('/settings');
+  const slow = { timeout: 30_000 };
+  await screen.findByText('Signed in', {}, slow);
+  await act(() => view.router.navigate(DATA));
+  await screen.findByRole('heading', { name: 'Google Sync' }, slow);
+  await within(await syncSection()).findByText('Signed in', {}, slow);
+  view.unmount();
+}
+
+beforeAll(preloadSignInParts, 60_000);
