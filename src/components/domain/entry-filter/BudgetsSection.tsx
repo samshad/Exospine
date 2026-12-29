@@ -75,40 +75,36 @@ export function BudgetsSection({
   goals: readonly Goal[];
   loans: readonly Loan[];
 }) {
-  const set = (patch: Partial<EntryFilter>) => {
-    onDraft({ ...draft, ...patch });
-  };
+  /** One section's choices, read from and written to its two filter fields. */
+  const link = <Key extends 'budgetIds' | 'goalIds' | 'loanIds'>(
+    idsKey: Key,
+    noneKey: 'noBudget' | 'noGoal' | 'noLoan',
+  ) => ({
+    picked: draft[idsKey],
+    none: draft[noneKey],
+    onChange: (ids: readonly EntryFilter[Key][number][], none: boolean) => {
+      onDraft({ ...draft, [idsKey]: ids, [noneKey]: none });
+    },
+  });
   return (
     <>
       <LinkSection
         title={BUDGETS_TEXT}
         noneText={NO_BUDGET_TEXT}
         items={budgets}
-        picked={draft.budgetIds}
-        none={draft.noBudget}
-        onChange={(budgetIds, noBudget) => {
-          set({ budgetIds, noBudget });
-        }}
+        {...link('budgetIds', 'noBudget')}
       />
       <LinkSection
         title={GOALS_TEXT}
         noneText={NO_GOAL_TEXT}
         items={goals}
-        picked={draft.goalIds}
-        none={draft.noGoal}
-        onChange={(goalIds, noGoal) => {
-          set({ goalIds, noGoal });
-        }}
+        {...link('goalIds', 'noGoal')}
       />
       <LinkSection
         title={LOANS_TEXT}
         noneText={NO_LOAN_TEXT}
         items={loans}
-        picked={draft.loanIds}
-        none={draft.noLoan}
-        onChange={(loanIds, noLoan) => {
-          set({ loanIds, noLoan });
-        }}
+        {...link('loanIds', 'noLoan')}
       />
     </>
   );
