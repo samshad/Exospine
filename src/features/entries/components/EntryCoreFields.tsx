@@ -41,11 +41,11 @@ export function EntryCoreFields({
       <EditableGroup view={view} field="occurredOn">
         <div data-field="date">
           <DateField
-            value={form.date}
+            value={form.occurredOn}
             today={data.today}
             futureNote
             onChange={(date) => {
-              change({ date });
+              change({ occurredOn: date });
             }}
             {...(errors.date === undefined ? {} : { error: errors.date })}
           />

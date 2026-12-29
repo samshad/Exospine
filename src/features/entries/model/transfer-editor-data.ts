@@ -1,9 +1,17 @@
-import type { Account, AccountId, Book, BookId, CivilDate, CurrencyInfo } from '@/domain';
+import type {
+  Account,
+  AccountId,
+  Book,
+  BookId,
+  CategoryKind,
+  CivilDate,
+  CurrencyInfo,
+} from '@/domain';
 import type { LoadStatus } from '@/shared/lib/load-status';
 
 import type { EntryEditorData } from './entry-editor-data';
 import type { EditorView } from './entry-editor-mode';
-import type { EntryMode, FormErrors } from './entry-form';
+import type { FormErrors } from './entry-form';
 import type { SectionId } from './sections/section-model';
 import type { TransferForm } from './transfer-form';
 
@@ -58,7 +66,7 @@ export interface TransferEditorData extends Pick<
   changeFrom: (accountId: AccountId) => void;
   editTime: () => void;
   /** Switches back to the Entry form (Expense or Income, or Standard when converting), carrying the shared fields over. */
-  switchMode: (mode: EntryMode) => void;
+  switchMode: (mode: CategoryKind) => void;
   save: () => void;
   saveAndAddAnother: () => void;
   /** The form differs from where it started, so Duplicate must ask before discarding it. */

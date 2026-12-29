@@ -22,8 +22,8 @@ export function buildCorrectionFromForm(
   patch: Partial<Entry>,
   today: CivilDate,
 ): Result<Entry, FormErrors> {
-  if (isCorrectionDateRefused(form.date, today, stored.occurredOn)) {
+  if (isCorrectionDateRefused(form.occurredOn, today, stored.occurredOn)) {
     return err({ date: FUTURE_BALANCE_TEXT });
   }
-  return ok({ ...stored, occurredOn: form.date, ...patch, updatedAt: now });
+  return ok({ ...stored, occurredOn: form.occurredOn, ...patch, updatedAt: now });
 }

@@ -84,9 +84,8 @@ export function everyOf(slice: ScheduleSlice, date: CivilDate): number | null {
   return problems.includes('every') ? null : Number(slice.everyText.trim());
 }
 
-/** The core form's date: the Entry's `date`, the Transfer's `occurredOn`. */
-export const coreDate = (core: SectionCore): CivilDate =>
-  core.form === 'entry' ? core.core.date : core.core.occurredOn;
+/** The core form's date: the Entry's or the Transfer's `occurredOn`. */
+export const coreDate = (core: SectionCore): CivilDate => core.core.occurredOn;
 
 function started(stored: Entry, shown: ScheduleShown): ScheduleSlice {
   return {

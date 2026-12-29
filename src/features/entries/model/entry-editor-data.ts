@@ -5,6 +5,7 @@ import type {
   BookId,
   Category,
   CategoryId,
+  CategoryKind,
   CivilDate,
   CurrencyCode,
   CurrencyInfo,
@@ -15,7 +16,7 @@ import type { LoadStatus } from '@/shared/lib/load-status';
 
 import type { HeldCopy } from './bulk-move-dialog';
 import type { EditorView } from './entry-editor-mode';
-import type { EntryForm, EntryMode, FormErrors } from './entry-form';
+import type { EntryForm, FormErrors } from './entry-form';
 import type { SectionId, SectionSlices } from './sections/section-model';
 import type { TaxConvert } from './tax-convert';
 
@@ -79,7 +80,7 @@ export interface EntryEditorData {
   accountCurrency: CurrencyCode | undefined;
   today: CivilDate;
   focusRequest: FocusRequest | null;
-  changeMode: (mode: EntryMode) => void;
+  changeMode: (mode: CategoryKind) => void;
   changeTitle: (title: string) => void;
   /** Saved Titles that fit the title being typed. */
   titleSuggestions: readonly SavedTitle[];
