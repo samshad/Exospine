@@ -1,9 +1,8 @@
-import * as z from 'zod/mini';
-
 import { deviceNow } from '@/shared/lib/device-clock';
 import { createEmitter } from '@/shared/lib/emitter';
 import type { RefreshAnswer, SignInOutcome } from '@/shared/lib/login-contract';
 
+import { isCount, isRecord, isText } from '../repositories/json-guards';
 import type { KeyValueStore } from '../save/ports';
 import type { SaveTracker } from '../save/save-tracker';
 import { LOGIN_WAIT_MS, type LoginPort } from './login-port';
@@ -35,12 +34,14 @@ const SAVE_WAIT_MS = 5_000;
 /** A token is given up this long before Google ends it. */
 const TOKEN_MARGIN_MS = 60_000;
 
-const refreshAnswerSchema: z.ZodMiniType<RefreshAnswer> = z.object({
-  accessToken: z.string(),
-  expiresIn: z.number(),
-  email: z.string(),
-  accountId: z.string(),
-});
+/** The body of a 200 answer, or null when it cannot be read. */
+function readRefreshAnswer(value: unknown): RefreshAnswer | null {
+  if (!isRecord(value)) return null;
+  const { accessToken, expiresIn, email, accountId } = value;
+  if (!isText(accessToken) || !isText(email) || !isText(accountId)) return null;
+  if (!isCount(expiresIn) || !Number.isFinite(expiresIn)) return null;
+  return { accessToken, expiresIn, email, accountId };
+}
 
 type Refreshed = 'signed-in' | 'expired' | 'offline' | 'ignored';
 
@@ -96,9 +97,9 @@ export function createSessionService(deps: {
     const at = epoch;
     const answer = await ask(() => login.refresh());
     if (at !== epoch) return 'ignored';
-    const body = answer?.status === 200 ? z.safeParse(refreshAnswerSchema, answer.body) : null;
-    if (body?.success) {
-      const { accessToken, expiresIn, email, accountId } = body.data;
+    const body = answer?.status === 200 ? readRefreshAnswer(answer.body) : null;
+    if (body) {
+      const { accessToken, expiresIn, email, accountId } = body;
       const from = deviceNow();
       token = { value: accessToken, from, until: from + expiresIn * 1000 - TOKEN_MARGIN_MS };
       memory.writeNote({ email, accountId });

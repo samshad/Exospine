@@ -1,16 +1,23 @@
-// `zod/mini`: these two schemas are in the start chunk, and the full `zod` build adds some 70 kB to it.
-import * as z from 'zod/mini';
-
+import { isRecord, isText, nullable } from '../repositories/json-guards';
 import type { KeyValueStore } from '../save/ports';
 
 export const SIGNED_IN_KEY = 'exospine.signedIn';
 export const SIGN_OUT_PENDING_KEY = 'exospine.signOutPending';
 export const SIGN_IN_STARTED_KEY = 'exospine.signInStarted';
 
-const noteSchema = z.object({ email: z.nullable(z.string()), accountId: z.nullable(z.string()) });
-
 /** Who this Device signed in as. Never synced, never in a Backup. */
-export type SessionNote = z.infer<typeof noteSchema>;
+export interface SessionNote {
+  email: string | null;
+  accountId: string | null;
+}
+
+const isTextOrNull = nullable(isText);
+
+function readNoteValue(value: unknown): SessionNote | null {
+  if (!isRecord(value)) return null;
+  const { email, accountId } = value;
+  return isTextOrNull(email) && isTextOrNull(accountId) ? { email, accountId } : null;
+}
 
 /** One stored value, kept in memory instead when the browser's storage does not take it. */
 function createCell(storage: KeyValueStore, key: string) {
@@ -42,8 +49,7 @@ function createMark(storage: KeyValueStore, key: string) {
 function parseNote(text: string | null): SessionNote | null {
   if (text === null) return null;
   try {
-    const parsed = z.safeParse(noteSchema, JSON.parse(text));
-    return parsed.success ? parsed.data : null;
+    return readNoteValue(JSON.parse(text));
   } catch {
     return null;
   }
