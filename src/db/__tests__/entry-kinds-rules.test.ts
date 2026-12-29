@@ -92,6 +92,20 @@ describe('every kind of Entry has a decision (#706)', () => {
     expect(shownBy).toEqual(decided.filterType === null ? [] : [decided.filterType]);
   });
 
+  it.each(EVERY_KIND)('%s: once scheduled it is found by its schedule, never as Normal', (kind) => {
+    const row = ofKind(kind, { status: 'scheduled', scheduleKind: 'upcoming' });
+    const shown = (type: 'normal' | 'upcoming') =>
+      entryMatchesFilter(
+        row,
+        { ...EMPTY_FILTER, statuses: ['scheduled'], types: [type] },
+        FILTER_CTX,
+      );
+    expect({ normal: shown('normal'), upcoming: shown('upcoming') }).toEqual({
+      normal: false,
+      upcoming: true,
+    });
+  });
+
   it.each(EVERY_KIND)('%s: bulk actions', (kind, decided) => {
     const ctx = { accounts: ACCOUNTS, categories: [], pickedKind: null };
     const skipped = Object.fromEntries(

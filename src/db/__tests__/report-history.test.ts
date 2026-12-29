@@ -220,16 +220,13 @@ describe('firstPostedOn', () => {
     ...transferHalves('t1', '2026-01-03', { amount: amount(100) }),
     made('eur', '2026-01-04', { currency: 'EUR' as CurrencyCode }),
     made('inc', '2026-01-05', { categoryId: SALARY.id, direction: 'inflow' }),
-    made('x1', '2026-01-10', {}),
+    // A bill paid on 10 Jan: it was scheduled, and is still a Standard Entry.
+    made('x1', '2026-01-10', { scheduleKind: 'repeating' }),
     made('x2', '2026-02-10', {}),
     made('biz', '2026-02-01', { bookId: BIZ }),
   ];
   const first = (over: Partial<EntryFilter>, scope = ALL_BOOKS_SCOPE) =>
-    firstPostedOn(
-      client,
-      filter({ types: ['normal'], side: 'expense', currencies: [cad], ...over }),
-      ctx(scope),
-    );
+    firstPostedOn(client, filter({ side: 'expense', currencies: [cad], ...over }), ctx(scope));
 
   it('is the first Posted Standard Entry of the kind and currency, ignoring waiting, loan and Transfer rows', async () => {
     await open(entries());
