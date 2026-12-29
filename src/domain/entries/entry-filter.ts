@@ -14,7 +14,8 @@ import type { CurrencyCode } from '../money/currency-code';
 import type { CurrencyInfo } from '../money/currency-registry';
 import type { AmountBound } from './amount-bounds';
 import type { Entry, EntryId } from './entry';
-import { type Direction, type EntryKind, isLoanKind, TAXED_ENTRY_KINDS } from './entry-facts';
+import { type Direction, type EntryKind, type EntryStatus, TAXED_ENTRY_KINDS } from './entry-facts';
+import { matchesStatus, matchesType } from './entry-filter-kinds';
 import { amountTermRange, type SearchClause, type SearchTerm } from './entry-search';
 
 export const ENTRY_SORTS = ['newest', 'oldest', 'largest', 'smallest', 'title'] as const;
@@ -22,6 +23,9 @@ export type EntrySort = (typeof ENTRY_SORTS)[number];
 
 export const ENTRY_FILTER_TYPES = [
   'normal',
+  'upcoming',
+  'repeating',
+  'subscription',
   'transfer',
   'balance-correction',
   'loan',
@@ -52,6 +56,8 @@ export interface EntryFilter {
   readonly loanIds: readonly LoanId[];
   readonly noLoan: boolean;
   readonly types: readonly EntryFilterType[];
+  /** Paid status. None chosen lists Posted Entries only; totals are Posted whatever is chosen. */
+  readonly statuses: readonly EntryStatus[];
   readonly currencies: readonly CurrencyCode[];
   /** Only Entries with tax. Set aside, not cleared, while Tax is off (`withTaxedOnlySetting`). */
   readonly taxedOnly: boolean;
@@ -78,6 +84,7 @@ export const EMPTY_FILTER: EntryFilter = {
   loanIds: [],
   noLoan: false,
   types: [],
+  statuses: [],
   currencies: [],
   taxedOnly: false,
   sort: 'newest',
@@ -111,7 +118,7 @@ export function keepTaxedOnly(
 }
 
 /**
- * How many Filters-panel kinds are set: categories, amount, accounts, budgets, goals, loans, direction, type, currency, taxed.
+ * How many Filters-panel kinds are set: categories, amount, accounts, budgets, goals, loans, direction, type, paid status, currency, taxed.
  * `marks` are those the list beside the count reads its bounds with: an Amount bound no currency can
  * read with them is ignored by the match, so it does not count either.
  */
@@ -125,6 +132,7 @@ export function activeFilterCount(f: EntryFilter, marks: NumberMarks): number {
     f.loanIds.length > 0 || f.noLoan,
     f.directions.length > 0,
     f.types.length > 0,
+    f.statuses.length > 0,
     f.currencies.length > 0,
     f.taxedOnly,
   ];
@@ -228,13 +236,6 @@ function matchesAmount(e: Entry, ctx: EntryFilterContext): boolean {
   );
 }
 
-function matchesType(e: Entry, f: EntryFilter): boolean {
-  if (f.types.length === 0) return true;
-  if (e.kind === 'standard') return f.types.includes('normal');
-  if (isLoanKind(e.kind)) return f.types.includes('loan');
-  return f.types.some((type) => type === e.kind);
-}
-
 function matchesDates(e: Entry, f: EntryFilter): boolean {
   if (f.from !== null && compareCivilDates(e.occurredOn, f.from) < 0) return false;
   return f.to === null || compareCivilDates(e.occurredOn, f.to) <= 0;
@@ -286,6 +287,7 @@ export function entryMatchesFilter(e: Entry, f: EntryFilter, ctx: EntryFilterCon
     matchesLink(e.goalId, f.goalIds, f.noGoal) &&
     matchesLink(e.loanId, f.loanIds, f.noLoan) &&
     matchesType(e, f) &&
+    matchesStatus(e, f) &&
     (f.currencies.length === 0 || f.currencies.includes(e.currency)) &&
     (!f.taxedOnly || entryHasTax(e) || ctx.financedStarts?.has(e.id) === true) &&
     matchesSearch(e, ctx)

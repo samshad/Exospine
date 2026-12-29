@@ -7,6 +7,7 @@ import {
   formatDateRange,
   INCOME_TEXT,
   isAmountSyntax,
+  SCHEDULE_KIND_LABELS,
   TRANSFER_TEXT,
   type AccountId,
   type BudgetId,
@@ -58,6 +59,9 @@ export const TAXED_ONLY_TEXT = 'Taxed only';
 /** The words for each Entry type, in the panel's Type choices and in the chip. */
 export const TYPE_LABELS: Record<EntryFilterType, string> = {
   normal: 'Normal',
+  upcoming: SCHEDULE_KIND_LABELS.upcoming,
+  repeating: SCHEDULE_KIND_LABELS.repeating,
+  subscription: SCHEDULE_KIND_LABELS.subscription,
   transfer: TRANSFER_TEXT,
   'balance-correction': BALANCE_CORRECTION_TITLE,
   loan: LOAN_TEXT,

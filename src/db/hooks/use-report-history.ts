@@ -141,12 +141,12 @@ export function useFirstPostedOn(
 ): UseQueryResult<CivilDate | null> {
   const filter: EntryFilter = {
     ...EMPTY_FILTER,
-    types: ['normal'],
+    types: [],
     side: input?.kind ?? 'all',
     currencies: input === null ? [] : [input.currency],
     to: input?.to ?? null,
   };
-  return useHistoryRead(queryKeys.entriesFirstPosted, firstPostedOn, {
+  return useHistoryRead(queryKeys.entriesFirstStandard, firstPostedOn, {
     filter,
     scope: input?.scope ?? ALL_BOOKS_SCOPE,
     enabled: input !== null,

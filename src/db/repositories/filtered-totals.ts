@@ -12,7 +12,12 @@ import { parseCivilDate } from '@/domain';
 import type { ReadClient } from '../client/db-client';
 import { ENTRY_BOOK_SQL } from './book-scope-sql';
 import { COUNTED_AMOUNT_SQL } from './counted-amount-sql';
-import { type FilterSqlContext, filterWhere, type TotalsOptions } from './entry-filter-sql';
+import {
+  type FilterSqlContext,
+  filterWhere,
+  STANDARD_ONLY,
+  type TotalsOptions,
+} from './entry-filter-sql';
 import {
   DUE_DATE,
   POSTED_ONLY,
@@ -174,14 +179,18 @@ export interface PostedSpan {
   readonly last: CivilDate;
 }
 
-/** The dates of the first and the last Posted match in one read, or null when there is none. */
+/**
+ * The dates of the first and the last Posted match in one read, or null when there is none. `extra`
+ * narrows the matches further.
+ */
 export async function postedSpan(
   client: ReadClient,
   f: EntryFilter,
   ctx: FilterSqlContext,
+  extra: SqlFragment | null = null,
 ): Promise<PostedSpan | null> {
   const { joins, where } = filterWhere(f, ctx);
-  const condition = wherePart(POSTED_ONLY, where);
+  const condition = wherePart(POSTED_ONLY, extra, where);
   const rows = await client.query<{ first: string | null; last: string | null }>(
     `SELECT MIN(e.occurred_on) AS first, MAX(e.occurred_on) AS last
       FROM entries e ${joins} WHERE ${condition.sql}`,
@@ -192,21 +201,25 @@ export async function postedSpan(
   return first.ok && last.ok ? { first: first.value, last: last.value } : null;
 }
 
-/** The date of the first Posted match, or null when there is none. */
+/** The date of the first Posted Standard Entry that matches, or null when there is none. */
 export async function firstPostedOn(
   client: ReadClient,
   f: EntryFilter,
   ctx: FilterSqlContext,
 ): Promise<CivilDate | null> {
-  return (await postedSpan(client, f, ctx))?.first ?? null;
+  return (await postedSpan(client, f, ctx, STANDARD_ONLY))?.first ?? null;
 }
 
-/** The status condition of a totals read: Posted, every status, or Scheduled rows bounded by Due date. */
+/**
+ * The status condition of a totals read: Posted, every status, or Scheduled rows bounded by Due
+ * date. Only Standard Entries wait: no Transfers, loan rows or Corrections.
+ */
 function statusParts({ postedOnly, waitingDue }: TotalsOptions): (SqlFragment | null)[] {
   if (waitingDue === undefined) return [postedOnly === false ? null : POSTED_ONLY];
   const { from, to } = waitingDue;
   return [
     SCHEDULED,
+    STANDARD_ONLY,
     from === null ? null : { sql: `${DUE_DATE} >= ?`, params: [from] },
     to === null ? null : { sql: `${DUE_DATE} <= ?`, params: [to] },
   ];
