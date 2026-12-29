@@ -194,6 +194,7 @@ export * from './schedule/auto-pay';
 export * from './schedule/auto-pay-settings';
 export * from './schedule/batch-pay';
 export * from './schedule/monthly-equivalent';
+export * from './schedule/next-id';
 export * from './schedule/projection';
 export * from './schedule/recurrence';
 export * from './schedule/reschedule';

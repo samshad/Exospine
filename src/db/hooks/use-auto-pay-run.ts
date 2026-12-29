@@ -11,8 +11,8 @@ import type { DbError } from '../client/db-client';
 import { listAccounts } from '../repositories/accounts-repository';
 import { listBooks } from '../repositories/books-repository';
 import { listCategories } from '../repositories/categories-repository';
-import { listWaitingEntries } from '../repositories/schedule-queries';
-import { resolutionStatements, stampPlan } from '../repositories/schedule-statements';
+import { listWaitingEntries, readNextStates } from '../repositories/schedule-queries';
+import { resolutionStatements } from '../repositories/schedule-statements';
 import { getAutoPaySettings } from '../repositories/settings-repository';
 import { saveKeys } from '../save/save-keys';
 import { goalReachedCheck } from './goal-reached-check';
@@ -86,13 +86,17 @@ function useAutoPayPlans(): UseMutationResult<
       accounts,
       books,
       categories,
-      newId: newEntryId,
+      fallbackId: newEntryId,
       now,
+      states: await readNextStates(
+        client,
+        waiting.map((row) => row.id),
+      ),
     });
     return {
       key: saveKeys.autoPay(today),
       statements: plans.flatMap((plan) =>
-        resolutionStatements(stampPlan(plan, now), RESOLUTION_FIELDS, { onlyIfDueAsRead: true }),
+        resolutionStatements(plan, RESOLUTION_FIELDS, { onlyIfDueAsRead: true }),
       ),
       result: {
         paid,

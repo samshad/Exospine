@@ -12,7 +12,7 @@ import type { Statement } from '../client/db-client';
 import { insertEntryWhenStatement, updateEntryEditorFieldsStatement } from './entries-repository';
 import { ENTRY_EDIT_COLUMNS, type EntryEditField, type EntryEditFields } from './entry-columns';
 import { gated } from './guarded-delete-statements';
-import { notDeleted } from './loan-guards';
+import { notDeletedSince } from './loan-guards';
 import { guardedMarkerStatement } from './marker-statements';
 import { DUE_DATE, placeholders, type SqlFragment, WAITING, wherePart } from './sql-fragment';
 
@@ -39,7 +39,10 @@ function stillDueAsRead(rows: readonly Entry[]): SqlFragment {
   );
 }
 
-/** The plan with every written row stamped `now`: what Undo's check and the SQL stamp rule expect. */
+/**
+ * A pressed plan with every written row stamped `now`. An Auto-pay plan is never stamped here: it
+ * carries the stamps of its source rows.
+ */
 export function stampPlan(plan: ResolutionPlan, now: UtcMillis): ResolutionPlan {
   const stamp = (row: Entry): Entry => ({ ...row, updatedAt: now });
   return { before: plan.before, rows: plan.rows.map(stamp), next: plan.next.map(stamp) };
@@ -50,7 +53,7 @@ export function stampPlan(plan: ResolutionPlan, now: UtcMillis): ResolutionPlan 
  * inserted only while its source row is still waiting, then each row is updated only while it is
  * still waiting. A row settled elsewhere since the read gets neither, and writes nothing. `fields`
  * is everything the write sets, so a column changed elsewhere since is never overwritten. Once a
- * next row was written and removed since (Undo), the same write sent again does nothing.
+ * next row was removed at or after its stamp (Undo), the same write sent again does nothing.
  *
  * `onlyIfDueAsRead` is for a write nobody pressed (Auto-pay): it may be sent long after the read,
  * so a row moved to another day, or given another amount, meanwhile leaves the whole plan
@@ -62,7 +65,8 @@ export function resolutionStatements(
   { onlyIfDueAsRead = false }: { readonly onlyIfDueAsRead?: boolean } = {},
 ): Statement[] {
   const due = onlyIfDueAsRead ? stillDueAsRead(plan.before) : null;
-  const waits = (id: EntryId) => wherePart(stillWaiting([id]), due, ...plan.next.map(notDeleted));
+  const waits = (id: EntryId) =>
+    wherePart(stillWaiting([id]), due, ...plan.next.map(notDeletedSince));
   const inserts = plan.next.flatMap((row, index) => {
     const source = plan.before[index] ?? plan.before[0];
     return source === undefined ? [] : [insertEntryWhenStatement(row, waits(source.id))];
@@ -98,8 +102,8 @@ function undoSteps(undo: ResolutionUndo, now: UtcMillis): Step[] {
       before: atStamp(row.id, row.updatedAt),
       after: atStamp(row.id, nextStamp(now, row.updatedAt)),
     })),
-    ...undo.next.map((id) => ({
-      before: atStamp(id, undo.nextAt),
+    ...undo.next.map(({ id, updatedAt }) => ({
+      before: atStamp(id, updatedAt),
       after: { sql: 'NOT EXISTS (SELECT 1 FROM entries WHERE id = ?)', params: [id] },
     })),
   ];
@@ -129,7 +133,7 @@ export function undoResolutionStatements(undo: ResolutionUndo, now: UtcMillis): 
       guardAt(steps, index),
     ),
   );
-  const removals = undo.next.flatMap((id, offset): Statement[] => {
+  const removals = undo.next.flatMap(({ id }, offset): Statement[] => {
     const guard = guardAt(steps, undo.written.length + offset);
     return [
       guardedMarkerStatement(

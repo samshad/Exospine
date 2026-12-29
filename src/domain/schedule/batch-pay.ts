@@ -12,14 +12,19 @@ import {
   type LoanStep,
   loanStepOf,
   planResolution,
+  type ResolutionContext,
   type ResolutionPlan,
 } from './resolution';
+import type { NextStates } from './next-id';
 import { resolutionBlock, type ResolutionBlockContext } from './resolution-block';
 import { compareWaiting, dueDateOf, waitingWindow } from './waiting-window';
 
 export interface PayContext extends ResolutionBlockContext {
-  readonly newId: () => EntryId;
+  /** A random id, used only where the one worked out from a row passes 64 characters. */
+  readonly fallbackId: () => string;
   readonly now: UtcMillis;
+  /** What is stored under the next ids; a press leaves it out, and its write settles the plan. */
+  readonly states?: NextStates;
   /** Set where the Goal's Saved is known (the auto-pay run); the UI paths are checked at the write. */
   readonly goalReached?: GoalReachedCheck;
 }
@@ -35,20 +40,22 @@ export function isDueBy(rows: readonly Entry[], today: CivilDate): boolean {
   return due !== null && waitingWindow(due, today) !== 'due-later';
 }
 
-/** Pays a group on `paidOn`: its next occurrence gets new ids and, for a Transfer, a new group. */
+/** Pays a group on `paidOn`, with its next occurrence (`planResolution`). */
 export function payGroup(
   rows: readonly Entry[],
   paidOn: CivilDate,
-  ctx: Pick<PayContext, 'newId' | 'now' | 'goalReached'>,
+  ctx: Pick<PayContext, 'fallbackId' | 'now' | 'goalReached' | 'states'> &
+    Pick<ResolutionContext, 'stamp'>,
 ): ResolutionPlan {
   return planResolution(rows, {
     action: 'pay',
     paidOn,
     amount: null,
     fromNowOn: false,
-    nextIds: rows.map(() => ctx.newId()),
-    nextGroup: rows[0]?.transferGroup === null ? null : ctx.newId(),
+    fallbackId: ctx.fallbackId,
     now: ctx.now,
+    stamp: ctx.stamp,
+    ...(ctx.states === undefined ? {} : { states: ctx.states }),
     ...(ctx.goalReached === undefined ? {} : { goalReached: ctx.goalReached }),
   });
 }
@@ -138,7 +145,7 @@ export function planBatchPay(
       blocked += 1;
       continue;
     }
-    const plan = payGroup(rows, ctx.today, ctx);
+    const plan = payGroup(rows, ctx.today, { ...ctx, stamp: 'now' });
     if (nextRefused(plan, ctx.accounts)) blocked += 1;
     else plans.push(plan);
   }
