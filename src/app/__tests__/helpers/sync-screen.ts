@@ -12,7 +12,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 
 import type { Database } from '@/db';
-import type { SyncNotice, SyncStatus } from '@/domain/sync/status';
+import { SYNC_NOT_READ, type SyncNotice, type SyncStatus } from '@/domain/sync/status';
 
 import type { Device } from '../../../db/__tests__/helpers/sync-devices';
 import { renderApp } from './render-app';
@@ -38,12 +38,15 @@ export interface OpenOptions {
   before?: () => void;
   /** A page already in history behind the first one, for Back to go to. */
   from?: string;
+  /** The status stays unread, as before the first read, until `read()`. */
+  unread?: boolean;
 }
 
 /** Notices that come while the app runs, and who on the screen is to hear of them. */
 interface Later {
   notices: readonly SyncNotice[];
   readonly listeners: Set<() => void>;
+  unread: boolean;
 }
 
 function watched(
@@ -65,6 +68,7 @@ function watched(
   let added: readonly SyncNotice[] = [];
   let shown: SyncStatus | null = null;
   sync.getStatus = () => {
+    if (later.unread) return SYNC_NOT_READ;
     const now = real.getStatus();
     if (now !== seen || added !== later.notices || !shown) {
       [seen, added] = [now, later.notices];
@@ -95,7 +99,7 @@ async function onboarded(device: Device) {
 
 export async function openApp(device: Device, path = '/', options: OpenOptions = {}) {
   const calls: string[] = [];
-  const later: Later = { notices: [], listeners: new Set() };
+  const later: Later = { notices: [], listeners: new Set(), unread: options.unread === true };
   async function draw(at: string) {
     await device.restart({ connect: false });
     options.before?.();
@@ -111,6 +115,11 @@ export async function openApp(device: Device, path = '/', options: OpenOptions =
   let view = await draw(path);
   return {
     calls,
+    /** The first status arrives. */
+    read() {
+      later.unread = false;
+      for (const listener of later.listeners) listener();
+    },
     /** One more notice, behind those that are there. */
     arrive(notice: SyncNotice) {
       later.notices = [...later.notices, notice];
