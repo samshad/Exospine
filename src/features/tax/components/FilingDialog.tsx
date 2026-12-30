@@ -41,6 +41,8 @@ interface FilingDialogProps {
   periodEnd: CivilDate;
   /** Null: no line. */
   covers: string | null;
+  /** Which of several filings this is; null: no line. */
+  which: string | null;
   data: FilingDialogData;
   figures: FilingFigureTexts;
   /** The way from "already marked as filed" to the filing on record. */
@@ -54,6 +56,7 @@ export function FilingDialog({
   periodStart,
   periodEnd,
   covers,
+  which,
   data,
   figures,
   onEditSame,
@@ -73,6 +76,7 @@ export function FilingDialog({
       onCloseAutoFocus={onCloseAutoFocus}
     >
       <p>{formatDateRange(periodStart, periodEnd)}</p>
+      {which !== null && <p>{which}</p>}
       {covers !== null && <p className="min-w-0 wrap-anywhere">{covers}</p>}
       <DateField
         label={FILING_DATE_LABEL}

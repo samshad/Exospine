@@ -8,6 +8,7 @@ import type { SettlementFiling } from './model/tax-payment';
 export function TaxPaymentWindow({
   opening,
   of,
+  which,
   books,
   waits,
   onClose,
@@ -15,6 +16,8 @@ export function TaxPaymentWindow({
 }: {
   opening: PaymentOpening;
   of: SettlementFiling;
+  /** Which of several filings the payment is for; null when there is one. */
+  which: string | null;
   books: readonly Book[];
   /** A payment of this filing is not saved yet. */
   waits: boolean;
@@ -26,6 +29,7 @@ export function TaxPaymentWindow({
     <TaxPaymentDialog
       direction={opening.direction}
       filing={of.filing}
+      which={which}
       data={data}
       onCloseAutoFocus={onCloseAutoFocus}
     />

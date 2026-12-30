@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import type { PaymentActions } from '../components/FilingPayments';
 import type { FiledMoney } from '../model/filed-lines';
-import { filingSectionOf, todayFigures } from '../model/filing-section';
+import { filingMarkOf, isOwnFiling, todayFigures } from '../model/filing-section';
 import { recordable, type SettlementFiling } from '../model/tax-payment';
 import type { PaymentOpening } from './use-tax-payment-dialog';
 
@@ -21,11 +21,9 @@ export function useFilingPayments(slot: FilingSlot, money: FiledMoney) {
   const waits = useHoldsAny(heldPayments, opening === null ? [] : [opening.filingId]);
 
   const settlementOf = (filing: TaxFiling): SettlementFiling => {
-    // Today's figures are those of the page, so only the page's own filing can take them.
-    const isOwn = filingSectionOf(slot)?.own?.id === filing.id;
     return {
       filing,
-      figures: filing.filedFigures ?? (isOwn ? todayFigures(slot) : null),
+      figures: filing.filedFigures ?? (isOwnFiling(slot, filing) ? todayFigures(slot) : null),
       paid: paid.data?.get(filing.id) ?? [],
     };
   };
@@ -54,7 +52,13 @@ export function useFilingPayments(slot: FilingSlot, money: FiledMoney) {
     open:
       opening === null || filing === undefined
         ? null
-        : { opening, of: settlementOf(filing), books: slot.books, waits },
+        : {
+            opening,
+            of: settlementOf(filing),
+            which: filingMarkOf(slot, filing),
+            books: slot.books,
+            waits,
+          },
     close: () => {
       setOpening(null);
     },

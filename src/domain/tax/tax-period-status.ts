@@ -65,8 +65,9 @@ export function taxPeriodStatus({
 }
 
 /**
- * `own` is the filing of exactly this period with no label, for the same return as the Book a new
- * one would be stored for. `others` are all else that shares a day with it for a Book of the pick.
+ * `own` holds the filings of exactly this period with no label, for the same return as the Book a
+ * new one would be stored for, oldest first. `others` are all else that shares a day with it for a
+ * Book of the pick.
  */
 export function filingsInPeriod({
   period,
@@ -78,24 +79,26 @@ export function filingsInPeriod({
   readonly pick: TaxBookPick;
   readonly books: readonly Book[];
   readonly filings: readonly TaxFiling[];
-}): { readonly own: TaxFiling | null; readonly others: readonly TaxFiling[] } {
-  if (pick === 'home' || period.from === null) return { own: null, others: [] };
+}): { readonly own: readonly TaxFiling[]; readonly others: readonly TaxFiling[] } {
+  if (pick === 'home' || period.from === null) return { own: [], others: [] };
   const ownBooks = sameReturnBooks(filingBookOf(pick, books), books);
-  // Two equal ones can only come from a Backup: the older one is the period's own.
-  const own =
-    filings
-      .filter(
-        (f) =>
-          f.periodStart === period.from &&
-          f.periodEnd === period.to &&
-          taxLabelOf(f.taxLabel) === null &&
-          ownBooks.includes(f.bookId),
-      )
-      .sort((a, b) => a.createdAt - b.createdAt || byId(a, b))[0] ?? null;
+  // There can be more than one, from a Backup or from two Devices. The id settles a tie, so that
+  // every Device lists them in the same order.
+  const own = filings
+    .filter(
+      (f) =>
+        f.periodStart === period.from &&
+        f.periodEnd === period.to &&
+        taxLabelOf(f.taxLabel) === null &&
+        ownBooks.includes(f.bookId),
+    )
+    .sort((a, b) => a.createdAt - b.createdAt || byId(a, b));
   const inView = taxBookIds(pick, books);
   const order = compareTaxFilings(books);
   const others = filings
-    .filter((f) => f !== own && touches(f, period) && inView.some((id) => filingCoversBook(f, id)))
+    .filter(
+      (f) => !own.includes(f) && touches(f, period) && inView.some((id) => filingCoversBook(f, id)),
+    )
     .sort((a, b) => order(a, b) || byId(a, b));
   return { own, others };
 }
