@@ -1,3 +1,5 @@
+import { damagedText } from '../model/sync-status-line';
+
 interface SyncStatusLinesProps {
   /** Empty while the status is read; null for no line. */
   readonly line: string | null;
@@ -17,7 +19,7 @@ export function SyncStatusLines({ line, damaged }: SyncStatusLinesProps) {
       )}
       {[...new Set(damaged)].map((device) => (
         <p key={device} className="text-destructive">
-          Couldn&apos;t read the data of {device}. Open Exospine there to mend it.
+          {damagedText(device)}
         </p>
       ))}
     </div>

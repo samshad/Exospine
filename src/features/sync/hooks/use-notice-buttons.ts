@@ -1,4 +1,5 @@
 import { BACKUP_MIME, useSyncActions } from '@/db';
+import type { SyncNotice } from '@/domain/sync/status';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { downloadTextFile } from '@/shared/lib/download-text-file';
 import { guardSecondPress } from '@/shared/lib/second-press';
@@ -10,13 +11,14 @@ import { useSignIn } from './use-sign-in';
 
 /** What the screen that shows a notice does itself. */
 export interface NoticeHandlers {
-  readonly onAnswer: () => void;
+  readonly onAnswer: (notice: SyncNotice) => void;
   /** `busy` while the Reload waits for saves. */
   readonly reload: { readonly busy: boolean; readonly run: () => void };
 }
 
 /** Container hook for the buttons of one Sync notice. */
 export function useNoticeButtons(
+  notice: SyncNotice,
   actions: readonly NoticeAction[],
   { onAnswer, reload }: NoticeHandlers,
 ): readonly NoticeButton[] {
@@ -50,7 +52,9 @@ export function useNoticeButtons(
   const press = (action: NoticeAction) => {
     switch (action.kind) {
       case 'answer':
-        onAnswer();
+        // The box opens under this press; a second one must not answer it.
+        guardSecondPress();
+        onAnswer(notice);
         return;
       case 'reload':
         reload.run();

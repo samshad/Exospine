@@ -2,11 +2,16 @@ import { formatCivilDate, formatTimeOfDayToMinute, msUntilMidnight, todayIn } fr
 import type { UtcMillis } from '@/domain';
 import type { SyncNotice, SyncStatus } from '@/domain/sync/status';
 
+export const damagedText = (device: string): string =>
+  `Couldn't read the data of ${device}. Open Exospine there to mend it.`;
+
+export const MISSING_DATA_TEXT = "Couldn't find your data in Google Drive. Trying again soon.";
+
 const TROUBLE_TEXT: Record<NonNullable<SyncStatus['trouble']>, string> = {
   busy: 'Google Drive is busy. Trying again soon.',
   full: 'Google Drive is full. Free some space, and the upload goes on by itself.',
   failed: "Couldn't reach Google Drive. Trying again soon.",
-  missing: "Couldn't find your data in Google Drive. Trying again soon.",
+  missing: MISSING_DATA_TEXT,
 };
 
 /** Notices that only tell what happened; every other one is a question or a stop. */
