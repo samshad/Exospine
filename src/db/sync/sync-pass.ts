@@ -153,7 +153,12 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
     if (findings.joinStop !== (await joinKey(run, listing))) {
       findings.question = { kind: 'join-choice' };
     }
-    await noteAsked(run, findings, account(), listing.marker);
+    // An Erase All Data still removing files must not count as asked since it, or the question
+    // would stay open after they are gone.
+    const { erasedEpoch } = listing.marker;
+    if (listing.deviceFiles.some((file) => Number(file.properties.epoch ?? 0) >= erasedEpoch)) {
+      await noteAsked(run, findings, account(), listing.marker);
+    }
     return;
   }
   findings.joinStop = null;

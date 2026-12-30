@@ -5,6 +5,7 @@
  */
 import type { AccountTie } from '@/domain/sync/account-tie';
 import type { EpochMarker } from '@/domain/sync/epoch';
+import { isCount, isRecord, isText } from '@/shared/lib/json-guards';
 
 import { getSyncState, setSyncStateStatement } from '../repositories/sync-state-repository';
 import type { SyncRun } from './sync-run';
@@ -24,10 +25,9 @@ export interface AskedHolder {
 function readAskedNote(text: string | null): AskedNote | null {
   try {
     const raw: unknown = JSON.parse(text ?? 'null');
-    if (typeof raw !== 'object' || raw === null) return null;
-    const accountId: unknown = Reflect.get(raw, 'accountId');
-    const erasedEpoch: unknown = Reflect.get(raw, 'erasedEpoch');
-    if (typeof accountId !== 'string' || typeof erasedEpoch !== 'number') return null;
+    if (!isRecord(raw)) return null;
+    const { accountId, erasedEpoch } = raw;
+    if (!isText(accountId) || !isCount(erasedEpoch)) return null;
     return { accountId, erasedEpoch };
   } catch {
     return null;
