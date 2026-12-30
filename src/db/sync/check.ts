@@ -31,6 +31,8 @@ interface Read {
   readonly damaged: readonly string[];
   /** A file that could not be fetched; the others are merged all the same. */
   readonly fault?: DriveError;
+  /** A file of this Device was not fetched: an upload now would write over it unmerged. */
+  readonly ownUnread: boolean;
 }
 
 export type MergeStop =
@@ -71,11 +73,14 @@ async function unseen(run: SyncRun, { deviceFiles, marker }: DriveListing): Prom
 async function readFiles(
   run: SyncRun,
   listed: readonly DriveFile[],
+  { own, extraOwn }: DriveListing,
 ): Promise<Read | Extract<CheckOutcome, { kind: 'newer' | 'fault' }>> {
   const files: NamedFile[] = [];
   const seen: Seen[] = [];
   const damaged: string[] = [];
   let fault: DriveError | undefined;
+  let ownUnread = false;
+  const ownIds = new Set([own, ...extraOwn].map((file) => file?.id));
   for (const file of listed) {
     // The same content again is not loaded again, and is still named.
     const key = `${file.id} ${file.revision}`;
@@ -97,9 +102,12 @@ async function readFiles(
       seen.push({ id: file.id, revision: file.revision });
     } else if (['offline', 'signed-out', 'busy'].includes(read.error.fault)) {
       return { kind: 'fault', error: read.error };
-    } else if (read.error.fault !== 'gone') fault = read.error;
+    } else if (read.error.fault !== 'gone') {
+      fault = read.error;
+      ownUnread ||= ownIds.has(file.id);
+    }
   }
-  return { files, seen, damaged, ...(fault && { fault }) };
+  return { files, seen, damaged, ownUnread, ...(fault && { fault }) };
 }
 
 /** One plan and its write, made while no save can start. */
@@ -109,6 +117,8 @@ async function mergeOnce(
 ): Promise<MergeStop | { kind: 'written'; changed: boolean }> {
   // Before the data, so that a save after it makes the write fail.
   const base = await readMergeBase(run.client);
+  // A Clear has been here: nothing of Drive may be written to the emptied Device.
+  if (!base.recording) return { kind: 'stale' };
   const local = await readSyncedData(run.client);
   const { name } = await readSyncDevice(run.client);
   const plan = mergeDevices(local, files, await readAutoMade(run.client), name ?? '');
@@ -124,11 +134,11 @@ async function mergeOnce(
 /** For a Device that has joined. A first merge needs its own guard and is not made here. */
 export async function checkDrive(run: SyncRun, listing: DriveListing): Promise<CheckOutcome> {
   const listed = await unseen(run, listing);
-  if (listed.length === 0) return { kind: 'done', changed: false, damaged: [] };
-  const read = await readFiles(run, listed);
+  if (listed.length === 0) return { kind: 'done', changed: false, damaged: [], ownUnread: false };
+  const read = await readFiles(run, listed, listing);
   if ('kind' in read) return read;
-  const { damaged, fault } = read;
-  const done = { kind: 'done', damaged, ...(fault && { fault }) } as const;
+  const { damaged, fault, ownUnread } = read;
+  const done = { kind: 'done', damaged, ownUnread, ...(fault && { fault }) } as const;
   if (read.files.length === 0) return { ...done, changed: false };
 
   const gate = writeGateOf(run.queryClient);

@@ -7,6 +7,8 @@ const VISIBLE_MS = 30_000;
 const HIDDEN_MS = 5 * 60_000;
 const FIRST_WAIT_MS = 1_000;
 const LONGEST_WAIT_MS = 64_000;
+/** The longest Drive is obeyed: a wrong Device clock must not stop Sync for a day. */
+const LONGEST_ASKED_WAIT_MS = 60 * 60_000;
 
 /** `busy`: Drive asks to come back later. */
 export interface RunEnd {
@@ -50,10 +52,15 @@ export function createSyncTimer(deps: {
         wait = FIRST_WAIT_MS;
         continue;
       }
-      retry = setTimeout(() => {
-        retry = null;
-        wish();
-      }, busy.retryAfterMs ?? wait);
+      // Never sooner than the own wait: 0 would ask again at once, again and again.
+      const asked = Math.max(wait, busy.retryAfterMs ?? 0);
+      retry = setTimeout(
+        () => {
+          retry = null;
+          wish();
+        },
+        Math.min(asked, LONGEST_ASKED_WAIT_MS),
+      );
       wait = Math.min(wait * 2, LONGEST_WAIT_MS);
       break;
     } while (wished());

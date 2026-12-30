@@ -53,19 +53,30 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     stopped: isStopped,
   });
 
+  /** `undefined` when signed out, which differs from every account id and from none. */
+  function accountNow(): string | null | undefined {
+    const state = session.getState();
+    return state.kind === 'local-only' ? undefined : state.accountId;
+  }
+
   async function run(): Promise<RunEnd> {
     if (stopped || !queries) return {};
     try {
+      // After a failed token refresh only this asks again while the browser stays online.
+      if (session.getState().kind === 'offline') await session.check();
+      if (isStopped()) return {};
       seen = await readSeq(client);
     } catch {
       return {};
     }
+    // The login server may answer a token renewal with another account than the tie was checked for.
+    const account = accountNow();
     const syncRun = createSyncRun({
       client,
       tracker,
       queryClient: queries,
       drive,
-      stopped: isStopped,
+      stopped: () => stopped || accountNow() !== account,
       damagedFiles: findings.damagedFiles,
     });
     return syncPass({ run: syncRun, findings, session: session.getState, changed: status.refresh });

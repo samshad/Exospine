@@ -10,7 +10,7 @@ import { createEmitter } from '@/shared/lib/emitter';
 
 import type { ReadClient } from '../client/db-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
-import { countWaiting, getSyncState } from '../repositories/sync-state-repository';
+import { countWaiting, getSyncState, hasUnsent } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
 
 export type SyncQuestion = Extract<
@@ -46,6 +46,8 @@ export const newFindings = (): SyncFindings => ({
 interface Stored {
   readonly tie: StoredTie;
   readonly waiting: number;
+  /** Markers and Recently Deleted copies too, which `waiting` does not count. */
+  readonly unsent: boolean;
   readonly lastUploadAt: string | null;
   readonly uploaded: boolean;
   readonly notice: SyncNotice | null;
@@ -56,6 +58,7 @@ async function readStored(client: ReadClient): Promise<Stored> {
   return {
     tie,
     waiting: await countWaiting(client),
+    unsent: await hasUnsent(client),
     lastUploadAt: await getSyncState(client, 'lastUploadAt'),
     uploaded: (await getSyncState(client, 'ownRevision')) !== null,
     notice: readStoredNotice(await getSyncState(client, 'notice')),
@@ -73,7 +76,7 @@ function activityOf(
   if (session.kind === 'expired') return stored.tie === null ? 'off' : 'waiting';
   if (session.kind === 'offline' || found.offline || !online) return 'offline';
   if (found.uploading) return 'uploading';
-  const behind = stored.waiting > 0 || !stored.uploaded;
+  const behind = stored.unsent || !stored.uploaded;
   const held = found.question !== null || found.gone !== null || found.trouble !== null;
   return behind || held ? 'waiting' : 'up-to-date';
 }

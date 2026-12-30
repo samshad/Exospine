@@ -115,7 +115,10 @@ function noteCheck(findings: SyncFindings, outcome: CheckOutcome, faults: Faults
   }
   findings.question = null;
   faults.note(outcome.fault);
-  return true;
+  if (!outcome.ownUnread) return true;
+  // The changes wait until the own file has been merged.
+  faults.note({ fault: 'failed' });
+  return false;
 }
 
 /** A Device that has joined and stands where the marker does. */
@@ -152,6 +155,8 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
 
 async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   const { run, findings } = parts;
+  // Place before tie, both before the listing: a Clear between them then leaves no tie.
+  const place = await readEpochPlace(run.client);
   const device = await readSyncDevice(run.client);
   // After a Clear, what was found belongs to data that is gone.
   if (findings.deviceId !== null && findings.deviceId !== device.deviceId) {
@@ -172,7 +177,7 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
     findings.deviceId = (await readSyncDevice(run.client)).deviceId;
     return true;
   }
-  const where = standing(await readEpochPlace(run.client), listing.marker);
+  const where = standing(place, listing.marker);
   findings.gone = where === 'erased' ? 'erased' : listing.removed ? 'removed' : null;
   if (where === 'erased') await removeOwnFiles(run, listing, faults);
   if (findings.gone) return true;

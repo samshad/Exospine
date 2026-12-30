@@ -22,6 +22,10 @@ export type SyncNotice =
   | { readonly kind: 'restored'; readonly safetyId: string | null }
   | { readonly kind: 'safety-saved'; readonly safetyId: string };
 
+/**
+ * `waiting` counts only the items a person knows of, while `up-to-date` also needs markers and
+ * Recently Deleted copies to be sent: the activity `waiting` with the count 0 is possible.
+ */
 export interface SyncStatus {
   /** False until the first read; nothing below says anything yet. */
   readonly ready: boolean;
