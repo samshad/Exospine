@@ -3,17 +3,7 @@ import type { DeviceNameFault } from '@/domain/sync/device-name';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { useState } from 'react';
 
-import { DEVICE_NAME_FAULT_TEXT } from '../model/device-name-texts';
-
-export interface DeviceNameField {
-  readonly value: string;
-  readonly error: string | null;
-  readonly busy: boolean;
-  /** Nothing to save until the stored name is read. */
-  readonly loading: boolean;
-  readonly onChange: (value: string) => void;
-  readonly onSave: () => void;
-}
+import { DEVICE_NAME_FAULT_TEXT, type DeviceNameField } from '../model/device-name-texts';
 
 /** Container hook for the Device name: what was typed wins over what is stored until saved. */
 export function useDeviceNameField(): DeviceNameField {

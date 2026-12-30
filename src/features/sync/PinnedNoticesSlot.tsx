@@ -1,14 +1,14 @@
 import type { SyncNotice } from '@/domain/sync/status';
 
-import type { NoticeHandlers } from '../hooks/use-notice-buttons';
-import { SyncNoticeSlot } from '../SyncNoticeSlot';
+import type { NoticeHandlers } from './hooks/use-notice-buttons';
+import { SyncNoticeSlot } from './SyncNoticeSlot';
 
-interface PinnedNoticesProps extends NoticeHandlers {
+interface PinnedNoticesSlotProps extends NoticeHandlers {
   readonly notices: readonly SyncNotice[];
 }
 
 /** Every Sync notice, pinned in the order given. */
-export function PinnedNotices({ notices, ...handlers }: PinnedNoticesProps) {
+export function PinnedNoticesSlot({ notices, ...handlers }: PinnedNoticesSlotProps) {
   if (notices.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">

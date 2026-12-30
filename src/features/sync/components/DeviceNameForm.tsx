@@ -1,7 +1,7 @@
 import { OwnPressButton } from '@/components/domain/SteadyButton';
 import { TextField } from '@/components/domain/TextField';
 
-import type { DeviceNameField } from '../hooks/use-device-name-field';
+import type { DeviceNameField } from '../model/device-name-texts';
 
 /** "Device name" with "Save". */
 export function DeviceNameForm({ field }: { readonly field: DeviceNameField }) {
