@@ -81,8 +81,17 @@ const upToDate = async (b: Device) => {
 describe('§11 the status line', () => {
   it('up to date, with the time of the last upload', async () => {
     const { b } = await opened();
-
     await upToDate(b);
+    // Only the date is faked, so Sync's timers run: the upload gets a time this test sets.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 2, 9, 14, 5));
+    await addEntry(b, 'coffee');
+    await b.quiet();
+    // A later look at Drive uploads nothing, so it does not move that time.
+    vi.setSystemTime(new Date(2027, 2, 9, 15, 30));
+    await b.check();
+    const day = formatCivilDate('2027-03-09' as CivilDate);
+    await line(`Up to date. Last upload ${day} 14:05.`);
   });
 
   it('"Uploading…" while an upload is under way', async () => {
