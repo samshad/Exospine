@@ -7,6 +7,7 @@ import {
   payLoan,
   type PayLoanInput,
 } from '../repositories/loan-actions-repository';
+import { markAutoPaid } from '../repositories/sync-state-repository';
 import type { AfterStep } from '../save/after-steps';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
@@ -45,6 +46,15 @@ const heldBackAs = (end: Exclude<Settled, { readonly undo: LoanUndo }>) => {
   if ('gone' in end) return end.gone;
   return 'loanChanged' in end ? 'not-recorded' : end.refused;
 };
+
+/**
+ * What a payment writes. Auto-pay's own is marked when it changes no other Installment: a merge
+ * can then take it back without leaving another Installment wrong.
+ */
+const statementsOf = ({ statements, created, undo }: LoanActionDone, auto: boolean) =>
+  auto && created.length === 1 && undo.changed.length === 0 && undo.removed.length <= 1
+    ? markAutoPaid(statements, created)
+    : statements;
 
 /**
  * One Installment payment of a run, as its own write: its Undo record, `refused` by the loan rule
@@ -125,7 +135,8 @@ export async function payInstallment(
       if (!('undo' in end)) onHeldBack?.(heldBackAs(end));
     };
     const key = saveKeys.loanAction(newId());
-    await saveThroughTracker(tracker, key, done.statements, late, step);
+    const statements = statementsOf(done, stamp === 'after-source');
+    await saveThroughTracker(tracker, key, statements, late, step);
     return settle(done, step, again);
   };
   return tracker.after(async (step) => {
