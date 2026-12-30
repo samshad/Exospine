@@ -1,6 +1,7 @@
-import { useEraseAllData, useSession, useSyncStatus } from '@/db';
+import { useBackupRestore, useEraseAllData, useSession, useSyncStatus } from '@/db';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { deviceTimeZone } from '@/shared/lib/device-clock';
+import { downloadBackupOrSay } from '@/shared/lib/download-backup-or-say';
 import { guardSecondPress } from '@/shared/lib/second-press';
 import { SIGN_IN_OFFERED } from '@/shared/lib/sign-in-offered';
 import { useRef, useState } from 'react';
@@ -15,6 +16,7 @@ export function useEraseAll(onResetBookScope: () => void): EraseAllState {
   const status = useSyncStatus();
   const session = useSession();
   const navigate = useNavigate();
+  const { isExporting: isExportingBackup, downloadBackup } = useBackupRestore();
   const erase = useEraseAllData({
     onResetBookScope: () => {
       // As after Clear This Device: the welcome page comes, and Back does not lead here again.
@@ -76,6 +78,10 @@ export function useEraseAll(onResetBookScope: () => void): EraseAllState {
     blocked: eraseBlockedText(session.kind, otherAccount, status.tie?.email ?? null),
     fault,
     typed,
+    isExportingBackup,
+    onDownloadBackup: () => {
+      void downloadBackupOrSay(downloadBackup);
+    },
     onType: setTyped,
     onOpen: () => {
       reset(true);

@@ -12,6 +12,8 @@ export interface EraseAllState {
   /** What the last press answered. */
   readonly fault: string | null;
   readonly typed: string;
+  readonly isExportingBackup: boolean;
+  readonly onDownloadBackup: () => void;
   readonly onType: (typed: string) => void;
   readonly onOpen: () => void;
   readonly onOpenChange: (open: boolean) => void;
