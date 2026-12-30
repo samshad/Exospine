@@ -72,7 +72,11 @@ describe('the sign-out mark and coming back from Google', () => {
     const { login, storage, open } = pages(markOnly());
     login.goOffline();
     const before = open(DATA_BACKUP);
-    await user.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+    const signIn = await screen.findByRole('button', { name: 'Sign in with Google' });
+    // Build plan §8: without a connection `signIn` stays in the app. No `online` event here,
+    // or the waiting sign-out would be sent before the press.
+    login.reconnectQuietly();
+    await user.click(signIn);
     await waitFor(() => {
       expect(login.count('leave')).toBe(1);
     });
