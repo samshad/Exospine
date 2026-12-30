@@ -48,6 +48,8 @@ interface Upload {
 export interface FakeDriveOptions {
   /** Files in one answer of a list: small, so that pages are really followed. */
   pageSize?: number;
+  /** Told of each request once the fake's answer has gone out. */
+  answered?: (request: Request) => void;
 }
 
 function opOf(method: string, url: URL): DriveOp {
@@ -58,7 +60,8 @@ function opOf(method: string, url: URL): DriveOp {
   return url.pathname.endsWith('/files') ? 'list' : 'download';
 }
 
-export function driveHandler(store: DriveStore, { pageSize = 2 }: FakeDriveOptions = {}) {
+export function driveHandler(store: DriveStore, options: FakeDriveOptions = {}) {
+  const { pageSize = 2, answered } = options;
   const uploads = new Map<string, Upload>();
 
   function list(url: URL): Answer {
@@ -151,6 +154,7 @@ export function driveHandler(store: DriveStore, { pageSize = 2 }: FakeDriveOptio
         ...headers,
       },
     });
+    answered?.(request);
   };
 }
 
