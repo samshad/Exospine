@@ -46,9 +46,8 @@ export function createPwaUpdatePort(): UpdatePort {
     },
     isReady: () => ready,
     apply: () => {
-      // Nothing waits: the new version already took over (another tab's Reload), or none is found
-      // yet and a Sync notice asked. Reload now.
-      if (takenOver || !ready) {
+      // The new version already took over (another tab's Reload): nothing waits, so reload now.
+      if (takenOver) {
         window.location.reload();
         return;
       }

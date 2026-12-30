@@ -24,8 +24,10 @@ export function useUpdateReload(saves: UpdateSaves): {
   useEffect(() => {
     if (!waiting || !settled || applied.current) return;
     applied.current = true;
-    port.apply();
-  }, [waiting, settled, port]);
+    // No new version waits when a Sync notice asked: a plain reload makes the app look for one.
+    if (ready) port.apply();
+    else window.location.reload();
+  }, [waiting, settled, ready, port]);
 
   const reload = useCallback(() => {
     setWaiting(true);
