@@ -15,7 +15,6 @@ import {
   BRAKE,
   type Box,
   boxOf,
-  closeBoxes,
   ERASED,
   JOIN,
   openBox,
@@ -28,8 +27,7 @@ import { DATA, SLOW, must } from './helpers/sync-screen';
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
 const world = createWorld();
-afterEach(async () => {
-  await closeBoxes();
+afterEach(() => {
   cleanup();
   world.end();
 });

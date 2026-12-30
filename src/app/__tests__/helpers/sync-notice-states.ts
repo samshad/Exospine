@@ -48,6 +48,12 @@ export async function expired(world: World) {
 /** Drive holds a file of "Phone" written by an app with a later schema. */
 export async function newerVersion(world: World) {
   const b = await world.device(rent());
+  await seedNewerFile(world, b);
+  return { b };
+}
+
+/** Puts that file beside the files of `b`. */
+export async function seedNewerFile(world: World, b: Device) {
   const own = await ownFileName(b);
   const file = world.drive.files().find((one) => one.name === own);
   if (!file) throw new Error('no own file');
@@ -58,7 +64,6 @@ export async function newerVersion(world: World) {
     ...file.properties,
     deviceName: 'Phone',
   });
-  return { b };
 }
 
 const addCurrency = (device: Device, id: string, exponent: number, at: number) =>

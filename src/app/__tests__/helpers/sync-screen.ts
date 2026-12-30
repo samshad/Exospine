@@ -9,7 +9,7 @@
  *   app.calls;                                        // the Sync actions the screen asked for
  *   await app.reload();                               // unmount, restart the Device, same path
  */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 
 import type { Database } from '@/db';
 import type { SyncNotice, SyncStatus } from '@/domain/sync/status';
@@ -38,7 +38,18 @@ export interface OpenOptions {
   before?: () => void;
 }
 
-function watched(database: Database, calls: string[], options: OpenOptions): Database {
+/** Notices that come while the app runs, and who on the screen is to hear of them. */
+interface Later {
+  notices: readonly SyncNotice[];
+  readonly listeners: Set<() => void>;
+}
+
+function watched(
+  database: Database,
+  calls: string[],
+  options: OpenOptions,
+  later: Later,
+): Database {
   const real = database.sync;
   const sync = { ...real } as Record<string, unknown>;
   for (const name of ACTIONS) {
@@ -48,19 +59,26 @@ function watched(database: Database, calls: string[], options: OpenOptions): Dat
       return action(...args);
     };
   }
-  if (options.notices) {
-    const notices = options.notices;
-    let seen: SyncStatus | null = null;
-    let shown: SyncStatus | null = null;
-    sync.getStatus = () => {
-      const now = real.getStatus();
-      if (now !== seen || !shown) {
-        seen = now;
-        shown = { ...now, notices };
-      }
-      return shown;
+  let seen: SyncStatus | null = null;
+  let added: readonly SyncNotice[] = [];
+  let shown: SyncStatus | null = null;
+  sync.getStatus = () => {
+    const now = real.getStatus();
+    if (now !== seen || added !== later.notices || !shown) {
+      [seen, added] = [now, later.notices];
+      const notices = [...(options.notices ?? now.notices), ...added];
+      shown = options.notices || added.length > 0 ? { ...now, notices } : now;
+    }
+    return shown;
+  };
+  sync.subscribe = (listener: () => void) => {
+    later.listeners.add(listener);
+    const stop = real.subscribe(listener);
+    return () => {
+      later.listeners.delete(listener);
+      stop();
     };
-  }
+  };
   return { ...database, sync: sync as unknown as Database['sync'] };
 }
 
@@ -75,16 +93,22 @@ async function onboarded(device: Device) {
 
 export async function openApp(device: Device, path = '/', options: OpenOptions = {}) {
   const calls: string[] = [];
+  const later: Later = { notices: [], listeners: new Set() };
   async function draw(at: string) {
     await device.restart({ connect: false });
     options.before?.();
-    const database = watched(device.database, calls, options);
+    const database = watched(device.database, calls, options, later);
     return renderApp({ path: at, start: () => Promise.resolve({ kind: 'ready', database }) });
   }
   await onboarded(device);
   let view = await draw(path);
   return {
     calls,
+    /** One more notice, behind those that are there. */
+    arrive(notice: SyncNotice) {
+      later.notices = [...later.notices, notice];
+      for (const listener of later.listeners) listener();
+    },
     get router() {
       return view.router;
     },
@@ -97,6 +121,17 @@ export async function openApp(device: Device, path = '/', options: OpenOptions =
 }
 
 export type SyncApp = Awaited<ReturnType<typeof openApp>>;
+
+/**
+ * Waits until the page under the shell is on screen. The lazy Sync parts stay loaded from one app of
+ * a file to the next, so a later app draws the banner before its page, and a press made in between
+ * is lost (see `sync-question-press`).
+ */
+export const pageDrawn = () =>
+  waitFor(() => {
+    const main = document.querySelector('main');
+    if (!main?.textContent) throw new Error('the page is not drawn yet (test)');
+  }, SLOW);
 
 /** The banner or pinned line around `found`: the nearest box that holds a button. */
 export function noticeLine(found: HTMLElement) {

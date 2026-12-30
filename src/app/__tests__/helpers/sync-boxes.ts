@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 
 import type { Device, World } from '../../../db/__tests__/helpers/sync-devices';
 import * as state from './sync-notice-states';
-import { noticeLine, openApp, type OpenOptions, SLOW } from './sync-screen';
+import { noticeLine, openApp, type OpenOptions, pageDrawn, SLOW } from './sync-screen';
 
 export const CLEAR_EFFECT =
   'Clear This Device removes all data from this device and signs it out. ' +
@@ -102,6 +102,7 @@ export async function openBox(
   const user = userEvent.setup();
   const line = noticeLine(await screen.findByText(box.asks, {}, SLOW));
   expect(boxOf(box)).not.toBeInTheDocument();
+  await pageDrawn();
   const answer = within(line).getByRole('button', { name: 'Answer' });
   await user.click(answer);
   const dialog = await screen.findByRole('dialog', { name: box.title }, SLOW);
@@ -112,16 +113,7 @@ export async function openBox(
 
 export type OpenBox = Awaited<ReturnType<typeof openBox>>;
 
-/**
- * For `afterEach`, before `cleanup`: a file has one window, and a box unmounted while open leaves
- * it so that the next app's first "Answer" is lost. A browser never unmounts the app alone.
- */
-export async function closeBoxes() {
-  const user = userEvent.setup();
-  if (screen.queryByRole('dialog')) await user.keyboard('{Escape}');
-  await waitFor(() => {
+export const boxClosed = () =>
+  waitFor(() => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   }, SLOW);
-  // Closing goes back in history, which answers a moment later.
-  await new Promise((done) => setTimeout(done, 200));
-}
