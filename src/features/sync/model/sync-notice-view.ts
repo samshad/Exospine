@@ -1,6 +1,7 @@
+import { OFFLINE_TEXT } from '@/shared/lib/sync-texts';
 import type { SafetyDownloadResult, SyncNotice } from '@/domain/sync/status';
 
-import { EXPIRED_TEXT, OFFLINE_TEXT, SIGN_IN_TEXT } from './sign-in-view';
+import { EXPIRED_TEXT, SIGN_IN_TEXT } from './sign-in-view';
 
 export type NoticeAction =
   | { readonly kind: 'answer' | 'reload' | 'sign-in' | 'dismiss'; readonly label: string }

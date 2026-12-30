@@ -1,15 +1,11 @@
+import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import { useSession, useSessionActions } from '@/db';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { SIGN_IN_OFFERED } from '@/shared/lib/sign-in-offered';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 
-import {
-  OFFLINE_TEXT,
-  type SignInView,
-  signInView,
-  STILL_SAVING_TEXT,
-} from '../model/sign-in-view';
+import { type SignInView, signInView } from '../model/sign-in-view';
 
 export interface SignInControls {
   readonly view: SignInView | null;

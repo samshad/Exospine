@@ -1,6 +1,8 @@
+import { STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import {
   AnswerLostError,
   ClearSafetyBackupError,
+  SavingClearError,
   StoppedTabClearError,
   useClearDevice,
   useSyncStatus,
@@ -20,6 +22,7 @@ import { forgetImportToast } from './held-imports';
 
 /** What a Clear This Device that did not save says. */
 function clearFailureText(error: unknown): string {
+  if (error instanceof SavingClearError) return STILL_SAVING_TEXT;
   if (error instanceof AnswerLostError) return CLEAR_ANSWER_LOST_TEXT;
   return error instanceof StoppedTabClearError ? OTHER_TAB_TEXT : CLEAR_FAILED_TEXT;
 }
@@ -81,6 +84,11 @@ export function useClearDeviceDialog(
           guardSecondPress();
           setAskWithoutCopy(true);
           return;
+        }
+        if (error instanceof SavingClearError && input?.withoutSafetyBackup) {
+          // Back to the plain Clear, which tries the copy again. The button changes under the press.
+          guardSecondPress();
+          setAskWithoutCopy(false);
         }
         toastIfNotKept(error, clearFailureText(error));
       },

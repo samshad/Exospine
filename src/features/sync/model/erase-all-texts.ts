@@ -1,7 +1,8 @@
+import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import type { EraseAllResult } from '@/domain/sync/status';
 import { OTHER_TAB_TEXT } from '@/shared/lib/restore-clear-texts';
 
-import { CHECKING_TEXT, OFFLINE_TEXT, type SignInStatus, STILL_SAVING_TEXT } from './sign-in-view';
+import { CHECKING_TEXT, type SignInStatus } from './sign-in-view';
 
 export const ERASE_ALL_TEXT = 'Erase All Data';
 export const ERASE_ALL_HINT = 'Erase your Google Drive data and this device';
