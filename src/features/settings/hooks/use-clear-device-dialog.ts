@@ -36,7 +36,7 @@ export interface ClearDeviceDialogState {
   readonly askWithoutCopy: boolean;
   /** The yes to that question, and nothing else. */
   readonly onConfirmWithoutCopy: () => void;
-  /** An Erase All Data is not done: a Clear drops it, so the files stay in Google Drive. */
+  /** An Erase All Data is not done: a Clear drops it, and files not deleted yet stay in Drive. */
   readonly filesStayInDrive: boolean;
 }
 

@@ -24,7 +24,7 @@ export interface ClearDeviceDialogProps {
   /** No Safety Backup could be saved: ask before clearing without one. */
   readonly askWithoutCopy?: boolean;
   readonly onConfirmWithoutCopy?: () => void;
-  /** Says that the files in Google Drive are not erased. */
+  /** Says that files not deleted yet stay in Google Drive. */
   readonly filesStayInDrive?: boolean;
 }
 
@@ -71,8 +71,8 @@ export function ClearDeviceDialog({
         </DialogHeader>
         {filesStayInDrive && (
           <p className="text-sm break-words">
-            Erase All Data is not finished. Clearing this device stops it, and your files stay in
-            Google Drive.
+            Erase All Data is not finished. Clearing this device stops it. Files that are not
+            deleted yet stay in Google Drive.
           </p>
         )}
         <OwnPressButton
@@ -110,7 +110,7 @@ export function ClearDeviceDialog({
             onClick={() => {
               handleOpenChange(false);
             }}
-            className="w-full sm:w-auto"
+            className="min-h-11 w-full sm:w-auto"
           >
             Cancel
           </Button>
@@ -121,7 +121,7 @@ export function ClearDeviceDialog({
               variant="destructive"
               disabled={isPending || isExportingBackup}
               onClick={() => onConfirmWithoutCopy?.()}
-              className="w-full sm:w-auto"
+              className="min-h-11 w-full sm:w-auto"
             >
               {isPending ? 'Clearing…' : 'Clear Anyway'}
             </OwnPressButton>
@@ -131,7 +131,7 @@ export function ClearDeviceDialog({
               variant="destructive"
               disabled={!canConfirm}
               onClick={onConfirm}
-              className="w-full sm:w-auto"
+              className="min-h-11 w-full sm:w-auto"
             >
               {isPending ? 'Clearing…' : 'Clear This Device'}
             </OwnPressButton>
