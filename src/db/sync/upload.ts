@@ -62,10 +62,15 @@ async function afterUpload(
   return removed.ok ? { kind: 'erased' } : { kind: 'erased', fault: removed.error };
 }
 
-export async function uploadOwnFile(
+export type SendOutcome =
+  | Extract<UploadOutcome, { kind: 'cleared' | 'not-noted' | 'fault' }>
+  | { readonly kind: 'sent'; readonly written: DriveFile; readonly place: EpochPlace };
+
+/** The upload without the look at the marker after it, for a Restore that has yet to write one. */
+export async function sendOwnFile(
   run: SyncRun,
   { own, extraOwn }: Pick<DriveListing, 'own' | 'extraOwn'>,
-): Promise<UploadOutcome> {
+): Promise<SendOutcome> {
   const copy = await copyToUpload(run.client);
   if (copy === null) return { kind: 'cleared' };
   const { snapshot, place } = copy;
@@ -91,5 +96,13 @@ export async function uploadOwnFile(
   if (!noted) return { kind: 'not-noted' };
   // Best effort: one that stays does no harm and goes after a later upload.
   for (const extra of extraOwn) await run.drive.remove(extra.id);
-  return afterUpload(run, sent.value, place);
+  return { kind: 'sent', written: sent.value, place };
+}
+
+export async function uploadOwnFile(
+  run: SyncRun,
+  listing: Pick<DriveListing, 'own' | 'extraOwn'>,
+): Promise<UploadOutcome> {
+  const sent = await sendOwnFile(run, listing);
+  return sent.kind === 'sent' ? afterUpload(run, sent.written, sent.place) : sent;
 }

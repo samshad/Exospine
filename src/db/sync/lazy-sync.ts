@@ -57,6 +57,7 @@ export function createLazySync({
       service?.checkNow();
     },
     ...asked,
+    restore: (envelope, repaired) => service?.restore(envelope, repaired) ?? Promise.resolve(null),
     stop() {
       stopped = true;
       service?.stop();

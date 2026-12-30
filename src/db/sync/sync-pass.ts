@@ -13,7 +13,9 @@ import { readSyncedData } from '../snapshot/export-snapshot';
 import { checkDrive, type CheckOutcome } from './check';
 import { joinEmptyDrive } from './first-upload';
 import { type DriveListing, readListing } from './read-listing';
+import { goOnRestore } from './restore-job';
 import { createFaults, type Faults } from './sync-faults';
+import { readSyncJob } from './sync-job';
 import type { SyncFindings } from './sync-status';
 import type { SyncRun } from './sync-run';
 import type { RunEnd } from './sync-timer';
@@ -154,6 +156,15 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
   if (tied) await upload(parts, listing, faults);
 }
 
+/** No normal run while a job is open: it is gone on with here. True once it is gone. */
+async function goOnJob(parts: PassParts, text: string, faults: Faults): Promise<boolean> {
+  const job = readSyncJob(text);
+  if (job?.kind === 'restore') return goOnRestore(parts, job, faults);
+  // It cannot be read: nothing may start beside it.
+  faults.failWrite();
+  return false;
+}
+
 async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   const { run, findings } = parts;
   // Place before tie, both before the listing: a Clear between them then leaves no tie.
@@ -166,7 +177,9 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   }
   findings.deviceId = device.deviceId;
   if (!accountOf(parts.session(), device.tie)) return false;
-  if ((await getSyncState(run.client, 'job')) !== null) return false;
+  const job = await getSyncState(run.client, 'job');
+  // Walked again after it: the job may have moved this Device's place.
+  if (job !== null) return (await goOnJob(parts, job, faults)) ? walk(parts, faults) : true;
   const listed = await readListing(run.drive, device.deviceId);
   if (!listed.ok) {
     faults.note(listed.error);

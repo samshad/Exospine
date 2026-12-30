@@ -5,6 +5,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { BackupEnvelope, Result } from '@/domain';
 import type { StoredTie } from '@/domain/sync/account-tie';
 import type {
   SafetyDownloadResult,
@@ -18,11 +19,13 @@ import { readSeq } from '../repositories/sync-state-repository';
 import type { SaveTracker } from '../save/save-tracker';
 import type { LoginPort } from '../session/login-port';
 import type { SessionService } from '../session/session-state';
+import type { RestoreBackupError, RestoreBackupResult } from '../snapshot/restore-snapshot';
 import type { ActionParts } from './action-parts';
 import { applyBrake, keepDeleted } from './brake-answers';
 import type { DrivePort } from './drive-port';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
+import { restoreAll, restoreAnswer } from './restore-all';
 import { readSafetyDownload } from './safety-download';
 import { accountOf, syncPass } from './sync-pass';
 import { createSyncRun, type SyncRun } from './sync-run';
@@ -36,6 +39,11 @@ export interface SyncService {
   readonly getStatus: () => SyncStatus;
   readonly subscribe: (listener: () => void) => () => void;
   readonly checkNow: () => void;
+  /** The Restore of a tied Device, with the checked file. Null: not asked at all. */
+  readonly restore: (
+    envelope: BackupEnvelope,
+    repairedCount: number,
+  ) => Promise<Result<RestoreBackupResult, RestoreBackupError> | null>;
   /** The person's answers. None is a TanStack mutation, and none rejects. */
   readonly combine: () => Promise<SyncActionResult>;
   readonly replace: () => Promise<SyncActionResult>;
@@ -112,7 +120,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   }
 
   /** `work` for a signed-in person; never rejects. */
-  async function guardedly<T extends SyncActionResult | SafetyDownloadResult>(
+  async function guardedly<T extends { readonly kind: string }>(
     work: (parts: ActionParts) => Promise<T>,
   ): Promise<T | SyncActionFault> {
     if (stopped || !queries) return { kind: 'stopped' };
@@ -130,9 +138,9 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     }
   }
 
-  async function perform(
-    work: (parts: ActionParts) => Promise<SyncActionResult>,
-  ): Promise<SyncActionResult> {
+  async function perform<T extends { readonly kind: string }>(
+    work: (parts: ActionParts) => Promise<T>,
+  ): Promise<T | SyncActionFault> {
     const answer = await guardedly(work);
     // It uploads after a write, and looks again after a question that no longer holds.
     if (['done', 'not-asked', 'missing', 'damaged'].includes(answer.kind)) timer.wish();
@@ -181,6 +189,13 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     getStatus: status.get,
     subscribe: status.subscribe,
     checkNow: timer.wish,
+    // Named by the file: another file is another action. The next run goes on with its job.
+    async restore(envelope, repairedCount) {
+      const outcome = await slot.act(`restore ${envelope.checksum}`, () =>
+        perform((parts) => restoreAll(parts, envelope.data)),
+      );
+      return restoreAnswer(outcome, tracker, envelope, repairedCount);
+    },
     combine: () => act('combine', combine),
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),

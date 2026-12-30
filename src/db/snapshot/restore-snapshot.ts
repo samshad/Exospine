@@ -24,6 +24,7 @@ import {
 
 import { AnswerLostError } from '../client/storage-error';
 import { hasAnyEntries } from '../repositories/any-entries-query';
+import { getDevicePreference } from '../repositories/device-preferences-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
@@ -54,6 +55,10 @@ export type RestoreBackupErrorCode =
   | 'broken-reference'
   | 'safety-backup-failed'
   | 'unsaved-changes'
+  /** Tied: a Sync notice has to be answered first. */
+  | 'sync-question'
+  /** Tied: a Restore or Erase All Data is not done yet. */
+  | 'busy'
   | 'storage';
 
 export interface RestoreBackupError {
@@ -99,7 +104,7 @@ export async function parseAndVerifyBackup(
 }
 
 /** What a Restore that changed nothing says: a stopped tab says that instead. */
-function unchanged(
+export function unchanged(
   tracker: Database['tracker'],
   code: RestoreBackupErrorCode,
   text: string,
@@ -159,6 +164,17 @@ export async function restoreBackupSnapshot(
 
   const unsaved = await saveWaitingChanges(database.tracker);
   if (unsaved) return err(unsaved);
+
+  // Read from the database: `Database.preferences` is a copy from the start.
+  const tie = await readFirst(database.tracker, () =>
+    getDevicePreference(database.client, 'syncTie'),
+  );
+  if (!tie.ok) return tie;
+  if (tie.value !== null) {
+    const answer = await database.sync.restore(envelope, repairedCount);
+    // Null: Sync is not loaded, so there is no way to Drive.
+    return answer ?? err(noSafetyBackup(database.tracker));
+  }
 
   if (input.safetyBackup === true) {
     const holdsData = await readFirst(
