@@ -30,7 +30,7 @@ export interface PassParts {
 }
 
 /** The account to tie to, or to have been tied to; null when Drive must not be touched. */
-function accountOf(session: SessionState, tie: StoredTie): AccountTie | null {
+export function accountOf(session: SessionState, tie: StoredTie): AccountTie | null {
   if (session.kind !== 'signed-in' || session.accountId === null) return null;
   const standing = tieStanding(session, tie);
   if (standing !== 'none' && standing !== 'same') return null;
@@ -125,13 +125,20 @@ async function syncJoined(parts: PassParts, listing: DriveListing, faults: Fault
   if (needed) await upload(parts, listing, faults);
 }
 
+/** The Device files as they are now, to tell whether a join would stop at the same again. */
+export const filesKey = ({ deviceFiles }: DriveListing): string =>
+  deviceFiles
+    .map((file) => `${file.id} ${file.revision}`)
+    .sort()
+    .join();
+
 /** A Device that never joined. */
 async function join(parts: PassParts, listing: DriveListing, faults: Faults): Promise<void> {
   const { run, findings } = parts;
   if (listing.deviceFiles.length > 0) {
     if (isUntouched(await readSyncedData(run.client))) {
       await take(parts, listing, 'untouched', faults);
-    } else findings.question = { kind: 'join-choice' };
+    } else if (findings.joinStop !== filesKey(listing)) findings.question = { kind: 'join-choice' };
     return;
   }
   findings.question = null;

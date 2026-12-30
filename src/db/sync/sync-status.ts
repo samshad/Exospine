@@ -29,6 +29,8 @@ export interface SyncFindings {
   damaged: readonly string[];
   offline: boolean;
   uploading: boolean;
+  /** The Drive files a join was stopped at: while they are the same, its question stays. */
+  joinStop: string | null;
   /** The Device these were found for; a Clear takes it away. */
   deviceId: string | null;
   /** Damaged files by id and revision, with the Device name: not downloaded again. */
@@ -46,6 +48,7 @@ export const newFindings = (): SyncFindings => ({
   deviceId: null,
   damagedFiles: new Map(),
   behind: false,
+  joinStop: null,
   keptSafety: { value: null },
 });
 

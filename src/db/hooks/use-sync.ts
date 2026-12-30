@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import type { SyncStatus } from '@/domain/sync/status';
 
@@ -10,17 +10,9 @@ export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(sync.subscribe, sync.getStatus);
 }
 
-export type SyncActions = Pick<SyncService, 'checkNow'>;
+export type SyncActions = Pick<SyncService, 'checkNow' | 'combine' | 'replace'>;
 
 /** The same functions for as long as the database lives, so an effect may depend on them. */
 export function useSyncActions(): SyncActions {
-  const { sync } = useDatabase();
-  return useMemo(
-    () => ({
-      checkNow: () => {
-        sync.checkNow();
-      },
-    }),
-    [sync],
-  );
+  return useDatabase().sync;
 }

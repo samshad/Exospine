@@ -22,6 +22,25 @@ export type SyncNotice =
   | { readonly kind: 'restored'; readonly safetyId: string | null }
   | { readonly kind: 'safety-saved'; readonly safetyId: string };
 
+/** What an action of the person came to. No action rejects. */
+export type SyncActionResult =
+  /** Every file that could be read is damaged; these are their Devices. */
+  | { readonly kind: 'damaged'; readonly devices: readonly string[] }
+  | {
+      /** `saving`: no quiet moment. `not-asked`: the question is no longer open. */
+      readonly kind:
+        | 'done'
+        | 'safety-failed'
+        | 'missing'
+        | 'newer'
+        | 'saving'
+        | 'offline'
+        | 'busy'
+        | 'failed'
+        | 'stopped'
+        | 'not-asked';
+    };
+
 /**
  * `waiting` counts only the items a person knows of, while `up-to-date` also needs markers and
  * Recently Deleted copies to be sent: the activity `waiting` with the count 0 is possible.

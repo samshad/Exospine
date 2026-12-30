@@ -5,16 +5,19 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { SyncStatus } from '@/domain/sync/status';
+import type { SyncActionResult, SyncStatus } from '@/domain/sync/status';
 
 import type { ReadClient } from '../client/db-client';
 import { readSeq } from '../repositories/sync-state-repository';
 import type { SaveTracker } from '../save/save-tracker';
 import type { LoginPort } from '../session/login-port';
 import type { SessionService } from '../session/session-state';
+import type { ActionParts } from './action-parts';
 import type { DrivePort } from './drive-port';
-import { syncPass } from './sync-pass';
-import { createSyncRun } from './sync-run';
+import { combine, replaceWithDrive } from './join';
+import { accountOf, syncPass } from './sync-pass';
+import { createSyncRun, type SyncRun } from './sync-run';
+import { createSyncSlot } from './sync-slot';
 import { createSyncStatus, newFindings } from './sync-status';
 import { createSyncTimer, type RunEnd } from './sync-timer';
 
@@ -24,6 +27,9 @@ export interface SyncService {
   readonly getStatus: () => SyncStatus;
   readonly subscribe: (listener: () => void) => () => void;
   readonly checkNow: () => void;
+  /** The person's answers. None is a TanStack mutation, and none rejects. */
+  readonly combine: () => Promise<SyncActionResult>;
+  readonly replace: () => Promise<SyncActionResult>;
   /** For good: no write and no request starts afterwards, and late answers are dropped. */
   readonly stop: () => void;
 }
@@ -45,6 +51,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   let seen = 0;
   const undo: (() => void)[] = [];
   const findings = newFindings();
+  const slot = createSyncSlot();
   const status = createSyncStatus({
     client,
     session: session.getState,
@@ -59,6 +66,21 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     return state.kind === 'local-only' ? undefined : state.accountId;
   }
 
+  /** For one run or action; it stops when the account it began with is gone. */
+  function newRun(queryClient: QueryClient): SyncRun {
+    // The login server may answer a token renewal with another account than the tie was checked for.
+    const account = accountNow();
+    return createSyncRun({
+      client,
+      tracker,
+      queryClient,
+      drive,
+      stopped: () => stopped || accountNow() !== account,
+      damagedFiles: findings.damagedFiles,
+      keptSafety: findings.keptSafety,
+    });
+  }
+
   async function run(): Promise<RunEnd> {
     if (stopped || !queries) return {};
     try {
@@ -69,21 +91,38 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     } catch {
       return {};
     }
-    // The login server may answer a token renewal with another account than the tie was checked for.
-    const account = accountNow();
-    const syncRun = createSyncRun({
-      client,
-      tracker,
-      queryClient: queries,
-      drive,
-      stopped: () => stopped || accountNow() !== account,
-      damagedFiles: findings.damagedFiles,
-      keptSafety: findings.keptSafety,
-    });
+    const syncRun = newRun(queries);
     return syncPass({ run: syncRun, findings, session: session.getState, changed: status.refresh });
   }
 
-  const timer = createSyncTimer({ run, onOnline: (listener) => login.onOnline(listener) });
+  async function perform(
+    work: (parts: ActionParts) => Promise<SyncActionResult>,
+  ): Promise<SyncActionResult> {
+    if (stopped || !queries) return { kind: 'stopped' };
+    let answer: SyncActionResult = { kind: 'failed' };
+    try {
+      if (session.getState().kind === 'offline') await session.check();
+      if (session.getState().kind === 'offline') return { kind: 'offline' };
+      const syncRun = newRun(queries);
+      const account = () => (syncRun.stopped() ? null : accountOf(session.getState(), null));
+      answer = await work({ run: syncRun, findings, account });
+      if (answer.kind !== 'done' && syncRun.stopped()) answer = { kind: 'stopped' };
+    } catch {
+      // Storage that does not answer, or a closed database.
+    }
+    // It uploads after a write, and looks again after a question that no longer holds.
+    if (['done', 'not-asked', 'missing'].includes(answer.kind)) timer.wish();
+    await status.refresh();
+    return answer;
+  }
+
+  const act = (name: string, work: (parts: ActionParts) => Promise<SyncActionResult>) =>
+    slot.act(name, () => perform(work));
+
+  const timer = createSyncTimer({
+    run: () => slot.inTurn(run),
+    onOnline: (listener) => login.onOnline(listener),
+  });
 
   /** After the Save Tracker settled: was it a change that Sync has to send? */
   async function saved(): Promise<void> {
@@ -118,6 +157,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     getStatus: status.get,
     subscribe: status.subscribe,
     checkNow: timer.wish,
+    combine: () => act('combine', combine),
+    replace: () => act('replace', replaceWithDrive),
     stop() {
       stopped = true;
       timer.stop();
