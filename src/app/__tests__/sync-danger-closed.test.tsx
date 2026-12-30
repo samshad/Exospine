@@ -5,6 +5,7 @@
 import { act, cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { holdings } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import * as danger from './helpers/sync-danger';
 import { money, reasons } from './helpers/sync-outcomes';
@@ -61,6 +62,8 @@ describe('§11 a closed box keeps all data, and its word is empty again', () => 
     const { a, b } = await danger.twoInStep(world);
     const { app, user } = await danger.show(b, path, { from: '/overview' });
     const files = danger.driveNow(world);
+    const rows = async () => [await holdings(a), await holdings(b)];
+    const before = await rows();
     const box = await open(user, b);
     expect(box.confirm).toBeDisabled();
     await user.type(box.field, word);
@@ -87,5 +90,9 @@ describe('§11 a closed box keeps all data, and its word is empty again', () => 
     const again = await open(user, b);
     expect(again.field).toHaveDisplayValue('');
     expect(again.confirm).toBeDisabled();
+
+    // Every row of both Devices is as before, and this Device is still tied.
+    expect(await rows()).toEqual(before);
+    expect(b.status().tie).toEqual({ email: 'person@example.com' });
   });
 });
