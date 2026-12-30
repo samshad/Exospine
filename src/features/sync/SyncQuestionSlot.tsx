@@ -24,10 +24,12 @@ export function SyncQuestionSlot({ notice, openClearDevice }: SyncQuestionSlotPr
     answered.current = true;
     setOpen(false);
   });
+  // The notice of an answer can go a moment before the answer is in; that is no close by itself.
+  const working = running !== null;
   useEffect(() => {
     // Closed by itself: a press on its way must not land on what is behind.
-    if (gone && !answered.current) guardEveryPress();
-  }, [gone]);
+    if (gone && !working && !answered.current) guardEveryPress();
+  }, [gone, working]);
 
   return (
     <QuestionDialog
