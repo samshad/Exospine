@@ -10,7 +10,16 @@ export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(sync.subscribe, sync.getStatus);
 }
 
-export type SyncActions = Pick<SyncService, 'checkNow' | 'combine' | 'replace'>;
+export type SyncActions = Pick<
+  SyncService,
+  | 'checkNow'
+  | 'combine'
+  | 'replace'
+  | 'applyDeletions'
+  | 'keepItems'
+  | 'dismissNotice'
+  | 'downloadSafetyBackup'
+>;
 
 /** The same functions for as long as the database lives, so an effect may depend on them. */
 export function useSyncActions(): SyncActions {

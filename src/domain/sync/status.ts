@@ -22,14 +22,13 @@ export type SyncNotice =
   | { readonly kind: 'restored'; readonly safetyId: string | null }
   | { readonly kind: 'safety-saved'; readonly safetyId: string };
 
-/** What an action of the person came to. No action rejects. */
-export type SyncActionResult =
+/** Why an action of the person did not come to `done`. */
+export type SyncActionFault =
   /** Every file that could be read is damaged; these are their Devices. */
   | { readonly kind: 'damaged'; readonly devices: readonly string[] }
   | {
       /** `saving`: no quiet moment. `not-asked`: the question is no longer open. */
       readonly kind:
-        | 'done'
         | 'safety-failed'
         | 'missing'
         | 'newer'
@@ -40,6 +39,13 @@ export type SyncActionResult =
         | 'stopped'
         | 'not-asked';
     };
+
+/** What an action of the person came to. No action rejects. */
+export type SyncActionResult = { readonly kind: 'done' } | SyncActionFault;
+
+/** A Safety Backup as a file for this Device: `missing` when Drive no longer has it. */
+export type SafetyDownloadResult =
+  { readonly kind: 'done'; readonly filename: string; readonly text: string } | SyncActionFault;
 
 /**
  * `waiting` counts only the items a person knows of, while `up-to-date` also needs markers and

@@ -5,7 +5,13 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { SyncActionResult, SyncStatus } from '@/domain/sync/status';
+import type { StoredTie } from '@/domain/sync/account-tie';
+import type {
+  SafetyDownloadResult,
+  SyncActionFault,
+  SyncActionResult,
+  SyncStatus,
+} from '@/domain/sync/status';
 
 import type { ReadClient } from '../client/db-client';
 import { readSeq } from '../repositories/sync-state-repository';
@@ -13,8 +19,11 @@ import type { SaveTracker } from '../save/save-tracker';
 import type { LoginPort } from '../session/login-port';
 import type { SessionService } from '../session/session-state';
 import type { ActionParts } from './action-parts';
+import { applyBrake, keepDeleted } from './brake-answers';
 import type { DrivePort } from './drive-port';
 import { combine, replaceWithDrive } from './join';
+import { dismissStoredNotice } from './notice-dismiss';
+import { readSafetyDownload } from './safety-download';
 import { accountOf, syncPass } from './sync-pass';
 import { createSyncRun, type SyncRun } from './sync-run';
 import { createSyncSlot } from './sync-slot';
@@ -30,6 +39,12 @@ export interface SyncService {
   /** The person's answers. None is a TanStack mutation, and none rejects. */
   readonly combine: () => Promise<SyncActionResult>;
   readonly replace: () => Promise<SyncActionResult>;
+  /** The brake: remove here what another Device removed, or keep it everywhere. */
+  readonly applyDeletions: () => Promise<SyncActionResult>;
+  readonly keepItems: () => Promise<SyncActionResult>;
+  /** Closes a `restored` or `safety-saved` notice. */
+  readonly dismissNotice: () => Promise<SyncActionResult>;
+  readonly downloadSafetyBackup: (safetyId: string) => Promise<SafetyDownloadResult>;
   /** For good: no write and no request starts afterwards, and late answers are dropped. */
   readonly stop: () => void;
 }
@@ -95,23 +110,31 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     return syncPass({ run: syncRun, findings, session: session.getState, changed: status.refresh });
   }
 
-  async function perform(
-    work: (parts: ActionParts) => Promise<SyncActionResult>,
-  ): Promise<SyncActionResult> {
+  /** `work` for a signed-in person; never rejects. */
+  async function guardedly<T extends SyncActionResult | SafetyDownloadResult>(
+    work: (parts: ActionParts) => Promise<T>,
+  ): Promise<T | SyncActionFault> {
     if (stopped || !queries) return { kind: 'stopped' };
-    let answer: SyncActionResult = { kind: 'failed' };
     try {
       if (session.getState().kind === 'offline') await session.check();
       if (session.getState().kind === 'offline') return { kind: 'offline' };
       const syncRun = newRun(queries);
-      const account = () => (syncRun.stopped() ? null : accountOf(session.getState(), null));
-      answer = await work({ run: syncRun, findings, account });
-      if (answer.kind !== 'done' && syncRun.stopped()) answer = { kind: 'stopped' };
+      const account = (tie: StoredTie = null) =>
+        syncRun.stopped() ? null : accountOf(session.getState(), tie);
+      const answer = await work({ run: syncRun, findings, account });
+      return answer.kind !== 'done' && syncRun.stopped() ? { kind: 'stopped' } : answer;
     } catch {
       // Storage that does not answer, or a closed database.
+      return { kind: 'failed' };
     }
+  }
+
+  async function perform(
+    work: (parts: ActionParts) => Promise<SyncActionResult>,
+  ): Promise<SyncActionResult> {
+    const answer = await guardedly(work);
     // It uploads after a write, and looks again after a question that no longer holds.
-    if (['done', 'not-asked', 'missing'].includes(answer.kind)) timer.wish();
+    if (['done', 'not-asked', 'missing', 'damaged'].includes(answer.kind)) timer.wish();
     await status.refresh();
     return answer;
   }
@@ -159,6 +182,17 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     checkNow: timer.wish,
     combine: () => act('combine', combine),
     replace: () => act('replace', replaceWithDrive),
+    applyDeletions: () => act('apply', applyBrake),
+    keepItems: () => act('keep', keepDeleted),
+    // No session and no slot: it is a note of this Device alone.
+    async dismissNotice() {
+      if (stopped) return { kind: 'stopped' };
+      const answer = await dismissStoredNotice(client, tracker);
+      await status.refresh();
+      return answer;
+    },
+    // No slot: it changes nothing.
+    downloadSafetyBackup: (safetyId) => guardedly((parts) => readSafetyDownload(parts, safetyId)),
     stop() {
       stopped = true;
       timer.stop();
