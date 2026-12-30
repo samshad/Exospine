@@ -94,7 +94,9 @@ describe.each(ORDERS)('§2 Installments on two Devices; %s first', (...order) =>
       '2027-02-20 20000',
       '2027-03-20 20000',
     ]);
-    const made = spread.map((row) => `${row.id} scheduled ${row.occurred_on} ${String(row.amount)}`);
+    const made = spread.map(
+      (row) => `${row.id} scheduled ${row.occurred_on} ${String(row.amount)}`,
+    );
     setClock(DAY);
     await start(pair.laptop, DAY);
     await comeOnline(pair[first], pair[second]);
