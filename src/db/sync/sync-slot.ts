@@ -5,7 +5,7 @@ const over = (): void => undefined;
 
 export function createSyncSlot() {
   let last: Promise<unknown> = Promise.resolve();
-  let action: { name: string; answer: Promise<SyncActionResult> } | null = null;
+  let action: { name: string; answer: Promise<unknown> } | null = null;
 
   /** After all that was asked for before. `work` never rejects the ones after it. */
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -17,9 +17,14 @@ export function createSyncSlot() {
   return {
     inTurn,
     /** The same action asked again gets the same answer; another one is told `busy`. */
-    act(name: string, work: () => Promise<SyncActionResult>): Promise<SyncActionResult> {
+    act<T = SyncActionResult>(
+      name: string,
+      work: () => Promise<T>,
+    ): Promise<T | { readonly kind: 'busy' }> {
       if (action) {
-        return action.name === name ? action.answer : Promise.resolve({ kind: 'busy' });
+        // One name is one action, so its answer has the same type.
+        if (action.name === name) return action.answer as Promise<T>;
+        return Promise.resolve({ kind: 'busy' });
       }
       const answer = inTurn(work).finally(() => {
         action = null;

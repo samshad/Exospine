@@ -14,6 +14,8 @@ const ASKED = [
   'replace',
   'applyDeletions',
   'keepItems',
+  'beforeClear',
+  'startAgain',
   'dismissNotice',
   'downloadSafetyBackup',
 ] as const;
@@ -57,6 +59,8 @@ export function createLazySync({
       service?.checkNow();
     },
     ...asked,
+    restore: (envelope, repaired) => service?.restore(envelope, repaired) ?? Promise.resolve(null),
+    eraseAll: () => service?.eraseAll() ?? Promise.resolve({ kind: 'offline' }),
     stop() {
       stopped = true;
       service?.stop();

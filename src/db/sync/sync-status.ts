@@ -14,6 +14,7 @@ import { countWaiting, getSyncState, hasUnsent } from '../repositories/sync-stat
 import type { SessionState } from '../session/session-state';
 import type { NewerFile } from './place-files';
 import type { KeptSafetyHolder } from './safety-backup';
+import { readSyncJob } from './sync-job';
 
 export type SyncQuestion = Extract<
   SyncNotice,
@@ -64,11 +65,17 @@ interface Stored {
   readonly lastUploadAt: string | null;
   readonly uploaded: boolean;
   readonly notice: SyncNotice | null;
+  readonly jobOpen: boolean;
+  /** Null also for a job that cannot be read. */
+  readonly job: SyncStatus['job'];
 }
 
 async function readStored(client: ReadClient): Promise<Stored> {
   const { tie } = await readSyncDevice(client);
+  const job = await getSyncState(client, 'job');
   return {
+    jobOpen: job !== null,
+    job: job === null ? null : (readSyncJob(job)?.kind ?? null),
     tie,
     waiting: await countWaiting(client),
     unsent: await hasUnsent(client),
@@ -89,7 +96,7 @@ function activityOf(
   if (session.kind === 'expired') return stored.tie === null ? 'off' : 'waiting';
   if (session.kind === 'offline' || found.offline || !online) return 'offline';
   if (found.uploading) return 'uploading';
-  const behind = stored.unsent || !stored.uploaded;
+  const behind = stored.unsent || !stored.uploaded || stored.jobOpen;
   const held = found.question !== null || found.gone !== null || found.trouble !== null;
   return behind || held || found.behind ? 'waiting' : 'up-to-date';
 }
@@ -143,6 +150,7 @@ export function createSyncStatus(deps: {
         waiting: stored.waiting,
         lastUploadAt: at === null ? null : utcMillis(Number(at)),
         trouble: found.trouble,
+        job: stored.job,
         damaged: found.damaged,
         notices: noticesOf(session, stored, found),
       };

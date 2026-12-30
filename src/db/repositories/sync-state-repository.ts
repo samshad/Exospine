@@ -84,13 +84,18 @@ export function forgetUploaded(seq: number): Statement {
   return { sql: 'DELETE FROM sync_changes WHERE seq <= ?', params: [seq] };
 }
 
+/** Every file in Drive is read again before the next upload. */
+export const FORGET_SEEN_FILES: Statement = {
+  sql: "DELETE FROM sync_state WHERE key = 'ownRevision' OR key GLOB 'seen:*'",
+};
+
 /**
  * For a write that replaces all synced data: nothing waits any more, and every file in Drive is
- * read again before the next upload.
+ * read again.
  */
 export const FORGET_DRIVE_NOTES: readonly Statement[] = [
   { sql: 'DELETE FROM sync_changes' },
-  { sql: "DELETE FROM sync_state WHERE key = 'ownRevision' OR key GLOB 'seen:*'" },
+  FORGET_SEEN_FILES,
 ];
 
 /** The changed items a person knows of: markers and Recently Deleted copies are not counted. */

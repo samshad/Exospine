@@ -73,15 +73,17 @@ function connectSaves(
   client: DbClient,
   ownership: TabOwnership,
   { storage, login, drive }: StartupDeps,
-): Pick<Database, 'tracker' | 'session' | 'sync'> {
+): Pick<Database, 'tracker' | 'session' | 'sync' | 'compactAfterClear'> {
   const tracker = createSaveTracker({ client, storage });
   const session = createSessionService({ login, storage, tracker });
+  const compact = compactAfterClear.bind(null, client);
   const sync = createLazySync({
     client: { query: client.query.bind(client) },
     tracker,
     session,
     drive: () => drive((options) => session.getAccessToken(options)),
     login,
+    compact,
   });
   // Asked to hand over: finish the saves and what follows them, stop, close, then ownership lets go.
   ownership.onYieldRequested(async () => {
@@ -104,7 +106,7 @@ function connectSaves(
   };
   ownership.subscribe(stopIfLost);
   stopIfLost();
-  return { tracker, session, sync };
+  return { tracker, session, sync, compactAfterClear: compact };
 }
 
 /**
@@ -142,17 +144,14 @@ export async function startDatabase(deps: StartupDeps): Promise<StartupResult> {
     const preferences = await listDevicePreferences(client);
     // Fire and forget: the browser's answer changes nothing for the user.
     deps.requestPersistence().catch(() => undefined);
-    const { tracker, session, sync } = connectSaves(client, ownership, deps);
+    const saves = connectSaves(client, ownership, deps);
     if (preferences.has('compactPending')) void retryCompact(client);
     return {
       kind: 'ready',
       database: {
         client: { query: client.query.bind(client) },
-        tracker,
         preferences,
-        session,
-        sync,
-        compactAfterClear: compactAfterClear.bind(null, client),
+        ...saves,
       },
     };
   } catch (error) {

@@ -11,9 +11,12 @@ import { getSyncState, hasUnsent, readSeq } from '../repositories/sync-state-rep
 import type { SessionState } from '../session/session-state';
 import { readSyncedData } from '../snapshot/export-snapshot';
 import { checkDrive, type CheckOutcome } from './check';
+import { goOnErase } from './erase';
 import { joinEmptyDrive } from './first-upload';
 import { type DriveListing, readListing } from './read-listing';
+import { goOnRestore } from './restore-job';
 import { createFaults, type Faults } from './sync-faults';
+import { readSyncJob } from './sync-job';
 import type { SyncFindings } from './sync-status';
 import type { SyncRun } from './sync-run';
 import type { RunEnd } from './sync-timer';
@@ -27,6 +30,8 @@ export interface PassParts {
   readonly session: () => SessionState;
   /** Tells the screens that the findings changed. */
   readonly changed: () => Promise<void>;
+  /** After an Erase All Data has cleared this Device. */
+  readonly cleared: () => void;
 }
 
 /** The account to tie to, or to have been tied to; null when Drive must not be touched. */
@@ -154,6 +159,19 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
   if (tied) await upload(parts, listing, faults);
 }
 
+/** No normal run while a job is open: it is gone on with here. True when one may follow. */
+async function goOnJob(parts: PassParts, text: string, faults: Faults): Promise<boolean> {
+  const job = readSyncJob(text);
+  if (job?.kind === 'restore') return goOnRestore(parts, job, faults);
+  // It cannot be read: nothing may start beside it.
+  if (!job) faults.failWrite();
+  // Only for the account the Erase was asked for. No run follows: done, this Device is signed out.
+  else if (accountOf(parts.session(), null)?.accountId === job.accountId) {
+    await goOnErase(parts, job, faults);
+  }
+  return false;
+}
+
 async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   const { run, findings } = parts;
   // Place before tie, both before the listing: a Clear between them then leaves no tie.
@@ -162,11 +180,13 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   // After a Clear, what was found belongs to data that is gone.
   if (findings.deviceId !== null && findings.deviceId !== device.deviceId) {
     Object.assign(findings, { question: null, gone: null, trouble: null, damaged: [] });
-    findings.behind = false;
+    Object.assign(findings, { behind: false, joinStop: null });
   }
   findings.deviceId = device.deviceId;
   if (!accountOf(parts.session(), device.tie)) return false;
-  if ((await getSyncState(run.client, 'job')) !== null) return false;
+  const job = await getSyncState(run.client, 'job');
+  // Walked again after it: the job may have moved this Device's place.
+  if (job !== null) return (await goOnJob(parts, job, faults)) ? walk(parts, faults) : true;
   const listed = await readListing(run.drive, device.deviceId);
   if (!listed.ok) {
     faults.note(listed.error);

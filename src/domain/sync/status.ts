@@ -43,6 +43,9 @@ export type SyncActionFault =
 /** What an action of the person came to. No action rejects. */
 export type SyncActionResult = { readonly kind: 'done' } | SyncActionFault;
 
+/** `waiting`: the Erase All Data has begun and goes on by itself. */
+export type EraseAllResult = { readonly kind: 'done' | 'waiting' | 'signed-out' } | SyncActionFault;
+
 /** A Safety Backup as a file for this Device: `missing` when Drive no longer has it. */
 export type SafetyDownloadResult =
   { readonly kind: 'done'; readonly filename: string; readonly text: string } | SyncActionFault;
@@ -59,6 +62,8 @@ export interface SyncStatus {
   readonly lastUploadAt: UtcMillis | null;
   /** `missing`: Drive holds no file with the data this Device has to take over. */
   readonly trouble: 'busy' | 'full' | 'failed' | 'missing' | null;
+  /** A Restore or Erase All Data that is not done yet, also after a Reload. */
+  readonly job: 'restore' | 'erase' | null;
   /** The names of the Devices whose file is damaged. */
   readonly damaged: readonly string[];
   /** Already in order. */
@@ -72,6 +77,7 @@ export const SYNC_NOT_READ: SyncStatus = {
   waiting: 0,
   lastUploadAt: null,
   trouble: null,
+  job: null,
   damaged: [],
   notices: [],
 };

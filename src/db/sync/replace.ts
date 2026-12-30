@@ -23,8 +23,8 @@ import {
 } from '../repositories/sync-state-repository';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
-import { keepLastReportMarks } from '../snapshot/restore-snapshot';
 import { buildRestoreStatements } from '../snapshot/restore-statements';
+import { keepLastReportMarks } from '../snapshot/restore-write';
 import { placeStatements } from './first-upload';
 import type { SyncRun } from './sync-run';
 
