@@ -38,7 +38,7 @@ import { amountQuestion, keepSchedule } from '../model/sections/resolution';
 import type { TransferFocusKey } from '../model/transfer-editor-data';
 import type { TransferForm } from '../model/transfer-form';
 import { editFields, ENTRY_CORE_FIELDS, TRANSFER_CORE_FIELDS } from './edit-fields';
-import { buildEntryRow, ENTRY_FOCUS_ORDER, freshEntryIds, type submitEntry } from './entry-submit';
+import { buildEntryRow, ENTRY_FOCUS_ORDER, type submitEntry } from './entry-submit';
 import {
   type CheckStep,
   checkAndBuild,
@@ -127,9 +127,9 @@ async function resolveFromEditor<Form, Focus extends string>(
     amount: changed ? amount : null,
     fromNowOn,
     planned: stored,
-    nextIds: freshEntryIds(edited.length),
-    nextGroup: first.transferGroup === null ? null : newId(),
+    fallbackId: newId,
     now: utcMillis(deviceNow()),
+    stamp: 'now',
   });
   const input: ResolveInput = {
     plans: [plan],

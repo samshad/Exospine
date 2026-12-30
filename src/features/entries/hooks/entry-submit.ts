@@ -1,4 +1,4 @@
-import { newEntryId, type useSaveEntry } from '@/db';
+import { type useSaveEntry } from '@/db';
 import {
   type Budget,
   type Category,
@@ -37,9 +37,6 @@ import {
   saveSections,
   type SubmitBase,
 } from './save-flow';
-
-/** A new id for each next occurrence a Save may make. */
-export const freshEntryIds = (count: number) => Array.from({ length: count }, () => newEntryId());
 
 type SubmitDeps = SubmitBase & {
   mode: EditorMode;
@@ -133,8 +130,7 @@ export function submitEntry(deps: SubmitDeps, addAnother: boolean) {
       const finished = finishScheduledSave([built.value], {
         isNew: stored === null,
         today: deps.openedOn,
-        nextIds: freshEntryIds(1),
-        nextGroup: null,
+        fallbackId: newId,
         now,
         storedWasDoneSchedule: isDoneSchedule(stored),
       });
