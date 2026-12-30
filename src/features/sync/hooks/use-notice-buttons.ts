@@ -1,6 +1,7 @@
 import { BACKUP_MIME, useSyncActions } from '@/db';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { downloadTextFile } from '@/shared/lib/download-text-file';
+import { guardSecondPress } from '@/shared/lib/second-press';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -58,7 +59,10 @@ export function useNoticeButtons(
         answered(action.kind, signInAndWait);
         return;
       case 'dismiss':
-        answered(action.kind, dismissNotice);
+        answered(action.kind, async () => {
+          // The notice goes, and what moves up must not take the second press.
+          if ((await dismissNotice()).kind === 'done') guardSecondPress();
+        });
         return;
       case 'download':
         answered(action.kind, () => download(action.safetyId));
