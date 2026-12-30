@@ -32,8 +32,7 @@ export type MergeStop =
   | { readonly kind: 'stale' | 'busy' | 'failed' };
 
 export type CheckOutcome =
-  /** `changed`: the data here is different now. */
-  | ({ readonly kind: 'done'; readonly changed: boolean } & Omit<Read, 'files' | 'seen'>)
+  | ({ readonly kind: 'done' } & Omit<Read, 'files' | 'seen'>)
   | Unreadable
   | (MergeStop & Pick<Read, 'damaged'>);
 
@@ -52,16 +51,20 @@ export type BrakeAnswer =
   /** `copy` is the Safety Backup: a save that it does not hold stops the write. */
   { readonly kind: 'apply'; readonly copy: SafetyBackup } | { readonly kind: 'keep' };
 
-/** What the write of an answer holds besides the merge. */
-function answerStatements(answer: BrakeAnswer) {
-  // The rows may all be another Device's: the next run uploads them all the same.
-  const upload = deleteSyncStateStatement('ownRevision');
-  if (answer.kind === 'keep') return [upload];
+/**
+ * What the merge's own write holds besides it. Without `ownRevision` an upload is owed until one
+ * has gone through, also after a Reload, a cut or a lost answer. A merge that changed nothing owes
+ * none, or two Devices would upload in turns for ever.
+ */
+function mergeNotes(changed: boolean, answer?: BrakeAnswer) {
+  // After an answer the rows may all be another Device's: they are uploaded all the same.
+  const upload = changed || answer ? [deleteSyncStateStatement('ownRevision')] : [];
+  if (answer?.kind !== 'apply') return upload;
   // So that the person can download what was removed.
-  return [upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
+  return [...upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
 }
 
-type Merged = MergeStop | { readonly kind: 'written'; readonly changed: boolean };
+type Merged = MergeStop | { readonly kind: 'written' };
 
 /** The files of the marker's own place that are new to this Device, read. */
 export async function readUnseen(run: SyncRun, listing: DriveListing) {
@@ -91,9 +94,9 @@ async function mergeOnce(
     base: answer?.kind === 'apply' ? answer.copy.base : base,
     incoming,
     seen,
-    ...(answer && { also: answerStatements(answer) }),
+    also: mergeNotes(plan.changed, answer),
   });
-  return outcome === 'written' ? { kind: 'written', changed: plan.changed } : { kind: outcome };
+  return { kind: outcome };
 }
 
 export async function mergeQuietly(
@@ -113,14 +116,14 @@ export async function checkDrive(run: SyncRun, listing: DriveListing): Promise<C
   if ('kind' in read) return read;
   const { damaged, fault, ownUnread } = read;
   const done = { kind: 'done', damaged, ownUnread, ...(fault && { fault }) } as const;
-  if (read.files.length === 0) return { ...done, changed: false };
+  if (read.files.length === 0) return done;
 
   for (let plans = 1; ; plans += 1) {
     if (run.stopped()) return { kind: 'failed', damaged };
     const result = await mergeQuietly(run, read);
     if (result.kind === 'written') {
       if (!run.stopped()) await run.queryClient.invalidateQueries();
-      return { ...done, changed: result.changed };
+      return done;
     }
     if (result.kind !== 'stale' || plans === PLANS) return { ...result, damaged };
   }

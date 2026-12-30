@@ -4,6 +4,7 @@
  */
 import type { AccountTie } from '@/domain/sync/account-tie';
 
+import { noteAsked } from './asked-note';
 import type { DriveListing } from './read-listing';
 import type { Faults } from './sync-faults';
 import type { SyncFindings } from './sync-status';
@@ -66,5 +67,9 @@ export async function takeDriveData(
   reason: TakeReason,
 ): Promise<void> {
   await parts.changed();
-  note(parts, await takeOver(parts.run, listing, reason, parts.account));
+  const outcome = await takeOver(parts.run, listing, reason, parts.account);
+  note(parts, outcome);
+  if (outcome.kind === 'not-untouched') {
+    await noteAsked(parts.run, parts.findings, parts.account(), listing.marker);
+  }
 }

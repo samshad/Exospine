@@ -21,7 +21,8 @@ import {
 } from '../repositories/sync-state-repository';
 import { readSyncedData } from '../snapshot/export-snapshot';
 import { type ActionParts, faultResult } from './action-parts';
-import { placeStatements, tieStatements } from './first-upload';
+import { noteAsked } from './asked-note';
+import { joinEmptyDrive, placeStatements, tieStatements } from './first-upload';
 import { type UsableFiles, usableFiles } from './place-files';
 import { type DriveListing, readListing } from './read-listing';
 import { noticeStatement, planReplacement, replaceData } from './replace';
@@ -51,17 +52,18 @@ const FAILED: Answer = { kind: 'failed' };
 
 /** Stops the join at a question of its own, which the next runs leave standing. */
 async function stopAt(
-  { run, findings }: ActionParts,
+  { run, findings, account }: ActionParts,
   listing: DriveListing,
   question: NonNullable<ActionParts['findings']['question']>,
 ): Promise<Answer> {
   findings.question = question;
   findings.joinStop = await joinKey(run, listing);
+  await noteAsked(run, findings, account(), listing.marker);
   return question.kind === 'newer-version' ? { kind: 'newer' } : NOT_ASKED;
 }
 
-/** Drive as it is now, with files that may join this Device's data or replace it. */
-async function readSource(parts: ActionParts): Promise<Source | Answer> {
+/** Drive as it is now, when the question still stands. */
+async function listAnew(parts: ActionParts): Promise<DriveListing | Answer> {
   const { run, findings, account } = parts;
   if (findings.question?.kind !== 'join-choice') return NOT_ASKED;
   const device = await readSyncDevice(run.client);
@@ -69,8 +71,12 @@ async function readSource(parts: ActionParts): Promise<Source | Answer> {
   if (account() === null) return { kind: 'stopped' };
   if ((await getSyncState(run.client, 'job')) !== null) return { kind: 'busy' };
   const listed = await readListing(run.drive, device.deviceId);
-  if (!listed.ok) return faultResult(listed.error);
-  const listing = listed.value;
+  return listed.ok ? listed.value : faultResult(listed.error);
+}
+
+/** The files in `listing` that may join this Device's data or replace it. */
+async function readSource(parts: ActionParts, listing: DriveListing): Promise<Source | Answer> {
+  const { run, findings } = parts;
   const files = await usableFiles(run, listing);
   switch (files.kind) {
     case 'usable':
@@ -192,8 +198,19 @@ async function retried(parts: ActionParts, attempt: () => Promise<Turn>): Promis
   return { kind: 'saving' };
 }
 
+/** With no Device file left there is nothing to combine with: this Device's data is the first. */
+function combineAlone(parts: ActionParts, listing: DriveListing): Promise<Answer> {
+  return retried(parts, async () => {
+    const answer = await joinEmptyDrive(parts.run, listing, () => parts.account());
+    return answer.kind === 'failed' ? afterFailed(parts) : answer;
+  });
+}
+
 export async function combine(parts: ActionParts): Promise<Answer> {
-  const source = await readSource(parts);
+  const listing = await listAnew(parts);
+  if ('kind' in listing) return listing;
+  if (listing.deviceFiles.length === 0) return combineAlone(parts, listing);
+  const source = await readSource(parts, listing);
   if ('kind' in source) return source;
   // A file that could not be fetched would be merged later, against a Device that has joined.
   if (source.files.fault) return faultResult(source.files.fault);
@@ -207,7 +224,9 @@ export async function combine(parts: ActionParts): Promise<Answer> {
 }
 
 export async function replaceWithDrive(parts: ActionParts): Promise<Answer> {
-  const source = await readSource(parts);
+  const listing = await listAnew(parts);
+  if ('kind' in listing) return listing;
+  const source = await readSource(parts, listing);
   if ('kind' in source) return source;
   // Before any copy: an open clash makes none.
   const data = planReplacement(source.files.files);

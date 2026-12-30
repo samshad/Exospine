@@ -4,6 +4,7 @@
  */
 import type { AccountTie } from '@/domain/sync/account-tie';
 import type { EpochPlace } from '@/domain/sync/epoch';
+import type { SyncActionResult } from '@/domain/sync/status';
 
 import type { Statement } from '../client/db-client';
 import { writeGateOf } from '../hooks/query-client';
@@ -31,32 +32,44 @@ export function placeStatements({ epoch, restoreId }: EpochPlace): Statement[] {
   ];
 }
 
-/** The tie, with the Device id and name where none are stored yet. */
+/**
+ * The tie, with the Device id and name where none are stored yet. A tied Device has nothing left
+ * to be asked, so the note of that goes in the same write.
+ */
 export function tieStatements(stored: SyncDevice, tie: AccountTie): Statement[] {
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  return [setSyncTieStatement(tie), ...planSyncDevice(stored, userAgent).statements];
+  return [
+    setSyncTieStatement(tie),
+    deleteSyncStateStatement('asked'),
+    ...planSyncDevice(stored, userAgent).statements,
+  ];
 }
 
 /**
- * True once tied. `account` is asked inside the quiet turn, so that a sign-out wins. A Clear
+ * `done` once tied. `account` is asked inside the quiet turn, so that a sign-out wins. A Clear
  * between the two writes fails the second one.
  */
 export async function joinEmptyDrive(
   run: SyncRun,
   listing: DriveListing,
   account: () => AccountTie | null,
-): Promise<boolean> {
+): Promise<SyncActionResult> {
+  const failed = { kind: 'failed' } as const;
   // A write of its own, before any read for the upload: a Clear then takes it away again.
-  if (!(await run.write([setSyncStateStatement('recording', '1')]))) return false;
-  const turn = await writeGateOf(run.queryClient)?.whenQuiet(run.tracker, async () => {
+  if (!(await run.write([setSyncStateStatement('recording', '1')]))) return failed;
+  const gate = writeGateOf(run.queryClient);
+  if (!gate) return failed;
+  const turn = await gate.whenQuiet(run.tracker, async (): Promise<SyncActionResult> => {
     const stored = await readSyncDevice(run.client);
     const tie = account();
-    if (stored.tie !== null || tie === null) return false;
-    return run.write([
+    if (stored.tie !== null) return { kind: 'not-asked' };
+    if (tie === null) return { kind: 'stopped' };
+    const written = await run.write([
       FAIL_IF_NOT_RECORDING,
       ...tieStatements(stored, tie),
       ...(listing.hasMarker ? placeStatements(listing.marker) : []),
     ]);
+    return written ? { kind: 'done' } : failed;
   });
-  return turn?.value ?? false;
+  return turn === null ? { kind: 'saving' } : turn.value;
 }
