@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Plan §11 B9: two filings of one period that come from a real merge of two Devices. */
 import { entrySeed } from '@/db/testing';
-import { filedFiguresText, type TaxFiling } from '@/domain';
+import { type EntryId, filedFiguresText, type TaxFiling } from '@/domain';
 import { cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { cleanUp, setUp } from './helpers/filed-figures-screen';
 import { ONBOARDING_DONE, renderApp } from './helpers/render-app';
 import { BUSINESS_SEED, sale, TAX_ON } from './helpers/tax-entry-seed';
 import { PAGE } from './helpers/tax-filing-screen';
+import { settled } from './helpers/tax-payment-seed';
 import {
   alone,
   button,
@@ -47,6 +48,28 @@ const row = (id: string, over: Partial<TaxFiling>) => {
 const A = row('on-a', OLDER);
 const B = row('on-b', NEWER);
 
+/** Part payments: A pays $50.00 of the $120.00 owed, B receives $40.00 of the $70.00 due. */
+const PAY_A = settled(5000, { id: 'pay-a' as EntryId }, 'on-a');
+const PAY_B = settled(-4000, { id: 'pay-b' as EntryId }, 'on-b');
+const PAID = [
+  { id: 'pay-a', amount: 5000, direction: 'outflow', tax_filing_id: 'on-a' },
+  { id: 'pay-b', amount: 4000, direction: 'inflow', tax_filing_id: 'on-b' },
+];
+
+/** The Device's table and its own file in Drive both hold both payments, each on its filing. */
+async function holdsPayments(device: Device) {
+  expect(
+    await device.query(
+      `SELECT id, amount, direction, tax_filing_id FROM entries
+       WHERE kind = 'tax-settlement' ORDER BY id`,
+    ),
+  ).toEqual(PAID);
+  const file = (await uploaded(world.drive, device)).entries
+    .filter((each) => each.kind === 'tax-settlement')
+    .map(({ id, amount, direction, tax_filing_id }) => ({ id, amount, direction, tax_filing_id }));
+  expect(file.sort((x, y) => String(x.id).localeCompare(String(y.id)))).toEqual(PAID);
+}
+
 /** The Device's table and its own file in Drive both hold exactly `rows`. */
 async function holds(device: Device, rows: readonly ReturnType<typeof row>[]) {
   expect(
@@ -68,8 +91,8 @@ async function filedOnBoth() {
   await b.save('preference:onboarding', ONBOARDING_DONE);
   await world.settle();
   await apart([a, b], async () => {
-    await a.save('tax-filing:on-a', [older('on-a')]);
-    await b.save('tax-filing:on-b', [newer('on-b')]);
+    await a.save('tax-filing:on-a', [older('on-a'), ...entrySeed([PAY_A])]);
+    await b.save('tax-filing:on-b', [newer('on-b'), ...entrySeed([PAY_B])]);
   });
   await world.settle();
   return { a, b };
@@ -88,8 +111,8 @@ async function screenOf(device: Device) {
 
 async function bothListed(device: Device) {
   const user = await screenOf(device);
-  expect(await offered(user, marked('Record payment', DATE_A))).toBe('120.00');
-  expect(await offered(user, marked('Record refund', DATE_B))).toBe('70.00');
+  expect(await offered(user, marked('Record payment', DATE_A))).toBe('70.00');
+  expect(await offered(user, marked('Record refund', DATE_B))).toBe('30.00');
   await button(marked('Edit Filing', DATE_A));
   await button(marked('Edit Filing', DATE_B));
   await button(marked('Unmark', DATE_A));
@@ -117,6 +140,8 @@ async function unmarkOn(device: Device, name: string | RegExp) {
 async function bothHold(a: Device, b: Device, rows: readonly ReturnType<typeof row>[]) {
   await holds(a, rows);
   await holds(b, rows);
+  await holdsPayments(a);
+  await holdsPayments(b);
   expect(await holdings(a)).toEqual(await holdings(b));
 }
 
@@ -141,7 +166,7 @@ describe('two filings from a merge of two Devices (§11 B9)', () => {
         alone('Unmark'),
       ]);
     });
-    expect(await offered(onA, alone('Record payment'))).toBe('120.00');
+    expect(await offered(onA, alone('Record payment'))).toBe('70.00');
     await tileName(/, Filed$/);
   });
 
