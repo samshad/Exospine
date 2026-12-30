@@ -4,7 +4,12 @@ import { SIGN_IN_OFFERED } from '@/shared/lib/sign-in-offered';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 
-import { type SignInView, signInView, STILL_SAVING_TEXT } from '../model/sign-in-view';
+import {
+  OFFLINE_TEXT,
+  type SignInView,
+  signInView,
+  STILL_SAVING_TEXT,
+} from '../model/sign-in-view';
 
 export interface SignInControls {
   readonly view: SignInView | null;
@@ -14,8 +19,8 @@ export interface SignInControls {
   readonly onSignOut: () => void;
 }
 
-/** Container hook for the sign-in controls in Settings. */
-export function useSignIn(): SignInControls {
+/** Container hook for the sign-in controls in Settings; `tied` as for `signInView`. */
+export function useSignIn(tied = false): SignInControls {
   const session = useSession();
   const { signIn, signOut } = useSessionActions();
   const signInOnce = useWriteOnce();
@@ -23,11 +28,13 @@ export function useSignIn(): SignInControls {
   // Free again after `leaving` too: Back from Google can bring this same page back.
   const signInAndWait = async () => {
     await signInOnce(async () => {
-      if ((await signIn()) === 'saving') toast(STILL_SAVING_TEXT);
+      const answer = await signIn();
+      if (answer === 'saving') toast(STILL_SAVING_TEXT);
+      if (answer === 'offline') toast(OFFLINE_TEXT);
     });
   };
   return {
-    view: signInView(session.kind, email, SIGN_IN_OFFERED),
+    view: signInView(session.kind, email, SIGN_IN_OFFERED, tied),
     onSignIn: () => {
       void signInAndWait();
     },

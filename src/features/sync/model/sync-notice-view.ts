@@ -1,6 +1,6 @@
 import type { SafetyDownloadResult, SyncNotice } from '@/domain/sync/status';
 
-import { EXPIRED_TEXT, SIGN_IN_TEXT } from './sign-in-view';
+import { EXPIRED_TEXT, OFFLINE_TEXT, SIGN_IN_TEXT } from './sign-in-view';
 
 export type NoticeAction =
   | { readonly kind: 'answer' | 'reload' | 'sign-in' | 'dismiss'; readonly label: string }
@@ -78,7 +78,7 @@ export function syncNoticeView(notice: SyncNotice): SyncNoticeView {
 
 /** The toast after a Safety Backup that could not be downloaded. */
 export function downloadFaultText(fault: Exclude<SafetyDownloadResult['kind'], 'done'>): string {
-  if (fault === 'offline') return 'Google Drive is unavailable while offline';
+  if (fault === 'offline') return OFFLINE_TEXT;
   if (fault === 'missing') return "Couldn't find the Safety Backup in Google Drive.";
   return "Couldn't download the Safety Backup. Try again.";
 }
