@@ -18,7 +18,13 @@ export interface DeviceFile {
 }
 
 export type DeviceFileRead =
-  | { readonly kind: 'ok'; readonly file: DeviceFile }
+  /** `checksum` is what the file says of `signed`, its data as written. */
+  | {
+      readonly kind: 'ok';
+      readonly file: DeviceFile;
+      readonly checksum: string;
+      readonly signed: Record<string, unknown>;
+    }
   /** `found` and `supported` are the highest migration numbers of the file and of this app. */
   | { readonly kind: 'newer'; readonly found: number; readonly supported: number }
   | { readonly kind: 'damaged' };
@@ -59,9 +65,13 @@ export function readDeviceFile(text: string, knownMigrationIds: readonly string[
   }
   const checked = validateBackupEnvelope(raw, { knownMigrationIds });
   if (checked.ok) {
+    // A valid envelope has `data` as an object.
+    const signed = fieldOf(raw, 'data') as Record<string, unknown>;
     return {
       kind: 'ok',
-      file: { data: checked.value.data, columns: columnsOf(fieldOf(raw, 'data')) },
+      file: { data: checked.value.data, columns: columnsOf(signed) },
+      checksum: checked.value.checksum.toLowerCase(),
+      signed,
     };
   }
   if (checked.error.code !== 'unsupported-version') return DAMAGED;

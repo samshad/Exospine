@@ -34,6 +34,15 @@ export function setSyncStateStatement(key: SyncStateKey, value: string): Stateme
   };
 }
 
+/** As `setSyncStateStatement`, and nothing once a Clear has taken `recording` away. */
+export function setSyncStateIfRecordingStatement(key: SyncStateKey, value: string): Statement {
+  return {
+    sql: `INSERT INTO sync_state (key, value) SELECT ?, ? WHERE ${RECORDING_SQL}
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    params: [key, value],
+  };
+}
+
 export function deleteSyncStateStatement(key: SyncStateKey): Statement {
   return { sql: 'DELETE FROM sync_state WHERE key = ?', params: [key] };
 }
