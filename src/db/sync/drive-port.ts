@@ -10,6 +10,8 @@ export interface DriveFile {
   /** Changes with the content only. Empty for a file that is not ours and has none. */
   readonly revision: string;
   readonly createdTime: string;
+  /** The content's length in bytes. */
+  readonly size: number;
   readonly properties: DriveProperties;
 }
 

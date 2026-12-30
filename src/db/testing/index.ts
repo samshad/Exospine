@@ -12,6 +12,7 @@ export { installmentInterestStatements, loanRow, loanStatement, testLoan } from 
 export { testEntry, testTransfer, testTransferHalf } from './entry-fixture';
 export { failReads, PAYMENT_CHECK, UNDO_CHECK } from './fail-reads';
 export { createFakeBrowser, fixedOwnership } from './fake-tabs';
+export { createFakeDrive, type FakeDrive } from './fake-drive';
 export { buildFormatSample } from './format-sample';
 export { createMemoryClient, type MemoryClient } from './memory-client';
 export { createMemoryStorage } from './memory-storage';

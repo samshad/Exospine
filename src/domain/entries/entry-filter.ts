@@ -14,7 +14,7 @@ import type { CurrencyCode } from '../money/currency-code';
 import type { CurrencyInfo } from '../money/currency-registry';
 import type { AmountBound } from './amount-bounds';
 import type { Entry, EntryId } from './entry';
-import { type Direction, type EntryKind, type EntryStatus, TAXED_ENTRY_KINDS } from './entry-facts';
+import { type Direction, entryHasTax, type EntryStatus } from './entry-facts';
 import { matchesStatus, matchesType } from './entry-filter-kinds';
 import { amountTermRange, type SearchClause, type SearchTerm } from './entry-search';
 
@@ -93,14 +93,6 @@ export const EMPTY_FILTER: EntryFilter = {
 /** The panel's choices over the days of `period`: the one filter of the reads of a period. */
 export function narrowedTo(panel: EntryFilter, period: Period | null): EntryFilter {
   return { ...panel, from: period?.from ?? null, to: period?.to ?? null };
-}
-
-/** Whether an Entry has tax: a taxed kind with a rate or an amount set, 0% included. */
-export function entryHasTax(e: Pick<Entry, 'kind' | 'taxRate' | 'taxAmount'>): boolean {
-  return (
-    (TAXED_ENTRY_KINDS as readonly EntryKind[]).includes(e.kind) &&
-    (e.taxRate !== null || e.taxAmount !== null)
-  );
 }
 
 /** The filter as every read and chip sees it: Tax off drops "Taxed only". */

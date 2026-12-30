@@ -1,0 +1,51 @@
+/** What the app says about Sync. */
+import type { UtcMillis } from '../dates/instant';
+
+export type SyncNotice =
+  | { readonly kind: 'erased' }
+  | { readonly kind: 'removed' }
+  | { readonly kind: 'wrong-account'; readonly tiedEmail: string | null }
+  | {
+      readonly kind: 'newer-version';
+      readonly found: number;
+      readonly supported: number;
+      readonly device: string;
+    }
+  | {
+      readonly kind: 'currency-clash';
+      readonly code: string;
+      readonly devices: readonly [string, string];
+    }
+  | { readonly kind: 'join-choice' }
+  | { readonly kind: 'brake'; readonly count: number; readonly device: string }
+  | { readonly kind: 'sign-in-expired' }
+  | { readonly kind: 'restored'; readonly safetyId: string | null }
+  | { readonly kind: 'safety-saved'; readonly safetyId: string };
+
+/**
+ * `waiting` counts only the items a person knows of, while `up-to-date` also needs markers and
+ * Recently Deleted copies to be sent: the activity `waiting` with the count 0 is possible.
+ */
+export interface SyncStatus {
+  /** False until the first read; nothing below says anything yet. */
+  readonly ready: boolean;
+  readonly activity: 'off' | 'uploading' | 'up-to-date' | 'waiting' | 'offline';
+  readonly waiting: number;
+  readonly lastUploadAt: UtcMillis | null;
+  readonly trouble: 'busy' | 'full' | 'failed' | null;
+  /** The names of the Devices whose file is damaged. */
+  readonly damaged: readonly string[];
+  /** Already in order. */
+  readonly notices: readonly SyncNotice[];
+}
+
+/** The status before the first read. */
+export const SYNC_NOT_READ: SyncStatus = {
+  ready: false,
+  activity: 'off',
+  waiting: 0,
+  lastUploadAt: null,
+  trouble: null,
+  damaged: [],
+  notices: [],
+};

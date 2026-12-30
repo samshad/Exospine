@@ -34,6 +34,15 @@ export function setSyncStateStatement(key: SyncStateKey, value: string): Stateme
   };
 }
 
+/** As `setSyncStateStatement`, and nothing once a Clear has taken `recording` away. */
+export function setSyncStateIfRecordingStatement(key: SyncStateKey, value: string): Statement {
+  return {
+    sql: `INSERT INTO sync_state (key, value) SELECT ?, ? WHERE ${RECORDING_SQL}
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    params: [key, value],
+  };
+}
+
 export function deleteSyncStateStatement(key: SyncStateKey): Statement {
   return { sql: 'DELETE FROM sync_state WHERE key = ?', params: [key] };
 }
@@ -82,6 +91,12 @@ export async function countWaiting(client: ReadClient): Promise<number> {
      WHERE table_name NOT IN ('delete_markers', 'recently_deleted')`,
   );
   return rows[0]?.n ?? 0;
+}
+
+/** Whether anything waits for an upload, markers and Recently Deleted copies included. */
+export async function hasUnsent(client: ReadClient): Promise<boolean> {
+  const rows = await client.query<{ n: number }>('SELECT EXISTS (SELECT 1 FROM sync_changes) AS n');
+  return rows[0]?.n === 1;
 }
 
 /** The item keys of the Entries Auto-pay made or paid that nobody has touched or uploaded since. */
@@ -162,6 +177,11 @@ export function failIfChangedSince(base: MergeBase): Statement {
     params: [String(base.seq), base.recording ? 1 : 0],
   };
 }
+
+/** Fails the whole write, by a NULL value, once a Clear has taken `recording` away. */
+export const FAIL_IF_NOT_RECORDING: Statement = {
+  sql: `INSERT INTO sync_state (key, value) SELECT 'stale-merge', NULL WHERE NOT ${RECORDING_SQL}`,
+};
 
 /** True for the failure of `failIfChangedSince`, and for no failure of storage. */
 export function isChangedSinceError(error: unknown): boolean {

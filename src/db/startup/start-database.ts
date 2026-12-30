@@ -1,4 +1,5 @@
-import type { Result } from '@/domain';
+import { type Result, utcMillis } from '@/domain';
+import { deviceNow } from '@/shared/lib/device-clock';
 
 import type { DbClient, ReadClient } from '../client/db-client';
 import { errorMessage } from '../client/error-message';
@@ -11,6 +12,9 @@ import { createSaveTracker, type SaveTracker } from '../save/save-tracker';
 import { browserLoginPort, type LoginPort } from '../session/login-port';
 import { createSessionService, type SessionService } from '../session/session-service';
 import { compactAfterClear, retryCompact } from '../snapshot/compact-database';
+import type { DrivePort, DriveToken } from '../sync/drive-port';
+import { createLazySync } from '../sync/lazy-sync';
+import type { SyncService } from '../sync/sync-service';
 import { browserChannelPort, browserLockPort } from '../tabs/browser-ports';
 import { createTabOwnership, type TabOwnership } from '../tabs/tab-ownership';
 import { checkStorageSupport } from './storage-support';
@@ -23,6 +27,8 @@ export interface Database {
   preferences: ReadonlyMap<string, string>;
   /** The Google sign-in. A Parked Tab has none, so only the Active Tab reaches the server. */
   session: SessionService;
+  /** Drive Sync; idle until the app hands it its queries. */
+  sync: SyncService;
   /** Here so that the writing client stays inside startup. Never rejects. */
   compactAfterClear: () => Promise<void>;
 }
@@ -43,6 +49,8 @@ export interface StartupDeps {
   storage: KeyValueStore;
   /** The browser side of the login server. */
   login: LoginPort;
+  /** Makes the way to Drive once Sync starts; the token comes from the session. */
+  drive: (token: DriveToken) => Promise<DrivePort>;
 }
 
 const MIGRATE_REASONS = {
@@ -64,13 +72,20 @@ async function closeQuietly(client: DbClient): Promise<void> {
 function connectSaves(
   client: DbClient,
   ownership: TabOwnership,
-  storage: KeyValueStore,
-  login: LoginPort,
-): Pick<Database, 'tracker' | 'session'> {
+  { storage, login, drive }: StartupDeps,
+): Pick<Database, 'tracker' | 'session' | 'sync'> {
   const tracker = createSaveTracker({ client, storage });
   const session = createSessionService({ login, storage, tracker });
+  const sync = createLazySync({
+    client: { query: client.query.bind(client) },
+    tracker,
+    session,
+    drive: () => drive((options) => session.getAccessToken(options)),
+    login,
+  });
   // Asked to hand over: finish the saves and what follows them, stop, close, then ownership lets go.
   ownership.onYieldRequested(async () => {
+    sync.stop();
     session.stop();
     await tracker.finish();
     tracker.stop();
@@ -79,6 +94,7 @@ function connectSaves(
   let closedOnLoss = false;
   const stopIfLost = () => {
     if (ownership.getState() !== 'lost') return;
+    sync.stop();
     session.stop();
     tracker.stop();
     // Let go of the storage now, so the tab that now owns it can open it.
@@ -88,7 +104,7 @@ function connectSaves(
   };
   ownership.subscribe(stopIfLost);
   stopIfLost();
-  return { tracker, session };
+  return { tracker, session, sync };
 }
 
 /**
@@ -126,7 +142,7 @@ export async function startDatabase(deps: StartupDeps): Promise<StartupResult> {
     const preferences = await listDevicePreferences(client);
     // Fire and forget: the browser's answer changes nothing for the user.
     deps.requestPersistence().catch(() => undefined);
-    const { tracker, session } = connectSaves(client, ownership, deps.storage, deps.login);
+    const { tracker, session, sync } = connectSaves(client, ownership, deps);
     if (preferences.has('compactPending')) void retryCompact(client);
     return {
       kind: 'ready',
@@ -135,6 +151,7 @@ export async function startDatabase(deps: StartupDeps): Promise<StartupResult> {
         tracker,
         preferences,
         session,
+        sync,
         compactAfterClear: compactAfterClear.bind(null, client),
       },
     };
@@ -162,5 +179,13 @@ export function browserStartupDeps(): StartupDeps {
     },
     storage: browserKeyValueStore(),
     login: browserLoginPort(),
+    drive: async (token) => {
+      const { createDriveClient } = await import('../sync/drive-client');
+      return createDriveClient({
+        fetch: (url, init) => window.fetch(url, init),
+        token,
+        now: () => utcMillis(deviceNow()),
+      });
+    },
   };
 }
