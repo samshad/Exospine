@@ -2,18 +2,20 @@
  * Plan §11 (QB2), 320 px: "buttons stack at full width, targets are at least 44 px, long Device
  * names and emails wrap". jsdom has no layout, so these rows read the classes that give it.
  */
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setDevicePreferenceStatement } from '../../db/repositories/device-preferences-repository';
 import { FAKE_REFRESH_ANSWER } from '../../db/testing/fake-login-port';
 
-import { entryStatement } from '../../db/__tests__/helpers/sync-data';
+import { deviceFiles, entryStatement } from '../../db/__tests__/helpers/sync-data';
 import { createWorld, OTHER_PERSON, type World } from '../../db/__tests__/helpers/sync-devices';
 import { removedElsewhere } from '../../db/__tests__/helpers/sync-scenarios';
 import { BOXES, openBox } from './helpers/sync-boxes';
+import { syncSection } from './helpers/sign-in-screen';
 import * as state from './helpers/sync-notice-states';
-import { must, noticeLine, openApp, SLOW } from './helpers/sync-screen';
+import { DATA, must, noticeLine, openApp, pageDrawn, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
@@ -130,5 +132,111 @@ describe('§11 320 px: long names wrap', () => {
 
     wraps(within(dialog).getByText(entry.text));
     wraps(must(screen.getAllByText(entry.text).find((one) => !dialog.contains(one))));
+  });
+});
+
+/** A banner is in the flow of the page, so it pushes it down and covers nothing. */
+function inFlow(element: HTMLElement) {
+  for (let at: HTMLElement | null = element; at; at = at.parentElement) {
+    expect.soft(has(at, /^(fixed|absolute|sticky)$/), `in flow: "${at.className}"`).toBe(false);
+  }
+}
+
+describe('§11 320 px: banners and pinned notices', () => {
+  it.each(NOTICES)('$notice: the banner pushes the page down', async (entry) => {
+    const { b } = await entry.setUp(world);
+    await openApp(b);
+
+    inFlow(noticeLine(await screen.findByText(entry.text, {}, SLOW)));
+  });
+
+  it.each(NOTICES)('$notice pinned: at least 44 px and full width', async (entry) => {
+    const { b } = await entry.setUp(world);
+    await openApp(b, DATA);
+
+    const found = await screen.findAllByText(entry.text, {}, SLOW);
+    const name = must(entry.names[0]);
+    const line = must(
+      found.map(noticeLine).find((one) => within(one).queryByRole('button', { name })),
+    );
+    for (const name of entry.names) fitsNarrow(within(line).getByRole('button', { name }));
+  });
+});
+
+/** `b`, signed in with a long email, on Data & Backup with its name read. */
+async function longOnData() {
+  const b = await world.device({
+    account: { accountId: 'account-1', email: LONG_EMAIL },
+    seed: [entryStatement('rent')],
+  });
+  await openApp(b, DATA);
+  const section = await syncSection();
+  await within(section).findByText(/^Up to date/, {}, SLOW);
+  const field = within(section).getByLabelText('Device name');
+  await waitFor(() => {
+    expect(field).not.toHaveDisplayValue('');
+  }, SLOW);
+  return { b, section, field };
+}
+
+describe('§11 320 px: Data & Backup, Google Sync', () => {
+  it('every button is at least 44 px', async () => {
+    const { section } = await longOnData();
+
+    const buttons = within(section).getAllByRole('button');
+    expect(buttons.map((one) => one.textContent)).toContain('Save');
+    for (const each of buttons) {
+      expect.soft(has(each, TALL), `44 px: ${each.outerHTML.slice(0, 300)}`).toBe(true);
+    }
+  });
+
+  it('the Device name field is at least 44 px', async () => {
+    const { field } = await longOnData();
+
+    expect(has(field, TALL), `44 px: ${field.className}`).toBe(true);
+  });
+
+  it('a long email and a long name of a damaged file wrap', async () => {
+    const { b, section } = await longOnData();
+    const own = must(deviceFiles(world.drive)[0]);
+    world.drive.seed('v1-device-one.json', '{ not a file', {
+      ...own.properties,
+      deviceName: LONG_NAME,
+    });
+    await b.check();
+
+    wraps(within(section).getByText(new RegExp(LONG_EMAIL)));
+    wraps(await within(section).findByText(new RegExp(LONG_NAME), {}, SLOW));
+  });
+});
+
+const SETTINGS_BOXES = ['Erase All Data', 'Clear This Device'];
+
+async function settingsBox(name: string) {
+  const b = await world.device({ seed: [entryStatement('rent')] });
+  await openApp(b, '/settings');
+  await pageDrawn();
+  const open = await screen.findByRole('button', { name }, SLOW);
+  await waitFor(() => {
+    expect(open).toBeEnabled();
+  }, SLOW);
+  await userEvent.setup().click(open);
+  return screen.findByRole('dialog', {}, SLOW);
+}
+
+describe('§11 320 px: the Erase and Clear boxes', () => {
+  it.each(SETTINGS_BOXES)('%s: every button 44 px and full width', async (name) => {
+    const dialog = await settingsBox(name);
+
+    for (const button of within(dialog).getAllByRole('button')) {
+      if (button.textContent === 'Close' && button.querySelector('svg')) continue;
+      fitsNarrow(button);
+    }
+  });
+
+  it.each(SETTINGS_BOXES)('%s: the typed word field is at least 44 px', async (name) => {
+    const typed = within(await settingsBox(name)).getByRole('textbox');
+
+    expect(has(typed, TALL), `44 px: ${typed.className}`).toBe(true);
   });
 });
