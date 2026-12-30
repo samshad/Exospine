@@ -35,9 +35,13 @@ export class UnsavedRestoreError extends Error {}
 /** The Restore did not start: a save got no answer in 10 s. */
 export class SavingRestoreError extends Error {}
 
+/** The Restore of a tied Device did not start: there is no connection. */
+export class OfflineRestoreError extends Error {}
+
 function restoreError({ code, message }: RestoreBackupError): Error {
   if (code === 'unsaved-changes') return new UnsavedRestoreError(message);
   if (code === 'saving') return new SavingRestoreError(message);
+  if (code === 'offline') return new OfflineRestoreError(message);
   return new Error(message);
 }
 

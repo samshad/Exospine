@@ -43,7 +43,8 @@ import { placeStatements } from './first-upload';
 import { readListing } from './read-listing';
 import { noticeStatement } from './replace';
 import { jobStatement } from './restore-job';
-import { noCopy, saveSafetyBackup } from './safety-backup';
+import type { DriveError } from './drive-port';
+import { saveSafetyBackup } from './safety-backup';
 import type { SyncRun } from './sync-run';
 import { readEpochPlace } from './upload';
 
@@ -77,6 +78,8 @@ export function restoreAnswer(
       return no('unsaved-changes', RESTORE_UNSAVED_TEXT);
     case 'hanging':
       return no('saving', RESTORE_UNSAVED_TEXT);
+    case 'offline':
+      return no('offline', RESTORE_DRIVE_SAFETY_TEXT);
     case 'failed':
       return no('storage', RESTORE_FAILED_TEXT);
     case 'answer-lost':
@@ -85,6 +88,10 @@ export function restoreAnswer(
       return no('safety-backup-failed', RESTORE_DRIVE_SAFETY_TEXT);
   }
 }
+
+/** Drive gave no answer before anything changed. Being offline is told as the reason. */
+const noRead = ({ fault }: DriveError) =>
+  ({ kind: fault === 'offline' ? 'offline' : 'safety-failed' }) as const;
 
 /** How often the copy is made anew when a save came between it and the write. */
 const TRIES = 3;
@@ -99,7 +106,9 @@ async function attempt(
   let safetyId: string | null = null;
   if (!isUntouched(await readSyncedData(run.client))) {
     const saved = await saveSafetyBackup(run, 'restore');
-    if (!saved.ok) return noCopy(saved.error);
+    if (!saved.ok) {
+      return saved.error.fault === 'saving' ? { kind: 'saving' } : noRead(saved.error);
+    }
     ({ id: safetyId, base } = saved.value);
   }
   // A tied Device records until a Clear.
@@ -144,7 +153,7 @@ export async function restoreAll(parts: ActionParts, data: BackupData): Promise<
   if (device.tie === null || account(device.tie) === null) return { kind: 'safety-failed' };
   if ((await getSyncState(run.client, 'job')) !== null) return { kind: 'busy' };
   const listed = await readListing(run.drive, device.deviceId);
-  if (!listed.ok) return { kind: 'safety-failed' };
+  if (!listed.ok) return noRead(listed.error);
   const { marker, removed } = listed.value;
   // `behind` is no reason to stop: the person's Restore is the newer wish.
   if (removed || standing(await readEpochPlace(run.client), marker) === 'erased') {

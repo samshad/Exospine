@@ -58,6 +58,8 @@ export type RestoreBackupErrorCode =
   | 'unsaved-changes'
   /** A save got no answer in 10 s. */
   | 'saving'
+  /** Tied: Drive cannot be reached without a connection. */
+  | 'offline'
   /** Tied: a Sync notice has to be answered first. */
   | 'sync-question'
   /** Tied: a Restore or Erase All Data is not done yet. */
