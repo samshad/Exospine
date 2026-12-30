@@ -43,7 +43,7 @@ const setupLoanDb = async (): Promise<{ database: Database; loan: Loan }> => {
     firstDueDate: DUE,
   });
   await seedSaved(
-    database.tracker.write('seed:loan', [
+    database.tracker.write('entry:seed-loan', [
       ...createAccountStatements(binAccount(ACCOUNT), null, utcMillis(1)),
       ...createLoanStatements(loan, date('2026-12-01'), nextId, utcMillis(1)),
       setAutoPaySettingStatement('upcoming', true, utcMillis(1)),
@@ -119,8 +119,9 @@ describe('A1c — Installment pay paths and Undo all use <id>_p', () => {
             },
           ],
           today: DUE,
+          dueBy: DUE,
           originalDay: false,
-          kinds: ['upcoming'],
+          eligible: (kind) => kind === 'upcoming',
           scope: { kind: 'all' },
         },
       }),

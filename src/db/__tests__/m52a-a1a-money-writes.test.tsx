@@ -95,8 +95,8 @@ describe('A1a one-Device money-write cases', () => {
     const row = bill('b1', '2026-12-05', { updatedAt: utcMillis(1_000) });
     await seedSaved(app.seed([row]));
     const stmts = resolutionStatements(stampPlan(planPay([row]), NOW), RESOLUTION_FIELDS);
-    await seedSaved(app.database.tracker.write('res:1', stmts));
-    await seedSaved(app.database.tracker.write('res:2', stmts));
+    await seedSaved(app.database.tracker.write('resolution:1', stmts));
+    await seedSaved(app.database.tracker.write('resolution:2', stmts));
     expect(await entryIds(app)).toEqual(['b1', 'b1_n1']);
     expect(await getEntry(app.database.client, eid('b1'))).toMatchObject({ status: 'posted' });
   });
@@ -105,7 +105,7 @@ describe('A1a one-Device money-write cases', () => {
     const { database, disk, direct } = await openWithDirectDisk();
     const row = bill('b1', '2026-12-05', { updatedAt: utcMillis(1_000) });
     await seedSaved(
-      database.tracker.write('seed:ap', [
+      database.tracker.write('entry:seed-ap', [
         setAutoPaySettingStatement('repeating', true, NOW),
         createEntryStatement(row),
       ]),
@@ -129,7 +129,7 @@ describe('A1a one-Device money-write cases', () => {
     const { database, disk, direct } = await openWithDirectDisk();
     const row = bill('b1', '2026-12-05', { accountId: SAV });
     await seedSaved(
-      database.tracker.write('seed:sav', [
+      database.tracker.write('account:seed-sav', [
         ...createAccountStatements(binAccount(SAV), null, NOW),
         createEntryStatement(row),
       ]),
@@ -175,7 +175,7 @@ describe('A1a one-Device money-write cases', () => {
     const firstStamp = first.undo[0]?.written[0]?.updatedAt ?? NOW;
     await seedSaved(
       app.database.tracker.write(
-        'res:replay',
+        'resolution:replay',
         resolutionStatements(stampPlan(planPay([row]), firstStamp), RESOLUTION_FIELDS),
       ),
     );
@@ -206,7 +206,10 @@ describe('A1a one-Device money-write cases', () => {
   it('Transfer makes both halves and both next halves under one new group tg_n1', async () => {
     const app = await openRefusing();
     await seedSaved(
-      app.database.tracker.write('seed:sav', createAccountStatements(binAccount(SAV), null, NOW)),
+      app.database.tracker.write(
+        'account:seed-sav',
+        createAccountStatements(binAccount(SAV), null, NOW),
+      ),
     );
     const [out, into] = testTransfer('tg', DEFAULT_ACCOUNT_ID, SAV, {
       status: 'scheduled',
@@ -232,7 +235,7 @@ describe('A1a one-Device money-write cases', () => {
   it('Goal reached creates no next row', async () => {
     const app = await openRefusing();
     const goal = testGoal({ targetAmount: amountOf(1200) });
-    await seedSaved(app.database.tracker.write('seed:goal', [goalStatement(goal)]));
+    await seedSaved(app.database.tracker.write('goal:seed', [goalStatement(goal)]));
     const contrib = bill('g1', '2026-12-05', {
       direction: 'inflow',
       amount: amountOf(1200),

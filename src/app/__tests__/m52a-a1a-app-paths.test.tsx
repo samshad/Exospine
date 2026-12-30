@@ -137,7 +137,7 @@ describe('A1a guardrail 6 UI paths through rendered app', () => {
     const markers = await app.query(
       "SELECT deleted_at FROM delete_markers WHERE table_name = 'entries' AND row_id = 'del1'",
     );
-    const futureMarker = Number(Date.now()) + 50_000;
+    const futureMarker = Date.now() + 50_000;
     expect(markers.length).toBeGreaterThan(0);
     await app.write(
       `UPDATE delete_markers SET deleted_at = ${String(futureMarker)} WHERE row_id = 'del1'`,

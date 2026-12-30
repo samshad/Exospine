@@ -29,7 +29,7 @@ const SAV = 'sav' as AccountId;
 
 const insertMarker = (database: Database, id: string, deletedAt: number) =>
   seedSaved(
-    database.tracker.write(`marker:${id}:${String(deletedAt)}`, [
+    database.tracker.write(`entry:marker-${id}-${String(deletedAt)}`, [
       insertMarkerStatement({
         id: `m-${id}-${String(deletedAt)}`,
         tableName: 'entries',
@@ -93,7 +93,7 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
     const posted = binEntry('e2', { status: 'posted', occurredOn: TODAY, title: 'Old' });
     const existingNext = bill('e2_n1', '2027-01-25', { title: 'Keep me', seriesId: 'e2' });
     await seedSaved(
-      database.tracker.write('seed:e2', [
+      database.tracker.write('entry:seed-e2', [
         createEntryStatement(posted),
         createEntryStatement(existingNext),
       ]),
@@ -123,7 +123,7 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
   it('edit with next row when marker is older writes BOTH the edit and the next row', async () => {
     const database = await openBinDatabase();
     const posted = binEntry('e3', { status: 'posted', occurredOn: TODAY, title: 'Before' });
-    await seedSaved(database.tracker.write('seed:e3', [createEntryStatement(posted)]));
+    await seedSaved(database.tracker.write('entry:seed-e3', [createEntryStatement(posted)]));
     await insertMarker(database, 'e3_n1', 1_000);
 
     const edited = repeatMonthly(posted, 'After');
@@ -151,7 +151,10 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
   it('new repeating Transfer and switch to Transfer use worked-out next ids and transferGroup', async () => {
     const database = await openBinDatabase();
     await seedSaved(
-      database.tracker.write('seed:sav', createAccountStatements(binAccount(SAV), null, NOW)),
+      database.tracker.write(
+        'account:seed-sav',
+        createAccountStatements(binAccount(SAV), null, NOW),
+      ),
     );
     const { result } = renderHook(() => useSaveTransfer(), { wrapper: wrapperFor(database) });
 
@@ -178,7 +181,7 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
 
     // 2. Switch Standard Entry to repeating Transfer when older marker exists on next half
     const std = binEntry('sw1', { status: 'posted', occurredOn: TODAY, direction: 'outflow' });
-    await seedSaved(database.tracker.write('seed:sw1', [createEntryStatement(std)]));
+    await seedSaved(database.tracker.write('entry:seed-sw1', [createEntryStatement(std)]));
     await insertMarker(database, 'sw1_n1', 1_000);
     const swOut0: Entry = {
       ...repeatMonthly(std, std.title),
@@ -211,7 +214,7 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
   it('recurring Goal contribution uses worked-out next id and honors older marker', async () => {
     const database = await openBinDatabase();
     const goal = testGoal({ targetAmount: amountOf(10_000) });
-    await seedSaved(database.tracker.write('seed:goal', [goalStatement(goal)]));
+    await seedSaved(database.tracker.write('goal:seed', [goalStatement(goal)]));
     await insertMarker(database, 'gc1_n1', 1_000);
 
     const contrib = bill('gc1', '2026-12-10', {

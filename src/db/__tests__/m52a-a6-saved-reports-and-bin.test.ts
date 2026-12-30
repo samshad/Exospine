@@ -146,7 +146,7 @@ describe('A6 mend 2 — Bin marker guard across drop, account delete, and restor
 
     const first = purgeAccountBinStatements('acc-1' as AccountId, [item], now(5_300));
     const markerIdx = first.findIndex(
-      (s) => s.sql.includes('delete_markers') && s.params.includes(item.id),
+      (s) => s.sql.includes('delete_markers') && (s.params?.includes(item.id) ?? false),
     );
     const deleteIdx = first.findIndex((s) => s.sql.includes('DELETE FROM recently_deleted'));
     expect(markerIdx).toBeGreaterThanOrEqual(0);

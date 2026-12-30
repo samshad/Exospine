@@ -37,7 +37,7 @@ const seedInstallmentLoan = async (app: Awaited<ReturnType<typeof openRefusing>>
     firstDueDate: DUE,
   });
   await seedSaved(
-    app.database.tracker.write('seed:loan', [
+    app.database.tracker.write('entry:seed-loan', [
       ...createAccountStatements(binAccount(ACCOUNT), null, utcMillis(1)),
       ...createLoanStatements(loan, date('2026-12-01'), nextId, utcMillis(1)),
     ]),
@@ -124,7 +124,7 @@ describe('A1c money-write cases', () => {
       firstDueDate: DUE,
     });
     await seedSaved(
-      database.tracker.write('seed:lost', [
+      database.tracker.write('entry:seed-lost', [
         ...createAccountStatements(binAccount(ACCOUNT), null, utcMillis(1)),
         ...createLoanStatements(loan, date('2026-12-01'), nextId, utcMillis(1)),
       ]),

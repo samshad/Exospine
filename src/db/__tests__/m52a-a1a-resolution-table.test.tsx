@@ -29,7 +29,7 @@ async function seeded(rows: readonly Entry[], autoPay = false): Promise<Database
 
 const insertMarker = (database: Database, id: string, deletedAt: number) =>
   seedSaved(
-    database.tracker.write(`marker:${id}:${String(deletedAt)}`, [
+    database.tracker.write(`entry:marker-${id}-${String(deletedAt)}`, [
       insertMarkerStatement({
         id: `m-${id}-${String(deletedAt)}`,
         tableName: 'entries',
