@@ -24,15 +24,13 @@ const usdSeed: Statement[] = [
   ...firstRunSeed(USD),
   entryStatement('tea', 1000, usd),
   entryStatement('binned', 1000, usd),
-  loanStatement(
-    testLoan({ startMode: 'account', accountId: DEFAULT_ACCOUNT_ID as AccountId, ...usd }),
-  ),
-  budgetStatement(testBudget({ accountIds: [DEFAULT_ACCOUNT_ID as AccountId], ...usd })),
+  loanStatement(testLoan({ startMode: 'account', accountId: DEFAULT_ACCOUNT_ID, ...usd })),
+  budgetStatement(testBudget({ accountIds: [DEFAULT_ACCOUNT_ID], ...usd })),
   ...createSavedReportStatements(
     {
       id: 'report-1' as SavedReportId,
       name: 'Cash report',
-      state: reportStateOf({ accountIds: [DEFAULT_ACCOUNT_ID as AccountId] }),
+      state: reportStateOf({ accountIds: [DEFAULT_ACCOUNT_ID] }),
       sortOrder: 0,
       createdAt: utcMillis(1),
       updatedAt: utcMillis(1),
@@ -51,14 +49,13 @@ export async function twoCurrencies(world: World, onA: Statement[] = [], onB: St
   return { a, b };
 }
 
-const one = async (device: Device, sql: string) => Object.values((await device.query(sql))[0] ?? {});
+const one = async (device: Device, sql: string) =>
+  Object.values((await device.query(sql))[0] ?? {});
 
 /** Every place that names an Account, and every amount, on one Device. */
 export async function accountsNamed(device: Device) {
   return {
-    entries: await device.query(
-      'SELECT id, account_id, currency, amount FROM entries ORDER BY id',
-    ),
+    entries: await device.query('SELECT id, account_id, currency, amount FROM entries ORDER BY id'),
     loan: await one(device, 'SELECT account_id FROM loans'),
     budget: await one(device, 'SELECT account_ids FROM budgets'),
     report: (await one(device, 'SELECT filter FROM saved_reports')).join(),

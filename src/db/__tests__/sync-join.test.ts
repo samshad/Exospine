@@ -56,9 +56,11 @@ describe('§4 Combine: Drive wins', () => {
       const names = await device.query(`SELECT name FROM books WHERE id = 'home'
         UNION ALL SELECT name FROM accounts WHERE id = 'default'
         UNION ALL SELECT name FROM categories WHERE id = 'cat-other-expense'`);
-      expect(names.map((row) => row['name'])).toEqual(['Drive home', 'Drive cash', 'Drive other']);
-      const day = await device.query(`SELECT value FROM synced_settings WHERE key = 'cycleStartDay'`);
-      expect(day.map((row) => String(row['value']))).toEqual(['5']);
+      expect(names.map((row) => row.name)).toEqual(['Drive home', 'Drive cash', 'Drive other']);
+      const day = await device.query(
+        `SELECT value FROM synced_settings WHERE key = 'cycleStartDay'`,
+      );
+      expect(day.map((row) => String(row.value))).toEqual(['5']);
       expect(await entryIds(device)).toEqual(['tea']);
     }
     await stands(a, b);
@@ -111,7 +113,7 @@ describe('§4 two Default Accounts in different currencies', () => {
     const primary = await b.query(
       `SELECT value FROM device_preferences WHERE key = 'primaryAccountId'`,
     );
-    expect(primary.map((row) => row['value'])).toEqual(['default_USD']);
+    expect(primary.map((row) => row.value)).toEqual(['default_USD']);
     await stands(a, b);
   });
 });
@@ -139,26 +141,29 @@ describe('§10 joining after a Restore or an Erase All Data', () => {
     await stands(a, b);
   });
 
-  it.each(ANSWERS)('%s after an Erase All Data, on a Drive that had only the marker', async (answer, ids) => {
-    const gone = await world.device({ seed: [entryStatement('erased')] });
-    await gone.database.sync.eraseAll();
-    await gone.quiet();
-    expect(world.drive.files().map((file) => file.name)).toEqual(['v1-epoch.json']);
+  it.each(ANSWERS)(
+    '%s after an Erase All Data, on a Drive that had only the marker',
+    async (answer, ids) => {
+      const gone = await world.device({ seed: [entryStatement('erased')] });
+      await gone.database.sync.eraseAll();
+      await gone.quiet();
+      expect(world.drive.files().map((file) => file.name)).toEqual(['v1-epoch.json']);
 
-    const a = await world.device({ seed: [entryStatement('old')] });
-    expect(a.status().notices).toEqual([]);
-    expect(await uploadedIds(world.drive, a)).toEqual(['old']);
-    const b = await world.device({ seed: [entryStatement('tea')] });
-    expect(await b.database.sync[answer]()).toEqual({ kind: 'done' });
-    await world.settle();
+      const a = await world.device({ seed: [entryStatement('old')] });
+      expect(a.status().notices).toEqual([]);
+      expect(await uploadedIds(world.drive, a)).toEqual(['old']);
+      const b = await world.device({ seed: [entryStatement('tea')] });
+      expect(await b.database.sync[answer]()).toEqual({ kind: 'done' });
+      await world.settle();
 
-    const marker = epochMarker(world.drive)[0];
-    expect(marker).toMatchObject({ epoch: 1, erasedEpoch: 1 });
-    const place = { epoch: '1', restoreId: marker?.restoreId };
-    expect(deviceEpochs(world.drive)).toEqual([place, place]);
-    for (const device of [a, b]) expect(await entryIds(device)).toEqual(ids);
-    await stands(a, b);
-  });
+      const marker = epochMarker(world.drive)[0];
+      expect(marker).toMatchObject({ epoch: 1, erasedEpoch: 1 });
+      const place = { epoch: '1', restoreId: marker?.restoreId };
+      expect(deviceEpochs(world.drive)).toEqual([place, place]);
+      for (const device of [a, b]) expect(await entryIds(device)).toEqual(ids);
+      await stands(a, b);
+    },
+  );
 });
 
 describe('§13 Reload with a question open', () => {

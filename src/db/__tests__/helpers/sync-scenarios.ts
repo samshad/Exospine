@@ -92,15 +92,14 @@ export const safetyIds = (drive: FakeDrive) =>
 export const epochMarker = (drive: FakeDrive) => {
   const found = drive.files().filter((file) => file.name === 'v1-epoch.json');
   return found.map(
-    (file) =>
-      JSON.parse(file.text) as { epoch: number; restoreId: string; erasedEpoch: number },
+    (file) => JSON.parse(file.text) as { epoch: number; restoreId: string; erasedEpoch: number },
   );
 };
 
 export const deviceEpochs = (drive: FakeDrive) =>
   deviceFiles(drive).map((file) => ({
-    epoch: file.properties['epoch'],
-    restoreId: file.properties['restoreId'],
+    epoch: file.properties.epoch,
+    restoreId: file.properties.restoreId,
   }));
 
 export const noticeKinds = (device: Device) => device.status().notices.map((one) => one.kind);

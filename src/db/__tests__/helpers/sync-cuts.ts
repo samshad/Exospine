@@ -36,7 +36,9 @@ async function run(row: Row, b: Device) {
   void row.act(b).then(() => {
     settled = true;
   });
-  while (!settled && !b.dead) await tick();
+  // Read through a call: it changes while this waits.
+  const answered = () => settled;
+  while (!answered() && !b.dead) await tick();
   await b.quiet();
 }
 
@@ -67,8 +69,7 @@ function breakAt(world: World, b: Device, fault: Fault, step: number, requests: 
   const op = requests[step] ?? 'list';
   const skip = requests.slice(0, step).filter((one) => one === op).length;
   if (fault === 'a Drive request that fails') world.drive.failNext(op, 'failed', { skip });
-  else if (fault === 'a Drive request whose answer is lost')
-    b.net.cutAt(op, { skip, done: true });
+  else if (fault === 'a Drive request whose answer is lost') b.net.cutAt(op, { skip, done: true });
   else if (fault === 'a refused database write') b.disk.failWrite({ skip: step });
   else b.disk.cutAtWrite({ skip: step, done: true });
 }

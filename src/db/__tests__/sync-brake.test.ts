@@ -51,7 +51,7 @@ describe('§4 while the brake asks', () => {
     await b.check();
 
     expect(b.status().notices).toEqual([
-      { kind: 'brake', count: 21, device: file?.properties['deviceName'] },
+      { kind: 'brake', count: 21, device: file?.properties.deviceName },
     ]);
     const sent = b.net.sent.length;
     await addEntry(a, 'from-a');
@@ -80,7 +80,7 @@ describe('§4 while the brake asks', () => {
 
     expect(await entryIds(b)).toEqual(kept);
     const safety = safetyFiles(world.drive);
-    expect(safety.map((file) => file.properties['reason'])).toEqual(['brake']);
+    expect(safety.map((file) => file.properties.reason)).toEqual(['brake']);
     expect(b.status().notices).toEqual([{ kind: 'safety-saved', safetyId: safety[0]?.id }]);
   });
 
@@ -104,13 +104,13 @@ describe('§4 while the brake asks', () => {
         [
           ['budgets', 'budget-1'],
           ['budget_category_limits', 'budget-1:cat-other-expense'],
-          ...ids.map((id) => ['entries', id]),
+          ...ids.map((id) => ['entries', id] as const),
         ] as const
       ).map(([tableName, rowId]) =>
         insertMarkerStatement({
-          id: `m-${rowId ?? ''}`,
-          tableName: tableName as 'entries',
-          rowId: rowId ?? '',
+          id: `m-${rowId}`,
+          tableName: tableName,
+          rowId,
           deletedAt: utcMillis(5000),
         }),
       ),
