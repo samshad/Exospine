@@ -47,7 +47,7 @@ export function holdEntries<T>(rows: readonly Entry[], write: Promise<T>): Promi
  */
 export function holdUndone<T>(undos: readonly ResolutionUndo[], write: Promise<T>): Promise<T> {
   return holdEntryIds(
-    undos.flatMap((undo) => [...undo.written.map((row) => row.id), ...undo.next]),
+    undos.flatMap((undo) => [...undo.written, ...undo.next].map((row) => row.id)),
     write,
   );
 }
