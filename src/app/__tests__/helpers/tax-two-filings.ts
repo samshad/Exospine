@@ -102,6 +102,17 @@ export async function saveOffered(user: User, name: string | RegExp) {
   await closed();
 }
 
+/** Changes one filing's note in its Edit window and saves. */
+export async function saveNote(user: User, name: string | RegExp, note: string) {
+  await user.click(await button(name));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Filing (Q3 2026)' });
+  const field = within(dialog).getByLabelText('Confirmation number or note (optional)');
+  await user.clear(field);
+  await user.type(field, note);
+  await user.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+  await closed();
+}
+
 /** All of the page that belongs to one filing: the most that holds its Unmark and no other. */
 export async function blockOf(unmarkName: string | RegExp) {
   let block: HTMLElement = await button(unmarkName);

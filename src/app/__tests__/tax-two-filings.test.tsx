@@ -19,6 +19,7 @@ import {
   offered,
   older,
   OLDER,
+  saveNote,
   saveOffered,
   stored,
   tileName,
@@ -119,10 +120,9 @@ describe('two filings of one period (§11 B9)', () => {
   });
 
   const SAME = 'Filed on Oct 15, 2026';
-  const sameDay = () => {
-    const over = { filedOn: '2026-10-15' as TaxFiling['filedOn'] };
-    return open(undefined, { seed: [newer('a-new', over), older('z-old', over)] });
-  };
+  const ON_ONE_DAY = { filedOn: '2026-10-15' as TaxFiling['filedOn'] };
+  const sameDay = () =>
+    open(undefined, { seed: [newer('a-new', ON_ONE_DAY), older('z-old', ON_ONE_DAY)] });
 
   it('adds "N of M" when the dates are equal, 1 being the older', async () => {
     const app = sameDay();
@@ -172,5 +172,19 @@ describe('two filings of one period (§11 B9)', () => {
     expect(within(its).getByText('Received $70.00 CAD')).toBeVisible();
     const other = await blockOf(marked('Unmark', ...old));
     expect(within(other).queryByText(/^(Paid|Received) /)).toBeNull();
+  });
+
+  it.each([
+    ['of the newer date', two, [DATE_B], {}],
+    ['"2 of 2" of equal dates', sameDay, [SAME, '2 of 2'], ON_ONE_DAY],
+  ])('saves the edit on the filing %s only', async (_, start, young, over) => {
+    const app = start();
+    await saveNote(app.user, marked('Edit Filing', ...young), 'Ref C');
+    await waitFor(async () => {
+      expect(await kept(app)).toEqual([
+        row('z-old', { ...OLDER, ...over }),
+        row('a-new', { ...NEWER, ...over, note: 'Ref C' }),
+      ]);
+    });
   });
 });
