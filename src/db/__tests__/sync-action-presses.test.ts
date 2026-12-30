@@ -95,24 +95,28 @@ describe('§10 a save waits in the Save Tracker', () => {
     const answer = await action.act(b);
     await b.quiet();
 
-    expect(b.database.tracker.waiting('entry:stuck' as never)).toBeDefined();
+    expect(b.database.tracker.waiting('entry:stuck')).toBeDefined();
     if (action === REPLACING) expect(answer).toEqual({ kind: 'saving' });
     await expectStanding(world, b, before);
   });
 
-  it.each(CASES)('$name waits for the save, whose $45 is in the Safety Backup', async (action) => {
-    const { b } = await action.setUp(world);
-    const old = copyIds(world);
-    b.disk.failWrite();
-    expect((await b.save('entry:receipt', [receipt])).saved).toBe(false);
+  it.each(CASES)(
+    '$name waits for the save, whose 45 dollars are in the Safety Backup',
+    async (action) => {
+      const { b } = await action.setUp(world);
+      const old = copyIds(world);
+      b.disk.failWrite();
+      expect((await b.save('entry:receipt', [receipt])).saved).toBe(false);
 
-    await action.act(b);
-    await b.quiet();
+      await action.act(b);
+      await b.quiet();
 
-    expect(await amountsOf(b)).toEqual(action.after);
-    expect(copiesSince(world, old).map((one) => copyAmounts(one.text))).toContainEqual({
-      ...action.before,
-      receipt: 4500,
-    });
-  });
+      expect(await amountsOf(b)).toEqual(action.after);
+      const made = copiesSince(world, old).map((one) => copyAmounts(one.text));
+      const withReceipt = { ...action.before, receipt: 4500 };
+      // A take-over is Sync's own: one copy, and it has the receipt (Boss Man, on §10).
+      if (action === TAKING_OVER) expect(made).toEqual([withReceipt]);
+      else expect(made).toContainEqual(withReceipt);
+    },
+  );
 });
