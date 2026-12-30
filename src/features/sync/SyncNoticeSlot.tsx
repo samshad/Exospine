@@ -11,6 +11,6 @@ export interface SyncNoticeSlotProps extends NoticeHandlers {
 /** One Sync notice with what can be done about it; key it by `notice.kind`. */
 export function SyncNoticeSlot({ notice, ...handlers }: SyncNoticeSlotProps) {
   const { text, actions } = syncNoticeView(notice);
-  const buttons = useNoticeButtons(actions, handlers);
+  const buttons = useNoticeButtons(notice, actions, handlers);
   return <SyncNoticeLine text={text} buttons={buttons} />;
 }

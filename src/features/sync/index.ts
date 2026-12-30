@@ -11,4 +11,8 @@ export const SignInHubSlot = lazyNamed(() => import('./SignInHubSlot'), 'SignInH
 
 export const SyncNoticeSlot = lazyNamed(() => import('./SyncNoticeSlot'), 'SyncNoticeSlot');
 
+export const SyncQuestionSlot = lazyNamed(() => import('./SyncQuestionSlot'), 'SyncQuestionSlot');
+
+export { isQuestion, type SyncQuestion } from './model/question-view';
+
 export const SignInPageSlot = lazyNamed(() => import('./SignInPageSlot'), 'SignInPageSlot');
