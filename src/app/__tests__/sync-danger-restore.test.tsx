@@ -123,20 +123,31 @@ describe('§11 the Restore box', () => {
     }
   });
 
+  // Plan §11 B6: nothing can be asked for while the first status is read.
   it('cannot be asked for before the first Sync status', async () => {
-    const { b } = await tied();
-    const { app } = await danger.show(b, DATA, { unread: true });
-    const input = await screen.findByLabelText('Restore backup file', {}, SLOW);
-    const button = screen.getByRole('button', { name: /Restore/ });
+    const { b, backup } = await tied();
+    const { app, user } = await danger.show(b, DATA, { unread: true });
+    const files = danger.driveNow(world);
+    const box = await danger.openRestore(user, b, backup);
+    await user.type(box.field, 'RESTORE');
 
-    expect(input).toBeDisabled();
-    expect(button).toBeDisabled();
+    expect(box.confirm).toBeDisabled();
+    await user.type(box.field, '{Enter}');
+    await user.click(box.confirm);
+    await act(() => b.check());
+    expect(await money(b)).toEqual(BOTH);
+    expect(danger.driveNow(world)).toEqual(files);
+
     act(() => {
       app.read();
     });
     await waitFor(() => {
-      expect(button).toBeEnabled();
+      expect(within(box.dialog).getByText(ALSO)).toBeVisible();
     }, SLOW);
+    expect(within(box.dialog).getByText(SAVED_FIRST)).toBeVisible();
+    expect(box.field).toHaveDisplayValue('');
+    await user.type(box.field, 'RESTORE');
+    expect(box.confirm).toBeEnabled();
   });
 });
 
