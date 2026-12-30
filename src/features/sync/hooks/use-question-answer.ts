@@ -1,3 +1,4 @@
+import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import { useSessionActions, useSyncActions, useSyncStatus } from '@/db';
 import type { SyncActionResult } from '@/domain/sync/status';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
@@ -10,7 +11,6 @@ import {
   type QuestionAnswer,
   type SyncQuestion,
 } from '../model/question-view';
-import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '../model/sign-in-view';
 
 export interface QuestionAnswering {
   /** The answer that is being worked on. */

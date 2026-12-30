@@ -3,11 +3,9 @@ export type SignInStatus = 'checking' | 'signed-in' | 'offline' | 'expired' | 'l
 export const GOOGLE_SYNC_TEXT = 'Google Sync';
 export const SIGN_IN_TEXT = 'Sign in with Google';
 export const MANAGE_SYNC_TEXT = 'Manage Google Sync';
-export const STILL_SAVING_TEXT = 'Exospine is still saving. Try again in a moment.';
 
 export const CHECKING_TEXT = 'Checking your sign-in…';
 export const EXPIRED_TEXT = 'Sign-in expired';
-export const OFFLINE_TEXT = 'Google Drive is unavailable while offline';
 
 const STATE_TEXT: Record<SignInStatus, string> = {
   checking: CHECKING_TEXT,

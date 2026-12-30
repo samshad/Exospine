@@ -1,7 +1,7 @@
+import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import type { SyncActionFault, SyncNotice } from '@/domain/sync/status';
 import { RESTORE_DRIVE_SAFETY_TEXT } from '@/shared/lib/restore-tied-texts';
 
-import { OFFLINE_TEXT, STILL_SAVING_TEXT } from './sign-in-view';
 import { syncNoticeView } from './sync-notice-view';
 import { damagedText, MISSING_DATA_TEXT } from './sync-status-line';
 
