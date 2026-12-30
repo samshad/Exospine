@@ -126,7 +126,11 @@
           If you sign in with Google, also in the hidden app folder of your own Google Drive. Only
           Exospine can open that folder. It is yours, and you can delete it at any time.
         </li>
-        <li>Nobody else, including the developer, can read your entries, accounts or budgets.</li>
+        <li>
+          The developer cannot read your entries, accounts or budgets. If you sign in with Google,
+          Google stores them for you in your Drive. Exospine does not add its own encryption to
+          them, so keep your Google account safe.
+        </li>
       </ul>
 
       <h2>What the sign-in server does</h2>
@@ -154,17 +158,19 @@
           If both have data, Exospine asks you first, and uploads nothing until you answer.
         </li>
         <li>
-          <strong>What is in Drive:</strong> one file for each device, with all your entries,
-          accounts, budgets and the settings you share between devices. It also holds a name for the
-          device, such as "Chrome on Windows", which you can change. Small marker files note that a
-          Restore or an erase happened, or that a device was removed.
+          <strong>What is in Drive:</strong> one file for each device, with all your data: entries,
+          accounts, budgets, goals, loans, tax records, saved reports and the settings you share
+          between devices. Items in Recently Deleted are in it too. It also holds a name for the
+          device, such as "Chrome on Windows", which you can change. A small marker file notes that
+          a Restore or an erase happened.
         </li>
         <li>
-          <strong>Safety Backups:</strong> before a step that replaces or removes much of your data,
-          Exospine saves a whole copy of this device's data to the same hidden folder, with the
-          device's name, the day and the reason. It does this by itself. These copies stay until you
-          use Erase All Data or delete the hidden app data at Google. So something you deleted later
-          can still be in an older copy.
+          <strong>Safety Backups:</strong> on a device that syncs, Exospine saves a whole copy of
+          the device's data before some big steps, such as a Restore or replacing the data here with
+          your Drive data. It does this by itself. The copy goes to the same hidden folder, with the
+          device's name, the day and the reason. Erase All Data makes no copy. These copies stay
+          until you use Erase All Data or delete the hidden app data at Google. So something you
+          deleted later can still be in an older copy.
         </li>
         <li>
           <strong>Restore:</strong> if you restore a Backup on a device that syncs, the data on your
@@ -172,10 +178,11 @@
           has data of its own.
         </li>
         <li>
-          <strong>Your Google account on this device:</strong> once a device syncs, it remembers
-          your Google account id and email address, so that your data never goes to another
-          account's Drive. This stays after you sign out. Clear This Device and Erase All Data
-          remove it. It is not put into a Backup.
+          <strong>Your Google account on this device:</strong> once you sign in, this device
+          remembers your Google account id and email address, so that your data never goes to
+          another account's Drive. If the device syncs, both stay after you sign out. If it only
+          asked you about data on both sides, just the account id stays. Clear This Device and Erase
+          All Data remove them. They are not put into a Backup.
         </li>
       </ul>
 
@@ -240,8 +247,8 @@
       <ul>
         <li>
           <strong>Sign out:</strong> in Settings, choose Manage Google Sync, then Logout. A box asks
-          "Sign out of Google?". Choose Sign out. Sync stops. Your data stays on this device and in
-          your Google Drive.
+          "Sign out of Google?". Choose Sign out. Sync stops. Your other devices may need to sign in
+          again too. Your data stays on this device and in your Google Drive.
         </li>
         <li>
           <strong>Clear This Device:</strong> in Settings, under Danger Zone, or in the "Sign out of
@@ -263,8 +270,8 @@
         </li>
         <li>
           <strong>Your other devices after an erase:</strong> they stop syncing but keep their data.
-          On each one, choose Clear This Device to remove its data, or Start Again to upload its
-          data to your Drive again.
+          On each one, choose Clear This Device to remove its data. Or sign in there again, if it
+          asks, and choose Start Again to upload its data to your Drive again.
         </li>
         <li>
           <strong>Remove access in Google:</strong> open
