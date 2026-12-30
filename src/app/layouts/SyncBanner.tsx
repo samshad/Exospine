@@ -1,8 +1,14 @@
 import { useSyncStatus } from '@/db';
 import type { SyncNotice } from '@/domain/sync/status';
 import { isQuestion, type SyncQuestion, SyncNoticeSlot, SyncQuestionSlot } from '@/features/sync';
-import { startTransition, Suspense, useState } from 'react';
-import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { Suspense, useContext, useState } from 'react';
+import {
+  NavigationType,
+  UNSAFE_DataRouterContext,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router';
 
 import { useSavedReload } from '../update/use-saved-reload';
 
@@ -14,28 +20,34 @@ export function SyncBanner() {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
   const move = useNavigationType();
+  // The router holds a new location while the old page still shows; only its state tells.
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
   const { busy, reload } = useSavedReload();
   const [asked, setAsked] = useState<{
     notice: SyncQuestion;
     press: number;
-    at: string | null;
+    from: string;
+    to: string;
   } | null>(null);
-  // Back or any other move closes the box, as it closes a page's boxes; it answers nothing.
-  // A new press has no page yet, and a replaced entry is the same visit: both take this one.
-  if (asked && asked.at !== key) {
-    const stays = asked.at === null || move === NavigationType.Replace;
-    setAsked(stays ? { ...asked, at: key } : null);
+  // The box belongs to the page of the press (`from`) and to the one then on its way (`to`). Once
+  // that shows, only a replace of it (the Reports door) keeps the box. Back or any other move closes
+  // it, as it closes a page's boxes; it answers nothing.
+  if (asked) {
+    const arrived = asked.from === asked.to;
+    if (key !== asked.from && key !== asked.to) {
+      const replaced = arrived && move === NavigationType.Replace;
+      setAsked(replaced ? { ...asked, from: key, to: key } : null);
+    } else if (key === asked.to && !arrived) {
+      setAsked({ ...asked, from: key });
+    }
   }
   if (!ready) return null;
   const notice =
     pathname === DATA_BACKUP_PATH ? undefined : notices.find(({ kind }) => kind !== 'safety-saved');
   const answer = (question: SyncNotice) => {
     if (!isQuestion(question)) return;
-    // A page on its way is a transition that still shows the old one. As a transition too, the
-    // press is drawn with the page it ends on, so that page's arrival does not close the box.
-    startTransition(() => {
-      setAsked((last) => ({ notice: question, press: (last?.press ?? 0) + 1, at: null }));
-    });
+    const to = router?.state.location.key ?? key;
+    setAsked((last) => ({ notice: question, press: (last?.press ?? 0) + 1, from: key, to }));
   };
   return (
     <>
@@ -51,7 +63,7 @@ export function SyncBanner() {
           </Suspense>
         </div>
       )}
-      {asked?.at === key && (
+      {asked && (
         <Suspense fallback={null}>
           <SyncQuestionSlot
             key={asked.press}
