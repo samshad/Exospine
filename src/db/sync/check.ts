@@ -32,8 +32,7 @@ export type MergeStop =
   | { readonly kind: 'stale' | 'busy' | 'failed' };
 
 export type CheckOutcome =
-  /** `changed`: the data here is different now. */
-  | ({ readonly kind: 'done'; readonly changed: boolean } & Omit<Read, 'files' | 'seen'>)
+  | ({ readonly kind: 'done' } & Omit<Read, 'files' | 'seen'>)
   | Unreadable
   | (MergeStop & Pick<Read, 'damaged'>);
 
@@ -65,7 +64,7 @@ function mergeNotes(changed: boolean, answer?: BrakeAnswer) {
   return [...upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
 }
 
-type Merged = MergeStop | { readonly kind: 'written'; readonly changed: boolean };
+type Merged = MergeStop | { readonly kind: 'written' };
 
 /** The files of the marker's own place that are new to this Device, read. */
 export async function readUnseen(run: SyncRun, listing: DriveListing) {
@@ -97,7 +96,7 @@ async function mergeOnce(
     seen,
     also: mergeNotes(plan.changed, answer),
   });
-  return outcome === 'written' ? { kind: 'written', changed: plan.changed } : { kind: outcome };
+  return { kind: outcome };
 }
 
 export async function mergeQuietly(
@@ -117,14 +116,14 @@ export async function checkDrive(run: SyncRun, listing: DriveListing): Promise<C
   if ('kind' in read) return read;
   const { damaged, fault, ownUnread } = read;
   const done = { kind: 'done', damaged, ownUnread, ...(fault && { fault }) } as const;
-  if (read.files.length === 0) return { ...done, changed: false };
+  if (read.files.length === 0) return done;
 
   for (let plans = 1; ; plans += 1) {
     if (run.stopped()) return { kind: 'failed', damaged };
     const result = await mergeQuietly(run, read);
     if (result.kind === 'written') {
       if (!run.stopped()) await run.queryClient.invalidateQueries();
-      return { ...done, changed: result.changed };
+      return done;
     }
     if (result.kind !== 'stale' || plans === PLANS) return { ...result, damaged };
   }
