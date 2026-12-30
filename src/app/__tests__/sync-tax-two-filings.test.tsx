@@ -67,7 +67,7 @@ async function holdsPayments(device: Device) {
   const file = (await uploaded(world.drive, device)).entries
     .filter((each) => each.kind === 'tax-settlement')
     .map(({ id, amount, direction, tax_filing_id }) => ({ id, amount, direction, tax_filing_id }));
-  expect(file.sort((x, y) => String(x.id).localeCompare(String(y.id)))).toEqual(PAID);
+  expect(file.sort((x, y) => x.id.localeCompare(y.id))).toEqual(PAID);
 }
 
 /** The Device's table and its own file in Drive both hold exactly `rows`. */
@@ -79,7 +79,7 @@ async function holds(device: Device, rows: readonly ReturnType<typeof row>[]) {
   expect(
     file
       .map(({ id, filed_on, filed_figures }) => ({ id, filed_on, filed_figures }))
-      .sort((x, y) => String(x.id).localeCompare(String(y.id))),
+      .sort((x, y) => x.id.localeCompare(y.id)),
   ).toEqual(rows);
 }
 
