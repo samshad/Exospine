@@ -153,6 +153,26 @@ describe('§11 B5 one notice in the shell', () => {
 });
 
 describe('§11 B6 one notice on Data & Backup', () => {
+  it('currency-clash is pinned with its whole text, no button, and no banner', async () => {
+    const { b } = await state.currencyClash(world);
+    await openApp(b, DATA);
+
+    const line = await screen.findByText(/XYZ has different decimals/, {}, SLOW);
+    const found = b.status().notices[0];
+    if (found?.kind !== 'currency-clash') throw new Error('no clash');
+    const [one, two] = found.devices;
+    expect(line.textContent).toBe(
+      `XYZ has different decimals on ${one} and ${two}. ` +
+        'Sync is paused so that no amount is misread.',
+    );
+    expect(screen.getAllByText(/XYZ has different decimals/)).toHaveLength(1);
+    const section = await syncSection();
+    expect(section.contains(line)).toBe(true);
+    for (const name of ['Answer', 'Reload', 'Dismiss', 'Download Safety Backup']) {
+      expect(within(section).queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+
   it.each(CASES)('$notice is pinned with its button, and no banner', async (entry) => {
     const { b } = await entry.setUp(world);
     await openApp(b, DATA);
