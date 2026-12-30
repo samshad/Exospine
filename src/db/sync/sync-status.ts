@@ -12,6 +12,7 @@ import type { ReadClient } from '../client/db-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { countWaiting, getSyncState, hasUnsent } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
+import type { AskedNote } from './asked-note';
 import type { NewerFile } from './place-files';
 import type { KeptSafetyHolder } from './safety-backup';
 import { readSyncJob } from './sync-job';
@@ -33,6 +34,8 @@ export interface SyncFindings {
   uploading: boolean;
   /** What a join was stopped at, as `joinKey` tells it: while that holds, its question stays. */
   joinStop: string | null;
+  /** As `asked-note.ts` stores it. */
+  asked: AskedNote | null;
   /** The Device these were found for; a Clear takes it away. */
   deviceId: string | null;
   /** Damaged files by id and revision, with the Device name: not downloaded again. */
@@ -54,6 +57,7 @@ export const newFindings = (): SyncFindings => ({
   newerFiles: new Map(),
   behind: false,
   joinStop: null,
+  asked: null,
   keptSafety: { value: null },
 });
 

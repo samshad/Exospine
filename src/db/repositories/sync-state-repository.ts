@@ -16,6 +16,7 @@ export type SyncStateKey =
   | 'lastUploadAt'
   | `seen:${string}`
   | 'ownRevision'
+  | 'asked'
   | 'job'
   | 'notice';
 
