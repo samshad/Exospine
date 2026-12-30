@@ -40,7 +40,7 @@ describe('Google refuses A’s token with a 401', () => {
     expect(wire.sent.slice(from).map((one) => [one.method, one.token])).toEqual([['GET', TOKEN_A]]);
     expect(namesIn(wire.drives.b)).toEqual([]);
     expect(wire.drives.a.files()).toEqual(files);
-    expect((await stateOf(device)).rows).toEqual(before.rows);
+    expect(await stateOf(device)).toEqual(before);
     device.close();
   });
 
