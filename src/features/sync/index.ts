@@ -9,4 +9,6 @@ import { lazyNamed } from '@/shared/lib/lazy-page';
 
 export const SignInHubSlot = lazyNamed(() => import('./SignInHubSlot'), 'SignInHubSlot');
 
+export const SyncNoticeSlot = lazyNamed(() => import('./SyncNoticeSlot'), 'SyncNoticeSlot');
+
 export const SignInPageSlot = lazyNamed(() => import('./SignInPageSlot'), 'SignInPageSlot');

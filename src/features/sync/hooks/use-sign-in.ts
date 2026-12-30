@@ -9,6 +9,8 @@ import { type SignInView, signInView, STILL_SAVING_TEXT } from '../model/sign-in
 export interface SignInControls {
   readonly view: SignInView | null;
   readonly onSignIn: () => void;
+  /** As `onSignIn`, for a button that stays disabled until it has answered. */
+  readonly signInAndWait: () => Promise<void>;
   readonly onSignOut: () => void;
 }
 
@@ -18,14 +20,18 @@ export function useSignIn(): SignInControls {
   const { signIn, signOut } = useSessionActions();
   const signInOnce = useWriteOnce();
   const email = session.kind === 'local-only' ? null : session.email;
+  // Free again after `leaving` too: Back from Google can bring this same page back.
+  const signInAndWait = async () => {
+    await signInOnce(async () => {
+      if ((await signIn()) === 'saving') toast(STILL_SAVING_TEXT);
+    });
+  };
   return {
     view: signInView(session.kind, email, SIGN_IN_OFFERED),
     onSignIn: () => {
-      // Free again after `leaving` too: Back from Google can bring this same page back.
-      void signInOnce(() => signIn())?.then((result) => {
-        if (result === 'saving') toast(STILL_SAVING_TEXT);
-      });
+      void signInAndWait();
     },
+    signInAndWait,
     onSignOut: () => {
       void signOut();
     },
