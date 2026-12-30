@@ -98,7 +98,7 @@ async function expectAfterCut(
   await device.connect();
   const open = noticeKinds(device).filter((kind) => ['join-choice', 'brake'].includes(kind));
   expect(open, at).toEqual(unchanged && row.question ? [row.question] : []);
-  return open.length > 0;
+  return { asked: open.length > 0, unchanged };
 }
 
 async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDriveOp[]) {
@@ -114,9 +114,10 @@ async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDri
   if (fault === 'a Drive request that fails') expect(device.net.failed(), at).toBe(true);
   expect(device.dead, at).toBe(fault.endsWith('lost'));
 
-  // An open question is answered the same way again.
-  const asked = await expectAfterCut(row, world, device, whole, at);
-  if (asked || (await row.again?.(device))) await run(row, pair);
+  // An open question is answered the same way again. `again` presses only where nothing had
+  // changed: data that comes back after it was cleared must not be hidden by a second press.
+  const { asked, unchanged } = await expectAfterCut(row, world, device, whole, at);
+  if (asked || (unchanged && (await row.again?.(device)))) await run(row, pair);
   await world.settle();
   await endOf(world, row, pair, old).catch((error: unknown) => {
     throw new Error(`${at}: ${String(error)}`);
