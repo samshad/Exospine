@@ -76,10 +76,11 @@ async function holds(device: Device, rows: readonly ReturnType<typeof row>[]) {
     await device.query('SELECT id, filed_on, filed_figures FROM tax_filings ORDER BY id'),
   ).toEqual(rows);
   const file = (await uploaded(world.drive, device)).tax_filings;
-  expect(file.map((each) => each.id).sort()).toEqual(rows.map((each) => each.id));
-  for (const each of rows) {
-    expect(JSON.stringify(file.find((found) => found.id === each.id))).toContain(each.filed_on);
-  }
+  expect(
+    file
+      .map(({ id, filed_on, filed_figures }) => ({ id, filed_on, filed_figures }))
+      .sort((x, y) => String(x.id).localeCompare(String(y.id))),
+  ).toEqual(rows);
 }
 
 /** Each Device marks Q3 while the other cannot be reached; then they merge. */
