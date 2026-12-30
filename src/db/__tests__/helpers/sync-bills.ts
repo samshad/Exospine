@@ -11,15 +11,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 
-import type { CivilDate, Entry, EntryId } from '@/domain';
+import type { CivilDate, Entry, EntryId, MinorUnits } from '@/domain';
 
 import { useAutoPayRun } from '../../hooks/use-auto-pay-run';
 import { useDeleteEntry } from '../../hooks/use-delete-writes';
 import { useSaveEntry } from '../../hooks/use-entries';
-import { getEntry } from '../../repositories/entries-repository';
+import { createEntryStatement, getEntry } from '../../repositories/entries-repository';
 import type { Statement } from '../../client/db-client';
 import type { EntryEditFields } from '../../repositories/entry-columns';
 import { wrapperFor } from '../../testing/query-wrapper';
+import { bill } from '../schedule-fixtures';
 import { holdings, uploaded } from './sync-data';
 import type { Device, World } from './sync-devices';
 
@@ -27,6 +28,25 @@ export interface Pair {
   phone: Device;
   laptop: Device;
 }
+
+/** A waiting monthly Subscription of $45.00 (Auto-pay pays it by default), with the id `bill`. */
+export const subscription = (dueOn: string, over: Partial<Entry> = {}) =>
+  bill('bill', dueOn, {
+    scheduleKind: 'subscription',
+    seriesOn: dueOn as CivilDate,
+    amount: 4500 as MinorUnits,
+    ...over,
+  });
+
+export const billOf = (dueOn: string) => createEntryStatement(subscription(dueOn));
+
+/** Both orders of coming online. */
+export const ORDERS: readonly Order[] = [
+  ['phone', 'laptop'],
+  ['laptop', 'phone'],
+];
+
+export type Order = readonly [keyof Pair, keyof Pair];
 
 /** 11:00 in Halifax, the device zone of the tests. */
 export const setClock = (day: string, time = '15:00') => {

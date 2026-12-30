@@ -4,19 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MinorUnits } from '@/domain';
 
 import { createEntryStatement } from '../repositories/entries-repository';
-import { sub } from '../../app/__tests__/helpers/auto-pay-rows';
 import { accountStatement, testAccount } from '../testing/account-fixture';
 import { testTransfer } from '../testing/entry-fixture';
 import {
   autoPay,
+  billOf,
   comeOnline,
   deleteBill,
   editBill,
   expectSettled,
   goOffline,
+  type Order,
+  ORDERS,
   type Pair,
   setClock,
   start,
+  subscription,
   twoDevices,
 } from './helpers/sync-bills';
 import { createWorld } from './helpers/sync-devices';
@@ -31,15 +34,8 @@ afterEach(() => {
 });
 
 const cents = (amount: number) => amount as MinorUnits;
-const billOf = (dueOn: string) => createEntryStatement(sub('bill', dueOn, { amount: cents(4500) }));
 
-const ORDERS = [
-  ['phone', 'laptop'],
-  ['laptop', 'phone'],
-] as const;
-
-const online = (pair: Pair, [first, second]: (typeof ORDERS)[number]) =>
-  comeOnline(pair[first], pair[second]);
+const online = (pair: Pair, [first, second]: Order) => comeOnline(pair[first], pair[second]);
 
 // Paid on its Due date: "original day" is on by default (ADR 0050).
 const ONE_PERIOD = [
@@ -77,7 +73,7 @@ describe.each(ORDERS)('§2 row 1, both auto-pay offline; %s comes online first',
   it('row 1: a Transfer is one paid pair and one next pair, in one new group', async () => {
     const savings = accountStatement(testAccount({ name: 'Savings' }));
     const halves = testTransfer('t', 'default' as never, 'acc-1' as never, {
-      ...sub('t', '2026-12-05', { amount: cents(4500) }),
+      ...subscription('2026-12-05', { seriesId: 't' }),
       kind: 'transfer',
       categoryId: null,
     }).map(createEntryStatement);

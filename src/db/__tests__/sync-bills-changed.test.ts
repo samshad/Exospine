@@ -7,16 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CivilDate, Entry, MinorUnits } from '@/domain';
 
-import { sub } from '../../app/__tests__/helpers/auto-pay-rows';
-import { createEntryStatement } from '../repositories/entries-repository';
 import {
   autoPay,
+  billOf,
   comeOnline,
   deleteBill,
   editBill,
   expectSettled,
   expectStored,
   goOffline,
+  type Order,
+  ORDERS,
   type Pair,
   setClock,
   start,
@@ -35,7 +36,6 @@ afterEach(() => {
 
 const cents = (amount: number) => amount as MinorUnits;
 const day = (value: string) => value as CivilDate;
-const billOf = (dueOn: string) => createEntryStatement(sub('bill', dueOn, { amount: cents(4500) }));
 
 /** What the laptop's runs made after the bill, at the old amount and date. */
 const NEXT = ['bill_n1 scheduled 2027-01-05 2027-01-05 4500'];
@@ -45,17 +45,12 @@ const NEXT_THREE = [
   'bill_n3 scheduled 2027-01-05 2027-01-05 4500',
 ];
 
-const ORDERS = [
-  ['phone', 'laptop'],
-  ['laptop', 'phone'],
-] as const;
-
 /**
  * On `today`: the phone does `change` to the waiting bill, then the laptop, which has not seen
  * it, is opened and auto-pays `paid` periods of the old one.
  */
 async function phoneThenLaptop(
-  order: (typeof ORDERS)[number],
+  order: Order,
   dueOn: string,
   paid: number,
   change: (pair: Pair) => Promise<void>,
@@ -147,6 +142,7 @@ const CHANGES: Change[] = [
       dueOn: day('2026-12-10'),
       occurredOn: day('2026-12-10'),
       seriesOn: day('2026-12-10'),
+      seriesDay: 10,
     },
     waiting: 'bill scheduled 2026-12-10 2026-12-10 4500',
     gone: ['bill_n1'],
