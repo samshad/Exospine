@@ -108,3 +108,9 @@ export function noticeLine(found: HTMLElement) {
 }
 
 export const syncProblemLinks = () => screen.queryAllByRole('link', { name: 'Sync problem' });
+
+/** The value, or a failed test where there is none. */
+export function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('nothing there (test)');
+  return value;
+}

@@ -23,7 +23,7 @@ import {
   WRONG,
 } from './helpers/sync-boxes';
 import type { OpenBox } from './helpers/sync-boxes';
-import { DATA, SLOW } from './helpers/sync-screen';
+import { DATA, SLOW, must } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
@@ -72,7 +72,7 @@ const ANSWERS: readonly Answer[] = [
     async outcome({ a, b }) {
       await a?.check();
       expect(await money(b)).toEqual(BOTH);
-      expect(await money(a!)).toEqual(BOTH);
+      expect(await money(must(a))).toEqual(BOTH);
       expect(await inDrive(b)).toEqual(BOTH);
       expect(reasons()).toEqual([]);
     },
@@ -83,7 +83,7 @@ const ANSWERS: readonly Answer[] = [
     call: 'replace',
     async outcome({ a, b }) {
       expect(await money(b)).toEqual({ rent: 1100 });
-      expect(await money(a!)).toEqual({ rent: 1100 });
+      expect(await money(must(a))).toEqual({ rent: 1100 });
       expect(reasons()).toEqual(['replace']);
     },
   },
@@ -93,7 +93,7 @@ const ANSWERS: readonly Answer[] = [
     call: 'applyDeletions',
     async outcome({ a, b }) {
       expect(await money(b)).toEqual(LEFT);
-      expect(await money(a!)).toEqual(LEFT);
+      expect(await money(must(a))).toEqual(LEFT);
       expect(await inDrive(b)).toEqual(LEFT);
       expect(reasons()).toEqual(['brake']);
     },
@@ -105,7 +105,7 @@ const ANSWERS: readonly Answer[] = [
     async outcome({ a, b }) {
       await a?.check();
       expect(await money(b)).toEqual(ALL);
-      expect(await money(a!)).toEqual(ALL);
+      expect(await money(must(a))).toEqual(ALL);
       expect(await inDrive(b)).toEqual(ALL);
       expect(reasons()).toEqual([]);
     },

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorld, type Device, type World } from '../../db/__tests__/helpers/sync-devices';
 import { syncSection } from './helpers/sign-in-screen';
 import * as state from './helpers/sync-notice-states';
-import { DATA, noticeLine, openApp, SLOW, syncProblemLinks } from './helpers/sync-screen';
+import { DATA, noticeLine, openApp, SLOW, syncProblemLinks, must } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
@@ -134,7 +134,7 @@ describe('§11 B5 one notice in the shell', () => {
     );
     const banner = line.closest<HTMLElement>('[role="status"]');
     expect(banner).not.toBeNull();
-    expect(within(banner!).queryAllByRole('button')).toEqual([]);
+    expect(within(must(banner)).queryAllByRole('button')).toEqual([]);
     expect(syncProblemLinks().length).toBeGreaterThan(0);
   });
 
@@ -162,7 +162,7 @@ describe('§11 B6 one notice on Data & Backup', () => {
       expect(screen.getAllByText(first)).toHaveLength(entry.onData ?? 1);
     }, SLOW);
     // The pinned notices stand above the sign-in state.
-    const line = noticeLine(screen.getAllByText(first)[0]!);
+    const line = noticeLine(must(screen.getAllByText(first)[0]));
     for (const text of entry.texts) expect(line).toHaveTextContent(text);
     for (const name of entry.button) {
       expect(within(line).getByRole('button', { name })).toBeInTheDocument();
