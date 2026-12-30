@@ -83,8 +83,24 @@ function driveAccount(files: readonly NamedFile[], id: string) {
 }
 
 /**
- * The row of `default_<currency>` to add. A Device that joined in this currency before made one:
- * its newest row has what the person set, so those fields stay.
+ * The first of `default_<currency>`, `default_<currency>_2`, ... that can take this currency's
+ * Entries: here and on Drive it is free, or an open Account in this currency.
+ */
+function otherDefaultId(local: BackupData, files: readonly NamedFile[], currency: string): string {
+  const fits = (account: BackupAccountRow | undefined): boolean =>
+    account === undefined || (account.is_closed === 0 && account.currency === currency);
+  const first = `${DEFAULT_ACCOUNT_ID}_${currency}`;
+  let id = first;
+  for (let next = 2; ; next += 1) {
+    const here = local.accounts.find((account) => account.id === id);
+    if (fits(here) && fits(driveAccount(files, id)?.row)) return id;
+    id = `${first}_${String(next)}`;
+  }
+}
+
+/**
+ * The row to add under `id`, an id `otherDefaultId` gave. When Drive has that id, its newest
+ * row has what the person set, so those fields stay.
  */
 function otherDefault(
   mine: BackupAccountRow,
@@ -102,8 +118,9 @@ function otherDefault(
 }
 
 /**
- * Keeps this Device's Default Account beside one of another currency, as `default_<currency>`.
- * No amount and no currency changes.
+ * Keeps this Device's Default Account beside one of another currency, under the id
+ * `otherDefaultId` gives. A row this Device has under it is used as it is. No amount and no
+ * currency changes.
  */
 function keepOtherDefault(
   local: BackupData,
@@ -113,7 +130,7 @@ function keepOtherDefault(
   const mine = local.accounts.find((account) => account.id === DEFAULT_ACCOUNT_ID);
   const theirs = driveAccount(files, DEFAULT_ACCOUNT_ID)?.row ?? null;
   if (mine === undefined || theirs === null || mine.currency === theirs.currency) return local;
-  const id = `${DEFAULT_ACCOUNT_ID}_${mine.currency}`;
+  const id = otherDefaultId(local, files, mine.currency);
   const moved = moveDefault(local, id, now);
   if (moved === null) return local;
   if (local.accounts.some((account) => account.id === id)) return moved;
