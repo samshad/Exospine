@@ -92,3 +92,23 @@ export async function unmark(user: User, name: string | RegExp) {
   await user.click(await button(name));
   await screen.findByText('Filing unmarked.');
 }
+
+/** Saves what one filing's Record window offers. */
+export async function saveOffered(user: User, name: string | RegExp) {
+  await user.click(await button(name));
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByLabelText('Amount');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await closed();
+}
+
+/** All of the page that belongs to one filing: the most that holds its Unmark and no other. */
+export async function blockOf(unmarkName: string | RegExp) {
+  let block: HTMLElement = await button(unmarkName);
+  const unmarks = (of: HTMLElement) =>
+    within(of).queryAllByRole('button', { name: /^Unmark, / }).length;
+  while (block.parentElement !== null && unmarks(block.parentElement) === 1) {
+    block = block.parentElement;
+  }
+  return block;
+}

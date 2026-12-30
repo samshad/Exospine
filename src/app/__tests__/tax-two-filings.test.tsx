@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cleanUp, setUp } from './helpers/filed-figures-screen';
 import { type App, open, report } from './helpers/tax-filing-screen';
+import { paidLinesShown } from './helpers/tax-payment-seed';
 import {
   alone,
+  blockOf,
   button,
   editing,
   filingButtons,
@@ -17,6 +19,7 @@ import {
   offered,
   older,
   OLDER,
+  saveOffered,
   stored,
   tileName,
   unmark,
@@ -147,5 +150,27 @@ describe('two filings of one period (§11 B9)', () => {
       expect(await app.run('SELECT id FROM tax_filings')).toEqual([{ id: left }]);
     });
     await button(alone('Unmark'));
+  });
+
+  it.each([
+    ['of the newer date', two, [DATE_A], [DATE_B]],
+    ['"2 of 2" of equal dates', sameDay, [SAME, '1 of 2'], [SAME, '2 of 2']],
+  ])('saves the refund on the filing %s, and shows it there only', async (_, start, old, young) => {
+    const app = start();
+    await saveOffered(app.user, marked('Record refund', ...young));
+    await waitFor(async () => {
+      expect(
+        await app.run(
+          "SELECT tax_filing_id, amount, direction FROM entries WHERE kind = 'tax-settlement'",
+        ),
+      ).toEqual([{ tax_filing_id: 'a-new', amount: 7000, direction: 'inflow' }]);
+    });
+    await waitFor(() => {
+      expect(paidLinesShown()).toEqual(['Received $70.00 CAD']);
+    });
+    const its = await blockOf(marked('Unmark', ...young));
+    expect(within(its).getByText('Received $70.00 CAD')).toBeVisible();
+    const other = await blockOf(marked('Unmark', ...old));
+    expect(within(other).queryByText(/^(Paid|Received) /)).toBeNull();
   });
 });
