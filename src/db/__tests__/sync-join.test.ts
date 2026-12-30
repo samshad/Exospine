@@ -99,13 +99,18 @@ describe('§4 two Default Accounts in different currencies', () => {
     const moved = (text: string) => text.replaceAll('"default"', '"default_USD"');
     for (const device of [a, b]) {
       expect(await accountIds(device)).toEqual(['default', 'default_USD']);
+      // §4: Drive wins for Main Currency; `a` is the CAD one.
+      const main = await device.query(
+        `SELECT value FROM synced_settings WHERE key = 'mainCurrency'`,
+      );
+      expect(main.map((row) => row.value)).toEqual(['CAD']);
       const after = await accountsNamed(device);
       expect(after.entries).toEqual([
         { id: 'rent', account_id: 'default', currency: 'CAD', amount: 1200 },
-        { id: 'tea', account_id: 'default_USD', currency: 'USD', amount: 1200 },
+        { id: 'tea', account_id: 'default_USD', currency: 'USD', amount: 1300 },
       ]);
-      expect(after.loan).toEqual(['default_USD']);
-      expect(after.budget).toEqual(['["default_USD"]']);
+      expect(after.loan).toEqual(['default_USD', 100000]);
+      expect(after.budget).toEqual(['["default_USD"]', 60000]);
       expect(after.report).toContain('"default_USD"');
       expect(after.bin).toEqual(['["default_USD"]']);
       expect(after.rows).toBe(moved(before.rows));

@@ -1,24 +1,17 @@
 /**
  * The column "Cut off" of plan §10 (QB1): one clean run gives the steps of an action (the Drive
- * requests and database writes of the acting Device). Then the action is run again from a new
- * world for each step, broken there, and the app is started again.
+ * requests and database writes of the faulted Device). Then the action is run again from a new
+ * world for each step, broken there, and the app is started again. A row: `sync-row.ts`.
  */
 import { expect } from 'vitest';
 
 import type { FakeDriveOp } from '../../testing/fake-drive';
-import { entries, holdings } from './sync-data';
-import { createWorld, type Device, tick, type World } from './sync-devices';
+import { holdings } from './sync-data';
+import { createWorld, type Device, tick } from './sync-devices';
+import { expectEnd, expectItems, expectPlace, type Pair, type Row } from './sync-row';
+import { noticeKinds, safetyFiles } from './sync-scenarios';
 
-export interface Row {
-  setUp(world: World): Promise<{ a: Device; b: Device }>;
-  /** What the person does on `b` (or what `b` does by itself). */
-  act(b: Device): Promise<unknown>;
-  /** The two states `b` may be in after a cut: its Entry ids before, and after. */
-  before: readonly string[];
-  after: readonly string[];
-  /** Everything that must hold at the end, on both Devices and in Drive. */
-  done(world: World, a: Device, b: Device): Promise<void>;
-}
+export type { Row } from './sync-row';
 
 export const FAULTS = [
   'a Drive request that fails',
@@ -30,21 +23,33 @@ export type Fault = (typeof FAULTS)[number];
 
 const isDrive = (fault: Fault) => fault.startsWith('a Drive');
 
-/** The action, waited for unless the Device dies at it, when it never answers. */
-async function run(row: Row, b: Device) {
-  let settled = false;
-  void row.act(b).then(() => {
-    settled = true;
-  });
-  // Read through a call: it changes while this waits.
-  const answered = () => settled;
-  while (!answered() && !b.dead) await tick();
-  await b.quiet();
+/** Each step of the action, waited for unless its Device dies at it, when it never answers. */
+async function run(row: Row, pair: Pair) {
+  for (const { on, run: work } of row.act) {
+    const device = pair[on];
+    let settled = false;
+    void work(device).then(() => {
+      settled = true;
+    });
+    // Read through a call: it changes while this waits.
+    const answered = () => settled;
+    while (!answered() && !device.dead) await tick();
+    await device.quiet();
+  }
+}
+
+async function start(row: Row) {
+  const world = createWorld();
+  const pair = await row.setUp(world);
+  await expectItems(pair.a, row.before.a);
+  await expectItems(pair.b, row.before.b);
+  const old = new Set(safetyFiles(world.drive).map((file) => file.id));
+  return { world, pair, old, device: pair[row.faulted] };
 }
 
 const known = new Map<Row, ReturnType<typeof clean>>();
 
-/** The same for one row each time, so the parts of a cut test share one clean run. */
+/** The same for one row each time, so the tests of one row share one clean run. */
 export function stepsOf(row: Row) {
   const found = known.get(row) ?? clean(row);
   known.set(row, found);
@@ -52,74 +57,74 @@ export function stepsOf(row: Row) {
 }
 
 async function clean(row: Row) {
-  const world = createWorld();
-  const { a, b } = await row.setUp(world);
-  const sent = b.net.sent.length;
-  const written = b.disk.writes();
-  await run(row, b);
-  const requests = b.net.sent.slice(sent).map((one) => one.op);
-  const writes = b.disk.writes() - written;
+  const { world, pair, old, device } = await start(row);
+  const sent = device.net.sent.length;
+  const written = device.disk.writes();
+  await run(row, pair);
+  const requests = device.net.sent.slice(sent).map((one) => one.op);
+  const writes = device.disk.writes() - written;
   await world.settle();
-  await row.done(world, a, b);
+  await expectEnd(world, row, pair, old);
   world.end();
   return { requests, writes };
 }
 
-function breakAt(world: World, b: Device, fault: Fault, step: number, requests: FakeDriveOp[]) {
+function breakAt(device: Device, fault: Fault, step: number, requests: FakeDriveOp[]) {
   const op = requests[step] ?? 'list';
   const skip = requests.slice(0, step).filter((one) => one === op).length;
-  if (fault === 'a Drive request that fails') world.drive.failNext(op, 'failed', { skip });
-  else if (fault === 'a Drive request whose answer is lost') b.net.cutAt(op, { skip, done: true });
-  else if (fault === 'a refused database write') b.disk.failWrite({ skip: step });
-  else b.disk.cutAtWrite({ skip: step, done: true });
+  if (fault === 'a Drive request that fails') device.net.failAt(op, { skip });
+  else if (fault === 'a Drive request whose answer is lost') {
+    device.net.cutAt(op, { skip, done: true });
+  } else if (fault === 'a refused database write') device.disk.failWrite({ skip: step });
+  else device.disk.cutAtWrite({ skip: step, done: true });
 }
 
-/**
- * The person is asked again while the question is open, and answers it the same way; an action
- * that runs by itself has nothing to answer.
- */
-async function finish(row: Row, b: Device) {
-  await b.check();
-  const open = b.status().notices.some((one) => ['join-choice', 'brake'].includes(one.kind));
-  if (open) await run(row, b);
+/** The data is whole, old or new, and the question is open only where nothing has changed. */
+async function expectAfterCut(
+  row: Row,
+  world: ReturnType<typeof createWorld>,
+  device: Device,
+  whole: Awaited<ReturnType<typeof holdings>>,
+  at: string,
+) {
+  await device.restart({ connect: false });
+  const now = await holdings(device);
+  const unchanged = JSON.stringify(now) === JSON.stringify(whole);
+  await expectItems(device, (unchanged ? row.before : row.after)[row.faulted], at);
+  if (!unchanged) await expectPlace(world, device, row.epoch, at);
+  await device.connect();
+  const open = noticeKinds(device).filter((kind) => ['join-choice', 'brake'].includes(kind));
+  expect(open, at).toEqual(unchanged && row.question ? [row.question] : []);
+  return open.length > 0;
 }
 
-/** How many tests the steps of one fault are shared among, to stay within the usual timeout. */
-export const PARTS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDriveOp[]) {
+  const at = `${fault}, step ${String(step + 1)} ${isDrive(fault) ? (requests[step] ?? '') : ''}`;
+  const { world, pair, old, device } = await start(row);
+  const whole = await holdings(device);
+  const reached = () => (isDrive(fault) ? device.net.sent.length : device.disk.writes());
+  const from = reached();
+  breakAt(device, fault, step, requests);
+  await run(row, pair);
+  // The planned fault really happened, on this Device.
+  expect(reached() - from, at).toBeGreaterThan(step);
+  if (fault === 'a Drive request that fails') expect(device.net.failed(), at).toBe(true);
+  expect(device.dead, at).toBe(fault.endsWith('lost'));
 
-/** Never half a state after the cut, then the same end as without one. */
-export async function cutEveryStep(row: Row, fault: Fault, part: (typeof PARTS)[number]) {
-  const { requests, writes } = await stepsOf(row);
-  const count = isDrive(fault) ? requests.length : writes;
-  expect(count).toBeGreaterThan(0);
-  for (let step = part; step < count; step += PARTS.length) {
-    const at = `${fault}, step ${String(step + 1)} of ${String(count)} ${
-      isDrive(fault) ? (requests[step] ?? '') : ''
-    }`;
-    const world = createWorld();
-    const { a, b } = await row.setUp(world);
-    const whole = await holdings(b);
-    const reached = () => (isDrive(fault) ? b.net.sent.length : b.disk.writes());
-    const from = reached();
-    breakAt(world, b, fault, step, requests);
-    await run(row, b);
-    // The planned fault really happened.
-    expect(reached() - from, at).toBeGreaterThan(step);
-    expect(b.dead, at).toBe(fault.endsWith('lost'));
+  // An open question is answered the same way again.
+  if (await expectAfterCut(row, world, device, whole, at)) await run(row, pair);
+  await world.settle();
+  await expectEnd(world, row, pair, old).catch((error: unknown) => {
+    throw new Error(`${at}: ${String(error)}`);
+  });
+  world.end();
+}
 
-    await b.restart({ connect: false });
-    const ids = (await entries(b)).map((one) => one.id);
-    expect([row.before, row.after], at).toContainEqual(ids);
-    if (ids.join() === row.before.join() && row.before.join() !== row.after.join()) {
-      expect((await holdings(b)).entries, at).toEqual(whole.entries);
-    }
-
-    await b.connect();
-    await finish(row, b);
-    await world.settle();
-    await row.done(world, a, b).catch((error: unknown) => {
-      throw new Error(`${at}: ${String(error)}`);
-    });
-    world.end();
-  }
+/** Every step of one fault, each in its own world, side by side: they mostly wait on timers. */
+export async function cutEveryStep(row: Row, fault: Fault) {
+  const { requests } = await stepsOf(row);
+  const count = isDrive(fault) ? row.steps.requests : row.steps.writes;
+  await Promise.all(
+    Array.from({ length: count }, (_, step) => cutAtStep(row, fault, step, requests)),
+  );
 }
