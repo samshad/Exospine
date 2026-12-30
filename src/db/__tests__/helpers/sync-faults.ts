@@ -137,6 +137,8 @@ export interface WriteStep extends StepOptions {
 export interface DeviceDisk {
   /** One write is refused (nothing stored), or with `done` stored and its answer lost. */
   failWrite(at?: WriteStep): void;
+  /** Every write that matches is refused, until the returned function runs. */
+  refuseWrites(matching: RegExp): () => void;
   /**
    * `work` runs once, just before the next write that matches: as something that lands between a
    * merge's read and its write. It gets the database itself, past the Save Tracker.
@@ -156,6 +158,7 @@ export function createDeviceDisk(): DeviceDisk {
   const plan = ({ done = false, skip = 0, matching }: WriteStep, cut: boolean) => {
     planned = matching ? { done, skip, cut, matching } : { done, skip, cut };
   };
+  let refused: RegExp | null = null;
   let between: { matching: RegExp; work: (client: DbClient) => Promise<void> } | null = null;
   let ran = false;
   let asked = 0;
@@ -168,6 +171,12 @@ export function createDeviceDisk(): DeviceDisk {
     meanwhile(matching, work) {
       between = { matching, work };
       ran = false;
+    },
+    refuseWrites(matching) {
+      refused = matching;
+      return () => {
+        refused = null;
+      };
     },
     happened: () => ran,
     writes: () => asked,
@@ -183,6 +192,7 @@ export function createDeviceDisk(): DeviceDisk {
       async transaction(statements, options) {
         if (life.dead) return never<undefined>();
         asked += 1;
+        if (refused && touches(statements, refused)) throw new Error('write refused (test)');
         if (between && touches(statements, between.matching)) {
           const { work } = between;
           between = null;
