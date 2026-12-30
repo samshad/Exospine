@@ -14,6 +14,7 @@ const ASKED = [
   'replace',
   'applyDeletions',
   'keepItems',
+  'beforeClear',
   'dismissNotice',
   'downloadSafetyBackup',
 ] as const;

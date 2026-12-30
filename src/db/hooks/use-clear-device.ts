@@ -2,6 +2,8 @@ import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/r
 
 import type { DbError } from '../client/db-client';
 import { AnswerLostError, StorageError } from '../client/storage-error';
+import { readSyncDevice } from '../repositories/sync-device-repository';
+import { hasUnsent } from '../repositories/sync-state-repository';
 import { browserKeyValueStore } from '../save/ports';
 import { clearThisDevice } from '../snapshot/clear-device';
 import { announceDeviceCleared } from '../snapshot/device-cleared';
@@ -15,6 +17,16 @@ export interface UseClearDeviceOptions {
 /** The Clear did not save, and another tab has taken over: this one is stopped. */
 export class StoppedTabClearError extends StorageError {}
 
+/** Tied, with changes only here, and no Safety Backup: nothing was cleared, so ask the person. */
+export class ClearSafetyBackupError extends Error {}
+
+export interface ClearDeviceInput {
+  readonly withoutSafetyBackup?: true;
+}
+
+/** May be left out: `mutate()` needs `void`, which lint allows only as a type argument. */
+type ClearVariables = ClearDeviceInput | ReturnType<() => void>;
+
 /**
  * Wipes all local SQLite tables and `device_preferences` and resets `SaveTracker`. It is tried
  * once. Once it is saved, empties the session parts, tells the other tabs, signs
@@ -23,8 +35,8 @@ export class StoppedTabClearError extends StorageError {}
  */
 export function useClearDevice(
   options?: UseClearDeviceOptions,
-): UseMutationResult<void, DbError, void> {
-  const { tracker, compactAfterClear, session } = useDatabase();
+): UseMutationResult<void, DbError, ClearVariables> {
+  const { client, tracker, compactAfterClear, session, sync } = useDatabase();
   const queryClient = useQueryClient();
 
   const finish = async () => {
@@ -37,8 +49,18 @@ export function useClearDevice(
     await queryClient.resetQueries();
   };
 
+  async function keepCopy(): Promise<void> {
+    // A stopped tab is told by the clear itself.
+    if (tracker.getState().stopped) return;
+    const { tie } = await readSyncDevice(client);
+    if (tie === null) return;
+    if (tracker.getState().unsavedCount === 0 && !(await hasUnsent(client))) return;
+    if ((await sync.beforeClear()).kind !== 'done') throw new ClearSafetyBackupError();
+  }
+
   /** A stopped tab gives the disk's reason too, so the tracker is asked. A lost answer stays one. */
-  const clear = async () => {
+  const clear = async (input: ClearVariables) => {
+    if (!input?.withoutSafetyBackup) await keepCopy();
     try {
       await clearThisDevice(tracker);
     } catch (error) {

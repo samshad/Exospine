@@ -22,6 +22,7 @@ import type { SessionService } from '../session/session-state';
 import type { RestoreBackupError, RestoreBackupResult } from '../snapshot/restore-snapshot';
 import type { ActionParts } from './action-parts';
 import { applyBrake, keepDeleted } from './brake-answers';
+import { keepClearCopy } from './clear-copy';
 import type { DrivePort } from './drive-port';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
@@ -53,6 +54,8 @@ export interface SyncService {
   /** Closes a `restored` or `safety-saved` notice. */
   readonly dismissNotice: () => Promise<SyncActionResult>;
   readonly downloadSafetyBackup: (safetyId: string) => Promise<SafetyDownloadResult>;
+  /** Clear This Device's Safety Backup: anything but `done` means there is none. */
+  readonly beforeClear: () => Promise<SyncActionResult>;
   /** For good: no write and no request starts afterwards, and late answers are dropped. */
   readonly stop: () => void;
 }
@@ -200,6 +203,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),
     keepItems: () => act('keep', keepDeleted),
+    // Not `perform`: no run is to follow, the Device is about to be cleared.
+    beforeClear: () => slot.act('clear', () => guardedly(keepClearCopy)),
     // No session and no slot: it is a note of this Device alone.
     async dismissNotice() {
       if (stopped) return { kind: 'stopped' };
