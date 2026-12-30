@@ -80,7 +80,7 @@ export async function comeOnline(first: Device, second: Device) {
   for (const each of [first, second, first, second]) await each.check();
 }
 
-async function withHook<Hook, Output>(
+export async function withHook<Hook, Output>(
   device: Device,
   hook: () => Hook,
   work: (current: Hook) => Promise<Output>,
@@ -145,9 +145,11 @@ export interface Expected {
   gone: readonly string[];
   /** How many groups lie in Recently Deleted. */
   binned?: number;
+  /** How an Entry is written in `rows`; `line` when absent. */
+  line?: (row: Row) => string;
 }
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 /** `id status due paid-on cents`, and `until <day>` for an end date. */
 const line = (row: Row) =>
@@ -156,7 +158,7 @@ const line = (row: Row) =>
     .map(String)
     .join(' ');
 
-const lines = (rows: readonly unknown[]) => (rows as Row[]).map(line).sort();
+const lines = (rows: readonly unknown[], written = line) => (rows as Row[]).map(written).sort();
 
 const goneIds = (markers: readonly unknown[]) =>
   [
@@ -176,14 +178,14 @@ export async function expectStored(world: World, pair: Pair, expected: Expected)
   };
   for (const [name, device] of Object.entries(pair) as [string, Device][]) {
     const local = {
-      rows: lines(await device.query('SELECT * FROM entries')),
+      rows: lines(await device.query('SELECT * FROM entries'), expected.line),
       gone: goneIds(await device.query('SELECT * FROM delete_markers')),
       binned: (await device.query('SELECT * FROM recently_deleted')).length,
     };
     expect(local, `${name} stored`).toEqual(want);
     const file = await uploaded(world.drive, device);
     const inDrive = {
-      rows: lines(file.entries),
+      rows: lines(file.entries, expected.line),
       gone: goneIds(file.delete_markers),
       binned: file.recently_deleted.length,
     };
