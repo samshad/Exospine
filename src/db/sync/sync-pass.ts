@@ -11,6 +11,7 @@ import { getSyncState, hasUnsent, readSeq } from '../repositories/sync-state-rep
 import type { SessionState } from '../session/session-state';
 import { readSyncedData } from '../snapshot/export-snapshot';
 import { checkDrive, type CheckOutcome } from './check';
+import { goOnErase } from './erase';
 import { joinEmptyDrive } from './first-upload';
 import { type DriveListing, readListing } from './read-listing';
 import { goOnRestore } from './restore-job';
@@ -29,6 +30,8 @@ export interface PassParts {
   readonly session: () => SessionState;
   /** Tells the screens that the findings changed. */
   readonly changed: () => Promise<void>;
+  /** After an Erase All Data has cleared this Device. */
+  readonly cleared: () => void;
 }
 
 /** The account to tie to, or to have been tied to; null when Drive must not be touched. */
@@ -156,12 +159,16 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
   if (tied) await upload(parts, listing, faults);
 }
 
-/** No normal run while a job is open: it is gone on with here. True once it is gone. */
+/** No normal run while a job is open: it is gone on with here. True when one may follow. */
 async function goOnJob(parts: PassParts, text: string, faults: Faults): Promise<boolean> {
   const job = readSyncJob(text);
   if (job?.kind === 'restore') return goOnRestore(parts, job, faults);
   // It cannot be read: nothing may start beside it.
-  faults.failWrite();
+  if (!job) faults.failWrite();
+  // Only for the account the Erase was asked for. No run follows: done, this Device is signed out.
+  else if (accountOf(parts.session(), null)?.accountId === job.accountId) {
+    await goOnErase(parts, job, faults);
+  }
   return false;
 }
 

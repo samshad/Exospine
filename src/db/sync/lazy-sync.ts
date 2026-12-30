@@ -60,6 +60,7 @@ export function createLazySync({
     },
     ...asked,
     restore: (envelope, repaired) => service?.restore(envelope, repaired) ?? Promise.resolve(null),
+    eraseAll: () => service?.eraseAll() ?? Promise.resolve({ kind: 'offline' }),
     stop() {
       stopped = true;
       service?.stop();

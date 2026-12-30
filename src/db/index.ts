@@ -93,6 +93,7 @@ export {
 } from './hooks/use-category-merge';
 export { type MergeAccountsInput, useMergeAccounts } from './hooks/use-account-merge';
 export * from './hooks/use-clear-device';
+export { useEraseAllData } from './hooks/use-erase-all-data';
 export { AnswerLostError } from './client/storage-error';
 export { errorMessage } from './client/error-message';
 export {

@@ -43,6 +43,9 @@ export type SyncActionFault =
 /** What an action of the person came to. No action rejects. */
 export type SyncActionResult = { readonly kind: 'done' } | SyncActionFault;
 
+/** `waiting`: the Erase All Data has begun and goes on by itself. */
+export type EraseAllResult = { readonly kind: 'done' | 'waiting' | 'signed-out' } | SyncActionFault;
+
 /** A Safety Backup as a file for this Device: `missing` when Drive no longer has it. */
 export type SafetyDownloadResult =
   { readonly kind: 'done'; readonly filename: string; readonly text: string } | SyncActionFault;

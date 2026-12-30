@@ -4,9 +4,8 @@ import type { DbError } from '../client/db-client';
 import { AnswerLostError, StorageError } from '../client/storage-error';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { hasUnsent } from '../repositories/sync-state-repository';
-import { browserKeyValueStore } from '../save/ports';
 import { clearThisDevice } from '../snapshot/clear-device';
-import { announceDeviceCleared } from '../snapshot/device-cleared';
+import { endCleared } from '../snapshot/end-clear';
 import { SYNC_ACTION_KEY } from '../sync/write-gate';
 import { useDatabase } from './database-context';
 
@@ -39,15 +38,13 @@ export function useClearDevice(
   const { client, tracker, compactAfterClear, session, sync } = useDatabase();
   const queryClient = useQueryClient();
 
-  const finish = async () => {
-    announceDeviceCleared(browserKeyValueStore());
-    // Not waited for: signing out takes effect here at once. It does nothing if never signed in.
-    void session.signOut();
-    options?.onResetBookScope?.();
-    // Asked before the queries, so the worker runs it before anything new can be saved.
-    void compactAfterClear();
-    await queryClient.resetQueries();
-  };
+  const finish = () =>
+    endCleared({
+      session,
+      compact: compactAfterClear,
+      queryClient,
+      onResetBookScope: options?.onResetBookScope,
+    });
 
   async function keepCopy(): Promise<void> {
     // A stopped tab is told by the clear itself.

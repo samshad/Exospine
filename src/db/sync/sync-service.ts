@@ -8,6 +8,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { BackupEnvelope, Result } from '@/domain';
 import type { StoredTie } from '@/domain/sync/account-tie';
 import type {
+  EraseAllResult,
   SafetyDownloadResult,
   SyncActionFault,
   SyncActionResult,
@@ -19,11 +20,13 @@ import { readSeq } from '../repositories/sync-state-repository';
 import type { SaveTracker } from '../save/save-tracker';
 import type { LoginPort } from '../session/login-port';
 import type { SessionService } from '../session/session-state';
+import { endCleared } from '../snapshot/end-clear';
 import type { RestoreBackupError, RestoreBackupResult } from '../snapshot/restore-snapshot';
 import type { ActionParts } from './action-parts';
 import { applyBrake, keepDeleted } from './brake-answers';
 import { keepClearCopy } from './clear-copy';
 import type { DrivePort } from './drive-port';
+import { eraseAll } from './erase';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
 import { restoreAll, restoreAnswer } from './restore-all';
@@ -46,6 +49,8 @@ export interface SyncService {
     envelope: BackupEnvelope,
     repairedCount: number,
   ) => Promise<Result<RestoreBackupResult, RestoreBackupError> | null>;
+  /** Erase All Data: `waiting` has begun and goes on by itself, also after a Reload. */
+  readonly eraseAll: () => Promise<EraseAllResult>;
   /** The person's answers. None is a TanStack mutation, and none rejects. */
   readonly combine: () => Promise<SyncActionResult>;
   readonly replace: () => Promise<SyncActionResult>;
@@ -69,6 +74,8 @@ export interface SyncServiceDeps {
   readonly session: SessionService;
   readonly drive: DrivePort;
   readonly login: Pick<LoginPort, 'isOnline' | 'onOnline'>;
+  /** Rewrites the database file after a clear. */
+  readonly compact: () => Promise<void>;
 }
 
 export function createSyncService(deps: SyncServiceDeps): SyncService {
@@ -111,6 +118,11 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     });
   }
 
+  /** The end of an Erase All Data; no screen may be open for it. */
+  function cleared(): void {
+    if (queries) void endCleared({ session, compact: deps.compact, queryClient: queries });
+  }
+
   async function run(): Promise<RunEnd> {
     if (stopped || !queries) return {};
     try {
@@ -122,7 +134,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       return {};
     }
     const syncRun = newRun(queries);
-    return syncPass({ run: syncRun, findings, session: session.getState, changed: status.refresh });
+    const parts = { run: syncRun, findings, session: session.getState };
+    return syncPass({ ...parts, changed: status.refresh, cleared });
   }
 
   /** `work` for a signed-in person; never rejects. */
@@ -137,7 +150,9 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       const account = (tie: StoredTie = null) =>
         syncRun.stopped() ? null : accountOf(session.getState(), tie);
       const answer = await work({ run: syncRun, findings, account });
-      return answer.kind !== 'done' && syncRun.stopped() ? { kind: 'stopped' } : answer;
+      // `waiting` has begun, so it is never told as `stopped`.
+      const begun = answer.kind === 'done' || answer.kind === 'waiting';
+      return !begun && syncRun.stopped() ? { kind: 'stopped' } : answer;
     } catch {
       // Storage that does not answer, or a closed database.
       return { kind: 'failed' };
@@ -202,6 +217,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       );
       return restoreAnswer(outcome, tracker, envelope, repairedCount);
     },
+    eraseAll: () =>
+      slot.act<EraseAllResult>('erase', () => perform((parts) => eraseAll(parts, cleared))),
     combine: () => act('combine', combine),
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),

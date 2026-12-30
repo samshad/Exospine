@@ -19,6 +19,18 @@ export interface DriveListing {
   readonly extraOwn: readonly DriveFile[];
 }
 
+/** Null: the file is downloaded and cannot be read. A failed download is a fault. */
+export async function readMarkerFile(
+  drive: DrivePort,
+  file: DriveFile,
+): Promise<DriveResult<EpochMarker | null>> {
+  const downloaded = await drive.download(file.id);
+  if (downloaded.ok) return ok(readEpochMarker(downloaded.value));
+  // `gone` too: the file was listed, so the next run must look again.
+  const { error } = downloaded;
+  return err(error.fault === 'gone' ? { fault: 'failed' } : error);
+}
+
 /**
  * The marker that counts among the listed files. A marker file that is there and cannot be read is
  * a fault, never "no marker": else an erase or a Restore would be missed.
@@ -30,15 +42,10 @@ export async function readMarker(
   const markers: EpochMarker[] = [];
   for (const file of files) {
     if (readDriveName(file.name)?.kind !== 'epoch') continue;
-    const downloaded = await drive.download(file.id);
-    if (!downloaded.ok) {
-      // `gone` too: the file was listed, so the next run must look again.
-      const { error } = downloaded;
-      return err(error.fault === 'gone' ? { fault: 'failed' } : error);
-    }
-    const marker = readEpochMarker(downloaded.value);
-    if (marker === null) return err({ fault: 'failed' });
-    markers.push(marker);
+    const read = await readMarkerFile(drive, file);
+    if (!read.ok) return read;
+    if (read.value === null) return err({ fault: 'failed' });
+    markers.push(read.value);
   }
   return ok({ marker: countingMarker(markers), hasMarker: markers.length > 0 });
 }
