@@ -173,6 +173,7 @@ describe('§10 a save that begins to hang while Clear asks Drive', () => {
       return one.answer;
     });
 
+    expect(writesSince(b, pressed[0]?.from ?? 0)).toEqual([]);
     await keptAll(b, answer, pressed[0]?.hung, WAITING, drive);
   });
 

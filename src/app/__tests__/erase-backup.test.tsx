@@ -2,7 +2,7 @@
  * Story 31 of #33 ("type ERASE and be offered a Backup first"), plan §11 Texts "Download a Backup".
  */
 import { entryStatement } from '@/db/__tests__/helpers/sync-data';
-import { validateBackupEnvelope } from '@/domain/snapshot/backup-schema';
+import { parseAndVerifyBackup } from '@/db/snapshot/restore-snapshot';
 import type { MinorUnits } from '@/domain';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,11 +42,11 @@ async function opened() {
   return { b, user, files, download, cancel, ...box };
 }
 
-/** The Entries of the one downloaded file, read as Restore reads it: id to cents. */
+/** The Entries of the one downloaded file, read with Restore's own checks: id to cents. */
 async function amountsIn(files: ReturnType<typeof recordFiles>) {
   expect(files).toHaveLength(1);
   expect(files[0]?.name).toMatch(/^exospine-backup-\d{4}-\d{2}-\d{2}\.json$/);
-  const read = validateBackupEnvelope(JSON.parse((await files[0]?.blob?.text()) ?? '') as unknown);
+  const read = await parseAndVerifyBackup((await files[0]?.blob?.text()) ?? '');
   if (!read.ok) throw new Error(`Restore cannot read it: ${read.error.message}`);
   return Object.fromEntries(read.value.data.entries.map((row) => [row.id, row.amount]));
 }
@@ -147,6 +147,7 @@ describe('§11 the Erase box offers "Download a Backup"', () => {
     await user.type(field, 'ERASE');
     expect(download).toBeEnabled();
     const release = b.net.hold(op);
+    const from = b.net.sent.length;
 
     await user.click(confirm);
 
@@ -154,6 +155,7 @@ describe('§11 the Erase box offers "Download a Backup"', () => {
     const off = ':disabled, [aria-disabled="true"]';
     await waitFor(() => {
       expect(confirm.matches(off)).toBe(true);
+      expect(b.net.sent.slice(from).map((one) => one.op)).toContain(op);
     }, SLOW);
     expect(download).toBeInTheDocument();
     expect(download.matches(off)).toBe(true);
