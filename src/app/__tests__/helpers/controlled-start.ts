@@ -1,5 +1,6 @@
 import { type Database, saveKeys, type Statement, startDatabase, type StartupResult } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 /**
@@ -55,6 +56,7 @@ export function controlledStart(seed: readonly Statement[]): {
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
     if (result.kind === 'ready') {
       database = result.database;

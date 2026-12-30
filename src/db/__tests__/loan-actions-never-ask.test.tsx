@@ -30,6 +30,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { taxFilingStatement, testTaxFiling } from '../testing/tax-filing-fixture';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date, INSTALLMENTS, LOAN, TODAY } from './loan-action-setup';
 
@@ -71,6 +72,7 @@ async function open(loan = FLEXIBLE, seed: readonly Statement[] = []) {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   started = result.database;

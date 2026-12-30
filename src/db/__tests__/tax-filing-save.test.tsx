@@ -23,6 +23,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { taxFilingStatement, testTaxFiling } from '../testing/tax-filing-fixture';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import { listTaxFilings, useSaveTaxFiling, useTaxFilings } from '../tax';
 
@@ -67,6 +68,7 @@ async function open(books = [studio, shop]) {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

@@ -6,6 +6,7 @@ import {
   type TabOwnership,
 } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort, type FakeLoginPort } from '@/db/testing/fake-login-port';
 import { act, screen, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
@@ -80,6 +81,7 @@ export function clearableDevice(
       requestPersistence: () => Promise.resolve(),
       storage,
       login,
+      drive: openFakeDrive,
     }).then(async (result) => {
       if (result.kind === 'ready') await seed(result.database);
       return result;

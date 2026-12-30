@@ -11,6 +11,7 @@ import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
 import { type Database, startDatabase } from '../startup/start-database';
 import { createMemoryClient, fixedOwnership } from '../testing';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const ROOT = join(__dirname, 'fixtures', 'format-1');
@@ -48,6 +49,7 @@ async function emptyDatabase(): Promise<Database> {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   return started.database;

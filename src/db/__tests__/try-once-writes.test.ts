@@ -15,6 +15,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { firstRunSeed } from '../testing/seeds';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const replacesAll = (statements: readonly Statement[]) =>
@@ -41,6 +42,7 @@ async function openFailable() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   const { tracker, client } = result.database;

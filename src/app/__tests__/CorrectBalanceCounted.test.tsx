@@ -9,6 +9,7 @@ import {
   testAccount,
   testEntry,
 } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CivilDate, EntryId, MinorUnits } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -62,6 +63,7 @@ it('moves the watch on when the count matches', async () => {
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
     if (result.kind !== 'ready') return result;
     const seeded = await result.database.tracker.write(saveKeys.preference('seed'), SEED);

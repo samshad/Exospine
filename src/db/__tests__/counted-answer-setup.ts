@@ -18,6 +18,7 @@ import { type Database, startDatabase } from '../startup/start-database';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import { CHQ, D20, D25, openCounted, SAV, TODAY } from './counted-balance-setup';
 
@@ -53,6 +54,7 @@ export async function openAnswers() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   const { database } = result;
