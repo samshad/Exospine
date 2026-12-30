@@ -128,7 +128,7 @@ async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDri
 export async function cutEveryStep(row: Row, fault: Fault) {
   const { requests } = await stepsOf(row);
   const count = isDrive(fault) ? row.steps.requests : row.steps.writes;
-  await Promise.all(
-    Array.from({ length: count }, (_, step) => cutAtStep(row, fault, step, requests)),
-  );
+  const apart = row.apart?.fault === fault ? row.apart.step : -1;
+  const steps = Array.from({ length: count }, (_, step) => step).filter((step) => step !== apart);
+  await Promise.all(steps.map((step) => cutAtStep(row, fault, step, requests)));
 }

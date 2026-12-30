@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { cutEveryStep, FAULTS, stepsOf } from './helpers/sync-cuts';
-import { AFTER_ERASE, AFTER_REMOVAL } from './helpers/sync-replace-rows';
+import { AFTER_ERASE, AFTER_REMOVAL, REMOVED_BEHIND } from './helpers/sync-replace-rows';
 
 describe.each([
   ['Start Again after an erase', AFTER_ERASE],
   ['Start Again after a removal', AFTER_REMOVAL],
+  ['Start Again, removed and behind', REMOVED_BEHIND],
 ])('§10 %s', (name, row) => {
   it('the good path, whole, in the expected number of steps', async () => {
     const { requests, writes } = await stepsOf(row);

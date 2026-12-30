@@ -4,13 +4,16 @@ import { expect } from 'vitest';
 import { removedFileName, safetyBackupFileName } from '@/domain/sync/drive-files';
 import { utcMillis } from '@/domain';
 
-import { getDevicePreference } from '../../repositories/device-preferences-repository';
+import {
+  getDevicePreference,
+  setDevicePreferenceStatement,
+} from '../../repositories/device-preferences-repository';
 import type { FakeDrive } from '../../testing/fake-drive';
 import { deviceFiles, dataOf, entryIds } from './sync-data';
 import type { Row } from './sync-row';
 import { AMOUNTS, heldMoney, literal, paid, startAtEpoch } from './sync-replace-checks';
 import type { Device, World } from './sync-devices';
-import { backupOf, epochMarker, noticeKinds } from './sync-scenarios';
+import { backupOf, behindBack, epochMarker, noticeKinds, restoreOn } from './sync-scenarios';
 
 type Backup = Awaited<ReturnType<typeof backupOf>>;
 
@@ -35,9 +38,13 @@ const OLD = { old: AMOUNTS.old };
 const jobNull = async (device: Device, held: string) =>
   device.status().job === null && (await entryIds(device)).includes(held);
 
+const NAME = 'Study laptop';
+
 export const RESTORE: Row = {
   async setUp(world) {
     const { a, b, backup } = await withOlderBackup(world);
+    await b.save('preference:name', [setDevicePreferenceStatement('syncDeviceName', NAME)]);
+    await b.quiet();
     restoring.set(b, { backup, deviceId: (await tieId(b)) ?? '' });
     return { a, b };
   },
@@ -66,6 +73,7 @@ export const RESTORE: Row = {
     expect(b.status().job).toBeNull();
     expect(b.status().tie).toEqual({ email: 'person@example.com' });
     expect(await tieId(b)).toBe(restoring.get(b)?.deviceId);
+    expect(await getDevicePreference(b.database.client, 'syncDeviceName')).toBe(NAME);
     expect(noticeKinds(a)).toEqual(['restored']);
   },
 };
@@ -87,7 +95,14 @@ export const fileNames = (drive: FakeDrive) =>
 export function erasedDrive(world: World, epoch = 1) {
   const others = fileNames(world.drive).filter((name) => !name.startsWith('v1-device-'));
   expect(others).toEqual(['v1-epoch.json']);
-  for (const file of deviceFiles(world.drive)) expect(dataOf(file.text).entries).toEqual([]);
+  // The one file a cleared Device may leave holds nothing of the person: only the Books.
+  const left = deviceFiles(world.drive);
+  expect(left.length).toBeLessThanOrEqual(1);
+  for (const file of left) {
+    for (const [table, rows] of Object.entries(dataOf(file.text))) {
+      if (table !== 'books') expect(rows, table).toEqual([]);
+    }
+  }
   expect(epochMarker(world.drive)).toMatchObject([{ epoch, erasedEpoch: epoch }]);
 }
 
@@ -162,6 +177,29 @@ export const AFTER_ERASE: Row = {
 export async function removeDevice(world: World, device: Device) {
   world.drive.seed(removedFileName((await tieId(device)) ?? ''), '{}');
 }
+
+/** `a` restored the older Backup while `b` was away, and then `b` was removed. */
+export const REMOVED_BEHIND: Row = {
+  ...startAgain,
+  steps: { requests: 15, writes: 2 },
+  async setUp(world) {
+    const { a, b, backup } = await withOlderBackup(world);
+    await behindBack(b, () => restoreOn(a, backup));
+    await removeDevice(world, b);
+    await b.check();
+    expect(noticeKinds(b)).toEqual(['removed']);
+    return { a, b };
+  },
+  before: { a: OLD, b: BOTH },
+  after: { a: OLD, b: OLD },
+  epoch: 4,
+  safety: [{ reason: 'take-over', of: 'b' }],
+  done(world, { b }) {
+    expect(noticeKinds(b)).toEqual(['restored']);
+    expect(b.status().job).toBeNull();
+    expect(fileNames(world.drive).filter((one) => one.startsWith('v1-removed-'))).toEqual([]);
+  },
+};
 
 export const AFTER_REMOVAL: Row = {
   ...startAgain,

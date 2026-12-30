@@ -25,7 +25,7 @@ export const paid = (id: Named) =>
   entryStatement(id, 1000, { amount: AMOUNTS[id] as number as MinorUnits });
 
 /** `id title amount` of each row, in the order of the ids. */
-const lines = (rows: readonly { id: string; title: unknown; amount: unknown }[]) =>
+export const lines = (rows: readonly { id: string; title: unknown; amount: unknown }[]) =>
   rows.map((row) => `${row.id} ${String(row.title)} ${String(row.amount)}`).sort();
 
 export const literal = (ids: readonly Named[]) =>

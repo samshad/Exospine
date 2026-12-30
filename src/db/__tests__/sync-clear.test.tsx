@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ClearSafetyBackupError } from '../hooks/use-clear-device';
 import { getDevicePreference } from '../repositories/device-preferences-repository';
-import { changesWaiting, clearHere } from './helpers/sync-clear';
+import { changesWaiting, CLEAR, clearHere } from './helpers/sync-clear';
 import { deviceFiles, entryIds, ownFileName } from './helpers/sync-data';
 import { copiesFor, heldMoney, literal, paid } from './helpers/sync-replace-checks';
 import { createWorld, type Device } from './helpers/sync-devices';
@@ -49,6 +49,30 @@ describe('§10 Clear This Device, tied', () => {
     expect(b.login.count('signOut')).toBe(1);
     expect(await fileNamed(a)).toEqual(others);
     expect(world.drive.files()).toContainEqual(own);
+  });
+
+  // Known limit, accepted (Boss Man): a Clear cut off after its first write and before the
+  // sign-out leaves the Device empty but signed in. Nothing is lost, and a second Clear ends it.
+  it('cut off before the sign-out: joins again at the next start, a second Clear ends it', async () => {
+    const { a, b } = await changesWaiting(world);
+    b.disk.cutAtWrite({ done: true });
+    void clearHere(b);
+    await b.quiet();
+    expect(b.dead).toBe(true);
+
+    await b.restart({ connect: false });
+    expect(await heldMoney(b)).toEqual([]);
+    await b.connect();
+    await world.settle();
+    expect(await heldMoney(b)).toEqual(literal(['old']));
+    expect(b.status().tie).toEqual({ email: 'person@example.com' });
+    expect(b.login.count('signOut')).toBe(0);
+    // `mine` never left this Device but in the Safety Backup.
+    expect(copiesFor(world.drive, 'clear')).toEqual([literal(['mine', 'old'])]);
+
+    await clearHere(b);
+    await world.settle();
+    await CLEAR.end?.(world, { a, b });
   });
 
   it('never uploaded and Drive is full: keeps the data until the person decides', async () => {

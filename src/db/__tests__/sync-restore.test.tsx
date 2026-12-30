@@ -118,6 +118,7 @@ describe('§10 Restore, tied: money-write cases', () => {
       expect(copiesFor(world.drive, 'restore')).toEqual([literal(['later', 'mine', 'old'])]);
       expect(await heldMoney(b)).toEqual(literal(['old']));
     } else {
+      expect(said).toContain('Exospine is still saving. Try again in a moment.');
       expect(await heldMoney(b)).toEqual(literal(['later', 'mine', 'old']));
     }
   });
@@ -141,9 +142,10 @@ describe('§10 Restore: a Device never tied, and a Device with a notice', () => 
     const other = await world.device({ seed: [paid('old')] });
     const backup = await backupOf(other);
     const b = await world.device({ seed: [paid('mine')], connect: false });
-    b.login.goOffline();
+    if (offline) b.login.goOffline();
+    else await b.database.session.signOut();
     await b.connect();
-    if (!offline) b.net.setOffline(false);
+    expect(b.login.isOnline()).toBe(!offline);
     const files = JSON.stringify(world.drive.files());
     const calls = world.drive.calls.length;
 

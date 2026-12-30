@@ -37,9 +37,15 @@ async function allOn(devices: Device[], ids: Named[], epoch: number) {
   const marker = epochMarker(world.drive);
   expect(marker).toMatchObject([{ epoch, erasedEpoch: 0 }]);
   await everywhere(world.drive, devices, ids);
+  markerHasFile();
+}
+
+/** Some Device file is at the marker's own epoch and `restoreId`. */
+function markerHasFile() {
+  const marker = epochMarker(world.drive)[0];
   expect(deviceEpochs(world.drive)).toContainEqual({
-    epoch: String(epoch),
-    restoreId: marker[0]?.restoreId,
+    epoch: String(marker?.epoch),
+    restoreId: marker?.restoreId,
   });
 }
 
@@ -75,10 +81,12 @@ describe('§10 two Restores at once', () => {
     expect(b.dead).toBe(true);
     expect(epochMarker(world.drive)).toMatchObject([{ epoch: 3, restoreId: 'r0' }]);
     expect(deviceEpochs(world.drive).map((one) => one.epoch)).toContain('4');
+    markerHasFile();
 
     await a.database.sync.restore(first, 0);
     await a.quiet();
     expect(epochMarker(world.drive)).toMatchObject([{ epoch: 4 }]);
+    markerHasFile();
 
     await b.restart();
     await world.settle();

@@ -37,7 +37,13 @@ export interface Row {
   places?: Record<Side, number>;
   /** True when after the restart nothing happened and, with no question, the person presses again. */
   again?(device: Device): Promise<boolean>;
-  /** In place of the shared end checks, where a cut may rightly end in another way. */
+  /** One cut (`step` from 0) that the runner leaves out: it has a test of its own. */
+  apart?: { fault: string; step: number };
+  /**
+   * In place of the shared end checks, where a cut may rightly end in another way. They are all
+   * skipped, so `after`, `safety`, `epoch`, `files` and `places` prove nothing at the end of a row
+   * with `end`: it must assert what matters itself.
+   */
   end?(world: World, pair: Pair): Promise<void>;
 }
 
