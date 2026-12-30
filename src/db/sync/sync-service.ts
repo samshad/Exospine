@@ -29,6 +29,7 @@ import type { DrivePort } from './drive-port';
 import { eraseAll } from './erase';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
+import { createOfflineAsks } from './offline-asks';
 import { restoreAll, type RestoreAllResult, restoreAnswer } from './restore-all';
 import { readSafetyDownload } from './safety-download';
 import { createSaveWaits } from './save-waits';
@@ -88,6 +89,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   let seen = 0;
   const undo: (() => void)[] = [];
   const findings = newFindings();
+  const asks = createOfflineAsks(session);
   const slot = createSyncSlot();
   const status = createSyncStatus({
     client,
@@ -128,7 +130,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     if (stopped || !queries) return {};
     try {
       // After a failed token refresh only this asks again while the browser stays online.
-      if (session.getState().kind === 'offline') await session.check();
+      await asks.forRun();
       if (isStopped()) return {};
       seen = await readSeq(client);
     } catch {
@@ -145,7 +147,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   ): Promise<T | SyncActionFault> {
     if (stopped || !queries) return { kind: 'stopped' };
     try {
-      if (session.getState().kind === 'offline') await session.check();
+      await asks.now();
       if (session.getState().kind === 'offline') return { kind: 'offline' };
       const syncRun = newRun(queries);
       const account = (tie: StoredTie = null) =>
@@ -178,7 +180,11 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
 
   const timer = createSyncTimer({
     run: () => slot.inTurn(run),
-    onOnline: (listener) => login.onOnline(listener),
+    onOnline: (listener) =>
+      login.onOnline(() => {
+        asks.online();
+        listener();
+      }),
   });
 
   /** After the Save Tracker settled: was it a change that Sync has to send? */
@@ -204,6 +210,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       undo.push(
         tracker.subscribe(() => void saved()),
         session.subscribe(() => {
+          // Before the run that follows: it must not ask for what was just answered.
+          asks.seen();
           void status.refresh();
           timer.wish();
         }),
