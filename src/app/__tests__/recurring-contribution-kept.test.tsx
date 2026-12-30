@@ -210,17 +210,14 @@ it('a Recurring contribution whose save cannot start leaves Save on', async () =
   expect(await amounts(app, 'g1')).toEqual(series(10000));
 });
 
-// Known limit: its retry never settles, so its own Goal stays held until the app is loaded again.
-it('a Recurring contribution stored with its answer lost keeps its Goal waiting', async () => {
+it('a Recurring contribution stored with its answer lost settles cleanly on retry', async () => {
   const app = await openTrip();
   await fill(app, '100');
   app.loseAnswer();
   await app.user.click(saveButton());
   await expectKept(NAME, 'Save');
   await app.retry();
-  expect(app.unsaved()).toBe(1);
-  await cancel(app);
-  await fill(app, '40');
-  await expectKept(NAME, 'Save');
+  expect(app.unsaved()).toBe(0);
+  await expectClosed();
   expect(await amounts(app, 'g1')).toEqual(series(10000));
 });

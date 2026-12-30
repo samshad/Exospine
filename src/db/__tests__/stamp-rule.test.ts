@@ -16,7 +16,7 @@ const sources = import.meta.glob<string>('../repositories/**/*.ts', {
   eager: true,
 });
 
-const ASSIGNMENT = /updated_at\s*=(?!\s*MAX\()/g;
+const ASSIGNMENT = /(?<!\.)\bupdated_at\s*=(?!\s*MAX\()/g;
 
 function offenders(): string[] {
   return Object.entries(sources).flatMap(([path, text]) =>
@@ -176,6 +176,13 @@ function judge(found: readonly Unstamped[], exceptions: typeof EXCEPTIONS) {
 describe('updated_at stamp rule', () => {
   it('finds repository files to scan', () => {
     expect(Object.keys(sources).length).toBeGreaterThan(0);
+  });
+
+  it('ignores qualified WHERE comparisons on updated_at and flags unqualified assignments', () => {
+    expect('WHERE e.updated_at = ?'.match(ASSIGNMENT)).toBeNull();
+    expect('AND entries.updated_at = ?'.match(ASSIGNMENT)).toBeNull();
+    expect('SET updated_at = MAX(?, updated_at + 1)'.match(ASSIGNMENT)).toBeNull();
+    expect('SET updated_at = ?'.match(ASSIGNMENT)).toEqual(['updated_at =']);
   });
 
   it('stamps every updated_at assignment with MAX(..., updated_at + 1)', () => {

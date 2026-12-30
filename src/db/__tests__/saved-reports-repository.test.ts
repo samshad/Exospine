@@ -70,12 +70,12 @@ describe('Saved Report repository', () => {
     );
   });
 
-  it('puts a new report first and shifts the rest down', async () => {
+  it('puts a new report first without restamping the rest', async () => {
     await open();
     await add(report('a'));
     await add(report('b'), 20);
     await add(report('c'), 30);
-    expect(await order()).toEqual(['c:0', 'b:1', 'a:2']);
+    expect(await order()).toEqual(['c:-2', 'b:-1', 'a:0']);
   });
 
   it('reads the stored state and stamps back', async () => {
