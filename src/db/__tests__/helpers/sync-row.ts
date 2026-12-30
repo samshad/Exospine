@@ -2,7 +2,7 @@
 import { expect } from 'vitest';
 
 import { getSyncState } from '../../repositories/sync-state-repository';
-import { dataOf, deviceFiles, entries, uploaded } from './sync-data';
+import { dataOf, deviceFiles, entries, holdings, uploaded } from './sync-data';
 import type { Device, World } from './sync-devices';
 import { deviceEpochs, epochMarker, safetyFiles } from './sync-scenarios';
 
@@ -29,6 +29,8 @@ export interface Row {
   steps: { requests: number; writes: number };
   /** The Devices that have a file in Drive at the end; both when not said. */
   files?: readonly Side[];
+  /** True when the two Devices do not end with the same data, as after an Erase All Data. */
+  devicesMayDiffer?: boolean;
   /** What else must hold at the end. */
   done?(world: World, pair: Pair): void | Promise<void>;
 }
@@ -92,6 +94,8 @@ export async function expectEnd(world: World, row: Row, pair: Pair, old: Readonl
     await expectItems(pair[side], row.after[side]);
     await expectPlace(world, pair[side], row.epoch);
   }
+  // Every column of every synced table, Delete Markers and Recently Deleted included.
+  if (!row.devicesMayDiffer) expect(await holdings(pair.a)).toEqual(await holdings(pair.b));
   const marker = epochMarker(world.drive);
   expect(marker.map((one) => one.epoch)).toEqual(row.epoch === 0 ? [] : [row.epoch]);
   for (const place of deviceEpochs(world.drive)) {
