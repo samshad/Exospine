@@ -169,8 +169,13 @@ describe('§10 an Erase that is not finished', () => {
       await act(async () => app.router.navigate(danger.SETTINGS));
       await user.click(await screen.findByRole('button', { name: danger.ERASE }, SLOW));
       const dialog = await screen.findByRole('dialog', { name: danger.ERASE }, SLOW);
-      expect(dialog).toHaveTextContent('Erase All Data is not finished.');
-      expect(dialog).toHaveTextContent(ENTERED);
+      if (state === 'signed in') {
+        // Whole and exact (the builders' "Texts not in the plan").
+        expect(within(dialog).getByText(`${UNFINISHED} ${ENTERED}`)).toBeVisible();
+      } else {
+        expect(dialog).toHaveTextContent('Erase All Data is not finished.');
+        expect(dialog).toHaveTextContent(ENTERED);
+      }
       expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
       expect(await money(b)).toEqual({ rent: 1200 });
       expect(b.status().job).toBe('erase');
