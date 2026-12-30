@@ -38,6 +38,7 @@ export function FilingPayments({
               type="button"
               variant="outline"
               size="sm"
+              className={mark === null ? undefined : 'min-h-11'}
               aria-label={filingActionName(recordText(direction), filing, books, mark)}
               onClick={() => {
                 payments.onRecord(filing, direction);

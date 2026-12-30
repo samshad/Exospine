@@ -38,13 +38,17 @@ export function FilingButtons({
   onEdit,
   onUnmark,
 }: FilingActions & { filing: TaxFiling }) {
+  const mark = markOf(filing);
+  // Twins put equal buttons under each other: each gets a full target. One filing keeps its size.
+  const height = mark === null ? undefined : 'min-h-11';
   return (
     <div className="flex flex-wrap gap-2">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        aria-label={filingActionName(EDIT_FILING_TEXT, filing, books, markOf(filing))}
+        className={height}
+        aria-label={filingActionName(EDIT_FILING_TEXT, filing, books, mark)}
         onClick={() => {
           onEdit(filing);
         }}
@@ -55,7 +59,8 @@ export function FilingButtons({
         type="button"
         variant="outline"
         size="sm"
-        aria-label={filingActionName(UNMARK_TEXT, filing, books, markOf(filing))}
+        className={height}
+        aria-label={filingActionName(UNMARK_TEXT, filing, books, mark)}
         disabled={busy}
         onClick={(event) => {
           onUnmark(filing, event.currentTarget);
