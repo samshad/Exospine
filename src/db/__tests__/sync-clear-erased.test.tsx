@@ -6,6 +6,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type ClearDeviceInput,
   ClearSafetyBackupError,
   SavingClearError,
   useClearDevice,
@@ -46,7 +47,7 @@ const driveNow = () =>
   world.drive.files().map(({ name, text, properties }) => ({ name, text, properties }));
 
 const writesSince = (device: Device, from: number) =>
-  device.net.sent.slice(from).filter((one) => one.op === 'create' || one.op === 'update');
+  device.net.sent.slice(from).filter((one) => ['create', 'update', 'remove'].includes(one.op));
 
 /** Asked first, everything kept; with the person's yes the Device is empty, and Drive untouched. */
 async function asksThenClears(b: Device) {
@@ -115,6 +116,44 @@ describe('§5.3 rule 12: Clear This Device behind an Erase All Data', () => {
   });
 });
 
+/** Clear is pressed, and a save begins to hang while it waits for Drive's listing. */
+async function pressAsSaveHangs(b: Device) {
+  const { result } = renderHook(() => useClearDevice(), {
+    wrapper: wrapperFor(b.database, b.queryClient),
+  });
+  const press = (input?: ClearDeviceInput) =>
+    result.current.mutateAsync(input).then(
+      () => 'cleared',
+      (error: unknown) => error,
+    );
+  const release = b.net.hold('list');
+  const from = b.net.sent.length;
+  const answer = press();
+  const listed = () => b.net.sent.slice(from).some((one) => one.op === 'list');
+  for (let turn = 0; turn < 500 && !listed(); turn += 1) await tick(2);
+  expect(listed(), 'Clear is asking Drive').toBe(true);
+  const hung = await hangSave(b);
+  release();
+  return { answer, press, hung, from };
+}
+
+/** Still saving: nothing is cleared, and the late save is stored once it answers. */
+async function keptAll(
+  b: Device,
+  answer: unknown,
+  hung: Awaited<ReturnType<typeof hangSave>> | undefined,
+  held: Record<string, number>,
+  drive: ReturnType<typeof driveNow>,
+) {
+  expect(answer).toBeInstanceOf(SavingClearError);
+  expect(await amountsOf(b)).toEqual(held);
+  expect(driveNow()).toEqual(drive);
+  await hung?.answer();
+  await muchLater(() => world.settle());
+  expect(await amountsOf(b)).toEqual({ ...held, three: 975 });
+  expect(safetyFiles(world.drive)).toEqual([]);
+}
+
 describe('§10 a save that begins to hang while Clear asks Drive', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -123,38 +162,30 @@ describe('§10 a save that begins to hang while Clear asks Drive', () => {
     vi.useRealTimers();
   });
 
-  it.each([
-    { name: 'with changes waiting', setUp: () => changesWaiting(world), held: WAITING },
-    { name: 'after an erase', setUp: erasedBehind, held: HELD },
-  ])('$name: answers "still saving", clears nothing, also later', async ({ setUp, held }) => {
-    const { b } = await setUp();
+  it('with changes waiting: answers "still saving", clears nothing, also later', async () => {
+    const { b } = await changesWaiting(world);
     const drive = driveNow();
-    const { result } = renderHook(() => useClearDevice(), {
-      wrapper: wrapperFor(b.database, b.queryClient),
-    });
-    const release = b.net.hold('list');
-    const from = b.net.sent.length;
-    const hung: Awaited<ReturnType<typeof hangSave>>[] = [];
+    const pressed: Awaited<ReturnType<typeof pressAsSaveHangs>>[] = [];
 
     const answer = await answerAfterGivingUp(async () => {
-      const pressed = result.current.mutateAsync().then(
-        () => 'cleared',
-        (error: unknown) => error,
-      );
-      const listed = () => b.net.sent.slice(from).some((one) => one.op === 'list');
-      for (let turn = 0; turn < 500 && !listed(); turn += 1) await tick(2);
-      expect(listed(), 'Clear is asking Drive').toBe(true);
-      hung.push(await hangSave(b));
-      release();
-      return pressed;
+      const one = await pressAsSaveHangs(b);
+      pressed.push(one);
+      return one.answer;
     });
 
-    expect(answer).toBeInstanceOf(SavingClearError);
-    expect(await amountsOf(b)).toEqual(held);
-    expect(driveNow()).toEqual(drive);
-    await hung[0]?.answer();
-    await muchLater(() => world.settle());
-    expect(await amountsOf(b)).toEqual({ ...held, three: 975 });
-    expect(safetyFiles(world.drive)).toEqual([]);
+    await keptAll(b, answer, pressed[0]?.hung, WAITING, drive);
+  });
+
+  // Boss Man, QA 8: behind an erased marker the question may come before "still saving".
+  it('after an erase: asks first, then answers "still saving" to the yes', async () => {
+    const { b } = await erasedBehind();
+    const drive = driveNow();
+    const { answer, press, hung, from } = await pressAsSaveHangs(b);
+    expect(await answer).toBeInstanceOf(ClearSafetyBackupError);
+
+    const agreed = await answerAfterGivingUp(() => press({ withoutSafetyBackup: true }));
+
+    await keptAll(b, agreed, hung, HELD, drive);
+    expect(writesSince(b, from)).toEqual([]);
   });
 });
