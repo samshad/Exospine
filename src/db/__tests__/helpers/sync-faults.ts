@@ -122,6 +122,8 @@ export interface DeviceDisk {
   happened(): boolean;
   /** The Device dies at a write: before it, or after with `done`. A cut `save` never answers. */
   cutAtWrite(at?: WriteStep): void;
+  /** How many writes this Device has asked for, over all its starts. */
+  writes(): number;
   wrap(client: DbClient, life: Life): DbClient;
 }
 
@@ -132,6 +134,7 @@ export function createDeviceDisk(): DeviceDisk {
   };
   let between: { matching: RegExp; work: (client: DbClient) => Promise<void> } | null = null;
   let ran = false;
+  let asked = 0;
   const touches = (statements: readonly Statement[], matching: RegExp) =>
     statements.some(({ sql }) => matching.test(sql));
   const hits = (statements: readonly Statement[]) =>
@@ -143,6 +146,7 @@ export function createDeviceDisk(): DeviceDisk {
       ran = false;
     },
     happened: () => ran,
+    writes: () => asked,
     failWrite: (at = {}) => {
       plan(at, false);
     },
@@ -154,6 +158,7 @@ export function createDeviceDisk(): DeviceDisk {
       close: () => client.close(),
       async transaction(statements, options) {
         if (life.dead) return never<undefined>();
+        asked += 1;
         if (between && touches(statements, between.matching)) {
           const { work } = between;
           between = null;
