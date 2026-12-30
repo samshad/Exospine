@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 
 import type { FakeDriveOp } from '../../testing/fake-drive';
 import { holdings } from './sync-data';
-import { createWorld, type Device, tick } from './sync-devices';
+import { createWorld, type Device, tick, type World } from './sync-devices';
 import { expectEnd, expectItems, expectPlace, type Pair, type Row } from './sync-row';
 import { noticeKinds, safetyFiles } from './sync-scenarios';
 
@@ -64,10 +64,13 @@ async function clean(row: Row) {
   const requests = device.net.sent.slice(sent).map((one) => one.op);
   const writes = device.disk.writes() - written;
   await world.settle();
-  await expectEnd(world, row, pair, old);
+  await endOf(world, row, pair, old);
   world.end();
   return { requests, writes };
 }
+
+const endOf = (world: World, row: Row, pair: Pair, old: ReadonlySet<string>) =>
+  row.end ? row.end(world, pair) : expectEnd(world, row, pair, old);
 
 function breakAt(device: Device, fault: Fault, step: number, requests: FakeDriveOp[]) {
   const op = requests[step] ?? 'list';
@@ -82,7 +85,7 @@ function breakAt(device: Device, fault: Fault, step: number, requests: FakeDrive
 /** The data is whole, old or new, and the question is open only where nothing has changed. */
 async function expectAfterCut(
   row: Row,
-  world: ReturnType<typeof createWorld>,
+  world: World,
   device: Device,
   whole: Awaited<ReturnType<typeof holdings>>,
   at: string,
@@ -91,11 +94,11 @@ async function expectAfterCut(
   const now = await holdings(device);
   const unchanged = JSON.stringify(now) === JSON.stringify(whole);
   await expectItems(device, (unchanged ? row.before : row.after)[row.faulted], at);
-  if (!unchanged) await expectPlace(world, device, row.epoch, at);
+  if (!unchanged) await expectPlace(world, device, row.places?.[row.faulted] ?? row.epoch, at);
   await device.connect();
   const open = noticeKinds(device).filter((kind) => ['join-choice', 'brake'].includes(kind));
   expect(open, at).toEqual(unchanged && row.question ? [row.question] : []);
-  return open.length > 0;
+  return { asked: open.length > 0, unchanged };
 }
 
 async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDriveOp[]) {
@@ -111,10 +114,12 @@ async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDri
   if (fault === 'a Drive request that fails') expect(device.net.failed(), at).toBe(true);
   expect(device.dead, at).toBe(fault.endsWith('lost'));
 
-  // An open question is answered the same way again.
-  if (await expectAfterCut(row, world, device, whole, at)) await run(row, pair);
+  // An open question is answered the same way again. `again` presses only where nothing had
+  // changed: data that comes back after it was cleared must not be hidden by a second press.
+  const { asked, unchanged } = await expectAfterCut(row, world, device, whole, at);
+  if (asked || (unchanged && (await row.again?.(device)))) await run(row, pair);
   await world.settle();
-  await expectEnd(world, row, pair, old).catch((error: unknown) => {
+  await endOf(world, row, pair, old).catch((error: unknown) => {
     throw new Error(`${at}: ${String(error)}`);
   });
   world.end();
@@ -124,7 +129,7 @@ async function cutAtStep(row: Row, fault: Fault, step: number, requests: FakeDri
 export async function cutEveryStep(row: Row, fault: Fault) {
   const { requests } = await stepsOf(row);
   const count = isDrive(fault) ? row.steps.requests : row.steps.writes;
-  await Promise.all(
-    Array.from({ length: count }, (_, step) => cutAtStep(row, fault, step, requests)),
-  );
+  const apart = row.apart?.fault === fault ? row.apart.step : -1;
+  const steps = Array.from({ length: count }, (_, step) => step).filter((step) => step !== apart);
+  await Promise.all(steps.map((step) => cutAtStep(row, fault, step, requests)));
 }

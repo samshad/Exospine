@@ -152,9 +152,10 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
       life.die();
     },
     /** A Reload, or the start after a cut: the same stored data, Sync running again. */
-    async restart(at: { connect?: boolean } = {}) {
+    async restart(at: { connect?: boolean; signIn?: boolean } = {}) {
       life.die();
-      await start(false);
+      // `signIn`: the new tab comes back from Google, as after a person signed in again.
+      await start(at.signIn === true);
       if (at.connect !== false) await device.connect();
     },
   };

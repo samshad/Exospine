@@ -33,6 +33,18 @@ export interface Row {
   devicesMayDiffer?: boolean;
   /** What else must hold at the end. */
   done?(world: World, pair: Pair): void | Promise<void>;
+  /** The epoch each Device stores, where it is not `epoch`: a cleared Device stores none. */
+  places?: Record<Side, number>;
+  /** True when after the restart nothing happened and, with no question, the person presses again. */
+  again?(device: Device): Promise<boolean>;
+  /** One cut (`step` from 0) that the runner leaves out: it has a test of its own. */
+  apart?: { fault: string; step: number };
+  /**
+   * In place of the shared end checks, where a cut may rightly end in another way. They are all
+   * skipped, so `after`, `safety`, `epoch`, `files` and `places` prove nothing at the end of a row
+   * with `end`: it must assert what matters itself.
+   */
+  end?(world: World, pair: Pair): Promise<void>;
 }
 
 const SIDES = ['a', 'b'] as const;
@@ -92,7 +104,7 @@ export async function expectEnd(world: World, row: Row, pair: Pair, old: Readonl
   }
   for (const side of SIDES) {
     await expectItems(pair[side], row.after[side]);
-    await expectPlace(world, pair[side], row.epoch);
+    await expectPlace(world, pair[side], row.places?.[side] ?? row.epoch);
   }
   // Every column of every synced table, Delete Markers and Recently Deleted included.
   if (!row.devicesMayDiffer) expect(await holdings(pair.a)).toEqual(await holdings(pair.b));
