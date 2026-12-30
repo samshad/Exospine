@@ -89,6 +89,16 @@ describe.each([
     expect(session.sent).toEqual([[method, 'token-a']]);
   });
 
+  it('list: with a next page announced, that page is not asked for', async () => {
+    const session = makeClient((_sent, change) => {
+      change();
+      return new Response('{"files":[],"nextPageToken":"page-2"}');
+    }, next);
+
+    expect(await session.client.list()).toEqual(SIGNED_OUT);
+    expect(session.sent).toEqual([['GET', 'token-a']]);
+  });
+
   it.each([
     ['create', 'POST', (client: DrivePort) => client.create('v1-device-a.json', {}, LARGE)],
     ['update', 'PATCH', (client: DrivePort) => client.update('f1', {}, LARGE)],
