@@ -107,7 +107,7 @@
       <h1>Privacy policy</h1>
       <p class="lede">
         Exospine, the backbone of your finances. Last updated:
-        <time datetime="2026-12-24">2026-12-24</time>
+        <time datetime="2026-12-30">2026-12-30</time>
       </p>
 
       <section class="summary">
@@ -123,7 +123,7 @@
       <ul>
         <li>On each device you use Exospine on. On the web, that is this browser's storage.</li>
         <li>
-          If you turn on Sync or Backup, in the hidden app folder of your own Google Drive. Only
+          If you sign in with Google, also in the hidden app folder of your own Google Drive. Only
           Exospine can open that folder. It is yours, and you can delete it at any time.
         </li>
         <li>Nobody else, including the developer, can read your entries, accounts or budgets.</li>
@@ -138,6 +138,46 @@
         normal requests, Cloudflare may log basic request details, such as your IP address and the
         page address. The Worker writes no tokens or entry data to logs.
       </p>
+
+      <h2>What Sync does with your data</h2>
+      <p>
+        Sync starts when you sign in with Google. There is no separate switch. Your browser then
+        talks to Google Drive directly, at <code>www.googleapis.com</code>. Your data does not pass
+        through our server. Like any website you use, Google sees these requests and your IP
+        address. While Exospine is open and you are signed in, it looks for changes about every 30
+        seconds, and about every 5 minutes when it is in the background.
+      </p>
+      <ul>
+        <li>
+          <strong>The first time:</strong> if your Drive has no Exospine data yet, the data on this
+          device is uploaded without a question. If only your Drive has data, this device takes it.
+          If both have data, Exospine asks you first, and uploads nothing until you answer.
+        </li>
+        <li>
+          <strong>What is in Drive:</strong> one file for each device, with all your entries,
+          accounts, budgets and the settings you share between devices. It also holds a name for the
+          device, such as "Chrome on Windows", which you can change. Small marker files note that a
+          Restore or an erase happened, or that a device was removed.
+        </li>
+        <li>
+          <strong>Safety Backups:</strong> before a step that replaces or removes much of your data,
+          Exospine saves a whole copy of this device's data to the same hidden folder, with the
+          device's name, the day and the reason. It does this by itself. These copies stay until you
+          use Erase All Data or delete the hidden app data at Google. So something you deleted later
+          can still be in an older copy.
+        </li>
+        <li>
+          <strong>Restore:</strong> if you restore a Backup on a device that syncs, the data on your
+          other devices that sync is replaced too. Each of them first saves a Safety Backup, if it
+          has data of its own.
+        </li>
+        <li>
+          <strong>Your Google account on this device:</strong> once a device syncs, it remembers
+          your Google account id and email address, so that your data never goes to another
+          account's Drive. This stays after you sign out. Clear This Device and Erase All Data
+          remove it. It is not put into a Backup.
+        </li>
+      </ul>
 
       <h2>Connection error reports</h2>
       <p>
@@ -159,13 +199,13 @@
           with. This also stops a device tied to one account from being mixed up with another.
         </li>
         <li>
-          <code>drive.appdata</code>: to keep your synced data and backups in the hidden app folder
-          in your Drive.
+          <code>drive.appdata</code>: to keep your synced data and Safety Backups in the hidden app
+          folder in your Drive.
         </li>
         <li>
-          <code>drive.file</code>: to save Attachments (photos and documents) in a normal, visible
-          folder named Exospine in your Drive. With this permission Exospine can only see files it
-          created itself. It cannot read the rest of your Drive.
+          <code>drive.file</code>: for Attachments (photos and documents), which are planned but not
+          there yet. Exospine asks for this permission already, but does not use it today. It only
+          lets Exospine see files it created itself. It cannot read the rest of your Drive.
         </li>
       </ul>
 
@@ -192,26 +232,39 @@
       <h2>Browser storage on the web</h2>
       <p>
         On the web, your data sits in this browser's storage. If you clear site data for this
-        website, your data on this device is deleted. Sync or a backup file lets you get it back.
+        website, your data on this device is deleted. Signing in again, if this device was synced,
+        or a Backup file lets you get it back.
       </p>
 
       <h2>Sign out, erase and leave</h2>
       <ul>
         <li>
           <strong>Sign out:</strong> in Settings, choose Manage Google Sync, then Logout. A box asks
-          "Sign out of Google?". Choose Sign out. Sync stops. Your data stays on this device.
+          "Sign out of Google?". Choose Sign out. Sync stops. Your data stays on this device and in
+          your Google Drive.
         </li>
         <li>
-          <strong>Clear This Device:</strong> in Settings, under Danger zone, or in the "Sign out of
-          Google?" box. It removes all your data from this device and signs it out of Google. If you
-          are signed in, online and have changes not yet synced, it first tries to save a Safety
-          Backup to your Drive. Your Google Drive and your other devices keep their data.
+          <strong>Clear This Device:</strong> in Settings, under Danger Zone, or in the "Sign out of
+          Google?" box. It removes all your data from this device and signs it out of Google. If
+          this device syncs and has changes that may not be in your Drive yet, it first tries to
+          save a Safety Backup there. If that fails, for example because you are offline or signed
+          out, it asks before it goes on without one. If you signed in but have not yet answered the
+          question about data on both sides, no copy is saved. Your Google Drive and your other
+          devices keep their data.
         </li>
         <li>
-          <strong>Erase All Data:</strong> in Settings, under Danger zone. It erases your data and
-          Backups in your Google Drive app folder, and the data on this device. It leaves one small
-          marker file there, so your other devices know an erase happened. It cannot be undone.
-          Other devices should then use Clear This Device.
+          <strong>Erase All Data:</strong> if this device syncs, in Settings, under Danger Zone. You
+          must be signed in and online. It erases your data and Safety Backups in the hidden app
+          folder, then the data on this device, and signs this device out. If the connection drops
+          half way, it goes on by itself later. If you use Clear This Device before it is finished,
+          it stops, and what was not erased yet stays in your Drive. One small marker file without
+          any of your entries stays there, so your other devices know an erase happened. We cannot
+          bring erased data back.
+        </li>
+        <li>
+          <strong>Your other devices after an erase:</strong> they stop syncing but keep their data.
+          On each one, choose Clear This Device to remove its data, or Start Again to upload its
+          data to your Drive again.
         </li>
         <li>
           <strong>Remove access in Google:</strong> open
@@ -222,11 +275,9 @@
         <li>
           <strong>Delete the hidden app data in Drive:</strong> open
           <a href="https://drive.google.com">drive.google.com</a>, choose the gear, then Settings,
-          then Manage apps. Find Exospine, open Options, then choose Delete hidden app data.
-        </li>
-        <li>
-          <strong>Attachments</strong> are normal files in the Exospine folder in your Drive. Delete
-          them there if you no longer want them.
+          then Manage apps. Find Exospine, open Options, then choose Delete hidden app data. Sign
+          out on all your devices first. A device that is still signed in can upload its data again.
+          Or use Erase All Data instead.
         </li>
       </ul>
 
