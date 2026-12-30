@@ -42,9 +42,42 @@ export const unmarkFailedText = (error: string) => `Could not unmark filing: ${e
 
 export const editFilingTitle = (dates: Dates) => `${EDIT_FILING_TEXT} (${filingPeriodName(dates)})`;
 
-/** The accessible name of a filing's button: a list can hold two of each. */
-export const filingActionName = (words: string, filing: TaxFiling, books: readonly Book[]) =>
-  `${words}, ${filingPeriodName(filing)}, ${bookWords(filing.bookId, books)}`;
+const periodAndBook = (filing: TaxFiling, books: readonly Book[]) =>
+  `${filingPeriodName(filing)}, ${bookWords(filing.bookId, books)}`;
+
+/**
+ * The accessible name of a filing's button: a list can hold two of each. `mark` is that of
+ * `filingMark`.
+ */
+export const filingActionName = (
+  words: string,
+  filing: TaxFiling,
+  books: readonly Book[],
+  mark: string | null,
+) => [words, periodAndBook(filing, books), ...(mark === null ? [] : [mark])].join(', ');
+
+/**
+ * What tells a filing from the others shown: the date it was filed and, when that date is shared,
+ * its place among them. Null when nothing shown could be taken for it. The filings of exactly the
+ * period (`own`) are all twins, as two Devices can each file it; another filing has twins of its
+ * own period and Book.
+ */
+export function filingMark(
+  filing: TaxFiling,
+  { own, others }: { readonly own: readonly TaxFiling[]; readonly others: readonly TaxFiling[] },
+  books: readonly Book[],
+): string | null {
+  const name = periodAndBook(filing, books);
+  const twins = own.some((one) => one.id === filing.id)
+    ? own
+    : others.filter((one) => periodAndBook(one, books) === name);
+  if (twins.length < 2) return null;
+  const sameDay = twins.filter((one) => one.filedOn === filing.filedOn);
+  const text = filedOnText(filing.filedOn);
+  if (sameDay.length < 2) return text;
+  const place = sameDay.findIndex((one) => one.id === filing.id) + 1;
+  return `${text}, ${String(place)} of ${String(sameDay.length)}`;
+}
 export const FILING_DATE_LABEL = 'Filing date';
 export const FILING_NOTE_LABEL = 'Confirmation number or note (optional)';
 export const MARK_FILED_LABEL = 'Mark Filed';

@@ -21,7 +21,13 @@ import { TaxPaymentWindow } from './TaxPaymentWindow';
 import { useFilingUnmark } from './hooks/use-filing-unmark';
 import { useUnfiledPayments } from './hooks/use-unfiled-payments';
 import { filedLines, figuresDiffer, keepTodayLabel, keptLines } from './model/filed-lines';
-import { type FilingSectionState, filingSectionOf, todayFigures } from './model/filing-section';
+import {
+  filingMarkOf,
+  type FilingSectionState,
+  filingSectionOf,
+  isOwnFiling,
+  todayFigures,
+} from './model/filing-section';
 import { coversText, FIGURES_TOO_LARGE_TEXT } from './model/filing-texts';
 
 function newFilingOpening(slot: FilingSlot): FilingOpening | null {
@@ -47,12 +53,11 @@ function newFilingOpening(slot: FilingSlot): FilingOpening | null {
 function editFilingOpening(filing: TaxFiling, slot: FilingSlot): FilingOpening {
   const { books, today } = slot;
   const { periodStart, periodEnd, bookId } = filing;
-  // Today's figures are those of the page, so only the page's own filing can take them.
-  const isOwn = filingSectionOf(slot)?.own?.id === filing.id;
-  const now = isOwn ? todayFigures(slot) : null;
+  const now = isOwnFiling(slot, filing) ? todayFigures(slot) : null;
   return {
     mode: 'edit',
     filing,
+    which: filingMarkOf(slot, filing),
     offered: now !== null && figuresDiffer(filing.filedFigures, now) ? now : null,
     period: { periodStart, periodEnd },
     covers: coversText(bookId, books),
@@ -62,7 +67,7 @@ function editFilingOpening(filing: TaxFiling, slot: FilingSlot): FilingOpening {
 
 /** What the buttons stand for: the period, the pick and the filings shown. */
 function buttonsKey({ period, pick }: FilingSlot, { own, others }: FilingSectionState): string {
-  const ids = [...(own === null ? [] : [own]), ...others].map((filing) => filing.id).sort();
+  const ids = [...own, ...others].map((filing) => filing.id).sort();
   return [period.from, period.to, pick, ...ids].join(' ');
 }
 
@@ -97,6 +102,7 @@ function OpenFilingDialog(props: OpenDialogProps) {
       mode={opening.mode}
       {...opening.period}
       covers={opening.covers}
+      which={opening.mode === 'edit' ? opening.which : null}
       data={data}
       figures={figureTexts(opening, money)}
       onEditSame={() => {
@@ -179,7 +185,7 @@ export function FilingSection(slot: FilingSlot) {
           buttonsKey={buttonsKey(slot, section)}
           headingRef={heading}
           onMark={mark}
-          ownLines={section.own === null ? [] : linesOf(section.own, todayFigures(slot))}
+          ownLinesOf={(filing) => linesOf(filing, todayFigures(slot))}
           linesOf={(filing) => linesOf(filing)}
           books={slot.books}
           onEdit={edit}

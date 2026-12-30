@@ -48,6 +48,8 @@ export type FilingOpening = {
   | {
       readonly mode: 'edit';
       readonly filing: TaxFiling;
+      /** Tells the filing from its twins (`filingMark`); null when it has none. */
+      readonly which: string | null;
       /** Today's figures, when the person may keep them in place of the old ones. */
       readonly offered: FiledFigures | null;
     }

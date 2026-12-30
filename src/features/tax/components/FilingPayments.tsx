@@ -17,10 +17,13 @@ export interface PaymentActions {
 export function FilingPayments({
   filing,
   books,
+  mark,
   payments,
 }: {
   filing: TaxFiling;
   books: readonly Book[];
+  /** `filingMark` of this filing. */
+  mark: string | null;
   payments: PaymentActions;
 }) {
   const { lines, record } = payments.of(filing);
@@ -35,7 +38,7 @@ export function FilingPayments({
               type="button"
               variant="outline"
               size="sm"
-              aria-label={filingActionName(recordText(direction), filing, books)}
+              aria-label={filingActionName(recordText(direction), filing, books, mark)}
               onClick={() => {
                 payments.onRecord(filing, direction);
               }}
