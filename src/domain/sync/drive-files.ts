@@ -40,6 +40,18 @@ export function readDriveName(name: string): DriveName | null {
   return takenAt !== undefined && id !== undefined ? { kind: 'safety-backup', takenAt, id } : null;
 }
 
+/**
+ * Oldest first: by creation time, then by file id, so that every Device picks the same one of
+ * two. Plain text order, which no Device's language changes.
+ */
+export function byCreation(
+  a: { readonly id: string; readonly createdTime: string },
+  b: { readonly id: string; readonly createdTime: string },
+): number {
+  if (a.createdTime !== b.createdTime) return a.createdTime < b.createdTime ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 /** Drive's limit for one property, key and value together, in UTF-8 bytes. */
 const PROPERTY_BYTES = 124;
 
