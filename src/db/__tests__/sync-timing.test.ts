@@ -20,14 +20,17 @@ async function pass(ms: number) {
   await tick(60);
 }
 
-/** No run before `ms` have passed, then one; a good run may have its one more pass. */
-async function nextRunAfter(device: Device, ms: number) {
+/**
+ * No run before `ms` have passed, then one. `good`: the run is not refused, so it may have its one
+ * more pass.
+ */
+async function nextRunAfter(device: Device, ms: number, good = false) {
   const before = lists(device);
   await pass(ms - 100);
   expect(lists(device)).toBe(before);
   await pass(100);
   await device.quiet();
-  expect([before + 1, before + 2]).toContain(lists(device));
+  expect(good ? [before + 1, before + 2] : [before + 1]).toContain(lists(device));
 }
 
 describe('§9 busy', () => {
@@ -38,11 +41,13 @@ describe('§9 busy', () => {
     await a.quiet();
     expect(a.status()).toMatchObject({ trouble: 'busy', waiting: 1 });
 
-    for (const seconds of [1, 2, 4, 8, 16, 32, 64, 64]) await nextRunAfter(a, seconds * 1000);
+    // Each of these meets one more planned `busy`; the eighth wait is followed by a good run.
+    for (const seconds of [1, 2, 4, 8, 16, 32, 64]) await nextRunAfter(a, seconds * 1000);
+    await nextRunAfter(a, 64_000, true);
 
     expect(await uploadedIds(world.drive, a)).toEqual(['coffee']);
     expect(a.status()).toMatchObject({ trouble: null, waiting: 0 });
-  }, 60_000);
+  });
 
   it.each([
     ['what Drive asks for', 120_000, 120_000],
@@ -53,7 +58,7 @@ describe('§9 busy', () => {
     await addEntry(a, 'coffee');
     await a.quiet();
 
-    await nextRunAfter(a, waited);
+    await nextRunAfter(a, waited, true);
 
     expect(await uploadedIds(world.drive, a)).toEqual(['coffee']);
   });
@@ -84,16 +89,25 @@ describe('§9 the times of a run', () => {
 
     shown('hidden');
     await a.quiet();
-    await pass(30_000);
-    const hidden = (await runsInFiveMinutes(a)) + (await runsInFiveMinutes(a));
-    expect(hidden).toBeGreaterThanOrEqual(1);
-    expect(hidden).toBeLessThanOrEqual(3);
+    // Find a hidden run to within a second, then time the next one from it.
+    const seen = lists(a);
+    for (let second = 0; second < 600 && lists(a) === seen; second += 1) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await tick(5);
+    }
+    await a.quiet();
+    expect(lists(a)).toBe(seen + 1);
+    await pass(298_000);
+    expect(lists(a)).toBe(seen + 1);
+    await pass(2000);
+    await a.quiet();
+    expect(lists(a)).toBe(seen + 2);
 
     const before = lists(a);
     shown('visible');
     await a.quiet();
     expect(lists(a)).toBe(before + 1);
-  }, 90_000);
+  });
 });
 
 describe('§9 offline and back online', () => {

@@ -6,6 +6,7 @@ import {
   type Entry,
   type EntryId,
   type MinorUnits,
+  SYNCED_BACKUP_TABLES,
   utcMillis,
 } from '@/domain';
 
@@ -99,11 +100,18 @@ export async function uploaded(drive: FakeDrive, device: Device): Promise<Backup
 export const uploadedIds = async (drive: FakeDrive, device: Device) =>
   (await uploaded(drive, device)).entries.map((row) => row.id).sort();
 
-/** What a Device holds of the person's money, to compare two Devices. */
-export const holdings = async (device: Device) => ({
-  entries: await entries(device),
-  markers: await markers(device),
-});
+/**
+ * Every column of every row of all synced tables, Delete Markers and Recently Deleted included,
+ * in a fixed order: to compare two Devices, or one before and after.
+ */
+export async function holdings(device: Device) {
+  const all: Record<string, string[]> = {};
+  for (const table of SYNCED_BACKUP_TABLES) {
+    const rows = await device.query(`SELECT * FROM ${table}`);
+    all[table] = rows.map((row) => JSON.stringify(row, Object.keys(row).sort())).sort();
+  }
+  return all;
+}
 
 /** Each Device saves while none can reach Drive; then they go online and check in turn. */
 export async function apart(devices: readonly Device[], work: () => Promise<unknown>) {

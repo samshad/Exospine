@@ -6,9 +6,12 @@ import { saveCurrency } from '../testing/currency-fixture';
 import {
   addEntry,
   deviceFiles,
+  entries,
   entryIds,
   entryStatement,
   ownFileName,
+  rewritten,
+  uploaded,
   uploadedIds,
 } from './helpers/sync-data';
 import { createWorld, type Device } from './helpers/sync-devices';
@@ -42,10 +45,19 @@ async function otherFile(from: Device, deviceName: string, text?: string, id = '
   });
 }
 
-/** The text of `from`'s file as a later app would write it, with one more Entry. */
+/**
+ * The text of `from`'s file as a later app would write it, with one Entry more, `only-newer`, that
+ * is in no other file.
+ */
 async function newerText(from: Device) {
   const file = fileNamed(await ownFileName(from));
-  const envelope = JSON.parse(file.text) as { migrations: string[] };
+  const text = await rewritten(file.text, (data) => ({
+    ...data,
+    entries: data.entries.flatMap((row) =>
+      row.id === 'rent' ? [row, { ...row, id: 'only-newer', title: 'only-newer' }] : [row],
+    ),
+  }));
+  const envelope = JSON.parse(text) as { migrations: string[] };
   return JSON.stringify({ ...envelope, migrations: [...envelope.migrations, '0999-later'] });
 }
 
@@ -80,27 +92,45 @@ describe('§9 a file from a newer version', () => {
     await a.check();
 
     expect(a.status().notices).toEqual([]);
-    expect(await entryIds(a)).toEqual(['coffee', 'from-later', 'rent']);
-    expect(await uploadedIds(world.drive, a)).toEqual(['coffee', 'from-later', 'rent']);
+    const all = ['coffee', 'from-later', 'only-newer', 'rent'];
+    expect(await entryIds(a)).toEqual(all);
+    expect(await uploadedIds(world.drive, a)).toEqual(all);
     expect(a.status()).toMatchObject({ waiting: 0, activity: 'up-to-date' });
   });
 });
 
 describe('§9 damaged and foreign files', () => {
-  it('skips a damaged file, names its Device, and goes on with the rest', async () => {
+  it.each([
+    ['that is not JSON', () => 'not json at all'],
+    [
+      'with an altered value under its old checksum',
+      (text: string) => {
+        const envelope = JSON.parse(text) as { data: { entries: Record<string, unknown>[] } };
+        for (const row of envelope.data.entries) {
+          Object.assign(row, { amount: 999_999, updated_at: 9000 });
+        }
+        return JSON.stringify(envelope);
+      },
+    ],
+  ])('skips a file %s, names its Device, and goes on with the rest', async (_, damage) => {
     const a = await world.device({ seed: [entryStatement('rent')] });
+    const good = fileNamed(await ownFileName(a)).text;
+    // Listed before the file of `b`, so that going on past it is what brings `tea` to `a`.
+    await otherFile(a, 'Old phone', damage(good));
     const b = await world.device();
-    await otherFile(a, 'Old phone', 'not json at all');
-    await addEntry(a, 'coffee');
-    await a.quiet();
-
-    await b.check();
-
-    expect(b.status().damaged).toEqual(['Old phone']);
-    expect(await entryIds(b)).toEqual(['coffee', 'rent']);
     await addEntry(b, 'tea');
     await b.quiet();
-    expect(await uploadedIds(world.drive, b)).toEqual(['coffee', 'rent', 'tea']);
+    await a.check();
+
+    for (const device of [a, b]) {
+      expect(device.status().damaged).toEqual(['Old phone']);
+      expect(await entries(device)).toEqual([
+        { id: 'rent', title: 'rent', amount: 1200 },
+        { id: 'tea', title: 'tea', amount: 1200 },
+      ]);
+    }
+    const rows = (await uploaded(world.drive, a)).entries;
+    expect(rows.map((row) => row.amount)).toEqual([1200, 1200]);
   });
 
   it('replaces its own damaged file at the next upload, losing nothing', async () => {

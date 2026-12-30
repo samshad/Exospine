@@ -1,5 +1,5 @@
 /** Plan §8 and §9 (QB1): the Account Tie, the status and the order of the notices. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FAKE_REFRESH_ANSWER } from '../testing/fake-login-port';
 import {
@@ -36,10 +36,7 @@ describe('§8 the Account Tie', () => {
 
     expect(a.status().notices).toEqual([{ kind: 'wrong-account', tiedEmail: PERSON.email }]);
     expect(a.status().tie).toEqual({ email: PERSON.email });
-    const changing = a.net.sent
-      .slice(before.sent)
-      .filter((one) => ['create', 'update', 'remove'].includes(one.op));
-    expect(changing).toEqual([]);
+    expect(a.net.sent).toHaveLength(before.sent);
     expect(drive()).toEqual(before.files);
     expect(await entryIds(a)).toEqual(['coffee', 'rent']);
 
@@ -64,6 +61,39 @@ describe('§8 the Account Tie', () => {
     expect(a.net.sent).toHaveLength(sent);
     expect(deviceFiles(world.drive)).toHaveLength(1);
     expect(await uploadedIds(world.drive, a)).toEqual(['rent']);
+  });
+});
+
+describe('§6 no request without a token', () => {
+  it('the harness refuses a signed-out Device without touching Drive', async () => {
+    const a = await world.device();
+    await a.database.session.signOut();
+    const sent = a.net.sent.length;
+
+    const answer = await a.net.create('v1-device-x.json', {}, '{}');
+
+    expect(answer).toMatchObject({ ok: false, error: { fault: 'signed-out' } });
+    expect(a.net.sent).toHaveLength(sent);
+    expect(deviceFiles(world.drive)).toHaveLength(1);
+  });
+
+  it('signed out half way through a run: the save waits and nothing uploads', async () => {
+    const a = await world.device();
+    const release = world.drive.hold('list');
+    const sent = a.net.sent.length;
+    await addEntry(a, 'coffee');
+    await vi.waitFor(() => {
+      expect(a.net.sent.length).toBeGreaterThan(sent);
+    });
+
+    await a.database.session.signOut();
+    release();
+    await a.quiet();
+
+    expect(a.net.sent.slice(sent).map((one) => one.op)).toEqual(['list']);
+    expect(await uploadedIds(world.drive, a)).toEqual([]);
+    expect(a.status()).toMatchObject({ activity: 'off', waiting: 1 });
+    expect(await entryIds(a)).toEqual(['coffee']);
   });
 });
 

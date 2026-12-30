@@ -14,6 +14,7 @@ import type { SyncStatus } from '@/domain/sync/status';
 import type { Statement } from '../../client/db-client';
 import { newQueryClient } from '../../hooks/query-client';
 import type { SaveKey } from '../../save/save-keys';
+import type { DriveToken } from '../../sync/drive-port';
 import { type Database, startDatabase } from '../../startup/start-database';
 import { createFakeDrive, type FakeDrive } from '../../testing/fake-drive';
 import { createFakeLoginPort, FAKE_REFRESH_ANSWER } from '../../testing/fake-login-port';
@@ -47,7 +48,12 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
   login.answerRefresh({ status: 200, body: { ...FAKE_REFRESH_ANSWER, ...account } });
   const disk = createDeviceDisk();
   let life: Life = { dead: true, die: () => undefined };
-  const net = createDeviceNet(drive, () => life);
+  let driveToken: DriveToken = () => Promise.resolve(null);
+  const net = createDeviceNet(
+    drive,
+    () => life,
+    () => ({ token: driveToken, online: () => login.isOnline() }),
+  );
   let database: Database;
   let queryClient: QueryClient = newQueryClient();
   let memory: MemoryClient;
@@ -79,7 +85,10 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
       requestPersistence: () => Promise.resolve(),
       storage,
       login,
-      drive: () => Promise.resolve(net),
+      drive: (token) => {
+        driveToken = token;
+        return Promise.resolve(net);
+      },
     });
     if (result.kind !== 'ready') throw new Error(`database did not start: ${result.kind}`);
     started = database = result.database;
@@ -101,6 +110,10 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
       return life.dead;
     },
     status: (): SyncStatus => database.sync.getStatus(),
+    /**
+     * Straight to the Save Tracker, not through a TanStack mutation: it does not wait for the write
+     * gate. A test about the gate must run a real hook with `device.queryClient`.
+     */
     async save(key: string, statements: readonly Statement[]) {
       return database.tracker.write(key as SaveKey, statements);
     },
@@ -157,6 +170,7 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
 
 export type Device = Awaited<ReturnType<typeof createDevice>>;
 
+/** Unlike in Google Drive, Devices of different accounts share the same files here. */
 export function createWorld() {
   let drive = createFakeDrive();
   const devices: Device[] = [];

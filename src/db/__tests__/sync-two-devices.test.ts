@@ -11,6 +11,7 @@ import {
   entryStatement,
   holdings,
   markers,
+  uploaded,
   uploadedIds,
 } from './helpers/sync-data';
 import { createWorld, tick } from './helpers/sync-devices';
@@ -118,7 +119,10 @@ describe('§3 changes reach the other Device, both ways', () => {
 
     for (const device of [a, b]) {
       expect(await entries(device)).toEqual([{ id: 'rent', title: 'rent', amount }]);
+      const rows = (await uploaded(world.drive, device)).entries;
+      expect(rows.map((row) => [row.id, row.amount])).toEqual([['rent', amount]]);
     }
+    expect(await holdings(a)).toEqual(await holdings(b));
   });
 
   it.each([
@@ -147,7 +151,10 @@ describe('§3 changes reach the other Device, both ways', () => {
 
     for (const device of [a, b]) {
       expect(await entries(device)).toEqual([{ id: 'rent', title: 'rent', amount: 999 }]);
+      const rows = (await uploaded(world.drive, device)).entries;
+      expect(rows.map((row) => [row.id, row.amount])).toEqual([['rent', 999]]);
     }
+    expect(await holdings(a)).toEqual(await holdings(b));
     expect(await uploadedIds(world.drive, a)).toEqual(['rent']);
   });
 });

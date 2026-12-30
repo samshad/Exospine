@@ -5,7 +5,7 @@
 import { err } from '@/domain/result';
 
 import type { DbClient, Statement } from '../../client/db-client';
-import type { DrivePort, DriveResult } from '../../sync/drive-port';
+import type { DrivePort, DriveResult, DriveToken } from '../../sync/drive-port';
 import type { FakeDrive, FakeDriveOp } from '../../testing/fake-drive';
 
 export const never = <T>() => new Promise<T>(() => undefined);
@@ -42,7 +42,17 @@ export interface DeviceNet extends DrivePort {
   setOffline(value: boolean): void;
 }
 
-export function createDeviceNet(drive: FakeDrive, life: () => Life): DeviceNet {
+/** `signedIn` gives the token asked for before each request; `online` tells why there is none. */
+export interface DeviceLogin {
+  token: DriveToken;
+  online: () => boolean;
+}
+
+export function createDeviceNet(
+  drive: FakeDrive,
+  life: () => Life,
+  login: () => DeviceLogin,
+): DeviceNet {
   const sent: SentRequest[] = [];
   let offline = false;
   let open = 0;
@@ -52,6 +62,12 @@ export function createDeviceNet(drive: FakeDrive, life: () => Life): DeviceNet {
   async function pass<T>(request: SentRequest, work: () => Promise<DriveResult<T>>) {
     const own = life();
     if (own.dead) return never<DriveResult<T>>();
+    // As the real client (plan §6): no request without a token.
+    const { token, online } = login();
+    const held = await token();
+    if (isDead(own)) return never<DriveResult<T>>();
+    if (held === null)
+      return err({ fault: online() ? ('signed-out' as const) : ('offline' as const) });
     sent.push(request);
     if (cut?.op === request.op) {
       if (cut.skip > 0) cut.skip -= 1;
@@ -97,6 +113,13 @@ export interface WriteStep extends StepOptions {
 export interface DeviceDisk {
   /** One write is refused (nothing stored), or with `done` stored and its answer lost. */
   failWrite(at?: WriteStep): void;
+  /**
+   * `work` runs once, just before the next write that matches: as something that lands between a
+   * merge's read and its write. It gets the database itself, past the Save Tracker.
+   */
+  meanwhile(matching: RegExp, work: (client: DbClient) => Promise<void>): void;
+  /** True once the work of `meanwhile` has run. */
+  happened(): boolean;
   /** The Device dies at a write: before it, or after with `done`. A cut `save` never answers. */
   cutAtWrite(at?: WriteStep): void;
   wrap(client: DbClient, life: Life): DbClient;
@@ -107,11 +130,19 @@ export function createDeviceDisk(): DeviceDisk {
   const plan = ({ done = false, skip = 0, matching }: WriteStep, cut: boolean) => {
     planned = matching ? { done, skip, cut, matching } : { done, skip, cut };
   };
+  let between: { matching: RegExp; work: (client: DbClient) => Promise<void> } | null = null;
+  let ran = false;
+  const touches = (statements: readonly Statement[], matching: RegExp) =>
+    statements.some(({ sql }) => matching.test(sql));
   const hits = (statements: readonly Statement[]) =>
-    planned !== null &&
-    (!planned.matching || statements.some(({ sql }) => planned?.matching?.test(sql)));
+    planned !== null && (!planned.matching || touches(statements, planned.matching));
 
   return {
+    meanwhile(matching, work) {
+      between = { matching, work };
+      ran = false;
+    },
+    happened: () => ran,
     failWrite: (at = {}) => {
       plan(at, false);
     },
@@ -123,6 +154,12 @@ export function createDeviceDisk(): DeviceDisk {
       close: () => client.close(),
       async transaction(statements, options) {
         if (life.dead) return never<undefined>();
+        if (between && touches(statements, between.matching)) {
+          const { work } = between;
+          between = null;
+          await work(client);
+          ran = true;
+        }
         const step = hits(statements) ? planned : null;
         if (!step) return client.transaction(statements, options);
         if (step.skip > 0) {
