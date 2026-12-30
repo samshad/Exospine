@@ -11,7 +11,7 @@ import { deviceFiles, holdings } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { joinChoiceAfterRestore } from '../../db/__tests__/helpers/sync-scenarios';
 import { type Box, boxOf, JOIN, openBox, type OpenBox } from './helpers/sync-boxes';
-import { type Answer, ANSWERS } from './helpers/sync-outcomes';
+import { type Answer, ANSWERS, reasons } from './helpers/sync-outcomes';
 import { must, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -147,12 +147,12 @@ async function stillAsked(held: OpenBox, notice: string, before: unknown) {
   expect(held.b.status().notices.map((one) => one.kind)).toContain(notice);
 }
 
-async function answered(held: OpenBox, entry: Answer) {
+async function answered(held: OpenBox, entry: Answer, copies: readonly unknown[]) {
   await waitFor(() => {
     expect(boxOf(entry.box)).not.toBeInTheDocument();
   }, SLOW);
   await held.b.quiet();
-  await entry.outcome(held, world.drive);
+  await entry.outcome(held, world.drive, copies);
 }
 
 describe('§10 a fault of an answer', () => {
@@ -160,6 +160,7 @@ describe('§10 a fault of an answer', () => {
     const held = await openBox(world, entry.from ?? entry.box);
     const { b, button, dialog, user } = held;
     const before = await holdings(b);
+    const copies = reasons(world.drive);
     const mend = await entry.set(held);
 
     await user.click(button(entry.name));
@@ -178,7 +179,7 @@ describe('§10 a fault of an answer', () => {
 
     await user.click(button(entry.name));
 
-    await answered(held, entry);
+    await answered(held, entry, copies);
     expect(screen.queryByText(entry.box.asks)).not.toBeInTheDocument();
   });
 });
@@ -193,6 +194,7 @@ describe('§10 storage refuses the write of an answer', () => {
     const held = await openBox(world, entry.box);
     const { b, button, user } = held;
     const before = await holdings(b);
+    const copies = reasons(world.drive);
     b.disk.failWrite({ matching: /entries|sync_state/ });
 
     await user.click(button(entry.name));
@@ -204,6 +206,6 @@ describe('§10 storage refuses the write of an answer', () => {
 
     await user.click(button(entry.name));
 
-    await answered(held, entry);
+    await answered(held, entry, copies);
   });
 });

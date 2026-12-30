@@ -29,7 +29,8 @@ export interface Answer {
   name: string;
   call: string;
   /** The whole outcome, on both Devices and in Drive. */
-  outcome: (held: OpenBox, drive: FakeDrive) => Promise<void>;
+  /** `copies`: the reasons of the Safety Backups that were there before the press. */
+  outcome: (held: OpenBox, drive: FakeDrive, copies: readonly unknown[]) => Promise<void>;
 }
 
 async function startedAgain({ b }: OpenBox, drive: FakeDrive) {
@@ -57,10 +58,11 @@ export const ANSWERS: readonly Answer[] = [
     box: JOIN,
     name: 'Replace with my Drive data',
     call: 'replace',
-    async outcome({ a, b }, drive) {
+    async outcome({ a, b }, drive, copies) {
       expect(await money(b)).toEqual({ rent: 1100 });
       expect(await money(must(a))).toEqual({ rent: 1100 });
-      expect(reasons(drive)).toEqual(['replace']);
+      // Plan §10: Replace saves one Safety Backup; a Restore before it left its own.
+      expect(reasons(drive)).toEqual([...copies, 'replace']);
     },
   },
   {

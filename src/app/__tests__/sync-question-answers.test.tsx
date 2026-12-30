@@ -7,7 +7,7 @@ import { setDevicePreferenceStatement } from '../../db/repositories/device-prefe
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { BOXES, boxOf, ERASED, openBox, REMOVED, WRONG } from './helpers/sync-boxes';
 import type { OpenBox } from './helpers/sync-boxes';
-import { ANSWERS, money } from './helpers/sync-outcomes';
+import { ANSWERS, money, reasons } from './helpers/sync-outcomes';
 import { DATA, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -55,6 +55,7 @@ describe('§10 a pressed button stays disabled until its action has answered', (
     const { b, app, button } = held;
     const others = entry.box.choices.filter((name) => name !== entry.name);
     for (const name of [entry.name, ...others]) expect(button(name)).toBeEnabled();
+    const copies = reasons(world.drive);
     const release = (['list', 'create', 'update'] as const).map((op) => b.net.hold(op));
 
     await entry.run(held, entry.name);
@@ -73,7 +74,7 @@ describe('§10 a pressed button stays disabled until its action has answered', (
     await b.quiet();
     expect(app.calls).toEqual([entry.call]);
     expect(b.status().notices.map((one) => one.kind)).not.toContain(entry.notice);
-    await entry.outcome(held, world.drive);
+    await entry.outcome(held, world.drive, copies);
     expect(screen.queryByText(entry.box.asks)).not.toBeInTheDocument();
   });
 });
