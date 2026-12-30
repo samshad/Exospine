@@ -36,6 +36,8 @@ export interface OpenOptions {
   notices?: readonly SyncNotice[];
   /** Run on the restarted Device before the app is drawn. */
   before?: () => void;
+  /** A page already in history behind the first one, for Back to go to. */
+  from?: string;
 }
 
 /** Notices that come while the app runs, and who on the screen is to hear of them. */
@@ -98,7 +100,8 @@ export async function openApp(device: Device, path = '/', options: OpenOptions =
     await device.restart({ connect: false });
     options.before?.();
     const database = watched(device.database, calls, options, later);
-    return renderApp({ path: at, start: () => Promise.resolve({ kind: 'ready', database }) });
+    const { from } = options;
+    return renderApp({ path: at, from, start: () => Promise.resolve({ kind: 'ready', database }) });
   }
   await onboarded(device);
   let view = await draw(path);
