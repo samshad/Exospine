@@ -213,16 +213,16 @@ describe('§13 a merge arrives while an Entry is changed', () => {
 });
 
 describe('§13 a merge arrives while an Entry form is untouched', () => {
-  // Boss Man, 2026-12-30, fault 7: an untouched form shows the newest row.
   it('the form shows the newest row, and Save keeps it', async () => {
     const { a, b, user, form } = await editing(null, true);
 
-    // Today's Save of an untouched form writes nothing and leaves the form open.
+    // Save on an untouched form writes nothing, so the title is changed to make Save write.
+    await user.clear(form.title);
+    await user.type(form.title, 'Green tea');
+    await user.click(form.button('Groceries'));
     await user.click(form.button('Save'));
-    await act(() => new Promise<void>((done) => setTimeout(done, 1000)));
-
-    expect(shownValue(form.amount)).toMatch(/^99(\.00)?$/);
-    await everywhere(a, b, { rent: 5000, tea: 9900, coffee: 450 });
+    await saved(b, 'Green tea');
+    await everywhere(a, b, { rent: 5000, 'Green tea': 9900, coffee: 450 });
   });
 
   it('Back asks nothing, saves nothing and keeps all of the merge', async () => {

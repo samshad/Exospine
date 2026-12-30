@@ -45,6 +45,7 @@ describe('a run of Sync after an error of the login server', () => {
         await vi.advanceTimersByTimeAsync(200);
       });
     };
+    expect(database).toBeDefined();
     await runAfter(0);
     await runAfter(9_000);
     await runAfter(8_500);

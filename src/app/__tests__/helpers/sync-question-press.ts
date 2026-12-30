@@ -39,7 +39,13 @@ export async function pressedOnItsWay(world: World, from: string) {
   const answer = await answerOf();
   // The page really is still on its way at the press.
   expect(reportsHeading()).not.toBeInTheDocument();
-  await user.click(answer);
+  // A direct press: `user.click` takes a moment, in which the page can be drawn after all.
+  const atClick: (HTMLElement | null)[] = [];
+  answer.addEventListener('click', () => atClick.push(reportsHeading()), { capture: true });
+  act(() => {
+    answer.click();
+  });
+  expect(atClick).toEqual([null]);
 
   await screen.findByRole('heading', { level: 1, name: 'Reports', hidden: true }, SLOW);
   await act(() => new Promise<void>((done) => setTimeout(done, 500)));

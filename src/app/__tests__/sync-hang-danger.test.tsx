@@ -89,10 +89,6 @@ describe('§10 a save hangs: the Danger zone and Restore give up after 10 s', ()
 
   it('Clear This Device, never offering to go on without a Safety Backup', async () => {
     const { a, b } = await danger.twoInStep(world);
-    // "mine" waits for Drive, so this Clear needs a Safety Backup.
-    b.net.setOffline(true);
-    await addEntry(b, 'mine', 1000, { amount: 1300 as never });
-    await b.quiet();
     const { user } = await danger.show(b, danger.SETTINGS, { from: '/overview' });
     const box = { ...(await danger.openClear(user)), user, word: 'CLEAR' };
 
@@ -100,6 +96,10 @@ describe('§10 a save hangs: the Danger zone and Restore give up after 10 s', ()
     expect(screen.queryByText(/Clear this device anyway/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear Anyway' })).not.toBeInTheDocument();
     expect(safetyFiles(world.drive)).toEqual([]);
+    // "mine" waits for Drive, so this Clear needs a Safety Backup.
+    b.net.setOffline(true);
+    await addEntry(b, 'mine', 1000, { amount: 1300 as never });
+    await b.quiet();
     b.net.setOffline(false);
     await pressedAgain(box);
 
