@@ -92,6 +92,18 @@ describe('§11 a closed box has answered nothing', () => {
     await unanswered(held, entry.box, drive);
   });
 
+  it.each(BOXES)('$notice, Back with the box opened from the banner', async (box) => {
+    const held = await openBox(world, box, '/', { from: '/entries' });
+    await act(async () => held.a?.check());
+    const drive = driveNow();
+
+    await act(async () => held.app.router.navigate(-1));
+    await boxClosed();
+
+    await screen.findByText(box.asks, {}, SLOW);
+    await unanswered(held, box, drive);
+  });
+
   it.each(BOXES)('$notice, Reload with the box open: the notice and no box', async (box) => {
     const held = await openBox(world, box);
     await act(async () => held.a?.check());
