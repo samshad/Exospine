@@ -1,7 +1,7 @@
 import type { EraseAllResult } from '@/domain/sync/status';
 import { OTHER_TAB_TEXT } from '@/shared/lib/restore-clear-texts';
 
-import { OFFLINE_TEXT, type SignInStatus, STILL_SAVING_TEXT } from './sign-in-view';
+import { CHECKING_TEXT, OFFLINE_TEXT, type SignInStatus, STILL_SAVING_TEXT } from './sign-in-view';
 
 export const ERASE_ALL_TEXT = 'Erase All Data';
 export const ERASE_ALL_HINT = 'Erase your Google Drive data and this device';
@@ -41,7 +41,7 @@ export function eraseBlockedText(
   otherAccount: boolean,
   tiedEmail: string | null,
 ): string | null {
-  if (session === 'checking') return 'Checking your sign-in…';
+  if (session === 'checking') return CHECKING_TEXT;
   if (session === 'offline') return OFFLINE_TEXT;
   if (session !== 'signed-in') return SIGN_IN_TO_ERASE_TEXT;
   if (!otherAccount) return null;

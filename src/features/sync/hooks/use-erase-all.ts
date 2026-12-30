@@ -6,28 +6,9 @@ import { SIGN_IN_OFFERED } from '@/shared/lib/sign-in-offered';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import type { EraseAllState } from '../model/erase-all-state';
 import { eraseBlockedText, eraseFaultText } from '../model/erase-all-texts';
 import { syncStatusLine } from '../model/sync-status-line';
-
-export interface EraseAllState {
-  /** Whether the Danger zone has the row at all. */
-  readonly shown: boolean;
-  readonly open: boolean;
-  readonly isErasing: boolean;
-  /** Asked at each press of Back, as `isErasing` comes a moment after the press. */
-  readonly isEraseRunning: () => boolean;
-  /** Set once the Erase has begun and is not done: it goes on by itself. */
-  readonly unfinished: string | null;
-  /** Why the button is off, apart from the typed word. */
-  readonly blocked: string | null;
-  /** What the last press answered. */
-  readonly fault: string | null;
-  readonly typed: string;
-  readonly onType: (typed: string) => void;
-  readonly onOpen: () => void;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly onConfirm: () => void;
-}
 
 /** Container hook for the Erase All Data row and its box. */
 export function useEraseAll(onResetBookScope: () => void): EraseAllState {

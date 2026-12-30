@@ -11,7 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useId } from 'react';
 
-import type { EraseAllState } from '../hooks/use-erase-all';
+import type { EraseAllState } from '../model/erase-all-state';
 import { ERASE_ALL_HINT, ERASE_ALL_TEXT } from '../model/erase-all-texts';
 
 /** The Erase All Data box: it needs ERASE typed, and says what goes and what stays. */
