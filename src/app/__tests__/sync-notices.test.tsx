@@ -92,14 +92,14 @@ const CASES: readonly Case[] = [
   },
 ];
 
+/** The plan gives no mark between two texts of one notice: a full stop or none. */
 const whole = (texts: readonly string[]) =>
-  new RegExp(texts.map((one) => one.replace(/[.?()]/g, '\\$&')).join('\\s*'));
+  new RegExp(`^${texts.map((one) => one.replace(/[.?()]/g, '\\$&')).join('\\.?\\s*')}$`);
 
 async function seeBanner(entry: Case) {
-  const line = await screen.findByText(whole(entry.texts.slice(0, 1)), {}, SLOW);
+  const line = await screen.findByText(whole(entry.texts), {}, SLOW);
   const banner = line.closest<HTMLElement>('[role="status"]');
   if (!banner) throw new Error('the banner is not role="status"');
-  for (const text of entry.texts) expect(banner).toHaveTextContent(text);
   for (const name of entry.button) {
     expect(within(banner).getByRole('button', { name })).toBeEnabled();
   }
@@ -177,13 +177,12 @@ describe('§11 B6 one notice on Data & Backup', () => {
     const { b } = await entry.setUp(world);
     await openApp(b, DATA);
 
-    const first = whole(entry.texts.slice(0, 1));
+    const first = whole(entry.texts);
     await waitFor(() => {
       expect(screen.getAllByText(first)).toHaveLength(entry.onData ?? 1);
     }, SLOW);
     // The pinned notices stand above the sign-in state.
     const line = noticeLine(must(screen.getAllByText(first)[0]));
-    for (const text of entry.texts) expect(line).toHaveTextContent(text);
     for (const name of entry.button) {
       expect(within(line).getByRole('button', { name })).toBeInTheDocument();
     }

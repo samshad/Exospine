@@ -175,7 +175,7 @@ describe('§10 a fault of an answer', () => {
 
     const said = await within(dialog).findByRole('alert', {}, SLOW);
     if (entry.text === null) expect(said.textContent.trim()).not.toBe('');
-    else expect(said).toHaveTextContent(entry.text);
+    else expect(said.textContent).toBe(entry.text);
     for (const name of entry.box.choices) {
       await waitFor(() => {
         expect(button(name)).toBeEnabled();

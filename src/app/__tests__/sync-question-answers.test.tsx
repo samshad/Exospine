@@ -1,5 +1,5 @@
 /** Plan §10 and §11 B7 (QB2): each button of a question box does its action once. */
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setDevicePreferenceStatement } from '../../db/repositories/device-preferences-repository';
@@ -43,7 +43,8 @@ describe('§11 B7 what a box says', () => {
     const { dialog, button } = await openBox(world, box);
 
     expect(dialog).toHaveTextContent(box.asks);
-    for (const effect of box.effects) expect(dialog).toHaveTextContent(effect);
+    // Each is the whole text of its element: nothing may stand before or after it there.
+    for (const effect of box.effects) expect(within(dialog).getByText(effect)).toBeInTheDocument();
     for (const name of box.choices) expect(button(name)).toBeEnabled();
     expect(screen.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
   });
