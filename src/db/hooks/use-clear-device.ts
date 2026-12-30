@@ -4,6 +4,7 @@ import type { DbError } from '../client/db-client';
 import { AnswerLostError, StorageError } from '../client/storage-error';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { getSyncState, hasUnsent } from '../repositories/sync-state-repository';
+import { savesHang } from '../save/saves-hang';
 import { clearThisDevice } from '../snapshot/clear-device';
 import { endCleared } from '../snapshot/end-clear';
 import { SYNC_ACTION_KEY } from '../sync/write-gate';
@@ -18,6 +19,9 @@ export class StoppedTabClearError extends StorageError {}
 
 /** Tied, with data Drive may not have, and no Safety Backup: nothing was cleared, so ask the person. */
 export class ClearSafetyBackupError extends Error {}
+
+/** A save got no answer in 10 s: nothing was copied or cleared. */
+export class SavingClearError extends Error {}
 
 export interface ClearDeviceInput {
   readonly withoutSafetyBackup?: true;
@@ -58,12 +62,22 @@ export function useClearDevice(
       (await getSyncState(client, 'ownRevision')) !== null
     )
       return;
-    if ((await sync.beforeClear()).kind !== 'done') throw new ClearSafetyBackupError();
+    const { kind } = await sync.beforeClear();
+    if (kind === 'saving') throw new SavingClearError();
+    if (kind !== 'done') throw new ClearSafetyBackupError();
+  }
+
+  /** A clear behind a hanging save would be stored late, after the person was answered. */
+  async function refuseHanging(): Promise<void> {
+    if (await savesHang(tracker)) throw new SavingClearError();
   }
 
   /** A stopped tab gives the disk's reason too, so the tracker is asked. A lost answer stays one. */
   const clear = async (input: ClearVariables) => {
+    await refuseHanging();
     if (!input?.withoutSafetyBackup) await keepCopy();
+    // Again: a save may have begun to hang while the copy was made.
+    await refuseHanging();
     try {
       await clearThisDevice(tracker);
     } catch (error) {

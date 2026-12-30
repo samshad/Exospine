@@ -9,6 +9,7 @@ import { cutPropertyValue, safetyBackupFileName, schemaVersionOf } from '@/domai
 import { deviceNow, deviceTimeZone } from '@/shared/lib/device-clock';
 import { newId } from '@/shared/lib/new-id';
 
+import { writeGateOf } from '../hooks/query-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { type MergeBase, readMergeBase } from '../repositories/sync-state-repository';
 import { buildBackupSnapshot } from '../snapshot/export-snapshot';
@@ -75,12 +76,25 @@ async function copyData(
   return ok({ id, base });
 }
 
-/** Never rejects. An error means there is no copy, and then nothing may be replaced. */
+/** `saving`: the saves gave no quiet moment, so nothing was read and Drive was not asked. */
+export type CopyError = DriveError | { readonly fault: 'saving' };
+
+/** What an action answers when it has no copy. */
+export const noCopy = ({ fault }: CopyError) =>
+  ({ kind: fault === 'saving' ? 'saving' : 'safety-failed' }) as const;
+
+/**
+ * Never rejects. An error means there is no copy, and then nothing may be replaced. The waiting
+ * saves come first: a copy without them would be followed by a second one.
+ */
 export async function saveSafetyBackup(
   run: SyncRun,
   reason: SafetyReason,
-): Promise<Result<SafetyBackup, DriveError>> {
+): Promise<Result<SafetyBackup, CopyError>> {
   try {
+    const gate = writeGateOf(run.queryClient);
+    if (!gate) return err({ fault: 'failed' });
+    if (!(await gate.quiet(run.tracker))) return err({ fault: 'saving' });
     return await copyData(run, reason);
   } catch {
     return err({ fault: 'failed' });

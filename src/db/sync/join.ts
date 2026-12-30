@@ -26,8 +26,9 @@ import { joinEmptyDrive, placeStatements, tieStatements } from './first-upload';
 import { type UsableFiles, usableFiles } from './place-files';
 import { type DriveListing, readListing } from './read-listing';
 import { noticeStatement, planReplacement, replaceData } from './replace';
-import { type SafetyBackup, saveSafetyBackup } from './safety-backup';
+import { noCopy, type SafetyBackup, saveSafetyBackup } from './safety-backup';
 import { joinKey } from './sync-pass';
+import { notWritten } from './sync-run';
 import { writeMerge } from './write-merge';
 
 /** How often the plan is made again when a save came between it and the write. */
@@ -214,12 +215,12 @@ export async function combine(parts: ActionParts): Promise<Answer> {
   if ('kind' in source) return source;
   // A file that could not be fetched would be merged later, against a Device that has joined.
   if (source.files.fault) return faultResult(source.files.fault);
-  if (!(await record(parts))) return FAILED;
+  if (!(await record(parts))) return notWritten(parts.run);
   return retried(parts, async () => {
     const answer = await combineTurn(parts, source, null);
     if (answer.kind !== 'need-copy') return answer;
     const saved = await saveSafetyBackup(parts.run, 'brake');
-    return saved.ok ? combineTurn(parts, source, saved.value) : { kind: 'safety-failed' };
+    return saved.ok ? combineTurn(parts, source, saved.value) : noCopy(saved.error);
   });
 }
 
@@ -234,9 +235,9 @@ export async function replaceWithDrive(parts: ActionParts): Promise<Answer> {
     const { code, devices } = data;
     return stopAt(parts, source.listing, { kind: 'currency-clash', code, devices });
   }
-  if (!(await record(parts))) return FAILED;
+  if (!(await record(parts))) return notWritten(parts.run);
   return retried(parts, async () => {
     const saved = await saveSafetyBackup(parts.run, 'replace');
-    return saved.ok ? replaceTurn(parts, source, data, saved.value) : { kind: 'safety-failed' };
+    return saved.ok ? replaceTurn(parts, source, data, saved.value) : noCopy(saved.error);
   });
 }

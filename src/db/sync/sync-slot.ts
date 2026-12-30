@@ -16,17 +16,22 @@ export function createSyncSlot() {
 
   return {
     inTurn,
-    /** The same action asked again gets the same answer; another one is told `busy`. */
+    /**
+     * The same action asked again gets the same answer; another one is told `busy`. `refuse` runs
+     * before the action waits for its turn: what it answers is the answer, and `work` never starts.
+     */
     act<T = SyncActionResult>(
       name: string,
       work: () => Promise<T>,
+      refuse?: () => Promise<T | null>,
     ): Promise<T | { readonly kind: 'busy' }> {
       if (action) {
         // One name is one action, so its answer has the same type.
         if (action.name === name) return action.answer as Promise<T>;
         return Promise.resolve({ kind: 'busy' });
       }
-      const answer = inTurn(work).finally(() => {
+      const asked = refuse ? refuse().then((no) => no ?? inTurn(work)) : inTurn(work);
+      const answer = asked.finally(() => {
         action = null;
       });
       action = { name, answer };

@@ -19,6 +19,7 @@ import {
 } from '@/shared/lib/restore-tied-texts';
 
 import { AnswerLostError } from '../client/storage-error';
+import { writeGateOf } from '../hooks/query-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import {
   failIfChangedSince,
@@ -42,6 +43,7 @@ import { placeStatements } from './first-upload';
 import { readListing } from './read-listing';
 import { noticeStatement } from './replace';
 import { jobStatement } from './restore-job';
+import type { DriveError } from './drive-port';
 import { saveSafetyBackup } from './safety-backup';
 import type { SyncRun } from './sync-run';
 import { readEpochPlace } from './upload';
@@ -49,8 +51,8 @@ import { readEpochPlace } from './upload';
 export type RestoreAllResult =
   | { readonly kind: 'done'; readonly primaryAccountId: AccountId | null }
   | SyncActionFault
-  /** `sync-question`: a Sync notice has to be answered first. */
-  | { readonly kind: 'sync-question' | 'answer-lost' };
+  /** `sync-question`: a Sync notice has to be answered first. `hanging`: a save gets no answer. */
+  | { readonly kind: 'sync-question' | 'answer-lost' | 'hanging' };
 
 type Answer = Result<RestoreBackupResult, RestoreBackupError>;
 
@@ -74,6 +76,10 @@ export function restoreAnswer(
       return no('busy', RESTORE_FAILED_TEXT);
     case 'saving':
       return no('unsaved-changes', RESTORE_UNSAVED_TEXT);
+    case 'hanging':
+      return no('saving', RESTORE_UNSAVED_TEXT);
+    case 'offline':
+      return no('offline', RESTORE_DRIVE_SAFETY_TEXT);
     case 'failed':
       return no('storage', RESTORE_FAILED_TEXT);
     case 'answer-lost':
@@ -82,6 +88,10 @@ export function restoreAnswer(
       return no('safety-backup-failed', RESTORE_DRIVE_SAFETY_TEXT);
   }
 }
+
+/** Drive gave no answer before anything changed. Being offline is told as the reason. */
+const noRead = ({ fault }: DriveError) =>
+  ({ kind: fault === 'offline' ? 'offline' : 'safety-failed' }) as const;
 
 /** How often the copy is made anew when a save came between it and the write. */
 const TRIES = 3;
@@ -96,25 +106,32 @@ async function attempt(
   let safetyId: string | null = null;
   if (!isUntouched(await readSyncedData(run.client))) {
     const saved = await saveSafetyBackup(run, 'restore');
-    if (!saved.ok) return { kind: 'safety-failed' };
+    if (!saved.ok) {
+      return saved.error.fault === 'saving' ? { kind: 'saving' } : noRead(saved.error);
+    }
     ({ id: safetyId, base } = saved.value);
   }
   // A tied Device records until a Clear.
   if (!base.recording) return { kind: 'failed' };
   const restoreId = newId();
-  // A save that failed meanwhile would be tried again on the restored rows.
-  if (run.tracker.getState().unsavedCount > 0) return { kind: 'saving' };
-  const written = await writeRestore(run, data, {
-    before: [failIfChangedSince(base), PAUSE_RECORDING],
-    after: [
-      RESUME_RECORDING,
-      ...FORGET_DRIVE_NOTES,
-      ...placeStatements(markerAfterRestore(marker, restoreId)),
-      jobStatement({ kind: 'restore', restoreId, before: marker }),
-      ...(safetyId === null ? [] : [noticeStatement({ kind: 'safety-saved', safetyId })]),
-    ],
-    stopped: run.stopped,
-  });
+  const gate = writeGateOf(run.queryClient);
+  if (!gate) return { kind: 'failed' };
+  // A save that waits or fails would be stored on the restored rows.
+  const turn = await gate.whenQuiet(run.tracker, () =>
+    writeRestore(run, data, {
+      before: [failIfChangedSince(base), PAUSE_RECORDING],
+      after: [
+        RESUME_RECORDING,
+        ...FORGET_DRIVE_NOTES,
+        ...placeStatements(markerAfterRestore(marker, restoreId)),
+        jobStatement({ kind: 'restore', restoreId, before: marker }),
+        ...(safetyId === null ? [] : [noticeStatement({ kind: 'safety-saved', safetyId })]),
+      ],
+      stopped: run.stopped,
+    }),
+  );
+  if (turn === null) return { kind: 'saving' };
+  const written = turn.value;
   if (written.kind === 'unread') return { kind: 'failed' };
   const done = { kind: 'done', primaryAccountId: written.primaryAccountId } as const;
   if (written.kind === 'written') return done;
@@ -136,7 +153,7 @@ export async function restoreAll(parts: ActionParts, data: BackupData): Promise<
   if (device.tie === null || account(device.tie) === null) return { kind: 'safety-failed' };
   if ((await getSyncState(run.client, 'job')) !== null) return { kind: 'busy' };
   const listed = await readListing(run.drive, device.deviceId);
-  if (!listed.ok) return { kind: 'safety-failed' };
+  if (!listed.ok) return noRead(listed.error);
   const { marker, removed } = listed.value;
   // `behind` is no reason to stop: the person's Restore is the newer wish.
   if (removed || standing(await readEpochPlace(run.client), marker) === 'erased') {

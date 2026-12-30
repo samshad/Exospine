@@ -29,8 +29,10 @@ import type { DrivePort } from './drive-port';
 import { eraseAll } from './erase';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
-import { restoreAll, restoreAnswer } from './restore-all';
+import { createOfflineAsks } from './offline-asks';
+import { restoreAll, type RestoreAllResult, restoreAnswer } from './restore-all';
 import { readSafetyDownload } from './safety-download';
+import { createSaveWaits } from './save-waits';
 import { startAgain } from './start-again';
 import { accountOf, syncPass } from './sync-pass';
 import { createSyncRun, type SyncRun } from './sync-run';
@@ -87,6 +89,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   let seen = 0;
   const undo: (() => void)[] = [];
   const findings = newFindings();
+  const asks = createOfflineAsks(session);
   const slot = createSyncSlot();
   const status = createSyncStatus({
     client,
@@ -127,7 +130,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     if (stopped || !queries) return {};
     try {
       // After a failed token refresh only this asks again while the browser stays online.
-      if (session.getState().kind === 'offline') await session.check();
+      await asks.forRun();
       if (isStopped()) return {};
       seen = await readSeq(client);
     } catch {
@@ -144,7 +147,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   ): Promise<T | SyncActionFault> {
     if (stopped || !queries) return { kind: 'stopped' };
     try {
-      if (session.getState().kind === 'offline') await session.check();
+      await asks.now();
       if (session.getState().kind === 'offline') return { kind: 'offline' };
       const syncRun = newRun(queries);
       const account = (tie: StoredTie = null) =>
@@ -165,16 +168,23 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     const answer = await guardedly(work);
     // It uploads after a write, and looks again after a question that no longer holds.
     if (['done', 'not-asked', 'missing', 'damaged'].includes(answer.kind)) timer.wish();
-    await status.refresh();
+    // Only what wrote is worth the wait: the reads may hang behind a save, and hold the slot.
+    if (answer.kind === 'done' || answer.kind === 'waiting') await status.refresh();
+    else void status.refresh();
     return answer;
   }
 
+  const { whenHanging, whenNotQuiet } = createSaveWaits(tracker, () => (stopped ? null : queries));
   const act = (name: string, work: (parts: ActionParts) => Promise<SyncActionResult>) =>
-    slot.act(name, () => perform(work));
+    slot.act(name, () => perform(work), whenNotQuiet);
 
   const timer = createSyncTimer({
     run: () => slot.inTurn(run),
-    onOnline: (listener) => login.onOnline(listener),
+    onOnline: (listener) =>
+      login.onOnline(() => {
+        asks.online();
+        listener();
+      }),
   });
 
   /** After the Save Tracker settled: was it a change that Sync has to send? */
@@ -200,6 +210,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       undo.push(
         tracker.subscribe(() => void saved()),
         session.subscribe(() => {
+          // Before the run that follows: it must not ask for what was just answered.
+          asks.seen();
           void status.refresh();
           timer.wish();
         }),
@@ -212,13 +224,26 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     checkNow: timer.wish,
     // Named by the file: another file is another action. The next run goes on with its job.
     async restore(envelope, repairedCount) {
-      const outcome = await slot.act(`restore ${envelope.checksum}`, () =>
-        perform((parts) => restoreAll(parts, envelope.data)),
+      const outcome = await slot.act<RestoreAllResult>(
+        `restore ${envelope.checksum}`,
+        () =>
+          perform(async (parts) => {
+            const answer = await restoreAll(parts, envelope.data);
+            // A token that could not be renewed turns the session `offline` only on the way.
+            const offline = session.getState().kind === 'offline';
+            return answer.kind === 'safety-failed' && offline ? { kind: 'offline' } : answer;
+          }),
+        async () => (await whenHanging('hanging')) ?? whenNotQuiet(),
       );
       return restoreAnswer(outcome, tracker, envelope, repairedCount);
     },
+    // No copy, so a refused save does not stop it; only one that hangs does.
     eraseAll: () =>
-      slot.act<EraseAllResult>('erase', () => perform((parts) => eraseAll(parts, cleared))),
+      slot.act<EraseAllResult>(
+        'erase',
+        () => perform((parts) => eraseAll(parts, cleared)),
+        () => whenHanging('saving'),
+      ),
     combine: () => act('combine', combine),
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),

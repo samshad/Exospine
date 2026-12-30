@@ -9,7 +9,7 @@ import { getSyncState, readMergeBase } from '../repositories/sync-state-reposito
 import { type ActionParts, faultResult } from './action-parts';
 import { mergeQuietly, readUnseen } from './check';
 import type { Read } from './place-files';
-import { saveSafetyBackup } from './safety-backup';
+import { noCopy, saveSafetyBackup } from './safety-backup';
 import { readTiedListing } from './tied-listing';
 import { readEpochPlace } from './upload';
 
@@ -66,7 +66,7 @@ async function answerBrake(parts: ActionParts, kind: 'apply' | 'keep'): Promise<
     if (kind === 'keep') result = await mergeQuietly(run, read, { kind });
     else {
       const saved = await saveSafetyBackup(run, 'brake');
-      if (!saved.ok) return { kind: 'safety-failed' };
+      if (!saved.ok) return noCopy(saved.error);
       result = await mergeQuietly(run, read, { kind, copy: saved.value });
     }
     if (result.kind === 'stale') continue;
