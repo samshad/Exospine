@@ -11,6 +11,8 @@ import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import type { DrivePort, DriveResult } from './drive-port';
+import type { NewerFile } from './place-files';
+import type { KeptSafetyHolder } from './safety-backup';
 
 export interface SyncRun {
   readonly client: ReadClient;
@@ -21,18 +23,14 @@ export interface SyncRun {
   readonly stopped: () => boolean;
   /** Damaged files by id and revision, with the Device name, kept for this start. */
   readonly damagedFiles: Map<string, string>;
+  /** Files from a newer version by id and revision, kept for this start. */
+  readonly newerFiles: Map<string, NewerFile>;
+  readonly keptSafety: KeptSafetyHolder;
   /** Notes about Sync's own files. False: not written. */
   readonly write: (statements: readonly Statement[]) => Promise<boolean>;
 }
 
-export interface SyncRunParts {
-  readonly client: ReadClient;
-  readonly tracker: Database['tracker'];
-  readonly queryClient: QueryClient;
-  readonly drive: DrivePort;
-  readonly stopped: () => boolean;
-  readonly damagedFiles: Map<string, string>;
-}
+export type SyncRunParts = Omit<SyncRun, 'write'>;
 
 function guarded(drive: DrivePort, stopped: () => boolean): DrivePort {
   async function ask<T>(request: () => Promise<DriveResult<T>>): Promise<DriveResult<T>> {

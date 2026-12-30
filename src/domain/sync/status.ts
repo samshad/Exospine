@@ -22,6 +22,31 @@ export type SyncNotice =
   | { readonly kind: 'restored'; readonly safetyId: string | null }
   | { readonly kind: 'safety-saved'; readonly safetyId: string };
 
+/** Why an action of the person did not come to `done`. */
+export type SyncActionFault =
+  /** Every file that could be read is damaged; these are their Devices. */
+  | { readonly kind: 'damaged'; readonly devices: readonly string[] }
+  | {
+      /** `saving`: no quiet moment. `not-asked`: the question is no longer open. */
+      readonly kind:
+        | 'safety-failed'
+        | 'missing'
+        | 'newer'
+        | 'saving'
+        | 'offline'
+        | 'busy'
+        | 'failed'
+        | 'stopped'
+        | 'not-asked';
+    };
+
+/** What an action of the person came to. No action rejects. */
+export type SyncActionResult = { readonly kind: 'done' } | SyncActionFault;
+
+/** A Safety Backup as a file for this Device: `missing` when Drive no longer has it. */
+export type SafetyDownloadResult =
+  { readonly kind: 'done'; readonly filename: string; readonly text: string } | SyncActionFault;
+
 /**
  * `waiting` counts only the items a person knows of, while `up-to-date` also needs markers and
  * Recently Deleted copies to be sent: the activity `waiting` with the count 0 is possible.
@@ -32,7 +57,8 @@ export interface SyncStatus {
   readonly activity: 'off' | 'uploading' | 'up-to-date' | 'waiting' | 'offline';
   readonly waiting: number;
   readonly lastUploadAt: UtcMillis | null;
-  readonly trouble: 'busy' | 'full' | 'failed' | null;
+  /** `missing`: Drive holds no file with the data this Device has to take over. */
+  readonly trouble: 'busy' | 'full' | 'failed' | 'missing' | null;
   /** The names of the Devices whose file is damaged. */
   readonly damaged: readonly string[];
   /** Already in order. */

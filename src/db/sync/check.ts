@@ -2,38 +2,28 @@
  * Looks at what other Devices wrote and merges it. Files are downloaded and checked first; only
  * the plan and its write happen while saves are held back.
  */
-import { type Brake, checkBrake } from '@/domain/sync/brake';
-import { type CurrencyClash, mergeDevices, type NamedFile } from '@/domain/sync/currency-merge';
-import { type EpochMarker, isSamePlace } from '@/domain/sync/epoch';
+import { type Brake, checkBrake, keepItems } from '@/domain/sync/brake';
+import { type CurrencyClash, mergeDevices } from '@/domain/sync/currency-merge';
 
 import { writeGateOf } from '../hooks/query-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
-import { getSyncState, readAutoMade, readMergeBase } from '../repositories/sync-state-repository';
+import {
+  deleteSyncStateStatement,
+  getSyncState,
+  readAutoMade,
+  readMergeBase,
+} from '../repositories/sync-state-repository';
 import { readSyncedData } from '../snapshot/export-snapshot';
-import type { DriveError, DriveFile } from './drive-port';
-import { readDriveDeviceFile } from './read-device-file';
+import type { DriveFile } from './drive-port';
+import { isOfPlace, type Read, readFiles, type Unreadable } from './place-files';
 import type { DriveListing } from './read-listing';
+import { noticeStatement } from './replace';
+import type { SafetyBackup } from './safety-backup';
 import type { SyncRun } from './sync-run';
 import { writeMerge } from './write-merge';
 
 /** How often a plan is made again when a save or a Clear came in between. */
 const PLANS = 3;
-
-interface Seen {
-  readonly id: string;
-  readonly revision: string;
-}
-
-interface Read {
-  readonly files: readonly NamedFile[];
-  readonly seen: readonly Seen[];
-  /** The names of the Devices whose file is damaged. */
-  readonly damaged: readonly string[];
-  /** A file that could not be fetched; the others are merged all the same. */
-  readonly fault?: DriveError;
-  /** A file of this Device was not fetched: an upload now would write over it unmerged. */
-  readonly ownUnread: boolean;
-}
 
 export type MergeStop =
   | ({ readonly kind: 'brake' } & Brake)
@@ -44,21 +34,8 @@ export type MergeStop =
 export type CheckOutcome =
   /** `changed`: the data here is different now. */
   | ({ readonly kind: 'done'; readonly changed: boolean } & Omit<Read, 'files' | 'seen'>)
-  | {
-      readonly kind: 'newer';
-      readonly found: number;
-      readonly supported: number;
-      readonly device: string;
-    }
-  /** A Drive fault that stops every request, so nothing is merged. */
-  | { readonly kind: 'fault'; readonly error: DriveError }
+  | Unreadable
   | (MergeStop & Pick<Read, 'damaged'>);
-
-const isOfPlace = ({ properties }: DriveFile, marker: EpochMarker): boolean =>
-  isSamePlace(
-    { epoch: Number(properties.epoch ?? 0), restoreId: properties.restoreId ?? null },
-    marker,
-  );
 
 /** The files of the marker's own place that this Device has not merged in this version. */
 async function unseen(run: SyncRun, { deviceFiles, marker }: DriveListing): Promise<DriveFile[]> {
@@ -70,51 +47,33 @@ async function unseen(run: SyncRun, { deviceFiles, marker }: DriveListing): Prom
   return found;
 }
 
-async function readFiles(
-  run: SyncRun,
-  listed: readonly DriveFile[],
-  { own, extraOwn }: DriveListing,
-): Promise<Read | Extract<CheckOutcome, { kind: 'newer' | 'fault' }>> {
-  const files: NamedFile[] = [];
-  const seen: Seen[] = [];
-  const damaged: string[] = [];
-  let fault: DriveError | undefined;
-  let ownUnread = false;
-  const ownIds = new Set([own, ...extraOwn].map((file) => file?.id));
-  for (const file of listed) {
-    // The same content again is not loaded again, and is still named.
-    const key = `${file.id} ${file.revision}`;
-    const known = run.damagedFiles.get(key);
-    if (known !== undefined) {
-      damaged.push(known);
-      continue;
-    }
-    const read = await readDriveDeviceFile(run.drive, file);
-    if (read.kind === 'newer') {
-      const { found, supported, device } = read;
-      return { kind: 'newer', found, supported, device };
-    }
-    if (read.kind === 'damaged') {
-      run.damagedFiles.set(key, read.device);
-      damaged.push(read.device);
-    } else if (read.kind === 'ok') {
-      files.push({ ...read.file, device: read.device });
-      seen.push({ id: file.id, revision: file.revision });
-    } else if (['offline', 'signed-out', 'busy'].includes(read.error.fault)) {
-      return { kind: 'fault', error: read.error };
-    } else if (read.error.fault !== 'gone') {
-      fault = read.error;
-      ownUnread ||= ownIds.has(file.id);
-    }
-  }
-  return { files, seen, damaged, ownUnread, ...(fault && { fault }) };
+/** The person's answer to the brake, which is then not asked again. */
+export type BrakeAnswer =
+  /** `copy` is the Safety Backup: a save that it does not hold stops the write. */
+  { readonly kind: 'apply'; readonly copy: SafetyBackup } | { readonly kind: 'keep' };
+
+/** What the write of an answer holds besides the merge. */
+function answerStatements(answer: BrakeAnswer) {
+  // The rows may all be another Device's: the next run uploads them all the same.
+  const upload = deleteSyncStateStatement('ownRevision');
+  if (answer.kind === 'keep') return [upload];
+  // So that the person can download what was removed.
+  return [upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
+}
+
+type Merged = MergeStop | { readonly kind: 'written'; readonly changed: boolean };
+
+/** The files of the marker's own place that are new to this Device, read. */
+export async function readUnseen(run: SyncRun, listing: DriveListing) {
+  return readFiles(run, await unseen(run, listing), listing);
 }
 
 /** One plan and its write, made while no save can start. */
 async function mergeOnce(
   run: SyncRun,
   { files, seen }: Read,
-): Promise<MergeStop | { kind: 'written'; changed: boolean }> {
+  answer?: BrakeAnswer,
+): Promise<Merged> {
   // Before the data, so that a save after it makes the write fail.
   const base = await readMergeBase(run.client);
   // A Clear has been here: nothing of Drive may be written to the emptied Device.
@@ -123,31 +82,42 @@ async function mergeOnce(
   const { name } = await readSyncDevice(run.client);
   const plan = mergeDevices(local, files, await readAutoMade(run.client), name ?? '');
   if ('kind' in plan) return plan;
-  const brake = checkBrake(local, plan, files);
+  const brake = answer ? null : checkBrake(local, plan, files);
   if (brake !== null) return { kind: 'brake', ...brake };
   if (run.stopped()) return { kind: 'failed' };
   const incoming = files.map((file) => file.data);
-  const outcome = await writeMerge(run, { plan, base, incoming, seen });
+  const outcome = await writeMerge(run, {
+    plan: answer?.kind === 'keep' ? keepItems(local, plan) : plan,
+    base: answer?.kind === 'apply' ? answer.copy.base : base,
+    incoming,
+    seen,
+    ...(answer && { also: answerStatements(answer) }),
+  });
   return outcome === 'written' ? { kind: 'written', changed: plan.changed } : { kind: outcome };
+}
+
+export async function mergeQuietly(
+  run: SyncRun,
+  read: Read,
+  answer?: BrakeAnswer,
+): Promise<Merged> {
+  const gate = writeGateOf(run.queryClient);
+  if (!gate) return { kind: 'failed' };
+  const turn = await gate.whenQuiet(run.tracker, () => mergeOnce(run, read, answer));
+  return turn === null ? { kind: 'busy' } : turn.value;
 }
 
 /** For a Device that has joined. A first merge needs its own guard and is not made here. */
 export async function checkDrive(run: SyncRun, listing: DriveListing): Promise<CheckOutcome> {
-  const listed = await unseen(run, listing);
-  if (listed.length === 0) return { kind: 'done', changed: false, damaged: [], ownUnread: false };
-  const read = await readFiles(run, listed, listing);
+  const read = await readUnseen(run, listing);
   if ('kind' in read) return read;
   const { damaged, fault, ownUnread } = read;
   const done = { kind: 'done', damaged, ownUnread, ...(fault && { fault }) } as const;
   if (read.files.length === 0) return { ...done, changed: false };
 
-  const gate = writeGateOf(run.queryClient);
-  if (!gate) return { kind: 'failed', damaged };
   for (let plans = 1; ; plans += 1) {
     if (run.stopped()) return { kind: 'failed', damaged };
-    const turn = await gate.whenQuiet(run.tracker, () => mergeOnce(run, read));
-    if (turn === null) return { kind: 'busy', damaged };
-    const result = turn.value;
+    const result = await mergeQuietly(run, read);
     if (result.kind === 'written') {
       if (!run.stopped()) await run.queryClient.invalidateQueries();
       return { ...done, changed: result.changed };

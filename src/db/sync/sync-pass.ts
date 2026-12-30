@@ -7,17 +7,18 @@ import { standing } from '@/domain/sync/epoch';
 import { isUntouched } from '@/domain/sync/first-join';
 
 import { readSyncDevice } from '../repositories/sync-device-repository';
-import { getSyncState, hasUnsent } from '../repositories/sync-state-repository';
+import { getSyncState, hasUnsent, readSeq } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
 import { readSyncedData } from '../snapshot/export-snapshot';
 import { checkDrive, type CheckOutcome } from './check';
-import type { DriveError } from './drive-port';
 import { joinEmptyDrive } from './first-upload';
 import { type DriveListing, readListing } from './read-listing';
+import { createFaults, type Faults } from './sync-faults';
 import type { SyncFindings } from './sync-status';
 import type { SyncRun } from './sync-run';
 import type { RunEnd } from './sync-timer';
 import { takeDriveData } from './take-drive-data';
+import type { TakeReason } from './take-over';
 import { readEpochPlace, uploadOwnFile } from './upload';
 
 export interface PassParts {
@@ -28,32 +29,8 @@ export interface PassParts {
   readonly changed: () => Promise<void>;
 }
 
-/** What the faults of one run add up to. Offline and signed-out are not troubles of Drive. */
-function createFaults() {
-  let trouble: SyncFindings['trouble'] = null;
-  let offline = false;
-  let end: RunEnd = {};
-  return {
-    note(error: DriveError | undefined): void {
-      if (!error) return;
-      const { fault, retryAfterMs } = error;
-      if (fault === 'offline') offline = true;
-      else if (fault === 'busy') {
-        trouble = 'busy';
-        end = { busy: retryAfterMs === undefined ? {} : { retryAfterMs } };
-      } else if (fault === 'full' || fault === 'failed') trouble = fault;
-    },
-    failWrite(): void {
-      trouble = 'failed';
-    },
-    result: () => ({ trouble, offline, end }),
-  };
-}
-
-type Faults = ReturnType<typeof createFaults>;
-
 /** The account to tie to, or to have been tied to; null when Drive must not be touched. */
-function accountOf(session: SessionState, tie: StoredTie): AccountTie | null {
+export function accountOf(session: SessionState, tie: StoredTie): AccountTie | null {
   if (session.kind !== 'signed-in' || session.accountId === null) return null;
   const standing = tieStanding(session, tie);
   if (standing !== 'none' && standing !== 'same') return null;
@@ -73,6 +50,7 @@ async function upload(parts: PassParts, listing: DriveListing, faults: Faults): 
   const { run, findings } = parts;
   findings.uploading = true;
   await parts.changed();
+  let behind = false;
   try {
     const outcome = await uploadOwnFile(run, listing);
     if (outcome.kind === 'fault') faults.note(outcome.error);
@@ -80,10 +58,19 @@ async function upload(parts: PassParts, listing: DriveListing, faults: Faults): 
     else if (outcome.kind === 'erased') {
       findings.gone = 'erased';
       faults.note(outcome.fault);
-    } else if (outcome.kind === 'behind') await takeDriveData(run, listing, 'behind');
+    } else behind = outcome.kind === 'behind';
   } finally {
     findings.uploading = false;
   }
+  if (behind) {
+    findings.behind = true;
+    await take(parts, listing, 'behind', faults);
+  }
+}
+
+function take(parts: PassParts, listing: DriveListing, reason: TakeReason, faults: Faults) {
+  const account = () => accountOf(parts.session(), null);
+  return takeDriveData({ ...parts, faults, account }, listing, reason);
 }
 
 /** Keeps what the check found; true when the run may go on to the upload. */
@@ -138,14 +125,28 @@ async function syncJoined(parts: PassParts, listing: DriveListing, faults: Fault
   if (needed) await upload(parts, listing, faults);
 }
 
+const filesKey = ({ deviceFiles }: DriveListing): string =>
+  deviceFiles
+    .map((file) => `${file.id} ${file.revision}`)
+    .sort()
+    .join();
+
+/**
+ * The Device files and this Device's saves as they are now, to tell whether a join would stop at
+ * the same again: a clash may be mended in Drive or here.
+ */
+export const joinKey = async (run: SyncRun, listing: DriveListing): Promise<string> =>
+  `${String(await readSeq(run.client))} ${filesKey(listing)}`;
+
 /** A Device that never joined. */
 async function join(parts: PassParts, listing: DriveListing, faults: Faults): Promise<void> {
   const { run, findings } = parts;
   if (listing.deviceFiles.length > 0) {
     if (isUntouched(await readSyncedData(run.client))) {
-      findings.question = null;
-      await takeDriveData(run, listing, 'untouched');
-    } else findings.question = { kind: 'join-choice' };
+      await take(parts, listing, 'untouched', faults);
+    } else if (findings.joinStop !== (await joinKey(run, listing))) {
+      findings.question = { kind: 'join-choice' };
+    }
     return;
   }
   findings.question = null;
@@ -161,6 +162,7 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   // After a Clear, what was found belongs to data that is gone.
   if (findings.deviceId !== null && findings.deviceId !== device.deviceId) {
     Object.assign(findings, { question: null, gone: null, trouble: null, damaged: [] });
+    findings.behind = false;
   }
   findings.deviceId = device.deviceId;
   if (!accountOf(parts.session(), device.tie)) return false;
@@ -180,8 +182,9 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   const where = standing(place, listing.marker);
   findings.gone = where === 'erased' ? 'erased' : listing.removed ? 'removed' : null;
   if (where === 'erased') await removeOwnFiles(run, listing, faults);
+  findings.behind = where === 'behind' && !findings.gone;
   if (findings.gone) return true;
-  if (where === 'behind') await takeDriveData(run, listing, 'behind');
+  if (where === 'behind') await take(parts, listing, 'behind', faults);
   else await syncJoined(parts, listing, faults);
   return true;
 }

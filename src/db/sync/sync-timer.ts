@@ -10,8 +10,9 @@ const LONGEST_WAIT_MS = 64_000;
 /** The longest Drive is obeyed: a wrong Device clock must not stop Sync for a day. */
 const LONGEST_ASKED_WAIT_MS = 60 * 60_000;
 
-/** `busy`: Drive asks to come back later. */
+/** `busy`: Drive asks to come back later. `again`: one more pass is needed. */
 export interface RunEnd {
+  readonly again?: boolean;
   readonly busy?: { readonly retryAfterMs?: number };
 }
 
@@ -46,10 +47,11 @@ export function createSyncTimer(deps: {
     running = true;
     do {
       again = false;
-      const { busy } = await deps.run();
+      const { busy, again: more } = await deps.run();
       if (isStopped()) break;
       if (!busy) {
         wait = FIRST_WAIT_MS;
+        again ||= more === true;
         continue;
       }
       // Never sooner than the own wait: 0 would ask again at once, again and again.

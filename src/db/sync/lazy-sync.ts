@@ -8,6 +8,16 @@ import { createEmitter } from '@/shared/lib/emitter';
 import type { DrivePort } from './drive-port';
 import type { SyncService, SyncServiceDeps } from './sync-service';
 
+/** The person's answers, each only passed on. */
+const ASKED = [
+  'combine',
+  'replace',
+  'applyDeletions',
+  'keepItems',
+  'dismissNotice',
+  'downloadSafetyBackup',
+] as const;
+
 export function createLazySync({
   drive,
   ...deps
@@ -16,6 +26,15 @@ export function createLazySync({
   let service: SyncService | null = null;
   let connected = false;
   let stopped = false;
+  /** Nothing is asked before the service is loaded, so `stopped` is not met on a screen. */
+  const asked = Object.fromEntries(
+    ASKED.map((name) => [
+      name,
+      // Only `downloadSafetyBackup` reads the id; the others take nothing.
+      (safetyId: string) =>
+        service ? service[name](safetyId) : Promise.resolve({ kind: 'stopped' }),
+    ]),
+  ) as Pick<SyncService, (typeof ASKED)[number]>;
 
   return {
     connect(queryClient) {
@@ -37,6 +56,7 @@ export function createLazySync({
     checkNow() {
       service?.checkNow();
     },
+    ...asked,
     stop() {
       stopped = true;
       service?.stop();

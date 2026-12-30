@@ -117,7 +117,7 @@ export async function parseAndVerifyBackup(
  * format. A bound without marks gets the marks it is read in now, so it keeps its amount.
  * A report may change between this read and the write: that one is newer, and stays.
  */
-async function keepLastReportMarks(client: ReadClient): Promise<Statement[]> {
+export async function keepLastReportMarks(client: ReadClient): Promise<Statement[]> {
   const text = await getDevicePreference(client, 'customReportLast');
   const last = parseCustomReportStateText(text);
   if (last === null || last.filter.typedMarks !== undefined || !hasBound(last.filter)) return [];

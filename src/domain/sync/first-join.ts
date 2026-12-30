@@ -159,20 +159,23 @@ function keepOtherDefault(
   local: BackupData,
   files: readonly NamedFile[],
   now: UtcMillis,
-): BackupData {
+): { data: BackupData; movedTo: string | null } {
+  const kept = { data: local, movedTo: null };
   const mine = local.accounts.find((account) => account.id === DEFAULT_ACCOUNT_ID);
   const theirs = newestAccount(files, DEFAULT_ACCOUNT_ID)?.row ?? null;
-  if (mine === undefined || theirs === null || mine.currency === theirs.currency) return local;
+  if (mine === undefined || theirs === null || mine.currency === theirs.currency) return kept;
   const id = otherDefaultId(local, files, mine.currency);
   const moved = moveDefault(local, id, now);
-  if (moved === null) return local;
+  if (moved === null) return kept;
   const stamp = accountStamp(local, files, id, now);
   const held = local.accounts.find((account) => account.id === id);
   if (held !== undefined) {
     const stamped = heldDefault(local, files, held, stamp);
-    return { ...moved, accounts: moved.accounts.map((row) => (row === held ? stamped : row)) };
+    const accounts = moved.accounts.map((row) => (row === held ? stamped : row));
+    return { data: { ...moved, accounts }, movedTo: id };
   }
-  return { ...moved, accounts: [...moved.accounts, otherDefault(mine, files, id, stamp)] };
+  const accounts = [...moved.accounts, otherDefault(mine, files, id, stamp)];
+  return { data: { ...moved, accounts }, movedTo: id };
 }
 
 /** The rows of which the Drive version wins over this Device's, however old it is. */
@@ -212,17 +215,19 @@ function withoutReplaced(local: BackupData, files: readonly NamedFile[]): Backup
 
 /**
  * Combine: a Device with data joins Drive. The result is what to write over `local`, and its
- * `data` is what to upload. `here` is this Device's name.
+ * `data` is what to upload. `here` is this Device's name. `movedDefaultTo`: the id this Device's
+ * Default Account now has, so that what names it outside the synced data can follow.
  */
 export function joinData(
   local: BackupData,
   drive: readonly NamedFile[],
   here: string,
   now: UtcMillis,
-): MergeResult | CurrencyClash {
+): (MergeResult & { readonly movedDefaultTo: string | null }) | CurrencyClash {
   const moved = keepOtherDefault(local, drive, now);
-  const prepared = settleStarters(withoutReplaced(moved, drive), drive);
+  const prepared = settleStarters(withoutReplaced(moved.data, drive), drive);
   const plan = mergeData(prepared, drive, new Set());
   const settled = settleCurrencies(prepared, plan, [{ device: here, data: local }, ...drive]);
-  return 'kind' in settled ? settled : changesFrom(local, settled.data);
+  if ('kind' in settled) return settled;
+  return { ...changesFrom(local, settled.data), movedDefaultTo: moved.movedTo };
 }
