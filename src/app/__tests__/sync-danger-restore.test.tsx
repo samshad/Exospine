@@ -6,13 +6,13 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { addEntry, entryStatement } from '../../db/__tests__/helpers/sync-data';
+import { addEntry, dataOf, entryStatement } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { backupOf, safetyFiles } from '../../db/__tests__/helpers/sync-scenarios';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 import { recordDownloads } from './helpers/restore-clear-app';
 import * as danger from './helpers/sync-danger';
-import { money, reasons } from './helpers/sync-outcomes';
+import { inDrive, money, reasons } from './helpers/sync-outcomes';
 import { DATA, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -40,6 +40,14 @@ async function tied() {
 }
 
 const BOTH = { rent: 1200, later: 1300 };
+
+/** Id to amount of each Safety Backup of reason `restore` in Drive. */
+const restoreCopies = () =>
+  safetyFiles(world.drive)
+    .filter((file) => file.properties.reason === 'restore')
+    .map((file) =>
+      Object.fromEntries(dataOf(file.text).entries.map((row) => [row.id, row.amount])),
+    );
 
 async function boxOn(state: 'signed in' | 'signed out' = 'signed in') {
   const { a, b, backup } = await tied();
@@ -106,9 +114,13 @@ describe('§11 the Restore box', () => {
     await act(() => held.a.check());
     expect(await money(held.a)).toEqual({ rent: 1200 });
     expect(held.downloads).toEqual([]);
-    expect(reasons(world.drive)).toContain('restore');
-    const copy = safetyFiles(world.drive).find((file) => file.properties.reason === 'restore');
-    expect(copy?.text).toContain('later');
+    // Exactly one Safety Backup of this Restore (the other Device's take-over leaves its own).
+    expect(restoreCopies()).toEqual([BOTH]);
+    for (const device of [held.a, held.b]) {
+      await waitFor(async () => {
+        expect(await inDrive(world.drive, device)).toEqual({ rent: 1200 });
+      }, SLOW);
+    }
   });
 
   it('cannot be asked for before the first Sync status', async () => {

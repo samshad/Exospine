@@ -15,7 +15,7 @@ import { must, SLOW } from './sync-screen';
 /** Id to amount. */
 export const money = async (device: Device) =>
   Object.fromEntries((await entries(device)).map((row) => [row.id, row.amount]));
-const inDrive = async (drive: FakeDrive, device: Device) =>
+export const inDrive = async (drive: FakeDrive, device: Device) =>
   Object.fromEntries((await uploaded(drive, device)).entries.map((row) => [row.id, row.amount]));
 export const reasons = (drive: FakeDrive) =>
   safetyFiles(drive).map((file) => file.properties.reason);
