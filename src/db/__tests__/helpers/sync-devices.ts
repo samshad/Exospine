@@ -158,10 +158,13 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
 export type Device = Awaited<ReturnType<typeof createDevice>>;
 
 export function createWorld() {
-  const drive = createFakeDrive();
+  let drive = createFakeDrive();
   const devices: Device[] = [];
   return {
-    drive,
+    /** A new, empty one after each `end`. */
+    get drive() {
+      return drive;
+    },
     async device(options?: DeviceOptions) {
       const made = await createDevice(drive, options);
       devices.push(made);
@@ -176,6 +179,7 @@ export function createWorld() {
     end() {
       for (const each of devices) each.close();
       devices.length = 0;
+      drive = createFakeDrive();
     },
   };
 }

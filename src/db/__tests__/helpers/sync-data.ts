@@ -9,12 +9,13 @@ import {
   utcMillis,
 } from '@/domain';
 
+import { computeBackupChecksum } from '../../snapshot/export-snapshot';
 import { createEntryStatement, getEntry } from '../../repositories/entries-repository';
 import { getDevicePreference } from '../../repositories/device-preferences-repository';
 import { deleteBundleStatements } from '../../repositories/recently-deleted-repository';
 import { testEntry } from '../../testing/entry-fixture';
 import type { FakeDrive } from '../../testing/fake-drive';
-import type { Device } from './sync-devices';
+import { type Device, tick } from './sync-devices';
 
 /** An Entry of $12.00 from Cash, stamped `at`. */
 export const entryOf = (id: string, at = 1000, over: Partial<Entry> = {}): Entry =>
@@ -97,3 +98,26 @@ export async function uploaded(drive: FakeDrive, device: Device): Promise<Backup
 
 export const uploadedIds = async (drive: FakeDrive, device: Device) =>
   (await uploaded(drive, device)).entries.map((row) => row.id).sort();
+
+/** What a Device holds of the person's money, to compare two Devices. */
+export const holdings = async (device: Device) => ({
+  entries: await entries(device),
+  markers: await markers(device),
+});
+
+/** Each Device saves while none can reach Drive; then they go online and check in turn. */
+export async function apart(devices: readonly Device[], work: () => Promise<unknown>) {
+  for (const each of devices) each.net.setOffline(true);
+  await work();
+  for (const each of devices) await each.quiet();
+  await tick();
+  for (const each of devices) each.net.setOffline(false);
+  for (const each of [...devices, ...devices]) await each.check();
+}
+
+/** A Device file's text with its data changed and its checksum made right again. */
+export async function rewritten(text: string, change: (data: BackupData) => BackupData) {
+  const envelope = JSON.parse(text) as BackupEnvelope;
+  const data = change(envelope.data);
+  return JSON.stringify({ ...envelope, data, checksum: await computeBackupChecksum(data) });
+}
