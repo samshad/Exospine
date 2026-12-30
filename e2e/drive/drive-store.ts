@@ -39,12 +39,42 @@ function patched(
   );
 }
 
+export interface Hold {
+  /** Settles when the request has arrived and its answer is kept back. */
+  reached: Promise<void>;
+  release: () => void;
+}
+
+interface PlannedHold {
+  matches: (op: DriveOp, name: string) => boolean;
+  arrived: () => void;
+  gate: Promise<void>;
+}
+
 export class DriveStore {
   readonly files = new Map<string, StoredFile>();
   /** One line per request answered: the operation, the status and the file's name. */
   readonly log: string[] = [];
   private faults: PlannedFault[] = [];
   private made = 0;
+  private holds: PlannedHold[] = [];
+
+  /** The next request that matches is applied, and answered only after `release`. */
+  holdNext(matches: PlannedHold['matches']): Hold {
+    let release!: () => void;
+    let arrived!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const reached = new Promise<void>((done) => (arrived = done));
+    this.holds.push({ matches, arrived, gate });
+    return { reached, release };
+  }
+
+  async passHold(op: DriveOp, name: string): Promise<void> {
+    const at = this.holds.findIndex((hold) => hold.matches(op, name));
+    const [hold] = at < 0 ? [] : this.holds.splice(at, 1);
+    hold?.arrived();
+    await hold?.gate;
+  }
 
   /** The next request of this kind is answered with the fault and changes nothing. */
   failNext(fault: PlannedFault): void {

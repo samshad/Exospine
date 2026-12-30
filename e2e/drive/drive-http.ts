@@ -128,6 +128,7 @@ export function driveHandler(store: DriveStore, { pageSize = 2 }: FakeDriveOptio
     const name = store.files.get(id)?.name ?? '';
     const { status, body, headers } = answer(request, url, op);
     store.log.push(`${op} ${String(status)} ${name}`);
+    await store.passHold(op, name);
     await route.fulfill({
       status,
       body: body ?? '',
