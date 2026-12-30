@@ -10,7 +10,7 @@ import { HOME_BOOK_SQL } from '../schema/home-book';
 import { clearTableStatement } from './clear-device';
 import { SYNCED_TABLE_COLUMNS } from './export-snapshot';
 
-const DELETE_ORDER: readonly BackupTableName[] = [
+export const DELETE_ORDER: readonly BackupTableName[] = [
   'tax_filings',
   'saved_reports',
   'budget_category_limits',
@@ -29,7 +29,7 @@ const DELETE_ORDER: readonly BackupTableName[] = [
   'custom_currencies',
 ];
 
-const INSERT_ORDER: readonly BackupTableName[] = [
+export const INSERT_ORDER: readonly BackupTableName[] = [
   'books',
   'accounts',
   'synced_settings',
@@ -47,6 +47,20 @@ const INSERT_ORDER: readonly BackupTableName[] = [
   'recently_deleted',
   'delete_markers',
 ];
+
+/** One whole row of a synced table, column by column. */
+export function insertRowStatement(
+  table: BackupTableName,
+  row: object,
+  verb: 'INSERT' | 'INSERT OR REPLACE' = 'INSERT',
+): Statement {
+  const cols = SYNCED_TABLE_COLUMNS[table];
+  const record = row as unknown as Record<string, SqlValue>;
+  return {
+    sql: `${verb} INTO ${table} (${cols.join(', ')}) VALUES (${placeholders(cols.length)})`,
+    params: cols.map((col) => record[col] ?? null),
+  };
+}
 
 export function buildRestoreStatements(
   envelope: BackupEnvelope,
@@ -60,15 +74,7 @@ export function buildRestoreStatements(
   }
 
   for (const table of INSERT_ORDER) {
-    const cols = SYNCED_TABLE_COLUMNS[table];
-    const sql = `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders(cols.length)})`;
-    for (const row of envelope.data[table]) {
-      const record = row as unknown as Record<string, SqlValue>;
-      statements.push({
-        sql,
-        params: cols.map((col) => record[col] ?? null),
-      });
-    }
+    for (const row of envelope.data[table]) statements.push(insertRowStatement(table, row));
   }
 
   // After the file's rows, so that a Home of the file wins: a file without one still gets it.

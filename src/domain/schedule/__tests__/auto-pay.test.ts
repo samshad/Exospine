@@ -30,7 +30,8 @@ const ctx = (over: Partial<Parameters<typeof planAutoPay>[1]> = {}) => ({
   accounts: [account()],
   books: [homeBook()],
   categories: [category('food')],
-  newId: idSource(),
+  fallbackId: idSource(),
+  states: new Map(),
   now: NOW,
   ...over,
 });

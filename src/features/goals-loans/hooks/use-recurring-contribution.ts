@@ -84,9 +84,8 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
       today,
       now: utcMillis(deviceNow()),
       ids: [newEntryId(), newEntryId()],
-      nextIds: [newEntryId(), newEntryId()],
       group: newId(),
-      nextGroup: newId(),
+      fallbackId: newId,
     });
     if (built === null) return;
     session.run(

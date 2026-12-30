@@ -19,14 +19,14 @@ function rent(): Entry {
 }
 
 /** Pays `row` on its own due date and returns the occurrence that waits after it. */
-function payAndTakeNext(row: Entry, nextId: string): Entry {
+function payAndTakeNext(row: Entry): Entry {
   const { next } = planResolution([row], {
     action: 'pay',
     paidOn: row.dueOn ?? row.occurredOn,
     amount: null,
     fromNowOn: false,
-    nextIds: [id(nextId)],
-    nextGroup: null,
+    fallbackId: () => 'fb',
+    stamp: 'now',
     now: utcMillis(5_000),
   });
   const [made] = next;
@@ -36,9 +36,9 @@ function payAndTakeNext(row: Entry, nextId: string): Entry {
 
 describe('a monthly row due on the 31st', () => {
   it('goes to the last day of a short month and back to the 31st', () => {
-    const february = payAndTakeNext(rent(), 'rent2');
-    const march = payAndTakeNext(february, 'rent3');
-    const april = payAndTakeNext(march, 'rent4');
+    const february = payAndTakeNext(rent());
+    const march = payAndTakeNext(february);
+    const april = payAndTakeNext(march);
 
     expect([february.dueOn, march.dueOn, april.dueOn]).toEqual([
       '2027-02-28',

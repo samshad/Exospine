@@ -42,7 +42,7 @@ async function stored() {
 
 async function save(over: Partial<Loan>) {
   await client.transaction(
-    await realEdit(client, LOAN, over, { groupId: 'g2', nextId, now: utcMillis(2) }),
+    await realEdit(client, LOAN, over, { groupId: 'g2', nextId, now: utcMillis(2), stamp: 'now' }),
   );
 }
 
@@ -113,7 +113,7 @@ describe('the rows of a saved Loan with interest', () => {
       archiveLoanStatements(before.current.loan, before.rows.waiting, 'g2', utcMillis(2)),
     );
     const input = { firstOn: before.current.loan.firstDueDate ?? before.startOn, withPlan };
-    const env = { groupId: 'g3', nextId, now: utcMillis(3) };
+    const env = { groupId: 'g3', nextId, now: utcMillis(3), stamp: 'now' as const };
     await client.transaction(await realRestore(client, LOAN, input, env));
     expect(await paymentAmount()).toEqual({ each });
     expect(

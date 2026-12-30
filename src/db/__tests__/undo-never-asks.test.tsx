@@ -335,8 +335,8 @@ const UNDOS: [string, readonly Statement[], Case][] = [
         paidOn: DATE,
         amount: null,
         fromNowOn: false,
-        nextIds: ['n1' as EntryId],
-        nextGroup: null,
+        fallbackId: () => 'fb',
+        stamp: 'now',
         now: utcMillis(1),
       });
       const result = await done(() =>

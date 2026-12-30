@@ -1,13 +1,14 @@
 import type { AccountId } from '../accounts/account';
 import { compareCivilDates, type CivilDate } from '../dates/civil-date';
-import type { UtcMillis } from '../dates/instant';
-import type { Entry, EntryId } from '../entries/entry';
+import { type UtcMillis, utcMillis } from '../dates/instant';
+import { type Entry, type EntryId, parseEntryId } from '../entries/entry';
 import { takesOutByTransfer } from '../goals/progress';
 import { isWaitingInstallment } from '../loans/installment-changes';
 import { type LoanId, parseLoanId } from '../loans/loan';
 import type { MoneySide } from '../loans/loan-fit';
 import type { MinorUnits } from '../money/money';
 import { taxAtPaidAmount } from '../tax/paid-tax';
+import { nextIdOf, type NextStates, settleNext } from './next-id';
 import type { ResolutionUndo } from './resolution-undo';
 import { nextDueOn, seriesAnchor } from './recurrence';
 import { repeatsInSeries } from './reschedule';
@@ -180,9 +181,16 @@ export interface ResolutionContext {
    * when the later ones keep the plan they take every amount column from these.
    */
   readonly planned?: readonly Entry[];
-  readonly nextIds: readonly EntryId[];
-  readonly nextGroup: string | null;
+  /** A random id, used only where the one worked out from a row passes 64 characters. */
+  readonly fallbackId: () => string;
   readonly now: UtcMillis;
+  /**
+   * `after-source` (Auto-pay) stamps the paid rows, and the rows made from them, 1 ms after the
+   * newest row that was paid, so a change made by a person wins. A press takes `now`.
+   */
+  readonly stamp: 'now' | 'after-source';
+  /** What is stored under the next ids; a press leaves it out, and its write settles the plan. */
+  readonly states?: NextStates;
   /** Asks whether this payment reached the Goal of a linked series (M3.3a); none means never. */
   readonly goalReached?: GoalReachedCheck;
 }
@@ -196,8 +204,12 @@ export interface ResolutionContext {
 export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): ResolutionPlan {
   const first = rows[0];
   const nextDue = first === undefined ? null : nextDueDate(first);
-  const ids = rows.map((_, index) => ctx.nextIds[index]);
-  const canMake = nextDue !== null && ids.every((id) => id !== undefined);
+  // One stamp for both halves of a Transfer: a half stamped before a marker that a merge left on
+  // the next ids would read as deleted by a person (`settleNext`).
+  const stamp =
+    ctx.stamp === 'after-source'
+      ? utcMillis(rows.reduce((newest, row) => Math.max(newest, row.updatedAt), 0) + 1)
+      : ctx.now;
   // A skipped row stays on its due date, even when the Date field was edited (story 41).
   const savedOf = (row: Entry) => ctx.planned?.find((one) => one.id === row.id);
   // A skipped row keeps the stored amount, tax and Equivalent: nothing was paid (story 41).
@@ -211,27 +223,40 @@ export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): 
         }),
     status: ctx.action === 'pay' ? ('posted' as const) : ('skipped' as const),
     occurredOn: ctx.action === 'pay' ? ctx.paidOn : (savedOf(row)?.occurredOn ?? row.occurredOn),
-    nextOccurrenceCreated: canMake || row.nextOccurrenceCreated,
+    nextOccurrenceCreated: nextDue !== null || row.nextOccurrenceCreated,
+    updatedAt: stamp,
   }));
+  const group = first === undefined ? null : nextGroupOf(first.transferGroup, ctx.fallbackId);
   const next =
-    canMake && first !== undefined
-      ? rows.flatMap((row, index) => {
-          const id = ids[index];
-          if (id === undefined) return [];
+    nextDue === null
+      ? []
+      : rows.map((row, index) => {
           const planned = savedOf(row);
           const source = ctx.fromNowOn
             ? (settled[index] ?? row)
             : planned !== undefined
               ? { ...row, ...amountFieldsOf(planned) }
               : row;
-          return [nextOccurrence(source, row, { id, dueOn: nextDue, ...groupOf(row, ctx) })];
-        })
-      : [];
-  return stopAtGoal({ before: rows, rows: settled, next }, ctx.goalReached);
+          return nextOccurrence(source, row, {
+            id: nextEntryId(row.id, ctx.fallbackId),
+            dueOn: nextDue,
+            transferGroup: row.transferGroup === null ? null : group,
+            now: stamp,
+          });
+        });
+  const plan = { before: rows, rows: settled, next };
+  const fitted = ctx.states === undefined ? plan : settleNext(plan, ctx.states, ctx.stamp);
+  return stopAtGoal(fitted, ctx.goalReached);
 }
 
-function groupOf(row: Entry, ctx: ResolutionContext) {
-  return { transferGroup: row.transferGroup === null ? null : ctx.nextGroup, now: ctx.now };
+export function nextGroupOf(group: string | null, fallbackId: () => string): string | null {
+  return group === null ? null : (nextIdOf(group) ?? fallbackId());
+}
+
+export function nextEntryId(id: EntryId, fallbackId: () => string): EntryId {
+  const made = parseEntryId(nextIdOf(id) ?? fallbackId());
+  if (!made.ok) throw new Error('fallbackId gave an id that is not an Entry id');
+  return made.value;
 }
 
 /** A waiting Installment: a scheduled Loan payment, which only the loan rule pays (02 §4.8.7). */

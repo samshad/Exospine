@@ -62,13 +62,13 @@ describe('Saved Report delete', () => {
     await open(a);
     await client.transaction(createSavedReportStatements(report('b', 'Other'), utcMillis(200)));
     await client.transaction(createSavedReportStatements(report('c', 'Third'), utcMillis(300)));
-    expect(await names()).toEqual(['c:0', 'b:1', 'a:2']);
+    expect(await names()).toEqual(['c:-2', 'b:-1', 'a:0']);
 
     const live = (await listSavedReports(client)).find((r) => r.id === 'a');
     if (live === undefined) throw new Error('missing report');
     await client.transaction(deleteSavedReportStatements(live, utcMillis(9000), 'g1'));
 
-    expect(await names()).toEqual(['c:0', 'b:1']);
+    expect(await names()).toEqual(['c:-2', 'b:-1']);
     const item = await getBinItem(client, 'g1:a');
     expect(item).toMatchObject({
       itemType: 'saved-report',
@@ -85,7 +85,7 @@ describe('Saved Report delete', () => {
 
     if (item === null) throw new Error('missing bin item');
     await client.transaction(undoDeleteSavedReportStatements(item, utcMillis(9500)));
-    expect(await names()).toEqual(['c:0', 'b:1', 'a:2']);
+    expect(await names()).toEqual(['c:-2', 'b:-1', 'a:0']);
     expect((await listSavedReports(client))[2]?.state).toEqual(state);
     expect(await binIds()).toEqual([]);
   });

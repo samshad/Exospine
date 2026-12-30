@@ -1,7 +1,14 @@
-import { type CategoryId, type EntryId, type LoanId, type UtcMillis, utcMillis } from '@/domain';
+import {
+  type CategoryId,
+  type Entry,
+  type EntryId,
+  type LoanId,
+  type UtcMillis,
+  utcMillis,
+} from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
-import { POSTED, type SqlFragment, wherePart } from './sql-fragment';
+import { placeholders, POSTED, type SqlFragment, wherePart } from './sql-fragment';
 
 /** An Entry and the stamp it carried when it was read. */
 export interface StampedEntry {
@@ -13,10 +20,50 @@ export interface StampedEntry {
 export const ENTRY_WAS_DELETED =
   "EXISTS (SELECT 1 FROM delete_markers WHERE table_name = 'entries' AND row_id = ?)";
 
-/** A new Entry was never written and removed since: an id is not used twice. */
+/** A new Entry with this id was never written and removed since, so a late write adds nothing. */
 export const notDeleted = ({ id }: Pick<StampedEntry, 'id'>): SqlFragment => ({
   sql: `NOT ${ENTRY_WAS_DELETED}`,
   params: [id],
+});
+
+/**
+ * No Delete Marker of this row at or after its stamp. For a row whose id is worked out, and so may
+ * be used again after an Undo: a later payment has a later stamp, the old write does not.
+ */
+export const notDeletedSince = ({ id, updatedAt }: StampedEntry): SqlFragment => ({
+  sql: `NOT EXISTS (SELECT 1 FROM delete_markers
+      WHERE table_name = 'entries' AND row_id = ? AND deleted_at >= ?)`,
+  params: [id, updatedAt],
+});
+
+/** The time of the newest Delete Marker of each of these Entry ids that has one. */
+export async function readMarkerTimes(
+  client: ReadClient,
+  ids: readonly EntryId[],
+): Promise<Map<string, UtcMillis>> {
+  if (ids.length === 0) return new Map();
+  const rows = await client.query<{ row_id: string; deleted_at: number }>(
+    `SELECT row_id, MAX(deleted_at) AS deleted_at FROM delete_markers
+     WHERE table_name = 'entries' AND row_id IN (${placeholders(ids.length)})
+     GROUP BY row_id`,
+    [...ids],
+  );
+  return new Map(rows.map((row) => [row.row_id, utcMillis(row.deleted_at)]));
+}
+
+/**
+ * This very row is stored. A worked-out id can be another write's, also with the same time (a slow
+ * clock), so the amount and interest count too.
+ */
+export const entryStandsAs = ({
+  id,
+  createdAt,
+  amount,
+  loanInterestAmount,
+}: Entry): SqlFragment => ({
+  sql: `EXISTS (SELECT 1 FROM entries WHERE id = ? AND created_at = ?
+      AND ? = amount AND loan_interest_amount IS ?)`,
+  params: [id, createdAt, amount, loanInterestAmount],
 });
 
 /** The Entry is there, whatever its stamp. */

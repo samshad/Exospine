@@ -8,7 +8,6 @@ import {
   editorActions,
   editorModeFor,
   type Entry,
-  type EntryId,
   nothingChangedText,
   planAutoPay,
   planBatchPay,
@@ -46,7 +45,7 @@ const payContext = {
   accounts: ACCOUNTS,
   books: [],
   categories: [],
-  newId: () => 'next' as EntryId,
+  fallbackId: () => 'next',
   now: NOW,
   today: '2026-12-26' as CivilDate,
 };
@@ -83,7 +82,8 @@ describe('a waiting tax payment or refund (#706)', () => {
 
   it('is left alone by auto-pay, which pays an expense beside it', () => {
     const settings = { upcoming: true, repeating: true, subscriptions: true, originalDay: true };
-    const run = (row: Entry) => planAutoPay([row], { ...payContext, settings }).paid;
+    const run = (row: Entry) =>
+      planAutoPay([row], { ...payContext, states: new Map(), settings }).paid;
     expect(run(waiting())).toBe(0);
     expect(run(waiting({ kind: 'standard' }))).toBe(1);
   });

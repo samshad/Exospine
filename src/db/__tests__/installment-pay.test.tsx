@@ -135,7 +135,7 @@ describe('Pay all due on Installments', () => {
       accounts: [],
       books: [],
       categories: [],
-      newId: () => 'x' as EntryId,
+      fallbackId: () => 'x',
       now: NOW,
       today: TODAY,
       kinds: ['upcoming'],
@@ -202,7 +202,7 @@ describe('payLoan on an Installment already paid', () => {
       paying: first.id,
       exact: true,
     };
-    const env = { nextId: () => 'p1' as EntryId, groupId: 'g', now: NOW };
+    const env = { nextId: () => 'p1' as EntryId, groupId: 'g', now: NOW, stamp: 'now' as const };
     const one = await payLoan(database.client, input, env);
     if (!one.ok) throw new Error('refused');
     await database.tracker.write('loan-action:one', one.value.statements);
@@ -257,7 +257,7 @@ describe('paying Installments with interest', () => {
       accounts: await listAccounts(database.client),
       books: [],
       categories: [],
-      newId: () => 'x' as EntryId,
+      fallbackId: () => 'x',
       now: NOW,
       today: TODAY,
       kinds: ['upcoming'],

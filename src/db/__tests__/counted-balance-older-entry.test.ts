@@ -6,7 +6,6 @@ import {
   type CivilDate,
   type CountedQuestion,
   type CurrencyCode,
-  type EntryId,
   payGroup,
   RESOLUTION_FIELDS,
   utcMillis,
@@ -192,7 +191,11 @@ describe('a Scheduled Entry paid late', () => {
     const waiting = await app.add(
       app.make(5000, D20, { status: 'scheduled', scheduleKind: 'upcoming', dueOn: D20 }),
     );
-    const plan = payGroup([waiting], D20, { newId: () => 'n' as EntryId, now: utcMillis(9000) });
+    const plan = payGroup([waiting], D20, {
+      fallbackId: () => 'n',
+      now: utcMillis(9000),
+      stamp: 'now',
+    });
     const stamped = stampPlan(plan, utcMillis(9000));
     await app.client.transaction(resolutionStatements(stamped, RESOLUTION_FIELDS));
     expect(

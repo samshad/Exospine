@@ -5,7 +5,11 @@ import {
   compareWaiting,
   type DateRange,
   type Entry,
+  idBaseOf,
+  type NextStates,
   type ScheduleKind,
+  type UtcMillis,
+  utcMillis,
 } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
@@ -65,6 +69,39 @@ export async function listWaitingEntries(
       ]),
   );
   return found.sort(compareWaiting);
+}
+
+/**
+ * What is stored under every occurrence id `<base>_n<number>` of the rows `ids`: the row, and the
+ * newest Delete Marker. All numbers, not the next one alone, because an Auto-pay run walks on. Each
+ * base is one range of the id index.
+ */
+export async function readNextStates(
+  client: ReadClient,
+  ids: readonly string[],
+): Promise<NextStates> {
+  const bases = JSON.stringify([...new Set(ids.map(idBaseOf))]);
+  // '_o' is the first text after every id that starts with the base and '_n'.
+  const inRange = (column: string) => `${column} > k.value || '_n' AND ${column} < k.value || '_o'`;
+  const rows = await client.query<{ id: string; stored: number; marker_at: number | null }>(
+    `SELECT e.id AS id, 1 AS stored, NULL AS marker_at
+       FROM json_each(?) k CROSS JOIN entries e ON ${inRange('e.id')}
+     UNION ALL
+     SELECT m.row_id, 0, m.deleted_at
+       FROM json_each(?) k CROSS JOIN delete_markers m
+       ON m.table_name = 'entries' AND ${inRange('m.row_id')}`,
+    [bases, bases],
+  );
+  const states = new Map<string, { stored: boolean; markerAt: UtcMillis | null }>();
+  for (const row of rows) {
+    const found = states.get(row.id) ?? { stored: false, markerAt: null };
+    const at = row.marker_at === null ? null : utcMillis(row.marker_at);
+    states.set(row.id, {
+      stored: found.stored || row.stored === 1,
+      markerAt: at !== null && at > (found.markerAt ?? 0) ? at : found.markerAt,
+    });
+  }
+  return states;
 }
 
 /** The Posted and Skipped rows occurring in `range` (both ends included), in the Book scope. */

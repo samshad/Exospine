@@ -23,8 +23,11 @@ import {
 import type { EntryEditFields } from '../repositories/entry-columns';
 import {
   insertEntryOnceStatement,
+  insertNextOnceStatement,
   learnSavedTitleOnceStatement,
+  settleSave,
   untilLanded,
+  untilNewLanded,
 } from '../repositories/repeat-statements';
 import { planSaveTaxSettlement } from '../repositories/tax-settlement-repository';
 import { updateSavedTitleStatement } from '../repositories/saved-titles-repository';
@@ -81,12 +84,12 @@ export function useTransferHalves(group: string | null): UseQueryResult<Entry[]>
 function learnedStatements(
   learned: LearnResult | null,
   now: UtcMillis,
-  firstNew: EntryId | undefined,
+  untilWritten: (statement: Statement) => Statement,
 ): Statement[] {
   if (learned === null) return [];
   return learned.action === 'create'
     ? [learnSavedTitleOnceStatement(learned.title, now)]
-    : [untilLanded(updateSavedTitleStatement(learned.title, now), firstNew)];
+    : [untilWritten(updateSavedTitleStatement(learned.title, now))];
 }
 
 /**
@@ -106,16 +109,21 @@ export function useSaveEntry(): UseMutationResult<void, DbError, SaveEntryInput>
     ]);
   return useMutation({
     mutationFn: async (input) => {
-      const { entry, writes = [] } = input;
+      const { writes = [] } = input;
       const press = nextPress();
-      const firstNew = input.isNew ? entry.id : input.next[0]?.id;
-      const learned = learnedStatements(input.learned, entry.updatedAt, firstNew);
+      const settled = await settleSave(client, [input.entry], input.next);
+      const [entry = input.entry] = settled.rows;
+      const { next } = settled;
+      // What tells that this save was written: its new Entry, else its next occurrence.
+      const untilWritten = (statement: Statement) =>
+        input.isNew ? untilNewLanded(statement, entry.id) : untilLanded(statement, next[0]);
+      const learned = learnedStatements(input.learned, entry.updatedAt, untilWritten);
       const [request, ...others] = writes;
       if (request !== undefined) {
         // Loaded only when a section asks, so a plain Entry save keeps the Loan code out of the main chunk.
         const { saveLinkedEntry } = await import('./save-linked-entry');
         const edit = input.isNew ? null : { fields: input.fields, seen: input.seen, press };
-        const linked = { request, others, entry, next: input.next, learned, edit };
+        const linked = { request, others, entry, next, learned, edit };
         await saveLinkedEntry({ client, tracker }, linked, () => refresh(input.learned));
         return;
       }
@@ -129,14 +137,14 @@ export function useSaveEntry(): UseMutationResult<void, DbError, SaveEntryInput>
         entry.kind === 'tax-settlement'
           ? await planSaveTaxSettlement(client, entry, input.isNew)
           : null;
-      // Its first new Entry tells whether this save was written before, so it goes in after the updates.
+      // What tells whether this save was written before goes in after the updates.
       await saveThroughTracker(tracker, saveKeys.entry(entry.id), [
         ...learned,
         tax ??
           (input.isNew
             ? insertEntryOnceStatement(entry)
-            : untilLanded(updateEntryEditorFieldsStatement(entry, input.fields), firstNew)),
-        ...input.next.map(insertEntryOnceStatement),
+            : untilWritten(updateEntryEditorFieldsStatement(entry, input.fields))),
+        ...next.map(insertNextOnceStatement),
       ]);
     },
     onSuccess: (_data, { learned }) => refresh(learned),

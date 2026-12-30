@@ -5,6 +5,7 @@ import { AnswerLostError, StorageError } from '../client/storage-error';
 import { browserKeyValueStore } from '../save/ports';
 import { clearThisDevice } from '../snapshot/clear-device';
 import { announceDeviceCleared } from '../snapshot/device-cleared';
+import { SYNC_ACTION_KEY } from '../sync/write-gate';
 import { useDatabase } from './database-context';
 
 export interface UseClearDeviceOptions {
@@ -47,6 +48,7 @@ export function useClearDevice(
   };
 
   return useMutation({
+    mutationKey: SYNC_ACTION_KEY,
     mutationFn: clear,
     onSuccess: finish,
   });

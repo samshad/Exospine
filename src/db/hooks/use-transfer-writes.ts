@@ -1,13 +1,17 @@
 import type { Entry } from '@/domain';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 
-import type { DbError, Statement } from '../client/db-client';
+import type { DbError, ReadClient, Statement } from '../client/db-client';
 import type { EntryEditFields } from '../repositories/entry-columns';
-import { insertEntryOnceStatement, untilLanded } from '../repositories/repeat-statements';
+import {
+  insertNextOnceStatement,
+  settleSave,
+  untilLanded,
+} from '../repositories/repeat-statements';
 import {
   convertToTransferStatements,
   createTransferStatements,
-  insertSwitchedHalfStatement,
+  insertSwitchedNextStatement,
   updateTransferStatements,
 } from '../repositories/transfer-statements';
 import { saveKeys } from '../save/save-keys';
@@ -46,21 +50,32 @@ function statementsOf(write: TransferWrite): Statement[] {
     case 'create':
       return [
         ...createTransferStatements(write.halves),
-        ...write.next.map(insertEntryOnceStatement),
+        ...write.next.map(insertNextOnceStatement),
       ];
     case 'edit':
       return [
         ...updateTransferStatements(write.halves, write.fields).map((statement) =>
-          untilLanded(statement, write.next[0]?.id),
+          untilLanded(statement, write.next[0]),
         ),
-        ...write.next.map(insertEntryOnceStatement),
+        ...write.next.map(insertNextOnceStatement),
       ];
     case 'convert':
       return [
         ...convertToTransferStatements(write.updated, write.created, write.fields),
-        ...write.next.map((half) => insertSwitchedHalfStatement(half, write.updated)),
+        ...write.next.map((half) => insertSwitchedNextStatement(half, write.updated)),
       ];
   }
+}
+
+/** The write with its rows and next halves fitted to what is stored under the next ids. */
+async function settled(client: ReadClient, write: TransferWrite): Promise<TransferWrite> {
+  const given: readonly [Entry, Entry] =
+    write.kind === 'convert' ? [write.updated, write.created] : write.halves;
+  const { rows, next } = await settleSave(client, given, write.next);
+  const [first = given[0], second = given[1]] = rows;
+  return write.kind === 'convert'
+    ? { ...write, updated: first, created: second, next }
+    : { ...write, halves: [first, second], next };
 }
 
 const groupOf = (write: TransferWrite): string => {
@@ -78,7 +93,8 @@ export function useSaveTransfer(): UseMutationResult<void, DbError, TransferWrit
   const refresh = () =>
     Promise.all(LEDGER_REFRESH.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   return useMutation({
-    mutationFn: async (write: TransferWrite) => {
+    mutationFn: async (given: TransferWrite) => {
+      const write = await settled(database.client, given);
       const key = saveKeys.transfer(groupOf(write));
       if (write.kind !== 'convert') {
         await saveThroughTracker(database.tracker, key, statementsOf(write));

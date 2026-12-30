@@ -195,10 +195,9 @@ const rowThere = (items: readonly RecentlyDeletedItem[]): string =>
 /**
  * How many of `items`, which all left the bin, came back. One did when the marker of the plan
  * made at `now` stands with that plan's stamp, so it was written, whatever happened since. Else
- * when its row is live or it was deleted again: it came back another way, or a drop read before
- * the write was stored after it and replaced the marker. A drop writes the same marker, and with
- * a stamp just past the delete (the device clock was put back) it can be the same stamp, so that
- * one says nothing.
+ * when its row is live or it was deleted again: it came back another way. A drop stored before
+ * the write leaves the same marker, and with a stamp just past the delete (the device clock was
+ * put back) it can be the same stamp, so that one says nothing. A later drop writes none.
  */
 export async function countCameBack(
   client: ReadClient,

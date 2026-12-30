@@ -29,8 +29,9 @@ import {
   type SeenLoan,
 } from './loan-action-core';
 import { stillThere, withFirstCategory } from './loan-category-statements';
-import { categoryExists, entryLanded, holds } from './loan-guards';
+import { categoryExists, holds } from './loan-guards';
 import { draftEntry, installmentEntry } from './loan-statements';
+import { markerStands } from './marker-statements';
 
 export {
   type LoanActionDone,
@@ -115,6 +116,7 @@ export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
         changes: removingPaid(changes, paying),
         settles,
         paying,
+        ofInstallment: true,
         // With interest on a Loan with no interest Category, the row has the chosen one.
         ...withFirstCategory(current.loan, row, null, env.now),
       });
@@ -132,17 +134,31 @@ export const payLoan: LoanAction<PayLoanInput> = async (client, input, env) => {
 
 /**
  * After a payment's write: true when its row was written, false when the Loan or one of its
- * Entries changed meanwhile and the SQL guard held the payment back. A row removed since has its
- * Delete Marker, so it counts as written.
+ * Entries changed meanwhile and the SQL guard held the payment back. A payment of an Installment
+ * asks only for `paidMarker`, which its own write alone makes: another payment of that Installment
+ * has the same id, and can have the same time and amount. Without it, it asks for the row made at
+ * this time, or for a Delete Marker at or after it: a row removed since counts as written.
+ * `created` holds the rows as first written. The SQL comment is how tests find this read.
  */
 export async function paymentLanded(
   client: ReadClient,
   { created }: Pick<LoanUndo, 'created'>,
+  paidMarker?: string,
 ): Promise<boolean> {
-  const id = created[0]?.id;
-  if (id === undefined) return false;
-  const { sql, params } = entryLanded(id);
-  const rows = await client.query<{ n: number }>(`SELECT ${sql} AS n`, [...params]);
+  const [first] = created;
+  if (first === undefined) return false;
+  const { id, updatedAt } = first;
+  const { sql, params } =
+    paidMarker === undefined
+      ? {
+          sql: `EXISTS (SELECT 1 FROM entries WHERE id = ? AND created_at = ?)
+      OR EXISTS (SELECT 1 FROM delete_markers WHERE table_name = 'entries' AND row_id = ? AND deleted_at >= ?)`,
+          params: [id, updatedAt, id, updatedAt],
+        }
+      : markerStands(paidMarker);
+  const rows = await client.query<{ n: number }>(`SELECT /* payment check */ ${sql} AS n`, [
+    ...params,
+  ]);
   return rows[0]?.n === 1;
 }
 

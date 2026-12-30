@@ -20,7 +20,7 @@ const base = () => ({
   accounts: [account(), FAR],
   books: [homeBook()],
   categories: [category('food')],
-  newId: idSource(),
+  fallbackId: idSource(),
   now: NOW,
 });
 

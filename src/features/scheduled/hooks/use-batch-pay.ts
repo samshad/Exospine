@@ -92,7 +92,7 @@ export function useBatchPay(
     const due = allDue.filter((row) => !skip.has(row.id));
     const planned = planBatchPay(waiting, {
       ...lookups,
-      newId: newEntryId,
+      fallbackId: newEntryId,
       now: utcMillis(deviceNow()),
       today,
       kinds,

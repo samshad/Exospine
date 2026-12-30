@@ -113,6 +113,7 @@ export function useSavedTitleEditor(onClose: () => void, editId?: string): Saved
       setErrors((current) => ({
         pattern: 'pattern' in patch ? null : current.pattern,
         category: 'categoryId' in patch ? null : current.category,
+        subcategory: 'categoryId' in patch || 'subcategoryId' in patch ? null : current.subcategory,
         duplicate: 'pattern' in patch ? null : current.duplicate,
       }));
     },

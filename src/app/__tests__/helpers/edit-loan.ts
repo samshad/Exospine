@@ -8,6 +8,11 @@ export async function editLoan(
   client: Pick<DbClient, 'query' | 'transaction'>,
   change: Partial<Loan>,
 ) {
-  const env = { groupId: 'edit', nextId: newEntryId, now: utcMillis(Date.now()) };
+  const env = {
+    groupId: 'edit',
+    nextId: newEntryId,
+    now: utcMillis(Date.now()),
+    stamp: 'now' as const,
+  };
   await client.transaction(await realEdit(client, 'l1' as LoanId, change, env));
 }

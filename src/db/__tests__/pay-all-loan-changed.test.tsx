@@ -49,7 +49,7 @@ async function payAllAfter(change: Partial<Loan>, auto = false) {
   const steps = loanPassSteps(waiting, { ...run, accounts: [], books: [], categories: [] });
   expect(steps).toHaveLength(2);
 
-  const env = { groupId: 'edit', nextId, now: utcMillis(2) };
+  const env = { groupId: 'edit', nextId, now: utcMillis(2), stamp: 'now' as const };
   await tracker.write('entry:other-tab', await realEdit(client, LOAN, change, env, START));
 
   const said: Parameters<OnHeldBack>[0][] = [];

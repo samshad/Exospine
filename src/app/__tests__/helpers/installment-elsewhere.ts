@@ -24,7 +24,12 @@ export async function paidElsewhere(
       paying: paying as EntryId,
       exact: true,
     },
-    { nextId: () => 'elsewhere' as EntryId, groupId: 'elsewhere', now: utcMillis(Date.now()) },
+    {
+      nextId: () => 'elsewhere' as EntryId,
+      groupId: 'elsewhere',
+      now: utcMillis(Date.now()),
+      stamp: 'now',
+    },
   );
   if (!outcome.ok) throw new Error(outcome.error);
   return outcome.value.statements;
@@ -34,6 +39,6 @@ export async function paidElsewhere(
 export async function editedElsewhere(client: ReadClient): Promise<readonly Statement[]> {
   let count = 0;
   const nextId = () => `new${String((count += 1))}` as EntryId;
-  const env = { groupId: 'edited', nextId, now: utcMillis(Date.now()) };
+  const env = { groupId: 'edited', nextId, now: utcMillis(Date.now()), stamp: 'now' as const };
   return realEdit(client, LOAN, { installmentCount: 5 }, env, '2026-11-01' as CivilDate);
 }

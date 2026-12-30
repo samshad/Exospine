@@ -159,9 +159,8 @@ export interface ContributionData extends KeptState {
 
 export interface ContributionIds {
   readonly ids: readonly EntryId[];
-  readonly nextIds: readonly EntryId[];
   readonly group: string;
-  readonly nextGroup: string;
+  readonly fallbackId: () => string;
 }
 
 /** The Repeating Entry (or both Transfer halves) to write, and the next occurrence when the first is already due. */
@@ -226,8 +225,7 @@ export function contributionRows(
     {
       isNew: true,
       today: ctx.today,
-      nextIds: ctx.nextIds,
-      nextGroup: ctx.nextGroup,
+      fallbackId: ctx.fallbackId,
       now: ctx.now,
       // A contribution is always a new Entry, so nothing is stored.
       storedWasDoneSchedule: false,

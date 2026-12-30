@@ -8,34 +8,33 @@ import {
   utcMillis,
   type Entry,
 } from '../..';
-import { account, day, id, NOW, waiting } from './schedule-fixtures';
+import { account, day, NOW, waiting } from './schedule-fixtures';
 
 const plan = planResolution([waiting()], {
   action: 'pay',
   paidOn: day('2027-02-05'),
   amount: null,
   fromNowOn: false,
-  nextIds: [id('n1')],
-  nextGroup: null,
+  fallbackId: () => 'fb',
+  stamp: 'now',
   now: NOW,
 });
-const undo = undoOf(plan, NOW);
+const undo = undoOf(plan);
 
-/** The rows as the resolution left them: written stamps, then the next rows at `nextAt`. */
+/** The rows as the resolution left them: written stamps, then the next rows at their stamps. */
 const afterWrite = (): Entry[] => [
   ...plan.rows.map((row, index) => ({ ...row, updatedAt: undo.written[index]?.updatedAt ?? NOW })),
-  ...plan.next.map((row) => ({ ...row, updatedAt: undo.nextAt })),
+  ...plan.next.map((row, index) => ({ ...row, updatedAt: undo.next[index]?.updatedAt ?? NOW })),
 ];
 const ctx = { accounts: [account()], nextHasLinks: false };
 
 describe('undoOf', () => {
   it('stamps each row at least 1 ms after the one it replaced, like SET_STAMP', () => {
     const ahead = waiting({ updatedAt: utcMillis(9_000) });
-    const fast = undoOf({ ...plan, before: [ahead] }, NOW);
+    const fast = undoOf({ ...plan, before: [ahead] });
     expect(fast.written).toEqual([{ id: ahead.id, updatedAt: 9_001 }]);
     expect(undo.written).toEqual([{ id: plan.before[0]?.id, updatedAt: 5_000 }]);
-    expect(undo.next).toEqual(['n1']);
-    expect(undo.nextAt).toBe(NOW);
+    expect(undo.next).toEqual([{ id: `${waiting().id}_n1`, updatedAt: NOW }]);
   });
 });
 

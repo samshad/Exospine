@@ -44,7 +44,7 @@ import {
   reinsertTaxRateRowsStatements,
   removeTaxRateRowsStatements,
 } from './recently-deleted-tax-rate';
-import { insertMarkerStatement } from './marker-statements';
+import { insertMarkerWhenStatement } from './marker-statements';
 import { payloadToJson } from './recently-deleted-payload';
 import { placeholders, SET_STAMP } from './sql-fragment';
 import { ACCOUNT_COLUMNS } from './table-columns';
@@ -107,11 +107,14 @@ export const binItemMarker = (item: RecentlyDeletedItem, stamp: UtcMillis): Dele
   deletedAt: stamp,
 });
 
-/** Drops a bin item, with its marker. */
+/**
+ * Drops a bin item with its marker. The marker comes first and is written only while the item is
+ * still in the bin, so a late or repeated drop leaves the marker and its time as they are.
+ */
 export function dropItemStatements(item: RecentlyDeletedItem, stamp: UtcMillis): Statement[] {
   return [
+    insertMarkerWhenStatement(binItemMarker(item, stamp), { sql: BIN_EXISTS, params: [item.id] }),
     deleteBinItemStatement(item.id),
-    insertMarkerStatement(binItemMarker(item, stamp)),
     ...(item.payload.type === 'goal' ? unlinkGoneGoalStatements(item.payload, stamp) : []),
   ];
 }
