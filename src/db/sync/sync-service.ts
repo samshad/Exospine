@@ -168,9 +168,9 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     const answer = await guardedly(work);
     // It uploads after a write, and looks again after a question that no longer holds.
     if (['done', 'not-asked', 'missing', 'damaged'].includes(answer.kind)) timer.wish();
-    // Its reads may hang behind the save that the action gave up on.
-    if (answer.kind === 'saving') void status.refresh();
-    else await status.refresh();
+    // Only what wrote is worth the wait: the reads may hang behind a save, and hold the slot.
+    if (answer.kind === 'done' || answer.kind === 'waiting') await status.refresh();
+    else void status.refresh();
     return answer;
   }
 
@@ -226,7 +226,13 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     async restore(envelope, repairedCount) {
       const outcome = await slot.act<RestoreAllResult>(
         `restore ${envelope.checksum}`,
-        () => perform((parts) => restoreAll(parts, envelope.data)),
+        () =>
+          perform(async (parts) => {
+            const answer = await restoreAll(parts, envelope.data);
+            // A token that could not be renewed turns the session `offline` only on the way.
+            const offline = session.getState().kind === 'offline';
+            return answer.kind === 'safety-failed' && offline ? { kind: 'offline' } : answer;
+          }),
         async () => (await whenHanging('hanging')) ?? whenNotQuiet(),
       );
       return restoreAnswer(outcome, tracker, envelope, repairedCount);

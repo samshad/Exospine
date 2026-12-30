@@ -20,7 +20,7 @@ import {
   setSyncStateStatement,
 } from '../repositories/sync-state-repository';
 import type { DriveListing } from './read-listing';
-import type { SyncRun } from './sync-run';
+import { notWritten, type SyncRun } from './sync-run';
 
 /** The marker's `epoch` and `restoreId`, as this Device's own. */
 export function placeStatements({ epoch, restoreId }: EpochPlace): Statement[] {
@@ -56,7 +56,7 @@ export async function joinEmptyDrive(
 ): Promise<SyncActionResult> {
   const failed = { kind: 'failed' } as const;
   // A write of its own, before any read for the upload: a Clear then takes it away again.
-  if (!(await run.write([setSyncStateStatement('recording', '1')]))) return failed;
+  if (!(await run.write([setSyncStateStatement('recording', '1')]))) return notWritten(run);
   const gate = writeGateOf(run.queryClient);
   if (!gate) return failed;
   const turn = await gate.whenQuiet(run.tracker, async (): Promise<SyncActionResult> => {

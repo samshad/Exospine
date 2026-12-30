@@ -9,6 +9,7 @@ import type { SyncActionResult } from '@/domain/sync/status';
 import { FAIL_IF_NOT_RECORDING, FORGET_SEEN_FILES } from '../repositories/sync-state-repository';
 import { type ActionParts, faultResult } from './action-parts';
 import { placeStatements } from './first-upload';
+import { notWritten } from './sync-run';
 import { readTiedListing } from './tied-listing';
 import { readEpochPlace } from './upload';
 
@@ -24,7 +25,7 @@ export async function startAgain(parts: ActionParts): Promise<SyncActionResult> 
   // into the restored data. What waits for an upload stays.
   if (erased) {
     const statements = [FAIL_IF_NOT_RECORDING, FORGET_SEEN_FILES, ...placeStatements(marker)];
-    if (!(await run.write(statements))) return { kind: 'failed' };
+    if (!(await run.write(statements))) return notWritten(run);
   }
   if (removed) {
     const files = await run.drive.list();

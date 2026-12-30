@@ -26,7 +26,7 @@ import { AnswerLostError } from '../client/storage-error';
 import { hasAnyEntries } from '../repositories/any-entries-query';
 import { getDevicePreference } from '../repositories/device-preferences-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
-import { savesHang } from '../save/saves-hang';
+import { settleInTime } from '../save/saves-hang';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
 import { buildBackupSnapshot, computeBackupChecksum } from './export-snapshot';
@@ -145,9 +145,9 @@ async function readFirst<T>(
 async function saveWaitingChanges(
   tracker: Database['tracker'],
 ): Promise<RestoreBackupError | null> {
-  if (await savesHang(tracker)) return unchanged(tracker, 'saving', RESTORE_UNSAVED_TEXT);
-  const saved = await tracker.settle(5_000);
+  const saved = await settleInTime(tracker);
   if (tracker.getState().stopped) return { code: 'storage', message: OTHER_TAB_TEXT };
+  if (saved === null) return { code: 'saving', message: RESTORE_UNSAVED_TEXT };
   return saved ? null : { code: 'unsaved-changes', message: RESTORE_UNSAVED_TEXT };
 }
 
