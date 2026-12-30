@@ -100,8 +100,12 @@ export async function openApp(device: Device, path = '/', options: OpenOptions =
     await device.restart({ connect: false });
     options.before?.();
     const database = watched(device.database, calls, options, later);
-    const { from } = options;
-    return renderApp({ path: at, from, start: () => Promise.resolve({ kind: 'ready', database }) });
+    const behind = options.from === undefined ? {} : { from: options.from };
+    return renderApp({
+      path: at,
+      ...behind,
+      start: () => Promise.resolve({ kind: 'ready', database }),
+    });
   }
   await onboarded(device);
   let view = await draw(path);

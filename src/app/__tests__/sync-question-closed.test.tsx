@@ -108,12 +108,13 @@ describe('§11 a closed box has answered nothing', () => {
     const held = await openBox(world, box);
     await act(async () => held.a?.check());
     const drive = driveNow();
-    const { pathname, search, state } = held.app.router.state.location;
+    const { pathname, search } = held.app.router.state.location;
+    const state = held.app.router.state.location.state as unknown;
 
     await act(() => held.app.reload());
     // A browser keeps the history entry's state over a Reload; the memory router does not.
     await act(async () =>
-      held.app.router.navigate(`${pathname}${search}`, { replace: true, state: state as unknown }),
+      held.app.router.navigate(`${pathname}${search}`, { replace: true, state }),
     );
 
     await screen.findByText(box.asks, {}, SLOW);

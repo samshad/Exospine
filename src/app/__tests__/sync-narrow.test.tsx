@@ -18,19 +18,18 @@ import { must, noticeLine, openApp, SLOW } from './helpers/sync-screen';
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
 const world = createWorld();
-const wide = window.matchMedia;
 beforeEach(() => {
-  window.matchMedia = ((query: string) => ({
+  vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
+  }));
 });
 afterEach(() => {
   cleanup();
   world.end();
-  window.matchMedia = wide;
+  vi.unstubAllGlobals();
 });
 
 /** 44 px is Tailwind's 11. */
