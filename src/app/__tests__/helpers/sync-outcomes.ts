@@ -1,15 +1,16 @@
 /** What each answer of a question box leaves, on both Devices and in Drive (plan §10). */
+import { waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 
 import { removedFileName } from '@/domain/sync/drive-files';
 
-import { entries, uploaded } from '../../../db/__tests__/helpers/sync-data';
+import { entries, holdings, uploaded } from '../../../db/__tests__/helpers/sync-data';
 import type { Device } from '../../../db/__tests__/helpers/sync-devices';
 import { tieId } from '../../../db/__tests__/helpers/sync-replace-rows';
 import { numberedItems, safetyFiles } from '../../../db/__tests__/helpers/sync-scenarios';
 import type { FakeDrive } from '../../../db/testing/fake-drive';
-import { type Box, BRAKE, ERASED, JOIN, type OpenBox, REMOVED } from './sync-boxes';
-import { must } from './sync-screen';
+import { type Box, boxOf, BRAKE, ERASED, JOIN, type OpenBox, REMOVED } from './sync-boxes';
+import { must, SLOW } from './sync-screen';
 
 /** Id to amount. */
 export const money = async (device: Device) =>
@@ -118,3 +119,33 @@ export const ANSWERS: readonly Answer[] = [
   { box: ERASED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
   { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgainAfterRemoval },
 ];
+
+/** After a Sync run the question is still asked, and nothing on the Device has changed. */
+export async function stillAsked(held: OpenBox, notice: string, before: unknown) {
+  await held.b.check();
+  expect(await holdings(held.b)).toEqual(before);
+  expect(held.b.status().notices.map((one) => one.kind)).toContain(notice);
+}
+
+/** The answer is carried out: the box goes, and `entry`'s whole outcome holds. */
+export async function answered(
+  held: OpenBox,
+  entry: Answer,
+  drive: FakeDrive,
+  copies: readonly unknown[],
+) {
+  await waitFor(() => {
+    expect(boxOf(entry.box)).not.toBeInTheDocument();
+  }, SLOW);
+  await held.b.quiet();
+  await entry.outcome(held, drive, copies);
+}
+
+/** Presses `name` and waits until it has answered; the box may close or stay. */
+export async function pressedToTheEnd({ b, button, user }: OpenBox, box: Box, name: string) {
+  await user.click(button(name));
+  await waitFor(() => {
+    if (boxOf(box)) expect(button(name)).not.toHaveAttribute('aria-disabled', 'true');
+  }, SLOW);
+  await b.quiet();
+}

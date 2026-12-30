@@ -20,8 +20,7 @@ import {
   type OpenBox,
   REMOVED,
 } from './helpers/sync-boxes';
-import { removedWithNews } from './helpers/sync-notice-states';
-import { type Answer, ANSWERS, reasons, startedAgainWithNews } from './helpers/sync-outcomes';
+import { type Answer, answered, ANSWERS, reasons, stillAsked } from './helpers/sync-outcomes';
 import { must, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -148,21 +147,6 @@ const CASES: readonly (Answer & Fault & { notice: string })[] = [
   ...each(REMOVED, 'Start Again', DRIVE),
 ];
 
-/** After a Sync run the question is still asked, and nothing on the Device has changed. */
-async function stillAsked(held: OpenBox, notice: string, before: unknown) {
-  await held.b.check();
-  expect(await holdings(held.b)).toEqual(before);
-  expect(held.b.status().notices.map((one) => one.kind)).toContain(notice);
-}
-
-async function answered(held: OpenBox, entry: Answer, copies: readonly unknown[]) {
-  await waitFor(() => {
-    expect(boxOf(entry.box)).not.toBeInTheDocument();
-  }, SLOW);
-  await held.b.quiet();
-  await entry.outcome(held, world.drive, copies);
-}
-
 describe('§10 a fault of an answer', () => {
   it.each(CASES)('$notice "$name": $fault', async (entry) => {
     const held = await openBox(world, entry.from ?? entry.box);
@@ -187,47 +171,7 @@ describe('§10 a fault of an answer', () => {
 
     await user.click(button(entry.name));
 
-    await answered(held, entry, copies);
+    await answered(held, entry, world.drive, copies);
     expect(screen.queryByText(entry.box.asks)).not.toBeInTheDocument();
-  });
-});
-
-// Plan §10: "Storage refuses the replace | Old data whole | ... or the notice stays open".
-// A removed Device that has nothing new to take in writes nothing: give it something.
-const WITH_NEWS = {
-  box: { ...REMOVED, setUp: removedWithNews },
-  outcome: startedAgainWithNews,
-};
-const REFUSED = ANSWERS.map((one) => ({
-  ...one,
-  ...(one.box === REMOVED ? WITH_NEWS : {}),
-  notice: one.box.notice,
-}));
-
-describe('§10 storage refuses the write of an answer', () => {
-  it.each(REFUSED)('$notice "$name": old data whole, still asked', async (entry) => {
-    const held = await openBox(world, entry.box);
-    const { b, button, user } = held;
-    const before = await holdings(b);
-    const copies = reasons(world.drive);
-    b.disk.failWrite({ matching: /entries|sync_state/ });
-
-    await user.click(button(entry.name));
-
-    // A closed box is done too; the question itself is looked at next.
-    await waitFor(() => {
-      if (boxOf(entry.box)) {
-        expect(button(entry.name)).not.toHaveAttribute('aria-disabled', 'true');
-      }
-    }, SLOW);
-    await b.quiet();
-    // Before another run, which may finish the work by itself: old data whole, still asked.
-    expect(await holdings(b)).toEqual(before);
-    expect(b.status().notices.map((one) => one.kind)).toContain(entry.notice);
-    await stillAsked(held, entry.notice, before);
-
-    await user.click(button(entry.name));
-
-    await answered(held, entry, copies);
   });
 });
