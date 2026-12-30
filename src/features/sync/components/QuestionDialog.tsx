@@ -68,7 +68,7 @@ export function QuestionDialog({
               }}
             >
               {running === answer && <Loader2Icon className="animate-spin" aria-hidden="true" />}
-              {label}
+              {label ?? <>Clear This Device</>}
             </OwnPressButton>
           ))}
         </DialogFooter>

@@ -1,7 +1,9 @@
 import type { SyncActionFault, SyncNotice } from '@/domain/sync/status';
+import { RESTORE_DRIVE_SAFETY_TEXT } from '@/shared/lib/restore-tied-texts';
 
 import { OFFLINE_TEXT, STILL_SAVING_TEXT } from './sign-in-view';
 import { syncNoticeView } from './sync-notice-view';
+import { MISSING_DATA_TEXT } from './sync-status-line';
 
 /** The notices that ask the person something. */
 export type SyncQuestion = Extract<
@@ -32,7 +34,8 @@ export type QuestionAnswer =
 
 export interface QuestionChoice {
   readonly answer: QuestionAnswer;
-  readonly label: string;
+  /** Null: Clear This Device, which the box names itself. */
+  readonly label: string | null;
   /** What this answer does to the data. */
   readonly effect: string;
   readonly destructive?: true;
@@ -46,7 +49,7 @@ export interface QuestionView {
 
 const CLEAR: QuestionChoice = {
   answer: 'clear',
-  label: 'Clear This Device',
+  label: null,
   effect:
     'Clear This Device removes all data from this device and signs it out. Nothing in Google Drive or on your other devices is removed.',
   destructive: true,
@@ -144,9 +147,9 @@ export function faultText(fault: SyncActionFault): string {
     case 'damaged':
       return `Couldn't read the data of ${fault.devices.join(', ')}. Open Exospine there to mend it.`;
     case 'safety-failed':
-      return "Couldn't save a Safety Backup, so nothing was changed.";
+      return RESTORE_DRIVE_SAFETY_TEXT;
     case 'missing':
-      return "Couldn't find your data in Google Drive. Trying again soon.";
+      return MISSING_DATA_TEXT;
     case 'newer':
       return 'Your Google Drive has data from a newer version. Reload to update Exospine.';
     case 'saving':
