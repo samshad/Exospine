@@ -3,7 +3,7 @@
  * untouched, "The form shows the row as it was opened". The merge is a real one from a second
  * Device, and saving, Back or Reload afterwards loses nothing of it.
  */
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +19,7 @@ import {
   uploaded,
 } from '../../db/__tests__/helpers/sync-data';
 import { createWorld, type Device } from '../../db/__tests__/helpers/sync-devices';
+import { discard, editor, shownValue } from './helpers/sync-entry-form';
 import { money } from './helpers/sync-outcomes';
 import { openApp, SLOW } from './helpers/sync-screen';
 
@@ -80,22 +81,6 @@ async function everywhere(a: Device, b: Device, held: Record<string, number>) {
     expect(await markers(device)).toEqual([BUS_MARKER]);
   }
 }
-
-async function editor(name: 'New entry' | 'Edit entry') {
-  const dialog = await screen.findByRole('dialog', { name }, SLOW);
-  const amount = await within(dialog).findByLabelText('Amount', {}, SLOW);
-  const title = within(dialog).getByLabelText('Title (optional)');
-  const button = (named: string) => within(dialog).getByRole('button', { name: named });
-  return { dialog, amount, title, button };
-}
-
-/** Today's rules: a changed form asks before it is left. */
-async function discard(user: ReturnType<typeof userEvent.setup>) {
-  const prompt = await screen.findByRole('dialog', { name: 'Discard changes?' }, SLOW);
-  await user.click(within(prompt).getByRole('button', { name: 'Discard' }));
-}
-
-const shownValue = (field: HTMLElement) => (field as HTMLInputElement).value;
 
 const saved = (b: Device, title: string) =>
   waitFor(async () => {
@@ -231,5 +216,30 @@ describe('§13 a merge arrives while an Entry form is untouched', () => {
     const { a, b } = await editing(null, true);
 
     await everywhere(a, b, { rent: 5000, tea: 9900, coffee: 450 });
+  });
+
+  const MERGED = { rent: 5000, tea: 1200, coffee: 450 };
+
+  it('Back asks nothing, saves nothing and keeps all of the merge', async () => {
+    const { a, b, app } = await editing(null);
+
+    await act(async () => app.router.navigate(-1));
+    await waitFor(() => {
+      expect(app.router.state.location.pathname).toBe('/overview');
+    }, SLOW);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await everywhere(a, b, MERGED);
+  });
+
+  it('Reload opens the row again and keeps all of the merge', async () => {
+    const { a, b, app } = await editing(null);
+
+    await act(() => app.reload());
+    const form = await editor('Edit entry');
+
+    expect(form.title).toHaveDisplayValue('tea');
+    expect(shownValue(form.amount)).toMatch(/^12(\.00)?$/);
+    await everywhere(a, b, MERGED);
   });
 });
