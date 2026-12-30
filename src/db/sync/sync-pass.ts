@@ -122,11 +122,8 @@ async function syncJoined(parts: PassParts, listing: DriveListing, faults: Fault
   const outcome = await checkDrive(run, listing);
   if (run.stopped() || !noteCheck(findings, outcome, faults)) return;
   const own = await getSyncState(run.client, 'ownRevision');
-  const needed =
-    (outcome.kind === 'done' && outcome.changed) ||
-    own === null ||
-    listing.own?.revision !== own ||
-    (await hasUnsent(run.client));
+  // A merge that changed the data took `ownRevision` away in its own write.
+  const needed = own === null || listing.own?.revision !== own || (await hasUnsent(run.client));
   if (needed) await upload(parts, listing, faults);
 }
 

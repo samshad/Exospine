@@ -52,13 +52,17 @@ export type BrakeAnswer =
   /** `copy` is the Safety Backup: a save that it does not hold stops the write. */
   { readonly kind: 'apply'; readonly copy: SafetyBackup } | { readonly kind: 'keep' };
 
-/** What the write of an answer holds besides the merge. */
-function answerStatements(answer: BrakeAnswer) {
-  // The rows may all be another Device's: the next run uploads them all the same.
-  const upload = deleteSyncStateStatement('ownRevision');
-  if (answer.kind === 'keep') return [upload];
+/**
+ * What the merge's own write holds besides it. Without `ownRevision` an upload is owed until one
+ * has gone through, also after a Reload, a cut or a lost answer. A merge that changed nothing owes
+ * none, or two Devices would upload in turns for ever.
+ */
+function mergeNotes(changed: boolean, answer?: BrakeAnswer) {
+  // After an answer the rows may all be another Device's: they are uploaded all the same.
+  const upload = changed || answer ? [deleteSyncStateStatement('ownRevision')] : [];
+  if (answer?.kind !== 'apply') return upload;
   // So that the person can download what was removed.
-  return [upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
+  return [...upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
 }
 
 type Merged = MergeStop | { readonly kind: 'written'; readonly changed: boolean };
@@ -91,7 +95,7 @@ async function mergeOnce(
     base: answer?.kind === 'apply' ? answer.copy.base : base,
     incoming,
     seen,
-    ...(answer && { also: answerStatements(answer) }),
+    also: mergeNotes(plan.changed, answer),
   });
   return outcome === 'written' ? { kind: 'written', changed: plan.changed } : { kind: outcome };
 }
