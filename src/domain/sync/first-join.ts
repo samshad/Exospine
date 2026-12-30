@@ -2,11 +2,13 @@ import { DEFAULT_ACCOUNT_ID } from '../accounts/account';
 import { remapAccountIds } from '../accounts/id-remap';
 import { HOME_BOOK_ID } from '../books/book';
 import type { UtcMillis } from '../dates/instant';
+import { nextStamp } from '../recently-deleted/restore-stamp';
 import type { BackupAccountRow, BackupData } from '../snapshot/backup-row-schemas';
 import { type BackupTableName, SYNCED_BACKUP_TABLES } from '../snapshot/backup-schema';
 import { type CurrencyClash, type NamedFile, settleCurrencies } from './currency-merge';
 import { columnsOf, type DeviceFile } from './device-file';
 import { type FieldChange, mapFields, mapJsonFields, parsedJson } from './json-fields';
+import { collectMarkers } from './markers';
 import { changesFrom, mergeData, type MergeResult } from './merge';
 import { filledFrom, rowKey, winnerOf } from './merge-row';
 import { settleStarters, STARTER_IDS } from './starter-categories';
@@ -84,6 +86,22 @@ function newestAccount(files: readonly DeviceFile[], id: string) {
 }
 
 /**
+ * The stamp for the Account that takes the Entries: `now`, but past every Delete Marker for its id
+ * and past its newest version, so that neither wins when this Device's clock is behind.
+ */
+function accountStamp(
+  local: BackupData,
+  files: readonly NamedFile[],
+  id: string,
+  now: UtcMillis,
+): UtcMillis {
+  const all = [{ data: local, columns: columnsOf(local) }, ...files];
+  const markers = collectMarkers(all.map((file) => file.data));
+  const version = newestAccount(all, id)?.row.updated_at ?? -1;
+  return nextStamp(now, Math.max(version, markers.newest('accounts', id)));
+}
+
+/**
  * The first of `default_<currency>`, `default_<currency>_2`, ... that can take this currency's
  * Entries: here and on Drive it is free, or an open Account in this currency.
  */
@@ -107,30 +125,30 @@ function otherDefault(
   mine: BackupAccountRow,
   files: readonly NamedFile[],
   id: string,
-  now: UtcMillis,
+  stamp: UtcMillis,
 ): BackupAccountRow {
   const name = `${mine.name} (${mine.currency})`;
-  const made = { ...mine, id, name, is_default: 0, updated_at: now };
+  const made = { ...mine, id, name, is_default: 0, updated_at: stamp };
   const theirs = newestAccount(files, id);
   if (theirs?.row.currency !== mine.currency) return made;
   const held = Object.entries(theirs.row).filter(([column]) => theirs.columns.has(column));
-  // Stamped `now`, so that an old marker cannot remove an Account that rows still name.
-  return { ...made, ...(Object.fromEntries(held) as Partial<BackupAccountRow>), updated_at: now };
+  // Stamped anew, so that a marker cannot remove an Account that rows still name.
+  return { ...made, ...(Object.fromEntries(held) as Partial<BackupAccountRow>), updated_at: stamp };
 }
 
 /**
  * A row this Device already has under the id that takes the Entries: its newest version, here or
- * on Drive, stamped `now` so that an old marker cannot remove it.
+ * on Drive, stamped anew so that a marker cannot remove it.
  */
 function heldDefault(
   local: BackupData,
   files: readonly NamedFile[],
   mine: BackupAccountRow,
-  now: UtcMillis,
+  stamp: UtcMillis,
 ): BackupAccountRow {
   const here = { data: local, columns: columnsOf(local) };
   const newest = newestAccount([here, ...files], mine.id);
-  return { ...(newest === null ? mine : filledFrom(newest, mine)), updated_at: now };
+  return { ...(newest === null ? mine : filledFrom(newest, mine)), updated_at: stamp };
 }
 
 /**
@@ -148,12 +166,13 @@ function keepOtherDefault(
   const id = otherDefaultId(local, files, mine.currency);
   const moved = moveDefault(local, id, now);
   if (moved === null) return local;
+  const stamp = accountStamp(local, files, id, now);
   const held = local.accounts.find((account) => account.id === id);
   if (held !== undefined) {
-    const stamped = heldDefault(local, files, held, now);
+    const stamped = heldDefault(local, files, held, stamp);
     return { ...moved, accounts: moved.accounts.map((row) => (row === held ? stamped : row)) };
   }
-  return { ...moved, accounts: [...moved.accounts, otherDefault(mine, files, id, now)] };
+  return { ...moved, accounts: [...moved.accounts, otherDefault(mine, files, id, stamp)] };
 }
 
 /** The rows of which the Drive version wins over this Device's, however old it is. */
