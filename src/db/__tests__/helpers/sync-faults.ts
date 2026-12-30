@@ -7,6 +7,7 @@ import { err } from '@/domain/result';
 import type { DbClient, Statement } from '../../client/db-client';
 import type { DrivePort, DriveResult, DriveToken } from '../../sync/drive-port';
 import type { FakeDrive, FakeDriveOp } from '../../testing/fake-drive';
+import { createHolds } from '../../testing/holds';
 
 export const never = <T>() => new Promise<T>(() => undefined);
 
@@ -40,6 +41,8 @@ export interface DeviceNet extends DrivePort {
   cutAt(op: FakeDriveOp, at?: StepOptions): void;
   /** One request of `op` of this Device alone is answered `failed` and changes nothing. */
   failAt(op: FakeDriveOp, at?: { skip?: number }): void;
+  /** Keeps back this Device's requests of `op` made from now on, until the returned function runs. */
+  hold(op: FakeDriveOp): () => void;
   /** True once the fault of `failAt` was given. */
   failed(): boolean;
   /** Only this Device is offline; `FakeDrive.goOffline` cuts off every one. */
@@ -63,6 +66,7 @@ export function createDeviceNet(
   let cut: { op: FakeDriveOp; skip: number; done: boolean } | null = null;
   let fail: { op: FakeDriveOp; skip: number } | null = null;
   let gave = false;
+  const holds = createHolds<FakeDriveOp>();
   const nameOf = (id: string) => drive.files().find((file) => file.id === id)?.name ?? id;
 
   async function pass<T>(request: SentRequest, work: () => Promise<DriveResult<T>>) {
@@ -95,6 +99,7 @@ export function createDeviceNet(
     }
     if (offline) return err({ fault: 'offline' as const });
     open += 1;
+    await holds.wait(request.op);
     const answer = await work();
     open -= 1;
     return isDead(own) ? never<DriveResult<T>>() : answer;
@@ -110,6 +115,7 @@ export function createDeviceNet(
       fail = { op, skip };
     },
     failed: () => gave,
+    hold: holds.hold,
     setOffline(value) {
       offline = value;
     },
