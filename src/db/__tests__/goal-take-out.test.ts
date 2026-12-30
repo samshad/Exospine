@@ -5,7 +5,6 @@ import {
   ALL_BOOKS_SCOPE,
   type CivilDate,
   type Entry,
-  type EntryId,
   type GoalId,
   goalReached,
   goalSaved,
@@ -100,8 +99,8 @@ describe('5,000.00 saved by Transfer, then 500.00 taken back out by Transfer', (
       paidOn: day('2026-12-10'),
       amount: null,
       fromNowOn: false,
-      nextIds: ['next' as EntryId],
-      nextGroup: null,
+      fallbackId: () => 'fb',
+      stamp: 'now',
       now: utcMillis(1),
       goalReached: await goalReachedCheck(client, ['g1']),
     });

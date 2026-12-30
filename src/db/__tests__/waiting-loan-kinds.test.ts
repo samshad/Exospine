@@ -17,7 +17,6 @@ import type { Database } from '../startup/start-database';
 import { openBinDatabase, writeBin } from '../testing/bin-fixture';
 import { loanRow, loanStatement, testLoan } from '../testing/loan-fixture';
 import { date, LOAN } from './loan-action-setup';
-import { eid } from './schedule-fixtures';
 
 const TODAY = date('2026-12-20');
 const KINDS = ['loan-principal', 'loan-forgiveness'] as const;
@@ -78,7 +77,7 @@ describe.each(KINDS)('a waiting %s row from a Backup', (kind) => {
       accounts: [],
       books: [],
       categories: [],
-      newId: () => eid('unused'),
+      fallbackId: () => 'unused',
       now: utcMillis(50_000),
       today: TODAY,
       kinds: ['upcoming'],

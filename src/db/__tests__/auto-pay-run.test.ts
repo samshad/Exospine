@@ -112,7 +112,8 @@ describe('the auto-pay run (story 111)', () => {
       accounts: await listAccounts(database.client),
       books: [],
       categories: [],
-      newId: () => eid(`n${String((counter += 1))}`),
+      fallbackId: () => eid(`n${String((counter += 1))}`),
+      states: new Map(),
       now: NOW,
     });
     // Another tab paid "b1" by hand after the read.
@@ -137,7 +138,7 @@ describe('the auto-pay run (story 111)', () => {
     });
     const stored = await rows(database);
     // "b1" and everything its run would have made stay as the other tab left them; "c1" is paid.
-    expect(stored.filter((row) => row.id.startsWith('n'))).toHaveLength(1);
+    expect(stored.filter((row) => row.id.includes('_n'))).toHaveLength(1);
     expect(stored.find((row) => row.id === 'c1')?.status).toBe('posted');
     expect(stored.filter((row) => row.status === 'scheduled').map((row) => row.due_on)).toEqual([
       '2027-01-05',
@@ -214,7 +215,7 @@ describe('the auto-pay run on an Installment with interest (story 60)', () => {
         exact: true,
         onlyAsRead: { dueOn: date('2027-01-10') },
       },
-      { nextId: () => 'p1' as EntryId, groupId: 'g', now: NOW },
+      { nextId: () => 'p1' as EntryId, groupId: 'g', now: NOW, stamp: 'after-source' },
     );
     expect(outcome.ok && outcome.value.statements).toEqual([]);
   });

@@ -67,7 +67,7 @@ async function payAllDue(
     accounts: [],
     books: [],
     categories: [],
-    newId: () => 'x' as EntryId,
+    fallbackId: () => 'x',
     now: utcMillis(50_000),
     today: TODAY,
     kinds: ['upcoming'],

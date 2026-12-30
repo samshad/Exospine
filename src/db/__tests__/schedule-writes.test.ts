@@ -32,14 +32,14 @@ async function seeded(rows: readonly Entry[]): Promise<Database> {
   return database;
 }
 
-const pay = (rows: readonly Entry[], nextIds: string[], over: { amount?: number } = {}) =>
+const pay = (rows: readonly Entry[], over: { amount?: number } = {}) =>
   planResolution(rows, {
     action: 'pay',
     paidOn: day('2026-12-06'),
     amount: over.amount === undefined ? null : amountOf(over.amount),
     fromNowOn: false,
-    nextIds: nextIds.map(eid),
-    nextGroup: null,
+    fallbackId: () => 'fb',
+    stamp: 'now',
     now: NOW,
   });
 
@@ -64,7 +64,7 @@ describe('Undo of a resolution (story 49)', () => {
     const undoHook = renderHook(() => useUndoResolution(), { wrapper });
     // Mark paid with the editor's edits (a new title and amount) in the same write.
     const edited = { ...source, title: 'Rent paid', amount: amountOf(1500) };
-    const plan = pay([edited], ['b2']);
+    const plan = pay([edited]);
     const fields = ['title', 'amount', ...RESOLUTION_FIELDS] as const;
     // The plan is made from the edited copy; Undo still restores the row as stored.
     const written = await act(() => resolve.result.current.mutateAsync({ plans: [plan], fields }));
@@ -76,7 +76,7 @@ describe('Undo of a resolution (story 49)', () => {
       occurredOn: '2026-12-06',
       dueOn: '2026-12-05',
     });
-    expect(await getEntry(database.client, eid('b2'))).toMatchObject({
+    expect(await getEntry(database.client, eid('b1_n1'))).toMatchObject({
       status: 'scheduled',
       dueOn: '2027-01-05',
     });
@@ -91,8 +91,8 @@ describe('Undo of a resolution (story 49)', () => {
       dueOn: '2026-12-05',
       nextOccurrenceCreated: false,
     });
-    expect(await getEntry(database.client, eid('b2'))).toBeNull();
-    expect((await markerRows(database, 'entries')).map((row) => row.row_id)).toEqual(['b2']);
+    expect(await getEntry(database.client, eid('b1_n1'))).toBeNull();
+    expect((await markerRows(database, 'entries')).map((row) => row.row_id)).toEqual(['b1_n1']);
   });
 
   it('puts both Transfer halves back and removes both next halves', async () => {
@@ -112,14 +112,14 @@ describe('Undo of a resolution (story 49)', () => {
       paidOn: day('2026-12-06'),
       amount: null,
       fromNowOn: false,
-      nextIds: [eid('n-out'), eid('n-in')],
-      nextGroup: 'tg2',
+      fallbackId: () => 'fb',
+      stamp: 'now',
       now: NOW,
     });
     const written = await act(() =>
       resolve.result.current.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }),
     );
-    expect(await ids(database)).toEqual(['n-in', 'n-out', 't-in', 't-out']);
+    expect(await ids(database)).toEqual(['t-in', 't-in_n1', 't-out', 't-out_n1']);
     await act(() => undoHook.result.current.mutateAsync(written.undo));
     expect(await ids(database)).toEqual(['t-in', 't-out']);
     expect(await getEntry(database.client, eid('t-in'))).toMatchObject({ status: 'scheduled' });
@@ -131,7 +131,7 @@ describe('Undo after a change (story 50)', () => {
     const database = await seeded([bill('b1', '2026-12-05')]);
     const wrapper = wrapperFor(database);
     const resolve = renderHook(() => useResolve(), { wrapper });
-    const plan = pay([bill('b1', '2026-12-05')], ['b2']);
+    const plan = pay([bill('b1', '2026-12-05')]);
     const written = await act(() =>
       resolve.result.current.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }),
     );
@@ -147,12 +147,14 @@ describe('Undo after a change (story 50)', () => {
 
   it('refuses when the next occurrence changed since, and changes nothing', async () => {
     const { database, wrapper, undo } = await paidWithNext();
-    await edit(database, 'b2');
+    await edit(database, 'b1_n1');
     const undoHook = renderHook(() => useUndoResolution(), { wrapper });
     const result = await act(() => undoHook.result.current.mutateAsync(undo));
     expect(result).toEqual({ undone: 0, refused: [{ reason: 'changed', count: 1 }] });
     expect(await getEntry(database.client, eid('b1'))).toMatchObject({ status: 'posted' });
-    expect(await getEntry(database.client, eid('b2'))).toMatchObject({ title: 'Edited elsewhere' });
+    expect(await getEntry(database.client, eid('b1_n1'))).toMatchObject({
+      title: 'Edited elsewhere',
+    });
   });
 
   it('refuses when the Entry itself changed since', async () => {
@@ -169,10 +171,12 @@ describe('Undo after a change (story 50)', () => {
     const [first] = undo;
     if (first === undefined) throw new Error('fixture');
     // The next occurrence changed; the Entry itself did not. The Entry's restore must not run.
-    await edit(database, 'b2');
+    await edit(database, 'b1_n1');
     await applyStatements(database, undoResolutionStatements(first, utcMillis(90_000)));
     expect(await getEntry(database.client, eid('b1'))).toMatchObject({ status: 'posted' });
-    expect(await getEntry(database.client, eid('b2'))).toMatchObject({ title: 'Edited elsewhere' });
+    expect(await getEntry(database.client, eid('b1_n1'))).toMatchObject({
+      title: 'Edited elsewhere',
+    });
     expect(await markerRows(database, 'entries')).toEqual([]);
   });
 
@@ -182,7 +186,7 @@ describe('Undo after a change (story 50)', () => {
     if (first === undefined) throw new Error('fixture');
     await edit(database, 'b1');
     await applyStatements(database, undoResolutionStatements(first, utcMillis(90_000)));
-    expect(await getEntry(database.client, eid('b2'))).not.toBeNull();
+    expect(await getEntry(database.client, eid('b1_n1'))).not.toBeNull();
     expect(await getEntry(database.client, eid('b1'))).toMatchObject({ status: 'posted' });
   });
 });
@@ -193,7 +197,7 @@ describe('Undo of a batch (story 53)', () => {
     const database = await seeded(rows);
     const wrapper = wrapperFor(database);
     const resolve = renderHook(() => useResolve(), { wrapper });
-    const plans = rows.map((row) => pay([row], []));
+    const plans = rows.map((row) => pay([row]));
     const written = await act(() =>
       resolve.result.current.mutateAsync({ plans, fields: RESOLUTION_FIELDS }),
     );
@@ -226,7 +230,7 @@ describe('a row already settled', () => {
     const resolve = renderHook(() => useResolve(), { wrapper: wrapperFor(database) });
     const result = await act(() =>
       resolve.result.current.mutateAsync({
-        plans: [pay([source], ['b2'])],
+        plans: [pay([source])],
         fields: RESOLUTION_FIELDS,
       }),
     );
@@ -238,7 +242,7 @@ describe('a row already settled', () => {
   it('is left alone in SQL when it settled after the read: no update, no next row', async () => {
     const source = bill('b1', '2026-12-05');
     const database = await seeded([source]);
-    const plan = pay([source], ['b2']);
+    const plan = pay([source]);
     // Another tab paid it between the read and the write.
     await seedSaved(
       database.tracker.write('entry:other-tab', [
@@ -262,11 +266,11 @@ describe('a retried resolution (story 114)', () => {
   it('pays once and makes one next occurrence when the same write runs twice', async () => {
     const source = bill('b1', '2026-12-05');
     const database = await seeded([source]);
-    const plan = pay([source], ['b2']);
+    const plan = pay([source]);
     await run(database, plan);
     const afterFirst = await getEntry(database.client, source.id);
     await run(database, plan);
-    expect(await ids(database)).toEqual(['b1', 'b2']);
+    expect(await ids(database)).toEqual(['b1', 'b1_n1']);
     expect(await getEntry(database.client, source.id)).toEqual(afterFirst);
   });
 });

@@ -11,7 +11,7 @@ import { createEntryStatement } from '../repositories/entries-repository';
 import { planRestoreItem } from '../repositories/recently-deleted-restore';
 import type { Database } from '../startup/start-database';
 import { binned, openBinDatabase, writeBin } from '../testing/bin-fixture';
-import { amountOf, bill, day, eid } from './schedule-fixtures';
+import { amountOf, bill, day } from './schedule-fixtures';
 
 const TODAY = day('2026-12-10');
 
@@ -67,8 +67,8 @@ describe('a waiting correction with a schedule comes back (#714, record only)', 
       paidOn: TODAY,
       amount: null,
       fromNowOn: false,
-      nextIds: [eid('c2')],
-      nextGroup: null,
+      fallbackId: () => 'fb',
+      stamp: 'now',
       now: utcMillis(50_000),
     });
     const written = await act(() =>

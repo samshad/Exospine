@@ -5,7 +5,6 @@ import {
   type CivilDate,
   type Entry,
   payGroup,
-  type EntryId,
   RESOLUTION_FIELDS,
   utcMillis,
   waitingGroups,
@@ -87,7 +86,7 @@ describe('a Transfer already stored with one half paid and one waiting', () => {
   it('is right again after the waiting half is paid', async () => {
     const [group] = waitingGroups(await halves());
     if (group === undefined) throw new Error('nothing waits');
-    const ctx = { newId: () => 'n' as EntryId, now: utcMillis(9000) };
+    const ctx = { fallbackId: () => 'n', now: utcMillis(9000), stamp: 'now' as const };
     await client.transaction(resolutionStatements(payGroup(group, DUE, ctx), RESOLUTION_FIELDS));
     expect(await statuses()).toEqual(['posted', 'posted']);
   });

@@ -187,7 +187,7 @@ describe('archive and restore', () => {
         client,
         'loan-1' as LoanId,
         { firstOn: date('2027-05-01'), withPlan: true },
-        { groupId: 'g2', nextId, now: NOW },
+        { groupId: 'g2', nextId, now: NOW, stamp: 'now' },
       ),
     );
     const restored = await getLoan(client, 'loan-1' as LoanId);

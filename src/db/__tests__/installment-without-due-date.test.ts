@@ -79,7 +79,7 @@ async function payAllDue(database: Database) {
     accounts: [],
     books: [],
     categories: [],
-    newId: () => eid('unused'),
+    fallbackId: () => 'unused',
     now: utcMillis(50_000),
     today: TODAY,
     kinds: ['upcoming'],

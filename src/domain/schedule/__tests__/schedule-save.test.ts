@@ -14,8 +14,7 @@ const today = day('2026-12-16');
 const ctx = {
   isNew: true,
   today,
-  nextIds: [id('n1'), id('n2')],
-  nextGroup: null,
+  fallbackId: () => 'fb',
   now: utcMillis(9_000),
   storedWasDoneSchedule: false,
 };
@@ -154,7 +153,7 @@ describe('finishScheduledSave', () => {
       nextOccurrenceCreated: true,
     });
     expect(done.next[0]).toMatchObject({
-      id: 'n1',
+      id: 'e1_n1',
       status: 'scheduled',
       dueOn: '2027-01-16',
       seriesId: 'e1',
@@ -234,11 +233,11 @@ describe('finishScheduledSave', () => {
       occurredOn: today,
       ...fields,
     });
-    const done = finishScheduledSave([from, to], { ...ctx, nextGroup: 'g2' });
+    const done = finishScheduledSave([from, to], ctx);
     expect(done.rows.map((r) => r.seriesId)).toEqual(['t1', 't1']);
     expect(done.next.map((r) => [r.id, r.transferGroup])).toEqual([
-      ['n1', 'g2'],
-      ['n2', 'g2'],
+      ['t1_n1', 'g1_n1'],
+      ['t2_n1', 'g1_n1'],
     ]);
   });
 });

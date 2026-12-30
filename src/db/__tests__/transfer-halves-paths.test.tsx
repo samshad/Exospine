@@ -3,7 +3,6 @@ import {
   type AccountId,
   type CivilDate,
   type Entry,
-  type EntryId,
   payGroup,
   planResolution,
   RESOLUTION_FIELDS,
@@ -38,7 +37,7 @@ const PAID = utcMillis(9000);
 let client: DbClient;
 const halves = () => getTransferHalves(client, 't');
 const statuses = async () => (await halves()).map((half) => half.status).sort();
-const ids = () => ({ newId: () => crypto.randomUUID() as EntryId, now: PAID });
+const ids = () => ({ fallbackId: () => crypto.randomUUID(), now: PAID, stamp: 'now' as const });
 
 async function store(pair: readonly Entry[]) {
   await client.transaction(pair.map(createEntryStatement), { unchecked: true });
@@ -54,9 +53,7 @@ function settle(rows: readonly Entry[], action: ResolveAction, onlyIfDueAsRead =
           paidOn: DUE,
           amount: null,
           fromNowOn: false,
-          nextIds: rows.map(() => ids().newId()),
-          nextGroup: 'next',
-          now: PAID,
+          ...ids(),
         }),
     PAID,
   );
@@ -64,7 +61,7 @@ function settle(rows: readonly Entry[], action: ResolveAction, onlyIfDueAsRead =
 }
 
 const undo = (plan: ReturnType<typeof settle>['plan']) =>
-  client.transaction(undoResolutionStatements(undoOf(plan, PAID), utcMillis(9500)));
+  client.transaction(undoResolutionStatements(undoOf(plan), utcMillis(9500)));
 
 beforeEach(async () => {
   const memory = await createMemoryClient();

@@ -91,11 +91,17 @@ const restoreFrom = (firstOn: string) =>
     client,
     LOAN,
     { firstOn: date(firstOn), withPlan: true },
-    { groupId: 'g2', nextId, now: utcMillis(3) },
+    { groupId: 'g2', nextId, now: utcMillis(3), stamp: 'now' },
   );
 
 const editOf = (change: Partial<Loan>, groupId = 'g') =>
-  realEdit(client, LOAN, change, { groupId, nextId, now: utcMillis(9) }, date('2026-12-01'));
+  realEdit(
+    client,
+    LOAN,
+    change,
+    { groupId, nextId, now: utcMillis(9), stamp: 'now' },
+    date('2026-12-01'),
+  );
 
 async function save(change: Partial<Loan>) {
   await client.transaction(await editOf(change));
