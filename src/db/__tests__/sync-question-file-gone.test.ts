@@ -97,7 +97,8 @@ async function combines(a: Device, b: Device, bringBack: () => void) {
   await world.settle();
 
   for (const each of [a, b]) {
-    expect(noticeKinds(each)).toEqual([]);
+    // `a` made the Restore, so it keeps the notice of its own Safety Backup.
+    expect(noticeKinds(each)).toEqual(each === a ? ['safety-saved'] : []);
     expect(await money(each)).toEqual(BOTH);
     expect(await inDrive(each)).toEqual(BOTH);
   }

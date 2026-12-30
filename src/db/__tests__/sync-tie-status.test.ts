@@ -23,6 +23,18 @@ const signsInAs = (device: Device, account: typeof PERSON) => {
 
 const drive = () => world.drive.files().map(({ name, revision }) => `${name} ${revision}`);
 
+// Plan §11 "before the first status": the screen waits while the service says it is not read.
+describe('§9 the first status', () => {
+  it('a fresh Device whose Sync has not started yet is not ready', async () => {
+    const a = await world.device({ connect: false });
+
+    expect(a.status().ready).toBe(false);
+
+    await a.connect();
+    expect(a.status().ready).toBe(true);
+  });
+});
+
 describe('§8 the Account Tie', () => {
   it('signed in with another account: wrong-account, and Drive is not touched', async () => {
     const a = await world.device({ seed: [entryStatement('rent')] });
