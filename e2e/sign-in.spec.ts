@@ -1,6 +1,7 @@
 /** The whole sign-in path (#859) at three widths, with a fake Google. */
 import { expect, type Page } from '@playwright/test';
 
+import { expectUpToDate } from './drive/drive-helpers';
 import { finishFirstRun } from './helpers';
 import * as layout from './sign-in-layout';
 import {
@@ -8,8 +9,9 @@ import {
   APP,
   button,
   endGrant,
-  expectNoControls,
+  expectExpired,
   expectNoMessage,
+  expectSignedOut,
   newEmail,
   openDataBackup,
   sessionCookie,
@@ -94,16 +96,16 @@ for (const { name, viewport } of SIZES) {
       // Expired.
       await endGrant(request, email);
       await page.reload();
-      await expect(page.getByText('Sign-in expired', { exact: true })).toBeVisible();
+      const { notice, again } = await expectExpired(page);
       await expect(page.getByText(email)).toBeVisible();
-      const again = button(page, 'Sign in with Google');
-      await expect(again).toBeVisible();
       if (narrow) {
         await layout.expectNoSidewaysScroll(page);
-        await layout.expectTapHeight(button(page, 'Logout'), again);
+        await layout.expectTapHeight(button(page, 'Logout'), again, notice);
       }
       if (viewport.width === 320) {
         await layout.expectStackedFullWidth(button(page, 'Logout'), again);
+        // Plan §11 "All boxes": buttons stack at full width at 320 px.
+        await layout.expectStackedFullWidth(notice);
       }
       await again.click();
       await page.getByLabel('Account').fill(email);
@@ -116,6 +118,8 @@ for (const { name, viewport } of SIZES) {
       await page.goto('/settings');
       await openDataBackup(page);
       await expectSignedInPage(page, email);
+      // Tied from just before the first upload (plan §9).
+      await expectUpToDate(page);
       await button(page, 'Logout').click();
       const box = page.getByRole('dialog', { name: 'Sign out of Google?' });
       await expect(box).toContainText(
@@ -127,11 +131,11 @@ for (const { name, viewport } of SIZES) {
       await button(box, 'Cancel').click();
       expect((await account(request, email)).revokes).toBe(0);
       await signOut(page);
-      await expectNoControls(page);
+      await expectSignedOut(page, email);
       await expect.poll(() => sessionCookie(context)).toBeUndefined();
       await expect.poll(async () => (await account(request, email)).revokes).toBe(1);
       await page.reload();
-      await expectNoControls(page);
+      await expectSignedOut(page, email);
       expect((await account(request, email)).revokes).toBe(1);
     });
   });

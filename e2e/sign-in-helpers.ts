@@ -136,3 +136,37 @@ export async function expectNoControls(page: Page): Promise<void> {
   await expect(button(page, 'Logout')).toBeHidden();
   await expect(button(page, 'Sign in with Google')).toBeHidden();
 }
+
+/**
+ * Expired: "Sign-in expired" and "Sign in with Google" stand twice on purpose, in the pinned notice
+ * and in M5.1's state (plan §9 `sign-in-expired`, §11 B6 "pinned notices; sign-in state").
+ */
+export async function expectExpired(page: Page) {
+  const says = page.getByText('Sign-in expired', { exact: true });
+  const state = page.getByRole('status').filter({ hasText: /^Sign-in expired$/ });
+  const noticeLine = says.and(page.locator(':not([role="status"])')).locator('..');
+  const notice = button(noticeLine, 'Sign in with Google');
+  const again = button(button(page, 'Logout').locator('..'), 'Sign in with Google');
+  await expect(says).toHaveCount(2);
+  await expect(button(page, 'Sign in with Google')).toHaveCount(2);
+  for (const one of [state, notice, again]) await expect(one).toBeVisible();
+  return { notice, again };
+}
+
+/**
+ * After "Sign out" a tied Device keeps the section (Boss Man, 2026-12-30, #33; SRS 02 §5.1.9, plan
+ * §11 B8): "Local only", "Device name" and "Sign in with Google", so the person can sign in again.
+ */
+export async function expectSignedOut(page: Page, email: string): Promise<void> {
+  const section = page
+    .locator('div')
+    .filter({ has: page.getByRole('heading', { name: 'Google Sync', exact: true }) })
+    .filter({ hasNotText: 'Backup & Restore' })
+    .first();
+  await expect(section.getByText('Local only', { exact: true })).toBeVisible();
+  await expect(section.getByLabel('Device name')).toBeVisible();
+  await expect(button(section, 'Sign in with Google')).toBeVisible();
+  await expect(button(page, 'Sign in with Google')).toHaveCount(1);
+  await expect(button(page, 'Logout')).toHaveCount(0);
+  await expect(page.getByText(email)).toHaveCount(0);
+}

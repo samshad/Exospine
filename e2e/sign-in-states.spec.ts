@@ -1,6 +1,7 @@
 /** Refusing, Back, offline and offline sign-out (#859). */
 import { expect, type Page } from '@playwright/test';
 
+import { expectUpToDate } from './drive/drive-helpers';
 import { finishFirstRun } from './helpers';
 import {
   account,
@@ -9,8 +10,10 @@ import {
   button,
   type Choice,
   endGrant,
+  expectExpired,
   expectNoControls,
   expectNoMessage,
+  expectSignedOut,
   newEmail,
   openDataBackup,
   sessionCookie,
@@ -98,10 +101,10 @@ test('Back on the Google page, while signed in and while expired', async ({ page
 
   await endGrant(request, email);
   await page.reload();
-  await button(page, 'Sign in with Google').click();
+  await (await expectExpired(page)).again.click();
   await expect(page.getByRole('heading', { name: 'Fake Google' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByText('Sign-in expired', { exact: true })).toBeVisible();
+  await expectExpired(page);
   await expect(page.getByText(email)).toBeVisible();
   await expectNoMessage(page);
   await expect(page).not.toHaveURL(/sign-in/);
@@ -128,11 +131,13 @@ test('signing out offline counts at once, and reaches Google later', async ({
   request,
 }) => {
   const email = await signedIn(page);
+  // Tied from just before the first upload (plan §9).
+  await expectUpToDate(page);
   await context.setOffline(true);
   await signOut(page);
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   await page.reload();
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   expect(await sessionCookie(context)).toBeDefined();
   expect((await account(request, email)).revokes).toBe(0);
 
@@ -140,7 +145,7 @@ test('signing out offline counts at once, and reaches Google later', async ({
   await expect.poll(() => sessionCookie(context)).toBeUndefined();
   await expect.poll(async () => (await account(request, email)).revokes).toBe(1);
   await page.reload();
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   expect((await account(request, email)).revokes).toBe(1);
 });
 
