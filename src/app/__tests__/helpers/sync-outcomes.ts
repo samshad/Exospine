@@ -1,0 +1,91 @@
+/** What each answer of a question box leaves, on both Devices and in Drive (plan §10). */
+import { expect } from 'vitest';
+
+import { removedFileName } from '@/domain/sync/drive-files';
+
+import { entries, uploaded } from '../../../db/__tests__/helpers/sync-data';
+import type { Device } from '../../../db/__tests__/helpers/sync-devices';
+import { tieId } from '../../../db/__tests__/helpers/sync-replace-rows';
+import { numberedItems, safetyFiles } from '../../../db/__tests__/helpers/sync-scenarios';
+import type { FakeDrive } from '../../../db/testing/fake-drive';
+import { type Box, BRAKE, ERASED, JOIN, type OpenBox, REMOVED } from './sync-boxes';
+import { must } from './sync-screen';
+
+/** Id to amount. */
+export const money = async (device: Device) =>
+  Object.fromEntries((await entries(device)).map((row) => [row.id, row.amount]));
+const inDrive = async (drive: FakeDrive, device: Device) =>
+  Object.fromEntries((await uploaded(drive, device)).entries.map((row) => [row.id, row.amount]));
+export const reasons = (drive: FakeDrive) =>
+  safetyFiles(drive).map((file) => file.properties.reason);
+
+const BOTH = { rent: 1100, tea: 1200 };
+const ALL = numberedItems(22);
+/** What is left of the 22 after 21 were deleted elsewhere. */
+const LEFT = { e022: 1022 };
+
+export interface Answer {
+  box: Box;
+  name: string;
+  call: string;
+  /** The whole outcome, on both Devices and in Drive. */
+  outcome: (held: OpenBox, drive: FakeDrive) => Promise<void>;
+}
+
+async function startedAgain({ b }: OpenBox, drive: FakeDrive) {
+  expect(await money(b)).toEqual({ rent: 1200 });
+  expect(await inDrive(drive, b)).toEqual({ rent: 1200 });
+  const names = drive.files().map((file) => file.name);
+  expect(names).not.toContain(removedFileName((await tieId(b)) ?? ''));
+  expect(reasons(drive)).toEqual([]);
+}
+
+export const ANSWERS: readonly Answer[] = [
+  {
+    box: JOIN,
+    name: 'Combine',
+    call: 'combine',
+    async outcome({ a, b }, drive) {
+      await a?.check();
+      expect(await money(b)).toEqual(BOTH);
+      expect(await money(must(a))).toEqual(BOTH);
+      expect(await inDrive(drive, b)).toEqual(BOTH);
+      expect(reasons(drive)).toEqual([]);
+    },
+  },
+  {
+    box: JOIN,
+    name: 'Replace with my Drive data',
+    call: 'replace',
+    async outcome({ a, b }, drive) {
+      expect(await money(b)).toEqual({ rent: 1100 });
+      expect(await money(must(a))).toEqual({ rent: 1100 });
+      expect(reasons(drive)).toEqual(['replace']);
+    },
+  },
+  {
+    box: BRAKE,
+    name: 'Apply',
+    call: 'applyDeletions',
+    async outcome({ a, b }, drive) {
+      expect(await money(b)).toEqual(LEFT);
+      expect(await money(must(a))).toEqual(LEFT);
+      expect(await inDrive(drive, b)).toEqual(LEFT);
+      expect(reasons(drive)).toEqual(['brake']);
+    },
+  },
+  {
+    box: BRAKE,
+    name: 'Keep them',
+    call: 'keepItems',
+    async outcome({ a, b }, drive) {
+      await a?.check();
+      expect(await money(b)).toEqual(ALL);
+      expect(await money(must(a))).toEqual(ALL);
+      expect(await inDrive(drive, b)).toEqual(ALL);
+      expect(reasons(drive)).toEqual([]);
+    },
+  },
+  { box: ERASED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
+  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
+];

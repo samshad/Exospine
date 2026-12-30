@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { boxClosed } from './helpers/sync-boxes';
 import { wrongAccount } from './helpers/sync-notice-states';
-import { noticeLine, openApp, pageDrawn, SLOW, type SyncApp } from './helpers/sync-screen';
+import { must, noticeLine, openApp, pageDrawn, SLOW, type SyncApp } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
@@ -54,7 +54,7 @@ const CLOSERS = [
   {
     how: '"Close"',
     close: (user: ReturnType<typeof userEvent.setup>) =>
-      user.click(screen.getAllByRole('button', { name: 'Close' })[0] as HTMLElement),
+      user.click(must(screen.getAllByRole('button', { name: 'Close' })[0])),
   },
 ];
 
@@ -86,9 +86,13 @@ describe('§11 B8 one press of "Answer" opens the box', () => {
     const { app, user } = await start('/');
     const second = { kind: 'currency-clash', code: 'XYZ', devices: ['Phone', 'Laptop'] } as const;
 
-    act(() => app.arrive(second));
+    act(() => {
+      app.arrive(second);
+    });
     await onePress(user);
-    act(() => app.arrive({ kind: 'join-choice' }));
+    act(() => {
+      app.arrive({ kind: 'join-choice' });
+    });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     await user.keyboard('{Escape}');
     await boxClosed();
@@ -104,7 +108,7 @@ describe('§11 B8 one press of "Answer" opens the box', () => {
     const { user } = await start('/');
 
     await act(() => new Promise<void>((done) => setTimeout(done, 1000)));
-    await user.click(screen.getAllByRole('link', { name: 'Reports' })[0] as HTMLElement);
+    await user.click(must(screen.getAllByRole('link', { name: 'Reports' })[0]));
     await user.click(await answerOf());
 
     await screen.findByRole('heading', { level: 1, name: 'Reports', hidden: true }, SLOW);

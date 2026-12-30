@@ -2,27 +2,13 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { removedFileName } from '@/domain/sync/drive-files';
-
 import { setDevicePreferenceStatement } from '../../db/repositories/device-preferences-repository';
 
-import { entries, uploaded } from '../../db/__tests__/helpers/sync-data';
-import { createWorld, type Device } from '../../db/__tests__/helpers/sync-devices';
-import { tieId } from '../../db/__tests__/helpers/sync-replace-rows';
-import { numberedItems, safetyFiles } from '../../db/__tests__/helpers/sync-scenarios';
-import {
-  BOXES,
-  BRAKE,
-  type Box,
-  boxOf,
-  ERASED,
-  JOIN,
-  openBox,
-  REMOVED,
-  WRONG,
-} from './helpers/sync-boxes';
+import { createWorld } from '../../db/__tests__/helpers/sync-devices';
+import { BOXES, type Box, boxOf, ERASED, openBox, REMOVED, WRONG } from './helpers/sync-boxes';
 import type { OpenBox } from './helpers/sync-boxes';
-import { DATA, SLOW, must } from './helpers/sync-screen';
+import { ANSWERS, money } from './helpers/sync-outcomes';
+import { DATA, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
 
@@ -31,86 +17,6 @@ afterEach(() => {
   cleanup();
   world.end();
 });
-
-/** Id to amount. */
-const money = async (device: Device) =>
-  Object.fromEntries((await entries(device)).map((row) => [row.id, row.amount]));
-const inDrive = async (device: Device) =>
-  Object.fromEntries(
-    (await uploaded(world.drive, device)).entries.map((row) => [row.id, row.amount]),
-  );
-const reasons = () => safetyFiles(world.drive).map((file) => file.properties.reason);
-
-const BOTH = { rent: 1100, tea: 1200 };
-const ALL = numberedItems(22);
-/** What is left of the 22 after 21 were deleted elsewhere. */
-const LEFT = { e022: 1022 };
-
-interface Answer {
-  box: Box;
-  name: string;
-  call: string;
-  /** The whole outcome, on both Devices and in Drive. */
-  outcome: (held: OpenBox) => Promise<void>;
-}
-
-async function startedAgain({ b }: OpenBox) {
-  expect(await money(b)).toEqual({ rent: 1200 });
-  expect(await inDrive(b)).toEqual({ rent: 1200 });
-  const names = world.drive.files().map((file) => file.name);
-  expect(names).not.toContain(removedFileName((await tieId(b)) ?? ''));
-  expect(reasons()).toEqual([]);
-}
-
-const ANSWERS: readonly Answer[] = [
-  {
-    box: JOIN,
-    name: 'Combine',
-    call: 'combine',
-    async outcome({ a, b }) {
-      await a?.check();
-      expect(await money(b)).toEqual(BOTH);
-      expect(await money(must(a))).toEqual(BOTH);
-      expect(await inDrive(b)).toEqual(BOTH);
-      expect(reasons()).toEqual([]);
-    },
-  },
-  {
-    box: JOIN,
-    name: 'Replace with my Drive data',
-    call: 'replace',
-    async outcome({ a, b }) {
-      expect(await money(b)).toEqual({ rent: 1100 });
-      expect(await money(must(a))).toEqual({ rent: 1100 });
-      expect(reasons()).toEqual(['replace']);
-    },
-  },
-  {
-    box: BRAKE,
-    name: 'Apply',
-    call: 'applyDeletions',
-    async outcome({ a, b }) {
-      expect(await money(b)).toEqual(LEFT);
-      expect(await money(must(a))).toEqual(LEFT);
-      expect(await inDrive(b)).toEqual(LEFT);
-      expect(reasons()).toEqual(['brake']);
-    },
-  },
-  {
-    box: BRAKE,
-    name: 'Keep them',
-    call: 'keepItems',
-    async outcome({ a, b }) {
-      await a?.check();
-      expect(await money(b)).toEqual(ALL);
-      expect(await money(must(a))).toEqual(ALL);
-      expect(await inDrive(b)).toEqual(ALL);
-      expect(reasons()).toEqual([]);
-    },
-  },
-  { box: ERASED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
-  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
-];
 
 const PRESSES = [
   {
@@ -167,7 +73,7 @@ describe('§10 a pressed button stays disabled until its action has answered', (
     await b.quiet();
     expect(app.calls).toEqual([entry.call]);
     expect(b.status().notices.map((one) => one.kind)).not.toContain(entry.notice);
-    await entry.outcome(held);
+    await entry.outcome(held, world.drive);
     expect(screen.queryByText(entry.box.asks)).not.toBeInTheDocument();
   });
 });
