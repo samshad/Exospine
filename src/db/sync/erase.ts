@@ -9,6 +9,7 @@ import { newId } from '@/shared/lib/new-id';
 
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { getSyncState } from '../repositories/sync-state-repository';
+import { savesHang } from '../save/saves-hang';
 import { clearThisDevice } from '../snapshot/clear-device';
 import { type ActionParts, faultResult } from './action-parts';
 import type { DriveFile } from './drive-port';
@@ -69,7 +70,8 @@ async function removeAll(run: SyncRun, files: readonly DriveFile[], faults: Faul
 }
 
 async function clearHere({ run, cleared }: EraseParts, faults: Faults): Promise<boolean> {
-  if (run.stopped()) return false;
+  // A clear behind a hanging save would be stored late: the job waits for the next run.
+  if ((await savesHang(run.tracker)) || run.stopped()) return false;
   try {
     await clearThisDevice(run.tracker);
   } catch {
@@ -140,6 +142,8 @@ export async function eraseAll(
   // An open Restore job is written over.
   const job: EraseJob =
     before?.kind === 'erase' ? before : { kind: 'erase', restoreId: newId(), accountId };
+  // A save may have begun to hang while Drive was asked: then no job is stored.
+  if (await savesHang(run.tracker)) return { kind: 'saving' };
   if (job !== before && !(await store(run, job))) return { kind: 'failed' };
   try {
     const erased = await goOnErase({ run, cleared }, job, createFaults());

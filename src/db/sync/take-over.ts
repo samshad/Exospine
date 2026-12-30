@@ -100,7 +100,10 @@ async function takeRestore(run: SyncRun, source: Source): Promise<TakeOutcome | 
   let safetyId: string | null = null;
   if (!isUntouched(await readSyncedData(run.client))) {
     const saved = await saveSafetyBackup(run, 'take-over');
-    if (!saved.ok) return { kind: 'fault', error: saved.error };
+    // A save that waits is no fault of Drive: the next run tries again.
+    if (!saved.ok) {
+      return saved.error.fault === 'saving' ? LEFT : { kind: 'fault', error: saved.error };
+    }
     ({ id: safetyId, base } = saved.value);
   }
   if (!base.recording) return LEFT;

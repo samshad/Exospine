@@ -9,6 +9,7 @@ import { err } from '@/domain/result';
 import type { ReadClient, Statement } from '../client/db-client';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
+import { savesHang } from '../save/saves-hang';
 import type { Database } from '../startup/start-database';
 import type { DrivePort, DriveResult } from './drive-port';
 import type { NewerFile } from './place-files';
@@ -54,6 +55,8 @@ export function createSyncRun({ drive, ...parts }: SyncRunParts): SyncRun {
     async write(statements) {
       if (parts.stopped()) return false;
       try {
+        // Behind a hanging save it would be stored late, after its action gave up.
+        if ((await savesHang(parts.tracker)) || parts.stopped()) return false;
         await saveThroughTracker(parts.tracker, saveKeys.syncState, statements);
         return true;
       } catch {

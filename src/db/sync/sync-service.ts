@@ -29,8 +29,9 @@ import type { DrivePort } from './drive-port';
 import { eraseAll } from './erase';
 import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
-import { restoreAll, restoreAnswer } from './restore-all';
+import { restoreAll, type RestoreAllResult, restoreAnswer } from './restore-all';
 import { readSafetyDownload } from './safety-download';
+import { createSaveWaits } from './save-waits';
 import { startAgain } from './start-again';
 import { accountOf, syncPass } from './sync-pass';
 import { createSyncRun, type SyncRun } from './sync-run';
@@ -165,12 +166,15 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     const answer = await guardedly(work);
     // It uploads after a write, and looks again after a question that no longer holds.
     if (['done', 'not-asked', 'missing', 'damaged'].includes(answer.kind)) timer.wish();
-    await status.refresh();
+    // Its reads may hang behind the save that the action gave up on.
+    if (answer.kind === 'saving') void status.refresh();
+    else await status.refresh();
     return answer;
   }
 
+  const { whenHanging, whenNotQuiet } = createSaveWaits(tracker, () => (stopped ? null : queries));
   const act = (name: string, work: (parts: ActionParts) => Promise<SyncActionResult>) =>
-    slot.act(name, () => perform(work));
+    slot.act(name, () => perform(work), whenNotQuiet);
 
   const timer = createSyncTimer({
     run: () => slot.inTurn(run),
@@ -212,13 +216,20 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     checkNow: timer.wish,
     // Named by the file: another file is another action. The next run goes on with its job.
     async restore(envelope, repairedCount) {
-      const outcome = await slot.act(`restore ${envelope.checksum}`, () =>
-        perform((parts) => restoreAll(parts, envelope.data)),
+      const outcome = await slot.act<RestoreAllResult>(
+        `restore ${envelope.checksum}`,
+        () => perform((parts) => restoreAll(parts, envelope.data)),
+        async () => (await whenHanging('hanging')) ?? whenNotQuiet(),
       );
       return restoreAnswer(outcome, tracker, envelope, repairedCount);
     },
+    // No copy, so a refused save does not stop it; only one that hangs does.
     eraseAll: () =>
-      slot.act<EraseAllResult>('erase', () => perform((parts) => eraseAll(parts, cleared))),
+      slot.act<EraseAllResult>(
+        'erase',
+        () => perform((parts) => eraseAll(parts, cleared)),
+        () => whenHanging('saving'),
+      ),
     combine: () => act('combine', combine),
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),

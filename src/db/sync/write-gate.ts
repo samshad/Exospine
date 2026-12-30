@@ -23,6 +23,8 @@ const CLOSED_MS = 15_000;
 export interface WriteGate {
   /** What a mutation waits for before it starts; nothing while the gate is open. */
   hold: (key: MutationKey | undefined) => Promise<void> | undefined;
+  /** The wait of `whenQuiet` without closing the gate: true in a quiet moment. */
+  quiet: (tracker: Pick<SaveTracker, 'settle' | 'getState'>) => Promise<boolean>;
   /**
    * Runs `work` with the gate closed, once no save waits or is under way. Null, with `work` not
    * run: no such moment came in 10 s, a change stayed unsaved after a look, or this tab has
@@ -52,14 +54,17 @@ export function createWriteGate(saving: () => number): WriteGate {
     };
   }
 
-  /** Waits for a quiet moment and closes the gate in it; null when none came. */
-  function close(tracker: Pick<SaveTracker, 'settle' | 'getState'>): Promise<(() => void) | null> {
+  /** Waits for a quiet moment and does `then` in it; null when none came. */
+  function inQuiet<T>(
+    tracker: Pick<SaveTracker, 'settle' | 'getState'>,
+    then: () => T,
+  ): Promise<T | null> {
     return new Promise((resolve) => {
       let over = false;
-      const end = (open: (() => void) | null) => {
+      const end = (found: T | null) => {
         over = true;
         clearTimeout(timer);
-        resolve(open);
+        resolve(found);
       };
       const timer = setTimeout(() => {
         end(null);
@@ -67,11 +72,11 @@ export function createWriteGate(saving: () => number): WriteGate {
       const look = async (): Promise<void> => {
         const saved = await tracker.settle(SETTLE_MS);
         if (over) return;
-        // No `await` from this look to closing: nothing can start in between.
+        // No `await` from this look to `then`: nothing can start in between.
         const { stopped, unsavedCount } = tracker.getState();
         // A save that does not go through is left to the tracker's own retries.
         if (stopped || (!saved && unsavedCount > 0)) end(null);
-        else if (saved && unsavedCount === 0 && closed === null && saving() === 0) end(shut());
+        else if (saved && unsavedCount === 0 && closed === null && saving() === 0) end(then());
         else {
           setTimeout(() => {
             if (!over) void look();
@@ -84,11 +89,12 @@ export function createWriteGate(saving: () => number): WriteGate {
 
   return {
     hold: (key) => (closed === null || isSyncAction(key) ? undefined : closed),
+    quiet: async (tracker) => (await inQuiet(tracker, () => true)) !== null,
     async whenQuiet<T>(
       tracker: Pick<SaveTracker, 'settle' | 'getState'>,
       work: () => Promise<T>,
     ): Promise<{ value: T } | null> {
-      const open = await close(tracker);
+      const open = await inQuiet(tracker, shut);
       if (open === null) return null;
       const limit = setTimeout(open, CLOSED_MS);
       try {

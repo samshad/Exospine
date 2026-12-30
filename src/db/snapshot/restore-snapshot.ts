@@ -26,6 +26,7 @@ import { AnswerLostError } from '../client/storage-error';
 import { hasAnyEntries } from '../repositories/any-entries-query';
 import { getDevicePreference } from '../repositories/device-preferences-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
+import { savesHang } from '../save/saves-hang';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
 import { buildBackupSnapshot, computeBackupChecksum } from './export-snapshot';
@@ -55,6 +56,8 @@ export type RestoreBackupErrorCode =
   | 'broken-reference'
   | 'safety-backup-failed'
   | 'unsaved-changes'
+  /** A save got no answer in 10 s. */
+  | 'saving'
   /** Tied: a Sync notice has to be answered first. */
   | 'sync-question'
   /** Tied: a Restore or Erase All Data is not done yet. */
@@ -135,11 +138,12 @@ async function readFirst<T>(
 /**
  * A Restore does not start on top of unsaved changes: each is tried once, and what stays unsaved
  * stops it, as does a follow-up step (a check, a change planned again) still open after 5 s.
- * A stopped tab says that instead, whatever still waits.
+ * A stopped tab says that instead, whatever still waits. A save with no answer is given up on.
  */
 async function saveWaitingChanges(
   tracker: Database['tracker'],
 ): Promise<RestoreBackupError | null> {
+  if (await savesHang(tracker)) return unchanged(tracker, 'saving', RESTORE_UNSAVED_TEXT);
   const saved = await tracker.settle(5_000);
   if (tracker.getState().stopped) return { code: 'storage', message: OTHER_TAB_TEXT };
   return saved ? null : { code: 'unsaved-changes', message: RESTORE_UNSAVED_TEXT };

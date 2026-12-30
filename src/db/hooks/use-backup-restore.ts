@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 
 import { buildBackupSnapshot } from '../snapshot/export-snapshot';
 import {
+  type RestoreBackupError,
   type RestoreBackupInput,
   type RestoreBackupResult,
   restoreBackupSnapshot,
@@ -30,6 +31,15 @@ export interface UseBackupRestoreOptions {
 
 /** The Restore did not start: changes are unsaved. The file is good, so it can be tried again. */
 export class UnsavedRestoreError extends Error {}
+
+/** The Restore did not start: a save got no answer in 10 s. */
+export class SavingRestoreError extends Error {}
+
+function restoreError({ code, message }: RestoreBackupError): Error {
+  if (code === 'unsaved-changes') return new UnsavedRestoreError(message);
+  if (code === 'saving') return new SavingRestoreError(message);
+  return new Error(message);
+}
 
 export interface BackupRestoreHandle {
   readonly isExporting: boolean;
@@ -79,10 +89,7 @@ export function useBackupRestore(options?: UseBackupRestoreOptions): BackupResto
     mutationKey: SYNC_ACTION_KEY,
     mutationFn: async (input) => {
       const result = await restoreBackupSnapshot(database, input);
-      if (!result.ok) {
-        const { code, message } = result.error;
-        throw code === 'unsaved-changes' ? new UnsavedRestoreError(message) : new Error(message);
-      }
+      if (!result.ok) throw restoreError(result.error);
       return result.value;
     },
     onSuccess: async () => {
