@@ -140,9 +140,9 @@ const CASES: readonly (Answer & Fault & { notice: string })[] = [
   ...each('Start Again', DRIVE),
 ];
 
-/** The question is still asked, and nothing on the Device has changed. */
+/** After a Sync run the question is still asked, and nothing on the Device has changed. */
 async function stillAsked(held: OpenBox, notice: string, before: unknown) {
-  await held.b.quiet();
+  await held.b.check();
   expect(await holdings(held.b)).toEqual(before);
   expect(held.b.status().notices.map((one) => one.kind)).toContain(notice);
 }
