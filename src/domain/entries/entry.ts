@@ -8,14 +8,14 @@ import type { MinorUnits } from '../money/money';
 import { hasIdShape } from '../id-shape';
 import { err, ok, type Result } from '../result';
 import type { TaxRate } from '../tax/tax-rate';
-import type {
-  CategoryKind,
-  CountableEntry,
-  Direction,
-  EntryKind,
-  EntryStatus,
+import {
+  type CategoryKind,
+  type CountableEntry,
+  type Direction,
+  type EntryKind,
+  entryHasTax,
+  type EntryStatus,
 } from './entry-facts';
-import { entryHasTax } from './entry-filter';
 
 export type EntryId = string & { readonly __brand: 'EntryId' };
 

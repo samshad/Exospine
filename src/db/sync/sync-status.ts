@@ -4,13 +4,8 @@
  */
 import { utcMillis } from '@/domain/dates/instant';
 import { type StoredTie, tieStanding } from '@/domain/sync/account-tie';
-import {
-  orderNotices,
-  readStoredNotice,
-  SYNC_NOT_READ,
-  type SyncNotice,
-  type SyncStatus,
-} from '@/domain/sync/status';
+import { orderNotices, readStoredNotice } from '@/domain/sync/notices';
+import { SYNC_NOT_READ, type SyncNotice, type SyncStatus } from '@/domain/sync/status';
 import { createEmitter } from '@/shared/lib/emitter';
 
 import type { ReadClient } from '../client/db-client';
