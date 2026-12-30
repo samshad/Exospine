@@ -11,6 +11,7 @@ export function TextField({
   inputMode,
   maxLength,
   placeholder,
+  className,
   onChange,
 }: {
   id: string;
@@ -20,6 +21,8 @@ export function TextField({
   inputMode?: 'decimal';
   maxLength?: number;
   placeholder?: string;
+  /** For the input itself. */
+  className?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -33,6 +36,7 @@ export function TextField({
         inputMode={inputMode}
         maxLength={maxLength}
         placeholder={placeholder}
+        className={className}
         aria-invalid={error === null ? undefined : true}
         aria-describedby={error === null ? undefined : `${id}-error`}
         onChange={(event) => {

@@ -30,8 +30,8 @@ export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
           <>
             <div className="flex flex-col gap-2 text-sm break-words">
               <p>
-                Your data in Google Drive, Safety Backups included, is deleted. This device is
-                cleared and signed out.
+                Your data in Google Drive, Safety Backups included, is deleted. The data on this
+                device is deleted too, and you are signed out.
               </p>
               <p>
                 Your other devices keep their data and stop syncing until you choose what to do
@@ -52,6 +52,7 @@ export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
                 placeholder="ERASE"
                 autoComplete="off"
                 autoFocus
+                className="min-h-11"
               />
             </div>
             {blocked !== null && !isErasing && (

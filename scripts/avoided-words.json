@@ -125,6 +125,11 @@
     "Deposit to": "names the Account that money goes into, not a Contribution",
     "Tag": "the name of an icon in the icon picker",
     "Subcategories with the same name join; the others move under": "says what a Category Merge does to Subcategories, as the glossary itself does; not an Account Merge",
-    "No answer came back, so this device may have been cleared. Reload Exospine and check before you try again.": "data wiped from a Device, not the Realized Counting Policy"
+    "No answer came back, so this device may have been cleared. Reload Exospine and check before you try again.": "data wiped from a Device, not the Realized Counting Policy",
+    "Combine or replace?": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
+    "Combine": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
+    "Combine puts both together, here and on your other devices. An item already deleted on another device may be removed here too.": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
+    "Start Again combines the data on this device with your Google Drive data, and your other devices get it. If your data was restored from a Backup meanwhile, this device takes the restored data instead, after saving a Safety Backup to Google Drive.": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
+    "This device and your Google Drive both have data. Combine them, or replace what is here?": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge"
   }
 }

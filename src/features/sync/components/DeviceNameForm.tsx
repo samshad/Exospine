@@ -14,12 +14,13 @@ export function DeviceNameForm({ field }: { readonly field: DeviceNameField }) {
         field.onSave();
       }}
     >
-      <div className="min-w-0 flex-1 [&_input]:min-h-11">
+      <div className="min-w-0 flex-1">
         <TextField
           id="sync-device-name"
           label="Device name"
           value={field.value}
           error={field.error}
+          className="min-h-11"
           onChange={field.onChange}
         />
       </div>
