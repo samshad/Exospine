@@ -101,6 +101,7 @@ export function SavedTitleEditorFields({ data }: { data: SavedTitleEditorData })
         label={SUBCATEGORY_TEXT}
         placeholder={NO_SUBCATEGORY_TEXT}
         value={form.subcategoryId ?? NONE}
+        error={errors.subcategory ?? undefined}
         onValueChange={(id) => {
           const chosen = subs.find((category) => category.id === id);
           change({ subcategoryId: chosen?.id ?? null });
