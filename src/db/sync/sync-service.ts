@@ -19,7 +19,7 @@ import type { ReadClient } from '../client/db-client';
 import { readSeq } from '../repositories/sync-state-repository';
 import type { SaveTracker } from '../save/save-tracker';
 import type { LoginPort } from '../session/login-port';
-import type { SessionService } from '../session/session-state';
+import { type SessionService, signedInAccount } from '../session/session-state';
 import { endCleared } from '../snapshot/end-clear';
 import type { RestoreBackupError, RestoreBackupResult } from '../snapshot/restore-snapshot';
 import type { ActionParts } from './action-parts';
@@ -99,11 +99,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     stopped: isStopped,
   });
 
-  /** `undefined` when signed out, which differs from every account id and from none. */
-  function accountNow(): string | null | undefined {
-    const state = session.getState();
-    return state.kind === 'local-only' ? undefined : state.accountId;
-  }
+  const accountNow = () => signedInAccount(session.getState());
 
   /** For one run or action; it stops when the account it began with is gone. */
   function newRun(queryClient: QueryClient): SyncRun {

@@ -11,8 +11,9 @@ import { browserKeyValueStore, type KeyValueStore } from '../save/ports';
 import { createSaveTracker, type SaveTracker } from '../save/save-tracker';
 import { browserLoginPort, type LoginPort } from '../session/login-port';
 import { createSessionService, type SessionService } from '../session/session-service';
+import { signedInAccount } from '../session/session-state';
 import { compactAfterClear, retryCompact } from '../snapshot/compact-database';
-import type { DrivePort, DriveToken } from '../sync/drive-port';
+import type { DriveAccount, DrivePort, DriveToken } from '../sync/drive-port';
 import { createLazySync } from '../sync/lazy-sync';
 import type { SyncService } from '../sync/sync-service';
 import { browserChannelPort, browserLockPort } from '../tabs/browser-ports';
@@ -50,7 +51,7 @@ export interface StartupDeps {
   /** The browser side of the login server. */
   login: LoginPort;
   /** Makes the way to Drive once Sync starts; the token comes from the session. */
-  drive: (token: DriveToken) => Promise<DrivePort>;
+  drive: (token: DriveToken, account: DriveAccount) => Promise<DrivePort>;
 }
 
 const MIGRATE_REASONS = {
@@ -81,7 +82,11 @@ function connectSaves(
     client: { query: client.query.bind(client) },
     tracker,
     session,
-    drive: () => drive((options) => session.getAccessToken(options)),
+    drive: () =>
+      drive(
+        (options) => session.getAccessToken(options),
+        () => signedInAccount(session.getState()),
+      ),
     login,
     compact,
   });
@@ -178,11 +183,12 @@ export function browserStartupDeps(): StartupDeps {
     },
     storage: browserKeyValueStore(),
     login: browserLoginPort(),
-    drive: async (token) => {
+    drive: async (token, account) => {
       const { createDriveClient } = await import('../sync/drive-client');
       return createDriveClient({
         fetch: (url, init) => window.fetch(url, init),
         token,
+        account,
         now: () => utcMillis(deviceNow()),
       });
     },

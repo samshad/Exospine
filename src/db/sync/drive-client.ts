@@ -158,20 +158,29 @@ async function upload(
 }
 
 export function createDriveClient(deps: DriveRequestDeps): DrivePort {
-  const drive = createDriveRequest(deps);
+  const requests = createDriveRequest(deps);
+  // `forCall` comes before any await, in every method.
   return {
-    list: () => list(drive),
+    list: () => list(requests.forCall()),
     async download(id) {
+      const drive = requests.forCall();
       const url = `${FILES}/${encodeURIComponent(id)}?alt=media`;
       const sent = await drive.send({ method: 'GET', url });
       if (!sent.ok) return sent;
       return succeeded(sent.value) ? ok(sent.value.text) : err(drive.faultOf(sent.value));
     },
     create: (name, properties, text) =>
-      upload(drive, 'POST', UPLOAD, { name, parents: [FOLDER], properties }, text),
+      upload(requests.forCall(), 'POST', UPLOAD, { name, parents: [FOLDER], properties }, text),
     update: (id, properties, text) =>
-      upload(drive, 'PATCH', `${UPLOAD}/${encodeURIComponent(id)}`, { properties }, text),
+      upload(
+        requests.forCall(),
+        'PATCH',
+        `${UPLOAD}/${encodeURIComponent(id)}`,
+        { properties },
+        text,
+      ),
     async remove(id) {
+      const drive = requests.forCall();
       const url = `${FILES}/${encodeURIComponent(id)}`;
       const sent = await drive.send({ method: 'DELETE', url });
       if (!sent.ok) return sent;
