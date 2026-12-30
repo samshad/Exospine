@@ -1,5 +1,5 @@
 /** Each Sync notice, brought about on the real Sync and the fake Drive. */
-import type { MinorUnits } from '@/domain/money';
+import type { MinorUnits } from '@/domain';
 import { removedFileName } from '@/domain/sync/drive-files';
 
 import { setDevicePreferenceStatement } from '../../../db/repositories/device-preferences-repository';
