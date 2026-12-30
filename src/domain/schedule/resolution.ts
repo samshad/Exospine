@@ -224,8 +224,7 @@ export function planResolution(rows: readonly Entry[], ctx: ResolutionContext): 
     status: ctx.action === 'pay' ? ('posted' as const) : ('skipped' as const),
     occurredOn: ctx.action === 'pay' ? ctx.paidOn : (savedOf(row)?.occurredOn ?? row.occurredOn),
     nextOccurrenceCreated: nextDue !== null || row.nextOccurrenceCreated,
-    // A press is stamped by its write (`stampPlan`).
-    ...(ctx.stamp === 'after-source' && { updatedAt: stamp }),
+    updatedAt: stamp,
   }));
   const group = first === undefined ? null : nextGroupOf(first.transferGroup, ctx.fallbackId);
   const next =
