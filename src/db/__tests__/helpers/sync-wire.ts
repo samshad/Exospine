@@ -11,8 +11,8 @@ import { createDriveClient } from '../../sync/drive-client';
 import type { DriveToken } from '../../sync/drive-port';
 import { createFakeDrive, type FakeDrive } from '../../testing/fake-drive';
 import { FAKE_REFRESH_ANSWER } from '../../testing/fake-login-port';
-import { dataOf, holdings } from './sync-data';
-import { type Device, type PERSON, tick } from './sync-devices';
+import { dataOf, entryStatement, holdings } from './sync-data';
+import { createDevice, type Device, type PERSON, tick } from './sync-devices';
 import { answerDrive } from './sync-wire-http';
 
 export const TOKEN_A = 'token-a';
@@ -90,6 +90,21 @@ export function createWire() {
 }
 
 export type Wire = ReturnType<typeof createWire>;
+
+/**
+ * A Device on the real Drive client, signed in as A, with nothing in Drive yet and `connect` not
+ * yet called. It holds one Entry of $11.00.
+ */
+export async function createWireDevice(note = '') {
+  fakeClock();
+  const wire = createWire();
+  const device = await createDevice(createFakeDrive(), {
+    wire,
+    connect: false,
+    seed: [entryStatement('old', 1000, { amount: 1100 as never, note })],
+  });
+  return { wire, device };
+}
 
 /** The held token is spent two hours on, so the next ask goes to the login server. */
 export function spendToken() {
