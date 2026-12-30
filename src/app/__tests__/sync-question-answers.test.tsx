@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDevicePreferenceStatement } from '../../db/repositories/device-preferences-repository';
 
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
-import { BOXES, type Box, boxOf, ERASED, openBox, REMOVED, WRONG } from './helpers/sync-boxes';
+import { BOXES, boxOf, ERASED, openBox, REMOVED, WRONG } from './helpers/sync-boxes';
 import type { OpenBox } from './helpers/sync-boxes';
 import { ANSWERS, money } from './helpers/sync-outcomes';
 import { DATA, SLOW } from './helpers/sync-screen';
