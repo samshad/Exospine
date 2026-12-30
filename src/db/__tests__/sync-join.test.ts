@@ -7,7 +7,14 @@ import type { Statement } from '../client/db-client';
 import { insertMarkerStatement } from '../repositories/marker-statements';
 import { setCycleStartDayStatement } from '../repositories/settings-repository';
 import { accountStatement, testAccount } from '../testing/account-fixture';
-import { entryIds, entryStatement, holdings, uploadedIds } from './helpers/sync-data';
+import {
+  dataOf,
+  entries,
+  entryIds,
+  entryStatement,
+  holdings,
+  uploadedIds,
+} from './helpers/sync-data';
 import { createWorld, type Device } from './helpers/sync-devices';
 import { accountIds, accountsNamed, twoCurrencies } from './helpers/sync-join-data';
 import {
@@ -17,6 +24,7 @@ import {
   joinChoice,
   noticeKinds,
   restoreOn,
+  safetyFiles,
 } from './helpers/sync-scenarios';
 
 const world = createWorld();
@@ -119,6 +127,24 @@ describe('§4 two Default Accounts in different currencies', () => {
       `SELECT value FROM device_preferences WHERE key = 'primaryAccountId'`,
     );
     expect(primary.map((row) => row.value)).toEqual(['default_USD']);
+    await stands(a, b);
+  });
+});
+
+describe('§10 Replace on a Drive without an epoch marker', () => {
+  it('takes what Drive has and keeps its own in the Safety Backup', async () => {
+    const { a, b } = await joinChoice(world);
+
+    expect(await b.database.sync.replace()).toEqual({ kind: 'done' });
+    await world.settle();
+
+    expect(epochMarker(world.drive)).toEqual([]);
+    for (const device of [a, b]) {
+      expect(await entries(device)).toEqual([{ id: 'rent', title: 'rent', amount: 1100 }]);
+    }
+    const copies = safetyFiles(world.drive);
+    expect(copies.map((file) => file.properties.reason)).toEqual(['replace']);
+    expect(dataOf(copies[0]?.text ?? '').entries).toMatchObject([{ id: 'tea', amount: 1200 }]);
     await stands(a, b);
   });
 });

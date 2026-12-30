@@ -107,6 +107,8 @@ export const ERASE: Row = {
   epoch: 4,
   places: { a: 3, b: 0 },
   safety: [],
+  // `b` is cleared, `a` keeps its data.
+  devicesMayDiffer: true,
   steps: { requests: 14, writes: 3 },
   again: (b) => jobNull(b, 'old'),
   // A cut between the clear and the sign-out may leave an empty file of the cleared Device.
@@ -150,6 +152,7 @@ export const AFTER_ERASE: Row = {
   },
   before: { a: {}, b: OLD },
   after: { a: {}, b: OLD },
+  devicesMayDiffer: true,
   epoch: 4,
   places: { a: 0, b: 4 },
   // The cleared Device puts nothing back.

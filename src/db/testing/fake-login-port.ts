@@ -28,6 +28,8 @@ export interface FakeLoginPort extends LoginPort {
   goOffline(): void;
   /** Tells the listeners, as the browser's `online` event does. */
   goOnline(): void;
+  /** The connection is back and no `online` event has been heard yet. */
+  reconnectQuietly(): void;
 }
 
 export function createFakeLoginPort(): FakeLoginPort {
@@ -71,6 +73,9 @@ export function createFakeLoginPort(): FakeLoginPort {
     hold: holds.hold,
     goOffline() {
       connected = false;
+    },
+    reconnectQuietly() {
+      connected = true;
     },
     goOnline() {
       connected = true;
