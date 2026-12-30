@@ -12,6 +12,7 @@ import {
   clearAutoMarks,
   failIfChangedSince,
   isChangedSinceError,
+  type MergeBase,
   PAUSE_RECORDING,
   RESUME_RECORDING,
   setSyncStateStatement,
@@ -23,8 +24,8 @@ import type { Database } from '../startup/start-database';
 
 export interface MergeWrite {
   readonly plan: Pick<MergeResult, 'upserts' | 'settings' | 'markers' | 'deletes'>;
-  /** `readSeq` as it was before the data of the plan was read. */
-  readonly seq: number;
+  /** `readMergeBase` as it was before the data of the plan was read. */
+  readonly base: MergeBase;
   /** The data of the Device files the plan was made with. */
   readonly incoming: readonly BackupData[];
   /** Those files as Drive lists them, so that they are not read again. */
@@ -33,7 +34,7 @@ export interface MergeWrite {
   readonly also?: readonly Statement[];
 }
 
-/** `stale`: a save landed since `seq` was read, so plan again. `failed`: nothing was written. */
+/** `stale`: `base` no longer holds (a save or a Clear), so plan again. `failed`: not written. */
 export type MergeOutcome = 'written' | 'stale' | 'failed';
 
 const keySql = (table: BackupTableName): string => {
@@ -94,7 +95,7 @@ function mergeStatements(merge: MergeWrite): Statement[] {
     data.entries.map((row) => [row.id, row.updated_at] as const),
   );
   return [
-    failIfChangedSince(merge.seq),
+    failIfChangedSince(merge.base),
     PAUSE_RECORDING,
     // Before the writes for the items as they were, after them for the items as they are.
     clearAutoMarks(touched),

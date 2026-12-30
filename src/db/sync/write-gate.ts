@@ -25,8 +25,9 @@ export interface WriteGate {
   hold: (key: MutationKey | undefined) => Promise<void> | undefined;
   /**
    * Runs `work` with the gate closed, once no save waits or is under way. Null, with `work` not
-   * run: no such moment came in 10 s, or this tab has stopped. The gate opens when `work` ends or
-   * after 15 s, whether or not anyone still waits for the answer.
+   * run: no such moment came in 10 s, a change stayed unsaved after a look, or this tab has
+   * stopped. The gate opens when `work` ends or after 15 s, whether or not anyone still waits for
+   * the answer.
    */
   whenQuiet: <T>(
     tracker: Pick<SaveTracker, 'settle' | 'getState'>,
@@ -68,7 +69,8 @@ export function createWriteGate(saving: () => number): WriteGate {
         if (over) return;
         // No `await` from this look to closing: nothing can start in between.
         const { stopped, unsavedCount } = tracker.getState();
-        if (stopped) end(null);
+        // A save that does not go through is left to the tracker's own retries.
+        if (stopped || (!saved && unsavedCount > 0)) end(null);
         else if (saved && unsavedCount === 0 && closed === null && saving() === 0) end(shut());
         else {
           setTimeout(() => {

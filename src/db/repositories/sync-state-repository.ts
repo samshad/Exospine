@@ -4,7 +4,10 @@ import type { ReadClient, Statement } from '../client/db-client';
 import { errorMessage } from '../client/error-message';
 import { buildBackupSnapshot } from '../snapshot/export-snapshot';
 
-/** What Sync keeps on this Device only. */
+/**
+ * What Sync keeps on this Device only. `autoFrom` and `recording-paused` are also stored in
+ * `sync_state`, by this file's own statements.
+ */
 export type SyncStateKey =
   | 'recording'
   | 'seq'
@@ -35,9 +38,25 @@ export function deleteSyncStateStatement(key: SyncStateKey): Statement {
   return { sql: 'DELETE FROM sync_state WHERE key = ?', params: [key] };
 }
 
-/** How many changes were recorded so far; 0 before the first. */
+const SEQ_SQL = "COALESCE((SELECT value FROM sync_state WHERE key = 'seq'), '0')";
+const RECORDING_SQL = "EXISTS (SELECT 1 FROM sync_state WHERE key = 'recording')";
+
+/** What a merge is planned on. Clear empties both, so `seq` alone would not show it at 0. */
+export interface MergeBase {
+  /** How many changes were recorded so far; 0 before the first. */
+  readonly seq: number;
+  readonly recording: boolean;
+}
+
+export async function readMergeBase(client: ReadClient): Promise<MergeBase> {
+  const rows = await client.query<{ seq: string; recording: number }>(
+    `SELECT ${SEQ_SQL} AS seq, ${RECORDING_SQL} AS recording`,
+  );
+  return { seq: Number(rows[0]?.seq ?? 0), recording: rows[0]?.recording === 1 };
+}
+
 export async function readSeq(client: ReadClient): Promise<number> {
-  return Number((await getSyncState(client, 'seq')) ?? 0);
+  return (await readMergeBase(client)).seq;
 }
 
 /**
@@ -93,8 +112,8 @@ export function markAutoPaid(
     // The `seq` before this write, for as long as the write runs.
     {
       sql: `INSERT OR REPLACE INTO sync_state (key, value)
-        SELECT 'autoFrom', COALESCE((SELECT value FROM sync_state WHERE key = 'seq'), '0')
-        WHERE EXISTS (SELECT 1 FROM sync_state WHERE key = 'recording')`,
+        SELECT 'autoFrom', ${SEQ_SQL}
+        WHERE ${RECORDING_SQL}`,
     },
     ...statements,
     {
@@ -132,12 +151,15 @@ export const RESUME_RECORDING: Statement = {
   sql: "UPDATE sync_state SET key = 'recording' WHERE key = 'recording-paused'",
 };
 
-/** Fails the whole write, by a NULL value, when a change was recorded since `seq` was read. */
-export function failIfChangedSince(seq: number): Statement {
+/**
+ * Fails the whole write, by a NULL value, when a change was recorded since `base` was read, or
+ * `recording` came or went.
+ */
+export function failIfChangedSince(base: MergeBase): Statement {
   return {
     sql: `INSERT INTO sync_state (key, value) SELECT 'stale-merge', NULL
-      WHERE COALESCE((SELECT value FROM sync_state WHERE key = 'seq'), '0') <> ?`,
-    params: [String(seq)],
+      WHERE ${SEQ_SQL} <> ? OR ${RECORDING_SQL} <> ?`,
+    params: [String(base.seq), base.recording ? 1 : 0],
   };
 }
 
