@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 /** `line`, then the note if there is one. */
-const noted = (row: Row) => (row.note ? `${line(row)} ${String(row.note)}` : line(row));
+const noted = (row: Row) => [line(row), ...(row.note ? [row.note as string] : [])].join(' ');
 
 describe.each(ORDERS)('§3 on two whole Devices; %s first', (...order) => {
   const [first, second] = order;
@@ -151,8 +151,10 @@ describe('§3 "An Installment never vanishes"', () => {
       const stored = await device.query(`SELECT * FROM entries WHERE status = 'scheduled'`);
       expect(stored.map(loanLine).sort(), name).toEqual(installments(ids).sort());
       const file = await uploaded(world.drive, device);
-      const filed = (file.entries as Row[]).filter((row) => row.status === 'scheduled');
-      expect(filed.map(loanLine).sort(), `${name} file`).toEqual(installments(ids).sort());
+      const filed = file.entries.filter((row) => row.status === 'scheduled');
+      expect(filed.map((row) => loanLine({ ...row })).sort(), `${name} file`).toEqual(
+        installments(ids).sort(),
+      );
       expect(file.entries.map((row) => row.id).sort(), `${name} file`).toEqual(
         (await device.query('SELECT id FROM entries')).map((row) => row.id).sort(),
       );
