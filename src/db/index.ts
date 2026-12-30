@@ -8,6 +8,7 @@ export * from './budgets';
 export * from './goals';
 export * from './loans';
 export * from './reports';
+export * from './sync-device';
 export * from './tax';
 export { useDatabase } from './hooks/database-context';
 export { type FiledQuestionPort, FiledQuestionProvider } from './hooks/filed-question-port';
