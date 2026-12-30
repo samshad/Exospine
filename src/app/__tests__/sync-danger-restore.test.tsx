@@ -163,28 +163,31 @@ describe('§10 a tied Restore that does not happen', () => {
       when: 'the Safety Backup fails',
       fault: (held: Held) => {
         held.b.net.failAt('create');
+        return () => undefined;
       },
       says: `${PREFIX}Couldn't save a Safety Backup, so nothing was changed.`,
     },
     {
       when: 'storage refuses the write',
-      fault: (held: Held) => {
-        held.b.disk.refuseWrites(/DELETE FROM books/);
-      },
+      fault: (held: Held) => held.b.disk.refuseWrites(/DELETE FROM books/),
       says: `${PREFIX}it could not be saved. Nothing was changed. Try again.`,
     },
   ])('$when: "$says"', async ({ fault, says }) => {
     const held = await boxOn();
     const files = danger.driveNow(world);
-    fault(held);
+    const allow = fault(held);
 
     await restore(held);
 
     const alert = await screen.findByRole('alert', {}, SLOW);
     expect(alert.textContent).toBe(says);
     if (says.includes('could not be saved')) {
+      // The copy stays; once storage is back, no Restore runs after all.
       expect(reasons(world.drive)).toEqual(['restore']);
-      expect(await money(held.b)).toEqual(BOTH);
+      const saved = danger.driveNow(world);
+      expect(saved).toMatchObject(files);
+      allow();
+      await nothingChanged(held, saved);
       return;
     }
     await nothingChanged(held, files);
