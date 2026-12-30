@@ -59,6 +59,8 @@ export interface SyncStatus {
   readonly lastUploadAt: UtcMillis | null;
   /** `missing`: Drive holds no file with the data this Device has to take over. */
   readonly trouble: 'busy' | 'full' | 'failed' | 'missing' | null;
+  /** A Restore or Erase All Data that is not done yet, also after a Reload. */
+  readonly job: 'restore' | 'erase' | null;
   /** The names of the Devices whose file is damaged. */
   readonly damaged: readonly string[];
   /** Already in order. */
@@ -72,6 +74,7 @@ export const SYNC_NOT_READ: SyncStatus = {
   waiting: 0,
   lastUploadAt: null,
   trouble: null,
+  job: null,
   damaged: [],
   notices: [],
 };

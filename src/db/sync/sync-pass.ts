@@ -162,7 +162,7 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   // After a Clear, what was found belongs to data that is gone.
   if (findings.deviceId !== null && findings.deviceId !== device.deviceId) {
     Object.assign(findings, { question: null, gone: null, trouble: null, damaged: [] });
-    findings.behind = false;
+    Object.assign(findings, { behind: false, joinStop: null });
   }
   findings.deviceId = device.deviceId;
   if (!accountOf(parts.session(), device.tie)) return false;

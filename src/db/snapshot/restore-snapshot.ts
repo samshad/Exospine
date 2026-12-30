@@ -2,17 +2,11 @@ import {
   type AccountId,
   type BackupEnvelope,
   backupFilename,
-  customReportStateJson,
   err,
-  hasBound,
   MAX_BACKUP_BYTES,
   ok,
-  olderTypedMarksOf,
-  parseCustomReportStateText,
   repairBackupLinks,
-  resolveRestoredPrimaryAccountId,
   type Result,
-  stampBounds,
   todayIn,
   UNSUPPORTED_FILE_TEXT,
   utcMillis,
@@ -28,21 +22,13 @@ import {
   RESTORE_UNSAVED_TEXT,
 } from '@/shared/lib/restore-clear-texts';
 
-import type { ReadClient, Statement } from '../client/db-client';
 import { AnswerLostError } from '../client/storage-error';
 import { hasAnyEntries } from '../repositories/any-entries-query';
-import {
-  getDevicePreference,
-  setDevicePreferenceStatement,
-} from '../repositories/device-preferences-repository';
-import { getFormattingSettings } from '../repositories/settings-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
-import { saveKeys } from '../save/save-keys';
-import { saveThroughTracker } from '../save/save-write';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
 import { buildBackupSnapshot, computeBackupChecksum } from './export-snapshot';
-import { buildRestoreStatements } from './restore-statements';
+import { writeRestore } from './restore-write';
 
 export interface RestoreBackupInput {
   readonly rawText: string;
@@ -110,25 +96,6 @@ export async function parseAndVerifyBackup(
   }
 
   return ok(envelopeResult.value);
-}
-
-/**
- * The unsaved report of this device stays through a Restore, but the file brings its own number
- * format. A bound without marks gets the marks it is read in now, so it keeps its amount.
- * A report may change between this read and the write: that one is newer, and stays.
- */
-export async function keepLastReportMarks(client: ReadClient): Promise<Statement[]> {
-  const text = await getDevicePreference(client, 'customReportLast');
-  const last = parseCustomReportStateText(text);
-  if (last === null || last.filter.typedMarks !== undefined || !hasBound(last.filter)) return [];
-  const older = olderTypedMarksOf(await getFormattingSettings(client));
-  const filter = stampBounds(last.filter, older);
-  return [
-    setDevicePreferenceStatement('customReportLast', customReportStateJson({ ...last, filter }), {
-      sql: "EXISTS (SELECT 1 FROM device_preferences WHERE key = 'customReportLast' AND value = ?)",
-      params: [text],
-    }),
-  ];
 }
 
 /** What a Restore that changed nothing says: a stopped tab says that instead. */
@@ -214,23 +181,10 @@ export async function restoreBackupSnapshot(
     }
   }
 
-  const device = await readFirst(database.tracker, async () => ({
-    rawPrimary: await getDevicePreference(database.client, 'primaryAccountId'),
-    reportMarks: await keepLastReportMarks(database.client),
-  }));
-  if (!device.ok) return device;
-  const { rawPrimary, reportMarks } = device.value;
-  const currentPrimaryId = rawPrimary === null ? null : (rawPrimary as AccountId);
-  const nextPrimaryId = resolveRestoredPrimaryAccountId(envelope.data.accounts, currentPrimaryId);
-
-  const statements = [
-    ...buildRestoreStatements(envelope, currentPrimaryId, nextPrimaryId),
-    ...reportMarks,
-  ];
-  try {
-    await saveThroughTracker(database.tracker, saveKeys.backupRestore, statements);
-  } catch (error) {
-    if (error instanceof AnswerLostError) {
+  const written = await writeRestore(database, envelope.data);
+  if (written.kind === 'unread') return err(notSaved(database.tracker));
+  if (written.kind === 'failed') {
+    if (written.error instanceof AnswerLostError) {
       return err({ code: 'storage', message: RESTORE_ANSWER_LOST_TEXT });
     }
     return err(notSaved(database.tracker));
@@ -239,7 +193,7 @@ export async function restoreBackupSnapshot(
   return ok({
     restoredAt: envelope.exportedAt,
     safetyBackupDownloaded,
-    primaryAccountId: nextPrimaryId,
+    primaryAccountId: written.primaryAccountId,
     repairedCount,
   });
 }
