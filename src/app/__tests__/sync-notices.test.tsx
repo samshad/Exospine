@@ -134,7 +134,7 @@ describe('§11 B5 one notice in the shell', () => {
     );
     const banner = line.closest<HTMLElement>('[role="status"]');
     expect(banner).not.toBeNull();
-    expect(within(banner as HTMLElement).queryAllByRole('button')).toEqual([]);
+    expect(within(banner!).queryAllByRole('button')).toEqual([]);
     expect(syncProblemLinks().length).toBeGreaterThan(0);
   });
 
@@ -162,7 +162,7 @@ describe('§11 B6 one notice on Data & Backup', () => {
       expect(screen.getAllByText(first)).toHaveLength(entry.onData ?? 1);
     }, SLOW);
     // The pinned notices stand above the sign-in state.
-    const line = noticeLine(screen.getAllByText(first)[0] as HTMLElement);
+    const line = noticeLine(screen.getAllByText(first)[0]!);
     for (const text of entry.texts) expect(line).toHaveTextContent(text);
     for (const name of entry.button) {
       expect(within(line).getByRole('button', { name })).toBeInTheDocument();

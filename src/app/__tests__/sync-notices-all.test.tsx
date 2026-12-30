@@ -59,7 +59,7 @@ describe('all the notices at once', () => {
   it('§11 B5 the banner shows only the first', async () => {
     await openWith(ALL, '/');
 
-    expect(await screen.findByText(LISTED[0]?.text as RegExp, {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText(LISTED[0]?.text!, {}, SLOW)).toBeInTheDocument();
     for (const { text } of LISTED.slice(1)) {
       expect(screen.queryByText(text)).not.toBeInTheDocument();
     }
@@ -68,17 +68,17 @@ describe('all the notices at once', () => {
 
   it('§11 B6 Data & Backup pins every one, in that order, and no banner', async () => {
     await openWith(ALL, DATA);
-    await screen.findByText(LISTED[0]?.text as RegExp, {}, SLOW);
+    await screen.findByText(LISTED[0]?.text!, {}, SLOW);
 
     const section = await syncSection();
     const lines = LISTED.map(({ notice, text }) => {
       const found = within(section).getAllByText(text);
       // M5.1's sign-in state may say "Sign-in expired" as well.
       if (notice.kind !== 'sign-in-expired') expect(screen.getAllByText(text)).toHaveLength(1);
-      return found[0] as HTMLElement;
+      return found[0]!;
     });
     lines.slice(1).forEach((line, at) => {
-      const before = lines[at] as HTMLElement;
+      const before = lines[at]!;
       expect(before.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
   });
@@ -185,7 +185,7 @@ describe('Q8 the Safety Backup of a notice', () => {
 
   it('offline: the text of §11, no file, and the notice stays', async () => {
     const files = recordFiles();
-    const { b, button } = await openSaved(SAVED[0] as (typeof SAVED)[number]);
+    const { b, button } = await openSaved(SAVED[0]!);
     b.net.setOffline(true);
 
     await userEvent.setup().click(button('Download Safety Backup'));

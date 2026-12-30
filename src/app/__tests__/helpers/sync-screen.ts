@@ -52,7 +52,7 @@ function watched(database: Database, calls: string[], options: OpenOptions): Dat
     const notices = options.notices;
     let seen: SyncStatus | null = null;
     let shown: SyncStatus | null = null;
-    sync['getStatus'] = () => {
+    sync.getStatus = () => {
       const now = real.getStatus();
       if (now !== seen || !shown) {
         seen = now;
