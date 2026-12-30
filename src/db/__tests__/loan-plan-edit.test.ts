@@ -67,7 +67,7 @@ async function openWithThreePaid() {
 }
 
 async function save(change: Partial<Loan>) {
-  const env = { groupId: 'g', nextId, now: utcMillis(9) };
+  const env = { groupId: 'g', nextId, now: utcMillis(9), stamp: 'now' as const };
   await client.transaction(await realEdit(client, LOAN, change, env, date('2026-12-01')));
 }
 

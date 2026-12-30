@@ -43,6 +43,7 @@ describe('migrate with the real migration list', () => {
         '0440-tax-filings',
         '0441-tax-filing-figures',
         '0442-entry-tax-filing',
+        '0520-sync-state',
       ],
     });
     expect(await tableNames()).toEqual([
@@ -61,6 +62,8 @@ describe('migrate with the real migration list', () => {
       'saved_reports',
       'saved_titles',
       'schema_migrations',
+      'sync_changes',
+      'sync_state',
       'synced_settings',
       'tax_filings',
       'tax_rates',
@@ -125,6 +128,7 @@ describe('migrate with the real migration list', () => {
       { id: '0440-tax-filings' },
       { id: '0441-tax-filing-figures' },
       { id: '0442-entry-tax-filing' },
+      { id: '0520-sync-state' },
     ]);
   });
 

@@ -2,7 +2,6 @@
 import {
   type AccountId,
   type Entry,
-  type EntryId,
   type GoalId,
   planResolution,
   RESOLUTION_FIELDS,
@@ -22,7 +21,7 @@ import { accountStatement, testAccount } from '../testing/account-fixture';
 import { binEntry, openBinDatabase } from '../testing/bin-fixture';
 import { testTransfer } from '../testing/entry-fixture';
 import { goalStatement, testGoal } from '../testing/goal-fixture';
-import { amountOf, bill, day, eid } from './schedule-fixtures';
+import { amountOf, bill, day } from './schedule-fixtures';
 
 const NOW = utcMillis(50_000);
 const TODAY = day('2026-12-10');
@@ -86,14 +85,14 @@ const waitingAnswers = async (database: Database) =>
 /** Pays each group in one write, as one press (one group) or a batch does. */
 async function pay(database: Database, ...groups: (readonly Entry[])[]) {
   const { result } = renderHook(() => useResolve(), { wrapper: wrapperFor(database) });
-  const plans = groups.map((rows, index) =>
+  const plans = groups.map((rows) =>
     planResolution(rows, {
       action: 'pay',
       paidOn: day('2026-12-06'),
       amount: null,
       fromNowOn: false,
-      nextIds: rows.map((_, half): EntryId => eid(`n${String(index)}-${String(half)}`)),
-      nextGroup: `next-${String(index)}`,
+      fallbackId: () => 'fb',
+      stamp: 'now',
       now: NOW,
     }),
   );

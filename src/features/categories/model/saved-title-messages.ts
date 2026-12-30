@@ -11,6 +11,7 @@ export const NEW_TITLE_HEADING = 'New Saved Title';
 export const EDIT_TITLE_HEADING = 'Edit Saved Title';
 export const PATTERN_ERROR = 'Enter a title.';
 export const CATEGORY_ERROR = 'Choose a category.';
+export const SUBCATEGORY_ERROR = 'This Subcategory no longer exists. Choose another.';
 export const EDITOR_LOAD_FAILED_TEXT = 'Could not open the Saved Title.';
 export const EDITOR_DISCARD_TEXT = 'You have unsaved changes in this Saved Title.';
 export { SAVED_TEXT } from '@/shared/lib/common-texts';

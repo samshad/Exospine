@@ -7,7 +7,7 @@ import {
 } from '@/components/domain/announce-loan-payment';
 import { holdLoanUndo, holdsEntries } from '@/components/domain/held-entries';
 import { heldLoanActions } from '@/components/domain/held-loan-actions';
-import { newEntryId, useResolve, useSaveState, useUndoResolution } from '@/db';
+import { useResolve, useSaveState, useUndoResolution } from '@/db';
 import { useLoans, usePayLoan, useUndoLoanAction } from '@/db/loans';
 import {
   ALL_BOOKS_SCOPE,
@@ -124,9 +124,9 @@ export function useRowResolution(
       paidOn: today,
       amount: null,
       fromNowOn: false,
-      nextIds: item.halves.map(() => newEntryId()),
-      nextGroup: first.transferGroup === null ? null : newId(),
+      fallbackId: newId,
       now: utcMillis(deviceNow()),
+      stamp: 'now',
     });
     open.current.add(first.id);
     resolve.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }).then((result) => {

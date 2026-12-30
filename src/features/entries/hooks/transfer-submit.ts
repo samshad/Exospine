@@ -6,7 +6,6 @@ import {
   isDoneSchedule,
   ok,
   parseEntryId,
-  repeatsInSeries,
   type ScheduledSaveField,
   utcMillis,
 } from '@/domain';
@@ -23,7 +22,6 @@ import {
 } from '../model/transfer-form';
 import { layPatches } from '../model/sections/section-run';
 import { CONVERT_CLEARS, editFields, TRANSFER_CORE_FIELDS } from './edit-fields';
-import { freshEntryIds } from './entry-submit';
 import {
   type CheckStep,
   runSave,
@@ -162,16 +160,12 @@ export function submitTransfer(deps: TransferSubmitDeps, addAnother: boolean) {
       if (!built?.ok) return built;
       const halves = built.value;
       // A Repeating or Subscription Transfer dated today or earlier stays paid and makes its next one (Q8).
-      // A stored Entry of a Series has made its next one, or its Series ended: a switch never starts it again.
-      const { convert } = deps;
-      const inSeries = convert !== null && repeatsInSeries(convert) && convert.seriesId !== null;
       const finished = finishScheduledSave(halves, {
         isNew: deps.halves === null,
         today: deps.openedOn,
-        nextIds: inSeries ? [] : freshEntryIds(2),
-        nextGroup: newId(),
+        fallbackId: newId,
         now,
-        storedWasDoneSchedule: isDoneSchedule(deps.halves?.[0] ?? convert),
+        storedWasDoneSchedule: isDoneSchedule(deps.halves?.[0] ?? deps.convert),
       });
       const [out, into] = finished.rows;
       return out === undefined || into === undefined

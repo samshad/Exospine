@@ -44,7 +44,8 @@ const auto = (rows: Entry[], over: Partial<AutoPaySettings> = {}) =>
     ...blocks,
     settings: settings(over),
     today: day('2027-02-20'),
-    newId: idSource(),
+    fallbackId: idSource(),
+    states: new Map(),
     now: NOW,
   });
 
@@ -119,7 +120,7 @@ describe('planBatchPay with Installments', () => {
   it('hands them over as loan steps, not plans', () => {
     const result = planBatchPay([installment('b1', '2027-01-10')], {
       ...ctx,
-      newId: idSource(),
+      fallbackId: idSource(),
       now: NOW,
     });
     expect(result.plans).toEqual([]);
@@ -130,7 +131,12 @@ describe('planBatchPay with Installments', () => {
   it('counts a blocked Installment as not paid', () => {
     const closed = account({ isClosed: true });
     const row = installment('b1', '2027-01-10', { accountId: closed.id });
-    const result = planBatchPay([row], { ...ctx, accounts: [closed], newId: idSource(), now: NOW });
+    const result = planBatchPay([row], {
+      ...ctx,
+      accounts: [closed],
+      fallbackId: idSource(),
+      now: NOW,
+    });
     expect(result).toMatchObject({ plans: [], loans: [], blocked: 1 });
   });
 });

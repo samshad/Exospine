@@ -8,7 +8,7 @@ import {
   type ResolutionContext,
   type TaxRate,
 } from '../..';
-import { day, id, NOW, waiting } from './schedule-fixtures';
+import { day, NOW, waiting } from './schedule-fixtures';
 
 const money = (value: number): MinorUnits => {
   const parsed = minorUnits(value);
@@ -34,8 +34,8 @@ const context = (over: Partial<ResolutionContext> = {}): ResolutionContext => ({
   paidOn: day('2027-02-05'),
   amount: null,
   fromNowOn: false,
-  nextIds: [id('n1')],
-  nextGroup: null,
+  fallbackId: () => 'fb',
+  stamp: 'now',
   now: NOW,
   ...over,
 });

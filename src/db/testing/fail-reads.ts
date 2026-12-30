@@ -1,8 +1,7 @@
 import type { ReadClient } from '../client/db-client';
 
 /** SQL only `paymentLanded` sends: the check after a payment's write. */
-export const PAYMENT_CHECK =
-  "OR EXISTS (SELECT 1 FROM delete_markers WHERE table_name = 'entries' AND row_id = ?) AS n";
+export const PAYMENT_CHECK = '/* payment check */';
 
 /** SQL only `undoLanded` sends: the check after the write of a Loan Undo. */
 export const UNDO_CHECK = 'SELECT EXISTS (SELECT 1 FROM delete_markers WHERE id = ?) AS n';

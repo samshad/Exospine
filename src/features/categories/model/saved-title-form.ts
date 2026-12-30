@@ -9,7 +9,7 @@ import {
   validateSavedTitle,
 } from '@/domain';
 
-import { CATEGORY_ERROR, PATTERN_ERROR } from './saved-title-messages';
+import { CATEGORY_ERROR, PATTERN_ERROR, SUBCATEGORY_ERROR } from './saved-title-messages';
 
 export interface SavedTitleForm {
   readonly pattern: string;
@@ -46,11 +46,17 @@ export function isFormDirty(form: SavedTitleForm, initial: SavedTitleForm): bool
 export interface FormErrors {
   readonly pattern: string | null;
   readonly category: string | null;
+  readonly subcategory: string | null;
   /** The rule that already owns this title; the editor offers to open it. */
   readonly duplicate: SavedTitle | null;
 }
 
-export const NO_ERRORS: FormErrors = { pattern: null, category: null, duplicate: null };
+export const NO_ERRORS: FormErrors = {
+  pattern: null,
+  category: null,
+  subcategory: null,
+  duplicate: null,
+};
 
 export type BuiltSavedTitle = { ok: true; title: SavedTitle } | { ok: false; errors: FormErrors };
 
@@ -68,14 +74,17 @@ export function buildSavedTitle(
   const { rules, categories, stored } = context;
   const checked = validateSavedTitle(form, categories);
   if (!checked.ok) {
+    const hasCategoryError =
+      checked.error.includes('category-required') || checked.error.includes('category-not-main');
+    const hasSubcategoryError =
+      !hasCategoryError && checked.error.includes('subcategory-not-in-category');
     return {
       ok: false,
       errors: {
         ...NO_ERRORS,
         pattern: checked.error.includes('pattern-required') ? PATTERN_ERROR : null,
-        category: checked.error.some((problem) => problem !== 'pattern-required')
-          ? CATEGORY_ERROR
-          : null,
+        category: hasCategoryError ? CATEGORY_ERROR : null,
+        subcategory: hasSubcategoryError ? SUBCATEGORY_ERROR : null,
       },
     };
   }

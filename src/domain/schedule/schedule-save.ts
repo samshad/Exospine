@@ -1,9 +1,10 @@
 import { compareCivilDates, type CivilDate } from '../dates/civil-date';
 import type { UtcMillis } from '../dates/instant';
-import type { Entry, EntryId, RepeatUnit } from '../entries/entry';
+import type { Entry, RepeatUnit } from '../entries/entry';
 import { mayHaveSchedule } from '../entries/entry-kind-rules';
+import { type NextStates, settleNext } from './next-id';
 import { repeatsInSeries, rescheduleFields, seriesDayOf, type MoveAnswer } from './reschedule';
-import { nextDueDate, nextOccurrence } from './resolution';
+import { nextDueDate, nextEntryId, nextGroupOf, nextOccurrence } from './resolution';
 import type { ScheduleChoice } from './schedule-form';
 
 export interface ScheduleIntent {
@@ -86,8 +87,10 @@ export function scheduleFields(
 export interface FinishContext {
   readonly isNew: boolean;
   readonly today: CivilDate;
-  readonly nextIds: readonly EntryId[];
-  readonly nextGroup: string | null;
+  /** A random id, for a next id or `transferGroup` that would pass 64 characters (`nextIdOf`). */
+  readonly fallbackId: () => string;
+  /** What is stored under the next ids (`settleNext`). The write reads it again, so a screen may leave it out. */
+  readonly states?: NextStates;
   readonly now: UtcMillis;
   /**
    * The stored row was already paid or skipped with a schedule, so this save starts no Series and
@@ -168,28 +171,25 @@ export function finishScheduledSave(
     (ctx.isNew || gainsSeries) &&
     nextDueDate(first) !== null;
   const nextDue = makesNext ? nextDueDate(first) : null;
-  const ids = rows.map((_, index) => ctx.nextIds[index]);
-  const canMake = nextDue !== null && ids.every((id) => id !== undefined);
-  const done = canMake ? staged.map((row) => ({ ...row, nextOccurrenceCreated: true })) : staged;
-  const next = canMake
-    ? rows.flatMap((row, index) => {
-        const id = ids[index];
-        const source = done[index];
-        if (id === undefined || source === undefined) return [];
-        const group = row.transferGroup === null ? null : ctx.nextGroup;
-        return [
+  const done =
+    nextDue === null ? staged : staged.map((row) => ({ ...row, nextOccurrenceCreated: true }));
+  const group = nextDue === null ? null : nextGroupOf(first.transferGroup, ctx.fallbackId);
+  const next =
+    nextDue === null
+      ? []
+      : done.map((source) =>
           nextOccurrence(source, source, {
-            id,
+            id: nextEntryId(source.id, ctx.fallbackId),
             dueOn: nextDue,
-            transferGroup: group,
+            transferGroup: source.transferGroup === null ? null : group,
             now: ctx.now,
           }),
-        ];
-      })
-    : [];
+        );
   const extraFields: ScheduledSaveField[] = [];
   if (waits) extraFields.push('status');
   if (gainsSeries) extraFields.push('seriesId');
-  if (canMake) extraFields.push('nextOccurrenceCreated');
-  return { rows: done, next, extraFields };
+  if (nextDue !== null) extraFields.push('nextOccurrenceCreated');
+  const plan = { before: [], rows: done, next };
+  const fitted = ctx.states === undefined ? plan : settleNext(plan, ctx.states);
+  return { rows: [...fitted.rows], next: [...fitted.next], extraFields };
 }

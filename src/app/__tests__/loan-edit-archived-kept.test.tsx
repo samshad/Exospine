@@ -32,7 +32,7 @@ it('the edit waits, and the Loan is restored meanwhile: the restored plan stays,
       { query: app.query },
       'l1' as LoanId,
       { firstOn: '2027-01-05' as CivilDate, withPlan: true },
-      { groupId: 'other', nextId, now: utcMillis(Date.now()) },
+      { groupId: 'other', nextId, now: utcMillis(Date.now()), stamp: 'now' },
     ),
   );
   await app.mend();

@@ -31,8 +31,8 @@ const resolution = (row: Entry, action: 'pay' | 'skip') =>
     paidOn: day('2026-12-10'),
     amount: null,
     fromNowOn: false,
-    nextIds: [],
-    nextGroup: null,
+    fallbackId: () => 'fb',
+    stamp: 'now',
     now: utcMillis(50_000),
   });
 

@@ -13,6 +13,7 @@ import {
   type MoneySide,
   type ResolutionPlan,
   type ResolutionUndo,
+  settleNext,
   stopAtGoal,
   type UndoRefusal,
   undoOf,
@@ -26,7 +27,7 @@ import { listBooks } from '../repositories/books-repository';
 import { listCategories } from '../repositories/categories-repository';
 import { getEntry } from '../repositories/entries-repository';
 import type { EntryEditFields } from '../repositories/entry-columns';
-import { listWaitingEntries } from '../repositories/schedule-queries';
+import { listWaitingEntries, readNextStates } from '../repositories/schedule-queries';
 import {
   resolutionStatements,
   stampPlan,
@@ -220,6 +221,10 @@ function useResolvePlans(): UseMutationResult<
       client,
       plans.map((plan) => plan.before[0]?.goalId ?? null),
     );
+    const states = await readNextStates(
+      client,
+      plans.flatMap((plan) => plan.before.map((row) => row.id)),
+    );
     for (const given of plans) {
       const stored = await storedRows(
         client,
@@ -230,10 +235,11 @@ function useResolvePlans(): UseMutationResult<
       const waiting = stored.filter((row): row is Entry => row?.status === 'scheduled');
       if (waiting.length !== stored.length) continue;
       // Undo puts back the rows as stored, not the editor's edited copies the plan was made from.
-      const stopped = stopAtGoal(given, reached);
-      const plan = stampPlan({ ...stopped, before: waiting }, now);
+      // Fitted first, so a next row that is left out never counts as a stop by the Goal.
+      const fitted = settleNext(stampPlan({ ...given, before: waiting }, now), states);
+      const plan = stopAtGoal(fitted, reached);
       written.push(plan);
-      undo.push(markGoalStop(undoOf(plan, now), given, stopped));
+      undo.push(markGoalStop(undoOf(plan), fitted, plan));
     }
     const run = loans === undefined ? null : await readRun(client, loans);
     const due = loans && run ? installmentsDueFiled(run.waiting, { ...loans, ...run }) : [];
@@ -269,7 +275,7 @@ export function useUndoResolution(): UseMutationResult<
     for (const undo of undos) {
       const current = await storedRows(client, [
         ...undo.written.map((row) => row.id),
-        ...undo.next,
+        ...undo.next.map((row) => row.id),
       ]);
       const refusal = checkUndo(undo, current, { accounts, nextHasLinks: false });
       refusals.push(refusal);
@@ -277,7 +283,7 @@ export function useUndoResolution(): UseMutationResult<
     }
     return {
       key: saveKeys.resolution(
-        undos.flatMap((undo) => [...undo.written.map((row) => row.id), ...undo.next]),
+        undos.flatMap((undo) => [...undo.written, ...undo.next].map((row) => row.id)),
       ),
       statements,
       result: countUndo(refusals),

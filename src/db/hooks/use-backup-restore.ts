@@ -10,6 +10,7 @@ import {
   type RestoreBackupResult,
   restoreBackupSnapshot,
 } from '../snapshot/restore-snapshot';
+import { SYNC_ACTION_KEY } from '../sync/write-gate';
 import { backupRestored } from './backup-restored';
 import { useDatabase } from './database-context';
 import { useSetDevicePreference } from './use-device-preference';
@@ -75,6 +76,7 @@ export function useBackupRestore(options?: UseBackupRestoreOptions): BackupResto
   }, [exportBackup, savePreference]);
 
   const restoreBackup = useMutation<RestoreBackupResult, Error, RestoreBackupInput>({
+    mutationKey: SYNC_ACTION_KEY,
     mutationFn: async (input) => {
       const result = await restoreBackupSnapshot(database, input);
       if (!result.ok) {

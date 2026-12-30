@@ -7,12 +7,13 @@ import {
   payLoan,
   type PayLoanInput,
 } from '../repositories/loan-actions-repository';
+import { markAutoPaid } from '../repositories/sync-state-repository';
 import type { AfterStep } from '../save/after-steps';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import { loanActionEnv } from './loan-action-env';
-import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
+import { landedAs, landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { type ReadAgain, readThreeTimes, readUntilAnswered } from './read-again';
 
 /**
@@ -47,6 +48,15 @@ const heldBackAs = (end: Exclude<Settled, { readonly undo: LoanUndo }>) => {
 };
 
 /**
+ * What a payment writes. Auto-pay's own is marked when it changes no other Installment: a merge
+ * can then take it back without leaving another Installment wrong.
+ */
+const statementsOf = ({ statements, created, undo }: LoanActionDone, auto: boolean) =>
+  auto && created.length === 1 && undo.changed.length === 0 && undo.removed.length <= 1
+    ? markAutoPaid(statements, created)
+    : statements;
+
+/**
  * One Installment payment of a run, as its own write: its Undo record, `refused` by the loan rule
  * or because its Loan kept changing (with no `seen`, also when that got another currency or side), or null when the Installment was paid meanwhile, at the read or at the write. `onHeldBack` hears
  * of the last, also when the Save Tracker kept the write and it was held back later; without it
@@ -61,9 +71,11 @@ export async function payInstallment(
   onHeldBack?: OnHeldBack,
   refresh?: () => void,
 ): Promise<LoanUndo | 'refused' | 'loan-changed' | null> {
-  // Fresh ids and time for each plan: an id is never used twice.
+  // Only Auto-pay, where no person pressed, asks for the payment as read.
+  const stamp = input.onlyAsRead ? 'after-source' : 'now';
+  // Each plan has its own time; the payment's id is its Installment's (`paymentIdOf`).
   const plan = () =>
-    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow())));
+    payLoan(client, { ...input, exact: true }, loanActionEnv(utcMillis(deviceNow()), stamp));
   const landedBefore = landedPayments(client, input.loanId);
   const first = await plan();
   if (!first.ok) return 'refused';
@@ -83,7 +95,7 @@ export async function payInstallment(
   };
   /** Its Undo record when it was written; held back, it is planned and written again on the Loan as it is now. */
   const settle = async (
-    { undo }: LoanActionDone,
+    { undo, paidMarker }: LoanActionDone,
     step: AfterStep,
     again: ReadAgain,
   ): Promise<Settled> => {
@@ -91,10 +103,18 @@ export async function payInstallment(
       if (onHeldBack) step.notWritten();
     };
     const tools = { again, notWritten, saidUnchecked: () => told, plans: () => plans };
-    const planned = await planIfNotLanded(client, undo, pressed, tools, async () => {
+    const planNext = async () => {
       const outcome = await plan();
       return { outcome, created: outcome.ok ? outcome.value.created : [] };
-    });
+    };
+    const planned = await planIfNotLanded(
+      client,
+      undo,
+      pressed,
+      tools,
+      planNext,
+      landedAs(paidMarker),
+    );
     if (planned === null) return { undo };
     if (planned === 'not-recorded') return { refused: planned };
     const next = planned.outcome;
@@ -115,7 +135,8 @@ export async function payInstallment(
       if (!('undo' in end)) onHeldBack?.(heldBackAs(end));
     };
     const key = saveKeys.loanAction(newId());
-    await saveThroughTracker(tracker, key, done.statements, late, step);
+    const statements = statementsOf(done, stamp === 'after-source');
+    await saveThroughTracker(tracker, key, statements, late, step);
     return settle(done, step, again);
   };
   return tracker.after(async (step) => {

@@ -33,8 +33,8 @@ const pay = {
   paidOn: day('2027-02-05'),
   amount: null,
   fromNowOn: false,
-  nextIds: [id('c2')],
-  nextGroup: null,
+  fallbackId: idSource(),
+  stamp: 'now' as const,
   now: utcMillis(5_000),
 };
 
@@ -77,7 +77,7 @@ describe('the Goal stop rule (story 42)', () => {
   it('marks the Undo record only when the Goal stop dropped the next occurrence', () => {
     const given = planResolution([contribution()], pay);
     const marked = (plan: typeof given, stopped: typeof given) =>
-      seriesStoppedAtGoal(markGoalStop(undoOf(stopped, NOW), plan, stopped));
+      seriesStoppedAtGoal(markGoalStop(undoOf(stopped), plan, stopped));
     expect(
       marked(
         given,
@@ -99,14 +99,7 @@ describe('the Goal stop rule (story 42)', () => {
       ),
     ).toBe(false);
     // An unmarked record that looks stopped is not taken as stopped.
-    expect(
-      seriesStoppedAtGoal(
-        undoOf(
-          stopAtGoal(given, () => true),
-          NOW,
-        ),
-      ),
-    ).toBe(false);
+    expect(seriesStoppedAtGoal(undoOf(stopAtGoal(given, () => true)))).toBe(false);
   });
 
   it('stops the auto-pay run for a Goal series at the payment that reaches it', () => {
@@ -125,7 +118,8 @@ describe('the Goal stop rule (story 42)', () => {
         accounts: [account()],
         books: [homeBook()],
         categories: [],
-        newId: idSource(),
+        fallbackId: idSource(),
+        states: new Map(),
         now: NOW,
         goalReached: () => {
           calls += 1;
@@ -163,7 +157,8 @@ describe('the Goal stop rule (story 42)', () => {
       accounts: [account()],
       books: [homeBook()],
       categories: [],
-      newId: idSource(),
+      fallbackId: idSource(),
+      states: new Map(),
       now: NOW,
       // g1 is Reached, g2 is not; the series with an end date goes on (story 42).
       goalReached: (goalId) => goalId === 'g1',

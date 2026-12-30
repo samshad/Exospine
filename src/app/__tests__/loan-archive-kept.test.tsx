@@ -64,7 +64,7 @@ async function open(seed: readonly Statement[]) {
       const nextId = () => `r${String((row += 1))}` as EntryId;
       const input = { firstOn: '2027-01-05' as CivilDate, withPlan: true };
       const now = utcMillis(Date.now());
-      const env = { groupId: 'other', nextId, now };
+      const env = { groupId: 'other', nextId, now, stamp: 'now' as const };
       await app.meanwhile(await realRestore({ query: app.query }, L1, input, env));
     },
     failures: () => app.said().filter((text) => text.startsWith('Couldn')),

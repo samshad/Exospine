@@ -12,7 +12,7 @@ import {
 
 import type { ReadClient, SqlValue, Statement } from '../client/db-client';
 import { reorderStatements } from './reorder-statements';
-import { SET_STAMP, updateRowStatement } from './sql-fragment';
+import { updateRowStatement } from './sql-fragment';
 import { SAVED_REPORT_COLUMNS } from './table-columns';
 
 interface SavedReportRow extends Record<string, SqlValue> {
@@ -61,9 +61,10 @@ export async function getSavedReport(
 const ROOM_LEFT = `(SELECT COUNT(*) FROM saved_reports) < ${String(SAVED_REPORTS_MAX)}`;
 
 /**
- * Adds a report at the top: the rest shift down one place, the new one sits at 0. Both writes
- * wait for room, so a full list writes nothing, and for an id never stored nor deleted, so a late
- * repeat writes nothing. `now` is its created and updated time.
+ * Adds a report at the top: its `sort_order` goes below the lowest one (0 in an empty list, then
+ * -1, -2), so no other row changes. The write waits for room, so a full list writes nothing, and
+ * for an id never stored nor deleted, so a late repeat writes nothing. `now` is its created and
+ * updated time.
  */
 export function createSavedReportStatements(report: SavedReport, now: UtcMillis): Statement[] {
   const mayAdd = `${ROOM_LEFT} AND NOT EXISTS (SELECT 1 FROM saved_reports WHERE id = ?)
@@ -72,12 +73,9 @@ export function createSavedReportStatements(report: SavedReport, now: UtcMillis)
     )`;
   return [
     {
-      sql: `UPDATE saved_reports SET sort_order = sort_order + 1, ${SET_STAMP} WHERE ${mayAdd}`,
-      params: [now, report.id, report.id],
-    },
-    {
       sql: `INSERT INTO saved_reports (${SAVED_REPORT_COLUMNS.join(', ')})
-        SELECT ?, ?, ?, 0, ?, ? WHERE ${mayAdd}`,
+        SELECT ?, ?, ?, (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM saved_reports), ?, ?
+        WHERE ${mayAdd}`,
       params: [
         report.id,
         report.name,

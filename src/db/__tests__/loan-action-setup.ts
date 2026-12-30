@@ -36,10 +36,15 @@ let counter = 0;
 const nextId = () => `n${String((counter += 1))}` as EntryId;
 
 /** The environment of an action written at `at`. */
-export const envAt = (at: number, group = 'g'): LoanActionEnv => ({
+export const envAt = (
+  at: number,
+  group = 'g',
+  stamp: LoanActionEnv['stamp'] = 'now',
+): LoanActionEnv => ({
   nextId,
   groupId: group,
   now: utcMillis(at),
+  stamp,
 });
 
 /** A fresh in-memory database holding the Loan, its Principal row and its waiting Installments, written at time 1. */

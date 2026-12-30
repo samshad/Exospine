@@ -80,6 +80,7 @@ export type SaveKey =
   | `custom-currency:${string}`
   | 'backup:restore'
   | 'device:clear'
+  | 'sync:merge'
   | 'csv:import';
 
 export const saveKeys = {
@@ -171,21 +172,24 @@ export const saveKeys = {
   customCurrency: (id: string): SaveKey => `custom-currency:${id}`,
   backupRestore: 'backup:restore',
   deviceClear: 'device:clear',
+  syncMerge: 'sync:merge',
   csvImport: 'csv:import',
 } as const satisfies Record<string, SaveKey | ((key: never) => SaveKey)>;
 
 /**
- * Only a Backup restore leaves out the check before the commit (`ledger-check.ts`): it brings back
- * what the Backup holds, an old wrong row too, so that this check never refuses a Backup.
+ * A Backup restore and a merge of Sync leave out the check before the commit (`ledger-check.ts`):
+ * each brings rows as they are stored elsewhere, an old wrong row too, so that this check never
+ * refuses them.
  */
-export const savesUnchecked = (key: SaveKey): boolean => key === saveKeys.backupRestore;
+export const savesUnchecked = (key: SaveKey): boolean =>
+  key === saveKeys.backupRestore || key === saveKeys.syncMerge;
 
 /**
- * A write that deletes everything written after it (ADR 0024): it is tried once, and dropped if
- * that try fails.
+ * Tried once, and dropped if that try fails: a write that deletes everything written after it
+ * (ADR 0024), and a merge, which is planned anew and never sent again with old rows.
  */
 export const triedOnce = (key: SaveKey): boolean =>
-  key === saveKeys.backupRestore || key === saveKeys.deviceClear;
+  key === saveKeys.backupRestore || key === saveKeys.deviceClear || key === saveKeys.syncMerge;
 
 /** A stored clear also drops the changes that were waiting when it was written. */
 export const dropsWaiting = (key: SaveKey): boolean => key === saveKeys.deviceClear;

@@ -41,15 +41,19 @@ async function openDatabase(
 }
 
 describe('clearDeviceStatements', () => {
-  it('clears every synced table once, the Budget tables among them, plus device_preferences', () => {
+  it('clears every synced table once, the Budget tables among them, plus local tables', () => {
     const sql = clearDeviceStatements().map((statement) => statement.sql);
-    const expected = [...SYNCED_BACKUP_TABLES, 'device_preferences'].map(
-      (table) => `DELETE FROM ${table}`,
-    );
+    const expected = [
+      ...SYNCED_BACKUP_TABLES,
+      'device_preferences',
+      'sync_state',
+      'sync_changes',
+    ].map((table) => `DELETE FROM ${table}`);
     // The two other statements: Home back after the deletes, and last the mark that a VACUUM is
     // still owed.
     const mark = setDevicePreferenceStatement('compactPending', '1');
     expect(sql.slice().sort()).toEqual([...expected, HOME_BOOK_SQL, mark.sql].sort());
+    expect(sql.indexOf('DELETE FROM sync_state')).toBeLessThan(sql.indexOf('DELETE FROM accounts'));
     expect(sql.indexOf(HOME_BOOK_SQL)).toBeGreaterThan(sql.indexOf('DELETE FROM books'));
     expect(clearDeviceStatements().at(-1)).toEqual(mark);
     expect(sql).toContain('DELETE FROM budgets');

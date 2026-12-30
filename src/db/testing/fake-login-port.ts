@@ -3,6 +3,7 @@ import { createEmitter } from '@/shared/lib/emitter';
 import type { RefreshAnswer } from '@/shared/lib/login-contract';
 
 import type { LoginPort } from '../session/login-port';
+import { createHolds } from './holds';
 
 export const FAKE_REFRESH_ANSWER: RefreshAnswer = {
   accessToken: 'fake-token',
@@ -32,7 +33,7 @@ export interface FakeLoginPort extends LoginPort {
 export function createFakeLoginPort(): FakeLoginPort {
   const calls: FakeLoginPort['calls'][number][] = [];
   const online = createEmitter();
-  const held = new Map<Call, Promise<void>>();
+  const holds = createHolds<Call>();
   let connected = true;
   let refreshReply: Reply<{ status: number; body?: unknown }> = {
     status: 200,
@@ -42,7 +43,7 @@ export function createFakeLoginPort(): FakeLoginPort {
 
   async function answer<T>(call: Call, reply: () => Reply<T>): Promise<T> {
     calls.push({ call });
-    await held.get(call);
+    await holds.wait(call);
     const given = reply();
     if (given === 'no-connection') throw new TypeError('Failed to fetch');
     return given;
@@ -67,19 +68,7 @@ export function createFakeLoginPort(): FakeLoginPort {
     answerSignOut(reply) {
       signOutReply = reply;
     },
-    hold(call) {
-      let release: () => void = () => undefined;
-      held.set(
-        call,
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-      );
-      return () => {
-        held.delete(call);
-        release();
-      };
-    },
+    hold: holds.hold,
     goOffline() {
       connected = false;
     },

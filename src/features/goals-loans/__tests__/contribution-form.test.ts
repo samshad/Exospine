@@ -45,9 +45,8 @@ function ctx(over: Partial<ContributionContext> = {}): ContributionContext {
 const form = (over = {}) => ({ ...newContributionForm(TODAY), amountText: '100', ...over });
 const ids = {
   ids: ['e1', 'e2'] as EntryId[],
-  nextIds: ['n1', 'n2'] as EntryId[],
   group: 'g',
-  nextGroup: 'ng',
+  fallbackId: () => 'fb',
 };
 
 describe('countFieldText (count bounds)', () => {
