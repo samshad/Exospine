@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { expectUpToDate } from './drive/drive-helpers';
 import { finishFirstRun } from './helpers';
+import { goOffline } from './offline';
 import {
   account,
   answerGoogle,
@@ -114,16 +115,17 @@ test('Back on the Google page, while signed in and while expired', async ({ page
   expect((await account(request, email)).grants).toBe(1);
 });
 
-test('offline the app reloads and keeps the account, and recovers', async ({ page, context }) => {
+test('offline the app reloads and keeps the account, and recovers', async ({ page }) => {
   const email = await signedIn(page);
-  await context.setOffline(true);
+  const offline = await goOffline(page);
   await page.reload();
   await expect(page.getByText('Signed in, but offline', { exact: true })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await page.goto('/settings');
   await expect(page.getByText('Google Drive Offline', { exact: true })).toBeVisible();
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
-  await context.setOffline(false);
+  expect(offline.tried).toEqual([]);
+  await offline.end();
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await expect(page.getByText('Google Drive Offline')).toBeHidden();
 });
@@ -136,15 +138,16 @@ test('signing out offline counts at once, and reaches Google later', async ({
   const email = await signedIn(page);
   // Tied from just before the first upload (plan §9).
   await expectUpToDate(page);
-  await context.setOffline(true);
+  const offline = await goOffline(page);
   await signOut(page);
   await expectSignedOut(page, email);
   await page.reload();
   await expectSignedOut(page, email);
   expect(await sessionCookie(context)).toBeDefined();
   expect((await account(request, email)).revokes).toBe(0);
+  expect(offline.tried).toEqual([]);
 
-  await context.setOffline(false);
+  await offline.end();
   await expect.poll(() => sessionCookie(context)).toBeUndefined();
   await expect.poll(async () => (await account(request, email)).revokes).toBe(1);
   await page.reload();

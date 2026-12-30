@@ -13,6 +13,7 @@ import {
 
 import { routeDrive } from './drive/drive-http';
 import { DriveStore } from './drive/drive-store';
+import { holdOffline } from './offline';
 
 export const APP = 'http://localhost:4174';
 export const SESSION = '__Host-exospine-session';
@@ -33,6 +34,7 @@ export const test = base.extend<{ staysHome: undefined }>({
           const local = /(^|\.)localhost$/.test(url.hostname);
           if (url.protocol.startsWith('http') && !local) away.push(request);
         });
+        await holdOffline(watched);
         await routeDrive(watched, drive, { answered: (request) => answered.add(request) });
       };
       await watch(context);
