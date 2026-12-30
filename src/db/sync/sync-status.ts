@@ -85,6 +85,12 @@ async function readStored(client: ReadClient): Promise<Stored> {
   };
 }
 
+/** An email that was never known is stored as ''. */
+function tieOf(tie: StoredTie): SyncStatus['tie'] {
+  if (tie === null) return null;
+  return { email: tie === 'unreadable' ? null : tie.email || null };
+}
+
 function activityOf(
   session: SessionState,
   stored: Stored,
@@ -152,6 +158,7 @@ export function createSyncStatus(deps: {
         trouble: found.trouble,
         job: stored.job,
         damaged: found.damaged,
+        tie: tieOf(stored.tie),
         notices: noticesOf(session, stored, found),
       };
       if (JSON.stringify(next) === JSON.stringify(status)) return;
