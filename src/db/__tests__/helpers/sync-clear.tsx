@@ -1,12 +1,12 @@
 /** Clear This Device as the app does it, through `useClearDevice`, and its row of plan §10. */
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { expect } from 'vitest';
 
 import { type ClearDeviceInput, useClearDevice } from '../../hooks/use-clear-device';
 import { wrapperFor } from '../../testing/query-wrapper';
 import { dataOf, deviceFiles, entryIds } from './sync-data';
-import { AMOUNTS, heldMoney, literal, paid } from './sync-replace-checks';
-import type { ReplaceRow } from './sync-replace-rows';
+import { AMOUNTS, heldMoney, literal, paid, startAtEpoch } from './sync-replace-checks';
+import type { Row } from './sync-row';
 import type { Device, World } from './sync-devices';
 import { safetyFiles } from './sync-scenarios';
 
@@ -15,10 +15,9 @@ export async function clearHere(device: Device, input?: ClearDeviceInput) {
   const { result } = renderHook(() => useClearDevice(), {
     wrapper: wrapperFor(device.database, device.queryClient),
   });
-  await act(async () => {
-    const pressed = result.current.mutateAsync(input);
-    if (!device.dead) await Promise.race([pressed, untilDead(device)]);
-  });
+  // No `act`: the cut worlds press side by side, and overlapping `act` scopes hold the press back.
+  const pressed = result.current.mutateAsync(input);
+  if (!device.dead) await Promise.race([pressed, untilDead(device)]);
 }
 
 const untilDead = (device: Device) =>
@@ -32,6 +31,7 @@ const untilDead = (device: Device) =>
 
 /** `b` is tied and has `mine`, which Drive does not have yet. */
 export async function changesWaiting(world: World) {
+  startAtEpoch(world.drive, 3);
   const a = await world.device({ seed: [paid('old')] });
   const b = await world.device();
   b.net.setOffline(true);
@@ -41,18 +41,24 @@ export async function changesWaiting(world: World) {
   return { a, b };
 }
 
-export const CLEAR: ReplaceRow = {
+export const CLEAR: Row = {
   setUp: changesWaiting,
-  act: (b) => clearHere(b).catch(() => undefined),
-  before: ['mine', 'old'],
-  after: [],
+  act: [{ on: 'b', run: (b) => clearHere(b).catch(() => undefined) }],
+  faulted: 'b',
+  before: { a: { old: AMOUNTS.old }, b: { mine: AMOUNTS.mine, old: AMOUNTS.old } },
+  after: { a: { old: AMOUNTS.old }, b: {} },
+  question: null,
+  epoch: 3,
+  places: { a: 3, b: 0 },
+  safety: [{ reason: 'clear', of: 'b' }],
+  steps: { requests: 1, writes: 2 },
   async again(b) {
     return (await entryIds(b)).length > 0;
   },
-  async done(world, a, b) {
+  // After a cut, `b` may upload `mine` before the second press; `a` then has it too.
+  async end(world, { a, b }) {
     expect(await entryIds(b)).toEqual([]);
     expect(await heldMoney(a)).toContain(literal(['old'])[0]);
-    // What was waiting is not lost: a Safety Backup or a file in Drive has it.
     const amounts = [...safetyFiles(world.drive), ...deviceFiles(world.drive)].flatMap((file) =>
       dataOf(file.text)
         .entries.filter((row) => row.id === 'mine')

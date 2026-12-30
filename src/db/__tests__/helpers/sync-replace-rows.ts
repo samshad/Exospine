@@ -6,24 +6,13 @@ import { utcMillis } from '@/domain';
 
 import { getDevicePreference } from '../../repositories/device-preferences-repository';
 import type { FakeDrive } from '../../testing/fake-drive';
-import { deviceFiles, dataOf, entryIds, ownFileName } from './sync-data';
-import type { Row } from './sync-cuts';
-import {
-  copiesFor,
-  everywhere,
-  filedMoney,
-  heldMoney,
-  literal,
-  paid,
-  startAtEpoch,
-} from './sync-replace-checks';
+import { deviceFiles, dataOf, entryIds } from './sync-data';
+import type { Row } from './sync-row';
+import { AMOUNTS, heldMoney, literal, paid, startAtEpoch } from './sync-replace-checks';
 import type { Device, World } from './sync-devices';
-import { backupOf, deviceEpochs, epochMarker, noticeKinds } from './sync-scenarios';
+import { backupOf, epochMarker, noticeKinds } from './sync-scenarios';
 
 type Backup = Awaited<ReturnType<typeof backupOf>>;
-
-/** `again`: true when after the restart nothing happened and the person has to press again. */
-export type ReplaceRow = Row & { again?(b: Device): Promise<boolean> };
 
 /** `a` and `b` hold `later` and `old`; `backup` was made when there was only `old`. Epoch 3. */
 export async function withOlderBackup(world: World) {
@@ -41,34 +30,39 @@ const restoring = new WeakMap<Device, { backup: Backup; deviceId: string }>();
 export const tieId = (device: Device) =>
   getDevicePreference(device.database.client, 'syncDeviceId');
 
-export const RESTORE: ReplaceRow = {
+const BOTH = { later: AMOUNTS.later, old: AMOUNTS.old };
+const OLD = { old: AMOUNTS.old };
+const jobNull = async (device: Device, held: string) =>
+  device.status().job === null && (await entryIds(device)).includes(held);
+
+export const RESTORE: Row = {
   async setUp(world) {
     const { a, b, backup } = await withOlderBackup(world);
     restoring.set(b, { backup, deviceId: (await tieId(b)) ?? '' });
     return { a, b };
   },
-  act(b) {
-    const held = restoring.get(b);
-    if (!held) throw new Error('not set up');
-    return b.database.sync.restore(held.backup, 0);
-  },
-  before: ['later', 'old'],
-  after: ['old'],
-  async again(b) {
-    return b.status().job === null && (await entryIds(b)).includes('later');
-  },
-  async done(world, a, b) {
-    await everywhere(world.drive, [a, b], ['old']);
-    const marker = epochMarker(world.drive);
-    expect(marker).toMatchObject([{ epoch: 4, erasedEpoch: 0 }]);
-    const place = { epoch: '4', restoreId: marker[0]?.restoreId };
-    expect(deviceEpochs(world.drive)).toEqual([place, place]);
-    // The Restore's own copy, and the one of the other Device's take-over.
-    for (const reason of ['restore', 'take-over'] as const) {
-      const copies = copiesFor(world.drive, reason);
-      expect(copies.length).toBeGreaterThan(0);
-      for (const copy of copies) expect(copy).toEqual(literal(['later', 'old']));
-    }
+  act: [
+    {
+      on: 'b',
+      run(b) {
+        const held = restoring.get(b);
+        if (!held) throw new Error('not set up');
+        return b.database.sync.restore(held.backup, 0);
+      },
+    },
+  ],
+  faulted: 'b',
+  before: { a: BOTH, b: BOTH },
+  after: { a: OLD, b: OLD },
+  question: null,
+  epoch: 4,
+  safety: [
+    { reason: 'restore', of: 'b' },
+    { reason: 'take-over', of: 'a' },
+  ],
+  steps: { requests: 12, writes: 3 },
+  again: (b) => jobNull(b, 'later'),
+  async done(_, { a, b }) {
     expect(b.status().job).toBeNull();
     expect(b.status().tie).toEqual({ email: 'person@example.com' });
     expect(await tieId(b)).toBe(restoring.get(b)?.deviceId);
@@ -97,7 +91,7 @@ export function erasedDrive(world: World, epoch = 1) {
   expect(epochMarker(world.drive)).toMatchObject([{ epoch, erasedEpoch: epoch }]);
 }
 
-export const ERASE: ReplaceRow = {
+export const ERASE: Row = {
   async setUp(world) {
     startAtEpoch(world.drive, 3);
     const a = await world.device({ seed: [paid('old')] });
@@ -105,13 +99,18 @@ export const ERASE: ReplaceRow = {
     seedOtherFiles(world.drive);
     return { a, b };
   },
-  act: (b) => b.database.sync.eraseAll(),
-  before: ['old'],
-  after: [],
-  async again(b) {
-    return b.status().job === null && (await entryIds(b)).length > 0;
-  },
-  async done(world, a, b) {
+  act: [{ on: 'b', run: (b) => b.database.sync.eraseAll() }],
+  faulted: 'b',
+  before: { a: OLD, b: OLD },
+  after: { a: OLD, b: {} },
+  question: null,
+  epoch: 4,
+  places: { a: 3, b: 0 },
+  safety: [],
+  steps: { requests: 14, writes: 3 },
+  again: (b) => jobNull(b, 'old'),
+  // A cut between the clear and the sign-out may leave an empty file of the cleared Device.
+  async end(world, { a, b }) {
     expect(await entryIds(b)).toEqual([]);
     expect(b.status().job).toBeNull();
     erasedDrive(world, 4);
@@ -121,31 +120,24 @@ export const ERASE: ReplaceRow = {
   },
 };
 
-const notices = ['erased', 'removed'];
-
-/** Start Again: this Device's data is in Drive again, at the marker's place. */
-async function startedAgain(world: World, b: Device) {
-  expect(await heldMoney(b)).toEqual(literal(['old']));
-  expect(await filedMoney(world.drive, b)).toEqual(literal(['old']));
-  expect(noticeKinds(b)).toEqual([]);
-  expect(b.status().job).toBeNull();
-  const marker = epochMarker(world.drive)[0];
-  const name = await ownFileName(b);
-  const own = world.drive.files().find((file) => file.name === name);
-  expect(own?.properties.epoch).toBe(String(marker?.epoch ?? 0));
-  expect(own?.properties.restoreId).toBe(marker?.restoreId);
-  expect(fileNames(world.drive).filter((one) => one.startsWith('v1-removed-'))).toEqual([]);
-}
-
+/** Start Again: pressed again while its notice still shows; no removed-marker, no job. */
 const startAgain = {
-  act: (b: Device) => b.database.sync.startAgain(),
-  before: ['old'],
-  after: ['old'],
-  again: (b: Device) => Promise.resolve(noticeKinds(b).some((kind) => notices.includes(kind))),
-};
+  act: [{ on: 'b', run: (b: Device) => b.database.sync.startAgain() }],
+  faulted: 'b',
+  question: null,
+  safety: [],
+  again: (b: Device) =>
+    Promise.resolve(noticeKinds(b).some((kind) => kind === 'erased' || kind === 'removed')),
+  done(world: World, { b }: { b: Device }) {
+    expect(noticeKinds(b)).toEqual([]);
+    expect(b.status().job).toBeNull();
+    expect(fileNames(world.drive).filter((one) => one.startsWith('v1-removed-'))).toEqual([]);
+  },
+} as const;
 
-export const AFTER_ERASE: ReplaceRow = {
+export const AFTER_ERASE: Row = {
   ...startAgain,
+  steps: { requests: 7, writes: 2 },
   async setUp(world) {
     startAtEpoch(world.drive, 3);
     const a = await world.device({ seed: [paid('old')] });
@@ -156,20 +148,21 @@ export const AFTER_ERASE: ReplaceRow = {
     expect(noticeKinds(b)).toEqual(['erased']);
     return { a, b };
   },
-  async done(world, _a, b) {
-    await startedAgain(world, b);
-    expect(epochMarker(world.drive)).toMatchObject([{ epoch: 4, erasedEpoch: 4 }]);
-    // The cleared Device put nothing back.
-    expect(deviceFiles(world.drive)).toHaveLength(1);
-  },
+  before: { a: {}, b: OLD },
+  after: { a: {}, b: OLD },
+  epoch: 4,
+  places: { a: 0, b: 4 },
+  // The cleared Device puts nothing back.
+  files: ['b'],
 };
 
 export async function removeDevice(world: World, device: Device) {
   world.drive.seed(removedFileName((await tieId(device)) ?? ''), '{}');
 }
 
-export const AFTER_REMOVAL: ReplaceRow = {
+export const AFTER_REMOVAL: Row = {
   ...startAgain,
+  steps: { requests: 6, writes: 0 },
   async setUp(world) {
     startAtEpoch(world.drive, 3);
     const a = await world.device({ seed: [paid('old')] });
@@ -179,8 +172,7 @@ export const AFTER_REMOVAL: ReplaceRow = {
     expect(noticeKinds(b)).toEqual(['removed']);
     return { a, b };
   },
-  async done(world, a, b) {
-    await startedAgain(world, b);
-    await everywhere(world.drive, [a, b], ['old']);
-  },
+  before: { a: OLD, b: OLD },
+  after: { a: OLD, b: OLD },
+  epoch: 3,
 };

@@ -31,6 +31,12 @@ export interface Row {
   files?: readonly Side[];
   /** What else must hold at the end. */
   done?(world: World, pair: Pair): void | Promise<void>;
+  /** The epoch each Device stores, where it is not `epoch`: a cleared Device stores none. */
+  places?: Record<Side, number>;
+  /** True when after the restart nothing happened and, with no question, the person presses again. */
+  again?(device: Device): Promise<boolean>;
+  /** In place of the shared end checks, where a cut may rightly end in another way. */
+  end?(world: World, pair: Pair): Promise<void>;
 }
 
 const SIDES = ['a', 'b'] as const;
@@ -90,7 +96,7 @@ export async function expectEnd(world: World, row: Row, pair: Pair, old: Readonl
   }
   for (const side of SIDES) {
     await expectItems(pair[side], row.after[side]);
-    await expectPlace(world, pair[side], row.epoch);
+    await expectPlace(world, pair[side], row.places?.[side] ?? row.epoch);
   }
   const marker = epochMarker(world.drive);
   expect(marker.map((one) => one.epoch)).toEqual(row.epoch === 0 ? [] : [row.epoch]);
