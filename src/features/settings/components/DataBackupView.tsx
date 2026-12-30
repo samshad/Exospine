@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 
 import { CREATING_BACKUP_TEXT, DOWNLOAD_BACKUP_TEXT } from './backup-download-texts';
 import { ClearDeviceDialog } from './ClearDeviceDialog';
-import { RestoreBackupDialog } from './RestoreBackupDialog';
+import { RestoreBackupDialog, type RestoreSync } from './RestoreBackupDialog';
 
 const DATA_STAYS_TEXT =
   'Your data is stored only in this browser. Download a Backup regularly to keep a copy.';
@@ -32,10 +32,14 @@ interface DataBackupViewProps {
   onRequestPersistence: () => void;
   /** One block above "Backup & Restore". */
   signIn?: ReactNode;
+  restoreSync?: RestoreSync | undefined;
   clearDialogOpen: boolean;
   isClearing: boolean;
   onClearDialogOpenChange: (open: boolean) => void;
   onConfirmClearDevice: () => void;
+  askWithoutCopy: boolean;
+  onConfirmWithoutCopy: () => void;
+  filesStayInDrive: boolean;
 }
 
 /** Settings Data & Backup page: persistence banner, Backup/Restore, and CSV import/export. */
@@ -56,10 +60,14 @@ export function DataBackupView({
   isPersistencePending,
   onRequestPersistence,
   signIn,
+  restoreSync,
   clearDialogOpen,
   isClearing,
   onClearDialogOpenChange,
   onConfirmClearDevice,
+  askWithoutCopy,
+  onConfirmWithoutCopy,
+  filesStayInDrive,
 }: DataBackupViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -156,6 +164,7 @@ export function DataBackupView({
           hasEntries={hasEntries}
           isRestoring={isRestoring}
           error={restoreError}
+          sync={restoreSync}
           onCancel={onCancelRestore}
           onConfirm={onConfirmRestore}
         />
@@ -167,6 +176,9 @@ export function DataBackupView({
         onDownloadBackup={onDownloadBackup}
         onOpenChange={onClearDialogOpenChange}
         onConfirm={onConfirmClearDevice}
+        askWithoutCopy={askWithoutCopy}
+        onConfirmWithoutCopy={onConfirmWithoutCopy}
+        filesStayInDrive={filesStayInDrive}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>

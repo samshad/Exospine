@@ -5,11 +5,12 @@ export const SIGN_IN_TEXT = 'Sign in with Google';
 export const MANAGE_SYNC_TEXT = 'Manage Google Sync';
 export const STILL_SAVING_TEXT = 'Exospine is still saving. Try again in a moment.';
 
+export const CHECKING_TEXT = 'Checking your sign-in…';
 export const EXPIRED_TEXT = 'Sign-in expired';
 export const OFFLINE_TEXT = 'Google Drive is unavailable while offline';
 
 const STATE_TEXT: Record<SignInStatus, string> = {
-  checking: 'Checking your sign-in…',
+  checking: CHECKING_TEXT,
   'signed-in': 'Signed in',
   offline: 'Signed in, but offline',
   expired: EXPIRED_TEXT,

@@ -51,6 +51,11 @@ export interface SettingsHubViewProps {
   readonly onOpenClearDialog: () => void;
   readonly onClearDialogOpenChange: (open: boolean) => void;
   readonly onConfirmClearDevice: () => void;
+  readonly askWithoutCopy: boolean;
+  readonly onConfirmWithoutCopy: () => void;
+  readonly filesStayInDrive: boolean;
+  /** The Erase All Data row of the Danger zone (filled by the app). */
+  readonly eraseAll?: ReactNode;
 }
 
 /** 6-card Settings hub (`/settings`) matching 03 §2.7.1 responsive layout. */
@@ -79,6 +84,10 @@ export function SettingsHubView({
   onOpenClearDialog,
   onClearDialogOpenChange,
   onConfirmClearDevice,
+  askWithoutCopy,
+  onConfirmWithoutCopy,
+  filesStayInDrive,
+  eraseAll,
 }: SettingsHubViewProps) {
   const protection =
     persisted === null ? undefined : (
@@ -186,14 +195,12 @@ export function SettingsHubView({
             <CardTitle>
               <h2>Danger Zone</h2>
             </CardTitle>
-            <CardDescription className="break-words">
-              Remove your data from this device only
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm break-words text-muted-foreground">
-              Clears all local accounts, entries, and preferences from this browser.
-            </p>
+            <div className="min-w-0 text-sm break-words text-muted-foreground">
+              <p>Remove your data from this device only</p>
+              <p>Clears all local accounts, entries, and preferences from this browser.</p>
+            </div>
             <Button
               type="button"
               variant="destructive"
@@ -203,6 +210,7 @@ export function SettingsHubView({
               Clear This Device
             </Button>
           </CardContent>
+          {eraseAll}
         </Card>
       </div>
 
@@ -213,6 +221,9 @@ export function SettingsHubView({
         onDownloadBackup={onDownloadBackup}
         onOpenChange={onClearDialogOpenChange}
         onConfirm={onConfirmClearDevice}
+        askWithoutCopy={askWithoutCopy}
+        onConfirmWithoutCopy={onConfirmWithoutCopy}
+        filesStayInDrive={filesStayInDrive}
       />
 
       <VersionLine version={version} onCopy={onCopyVersion} />
