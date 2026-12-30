@@ -23,7 +23,7 @@ export async function untouched(world: World) {
 }
 
 export const numbered = (count: number, from = 1) =>
-  Array.from({ length: count }, (_, at) => `e${String(at + from).padStart(2, '0')}`);
+  Array.from({ length: count }, (_, at) => `e${String(at + from).padStart(3, '0')}`);
 
 /** One delete of all these Entries into Recently Deleted, stamped `at`. */
 export async function deleteMany(device: Device, ids: readonly string[], at = 5000) {
