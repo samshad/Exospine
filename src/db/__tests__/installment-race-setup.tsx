@@ -19,6 +19,7 @@ import type { TabOwnership } from '../tabs/tab-ownership';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import { date, INSTALLMENTS, LOAN } from './loan-action-setup';
 
@@ -80,6 +81,7 @@ export async function setUp(ownership?: TabOwnership, loan = INSTALLMENTS) {
       requestPersistence: () => Promise.resolve(),
       storage: counts,
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
     if (started.kind !== 'ready') throw new Error('database did not start');
     open.push(started.database);

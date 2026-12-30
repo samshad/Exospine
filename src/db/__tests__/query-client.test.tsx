@@ -14,6 +14,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { testGoal } from '../testing/goal-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 
 afterEach(() => {
@@ -32,6 +33,7 @@ async function withDatabase<T>(hook: () => T) {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

@@ -37,6 +37,7 @@ import {
   testEntry,
   wrapperFor,
 } from '../testing';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const PTS = 'PTS' as CurrencyCode;
@@ -90,6 +91,7 @@ async function openApp() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   await client.transaction([

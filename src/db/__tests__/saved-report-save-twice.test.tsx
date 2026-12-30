@@ -21,6 +21,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { reportStateOf } from '../testing/saved-report-fixture';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 const A = 'a' as SavedReportId;
@@ -55,6 +56,7 @@ async function setUp(others: readonly string[] = []) {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { client, tracker } = started.database;

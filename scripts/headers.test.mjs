@@ -38,7 +38,8 @@ describe('public/_headers', () => {
       policy.get('script-src'),
       "'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com",
     );
-    assert.equal(policy.get('connect-src'), "'self'");
+    // Build plan §12, B10: Drive is the one other server the app calls.
+    assert.equal(policy.get('connect-src'), "'self' https://www.googleapis.com");
     assert.equal(policy.get('frame-ancestors'), "'none'");
     assert.equal(headers.get('x-frame-options'), 'DENY');
   });
@@ -55,7 +56,7 @@ describe('public/_headers', () => {
   it('is the agreed text, line by line', () => {
     assert.deepEqual(lines, [
       '/*',
-      "  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self'; connect-src 'self' https://www.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       '  X-Frame-Options: DENY',
       '  X-Content-Type-Options: nosniff',
       '  Referrer-Policy: no-referrer',

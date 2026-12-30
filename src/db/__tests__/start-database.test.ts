@@ -8,6 +8,7 @@ import { checkStorageSupport } from '../startup/storage-support';
 import { createMemoryClient } from '../testing/memory-client';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 function deps(overrides: Partial<StartupDeps> = {}, calls: string[] = []): StartupDeps {
@@ -33,6 +34,7 @@ function deps(overrides: Partial<StartupDeps> = {}, calls: string[] = []): Start
     },
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
     ...overrides,
   };
 }
