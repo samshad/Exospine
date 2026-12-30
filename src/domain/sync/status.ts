@@ -66,6 +66,8 @@ export interface SyncStatus {
   readonly job: 'restore' | 'erase' | null;
   /** The names of the Devices whose file is damaged. */
   readonly damaged: readonly string[];
+  /** The account this Device's data goes to; null when not tied. No `email`: unreadable or none. */
+  readonly tie: { readonly email: string | null } | null;
   /** Already in order. */
   readonly notices: readonly SyncNotice[];
 }
@@ -79,5 +81,6 @@ export const SYNC_NOT_READ: SyncStatus = {
   trouble: null,
   job: null,
   damaged: [],
+  tie: null,
   notices: [],
 };
