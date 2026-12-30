@@ -28,6 +28,7 @@ import { combine, replaceWithDrive } from './join';
 import { dismissStoredNotice } from './notice-dismiss';
 import { restoreAll, restoreAnswer } from './restore-all';
 import { readSafetyDownload } from './safety-download';
+import { startAgain } from './start-again';
 import { accountOf, syncPass } from './sync-pass';
 import { createSyncRun, type SyncRun } from './sync-run';
 import { createSyncSlot } from './sync-slot';
@@ -56,6 +57,8 @@ export interface SyncService {
   readonly downloadSafetyBackup: (safetyId: string) => Promise<SafetyDownloadResult>;
   /** Clear This Device's Safety Backup: anything but `done` means there is none. */
   readonly beforeClear: () => Promise<SyncActionResult>;
+  /** After an erase or a removal: this Device's data goes to Drive again. */
+  readonly startAgain: () => Promise<SyncActionResult>;
   /** For good: no write and no request starts afterwards, and late answers are dropped. */
   readonly stop: () => void;
 }
@@ -203,6 +206,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     replace: () => act('replace', replaceWithDrive),
     applyDeletions: () => act('apply', applyBrake),
     keepItems: () => act('keep', keepDeleted),
+    startAgain: () => act('start', startAgain),
     // Not `perform`: no run is to follow, the Device is about to be cleared.
     beforeClear: () => slot.act('clear', () => guardedly(keepClearCopy)),
     // No session and no slot: it is a note of this Device alone.

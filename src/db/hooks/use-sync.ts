@@ -17,6 +17,7 @@ export type SyncActions = Pick<
   | 'replace'
   | 'applyDeletions'
   | 'keepItems'
+  | 'startAgain'
   | 'dismissNotice'
   | 'downloadSafetyBackup'
 >;

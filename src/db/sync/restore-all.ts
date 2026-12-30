@@ -102,6 +102,8 @@ async function attempt(
   // A tied Device records until a Clear.
   if (!base.recording) return { kind: 'failed' };
   const restoreId = newId();
+  // A save that failed meanwhile would be tried again on the restored rows.
+  if (run.tracker.getState().unsavedCount > 0) return { kind: 'saving' };
   const written = await writeRestore(run, data, {
     before: [failIfChangedSince(base), PAUSE_RECORDING],
     after: [

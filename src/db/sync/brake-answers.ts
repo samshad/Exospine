@@ -5,13 +5,12 @@
 import { standing } from '@/domain/sync/epoch';
 import type { SyncActionResult } from '@/domain/sync/status';
 
-import { readSyncDevice } from '../repositories/sync-device-repository';
 import { getSyncState, readMergeBase } from '../repositories/sync-state-repository';
 import { type ActionParts, faultResult } from './action-parts';
 import { mergeQuietly, readUnseen } from './check';
 import type { Read } from './place-files';
-import { readListing } from './read-listing';
 import { saveSafetyBackup } from './safety-backup';
+import { readTiedListing } from './tied-listing';
 import { readEpochPlace } from './upload';
 
 /** How often it is tried again when a save came before the write. */
@@ -22,15 +21,12 @@ type Answer = SyncActionResult;
 const NOT_ASKED: Answer = { kind: 'not-asked' };
 
 /** The files the brake stopped at, or what came before the answer. */
-async function readSource({ run, findings, account }: ActionParts): Promise<Read | Answer> {
+async function readSource(parts: ActionParts): Promise<Read | Answer> {
+  const { run, findings } = parts;
   if (findings.question?.kind !== 'brake') return NOT_ASKED;
-  const { tie, deviceId } = await readSyncDevice(run.client);
-  if (tie === null) return NOT_ASKED;
-  if (account(tie) === null) return { kind: 'stopped' };
-  if ((await getSyncState(run.client, 'job')) !== null) return { kind: 'busy' };
-  const listed = await readListing(run.drive, deviceId);
-  if (!listed.ok) return faultResult(listed.error);
-  const listing = listed.value;
+  const tied = await readTiedListing(parts);
+  if ('kind' in tied) return tied;
+  const { listing } = tied;
   const where = standing(await readEpochPlace(run.client), listing.marker);
   // An erase, a removal or a Restore on another Device comes first; the next run shows it.
   if (where !== 'current' || listing.removed) return NOT_ASKED;
