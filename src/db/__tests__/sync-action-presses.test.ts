@@ -114,9 +114,8 @@ describe('§10 a save waits in the Save Tracker', () => {
       expect(await amountsOf(b)).toEqual(action.after);
       const made = copiesSince(world, old).map((one) => copyAmounts(one.text));
       const withReceipt = { ...action.before, receipt: 4500 };
-      // A take-over is Sync's own: one copy, and it has the receipt (Boss Man, on §10).
-      if (action === TAKING_OVER) expect(made).toEqual([withReceipt]);
-      else expect(made).toContainEqual(withReceipt);
+      // One copy, and it has the receipt (Boss Man, on §10).
+      expect(made).toEqual([withReceipt]);
     },
   );
 });

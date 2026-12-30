@@ -1,7 +1,7 @@
 /** Replace and Take over of plan §10 as two cases of one shape, and what "nothing changed" means. */
 import { expect } from 'vitest';
 
-import { deviceFiles, entries, holdings } from './sync-data';
+import { entries, holdings } from './sync-data';
 import type { Device, World } from './sync-devices';
 import { storedPlace } from './sync-row';
 import { joinChoiceAfterRestore, restoredElsewhere, safetyFiles } from './sync-scenarios';
@@ -53,12 +53,19 @@ export const copyAmounts = (text: string) =>
     ),
   );
 
-/** All that an action could have touched: the Device, its place, the Drive's Device files. */
+/**
+ * All that an action could have touched: the Device with its preferences and place, and every
+ * Drive file but the Safety Backups, of which the ids are kept.
+ */
 export async function standingOf(world: World, device: Device) {
   return {
     holdings: await holdings(device),
+    preferences: await device.query('SELECT * FROM device_preferences ORDER BY key'),
     place: await storedPlace(device),
-    files: deviceFiles(world.drive).map(({ name, text }) => ({ name, text })),
+    files: world.drive
+      .files()
+      .filter((file) => !safetyFiles(world.drive).some((copy) => copy.id === file.id))
+      .map(({ name, text, properties }) => ({ name, text, properties })),
     copies: [...copyIds(world)],
   };
 }

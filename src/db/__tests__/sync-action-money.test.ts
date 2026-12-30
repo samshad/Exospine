@@ -167,6 +167,10 @@ describe('§10 a $45 receipt just as another Device restores', () => {
     expect(noticeKinds(b)).toContain('restored');
     const mine = copiesSince(world, old).filter((one) => one.properties.reason === 'take-over');
     expect(mine.map((one) => copyAmounts(one.text))).toEqual([{ old: 1100, receipt: 4500 }]);
+    for (const device of [a, b]) {
+      const file = (await uploaded(world.drive, device)).entries;
+      expect(file.map((row) => [row.id, row.amount])).toEqual([['old', 1100]]);
+    }
   });
 
   it('whose upload lands after the marker: the same, never back in the data', async () => {

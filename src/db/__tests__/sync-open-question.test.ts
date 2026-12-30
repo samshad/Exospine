@@ -7,7 +7,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { MinorUnits } from '@/domain';
 
 import { saveCurrency } from '../testing/currency-fixture';
-import { addEntry, deviceFiles, ownFileName, rewritten } from './helpers/sync-data';
+import {
+  addEntry,
+  deviceFiles,
+  holdings,
+  ownFileName,
+  rewritten,
+  uploaded,
+} from './helpers/sync-data';
 import { createWorld, type Device } from './helpers/sync-devices';
 import { amountsOf, copiesSince, copyAmounts, copyIds, standingOf } from './helpers/sync-actions';
 import {
@@ -128,7 +135,12 @@ describe.each(QUESTIONS)('§9 while %s is open', (kind, open) => {
     expect(await restoreOn(y, backup)).toMatchObject({ ok: true });
     await x.check();
 
-    for (const device of [x, y]) expect(await amountsOf(device)).toEqual(restored);
+    for (const device of [x, y]) {
+      expect(await amountsOf(device)).toEqual(restored);
+      const file = (await uploaded(world.drive, device)).entries.map((row) => [row.id, row.amount]);
+      expect(Object.fromEntries(file)).toEqual(restored);
+    }
+    expect(await holdings(x)).toEqual(await holdings(y));
     expect(noticeKinds(x)).toContain('restored');
     expect(noticeKinds(x)).not.toContain(kind);
     const mine = copiesSince(world, old).filter((one) => one.properties.reason === 'take-over');
@@ -139,6 +151,7 @@ describe.each(QUESTIONS)('§9 while %s is open', (kind, open) => {
   it('another Device erases: this one says erased and keeps its data', async () => {
     const { x, y, held } = await open();
     expect(noticeKinds(x)).toEqual([kind]);
+    const before = await holdings(x);
 
     expect((await y.database.sync.eraseAll()).kind).toMatch(/^(done|waiting)$/);
     await y.quiet();
@@ -148,6 +161,7 @@ describe.each(QUESTIONS)('§9 while %s is open', (kind, open) => {
 
     expect(noticeKinds(x)).toContain('erased');
     expect(await amountsOf(x)).toEqual(held);
+    expect(await holdings(x)).toEqual(before);
     expect(x.net.sent.slice(sent).filter((one) => ['create', 'update'].includes(one.op))).toEqual(
       [],
     );

@@ -9,10 +9,10 @@ import { amountsOf, copiesSince, copyIds, REPLACING, TAKING_OVER } from './helpe
 import { backupOf, removedElsewhere, restoreOn } from './helpers/sync-scenarios';
 
 const world = createWorld();
-// A quarter past midnight here: the calendar day of this Device, not of UTC.
+// A quarter past eleven at night here, already the next day in UTC: the day is this Device's.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(2026, 2, 14, 0, 15));
+  vi.setSystemTime(new Date(2026, 2, 14, 23, 15));
 });
 afterEach(() => {
   world.end();

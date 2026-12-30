@@ -7,7 +7,7 @@ import {
   listDevicePreferences,
   setDevicePreferenceStatement,
 } from '../repositories/device-preferences-repository';
-import { entryStatement, uploaded } from './helpers/sync-data';
+import { entryStatement, holdings, uploaded } from './helpers/sync-data';
 import { createWorld, type Device, PERSON } from './helpers/sync-devices';
 import { amountsOf, copiesSince, copyIds, TAKING_OVER } from './helpers/sync-actions';
 import {
@@ -73,6 +73,7 @@ describe('§10 a take-over', () => {
     await b.check();
 
     expect(await amountsOf(b)).toEqual({ later: 1200, old: 1100 });
+    expect(await holdings(b)).toEqual(await holdings(a));
     expect(epochMarker(world.drive).map((one) => one.epoch)).toEqual([2]);
     expect(noticeKinds(b)).toEqual(['restored']);
     expect(b.status().tie).toEqual({ email: PERSON.email });
