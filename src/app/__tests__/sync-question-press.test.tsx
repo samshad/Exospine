@@ -3,7 +3,7 @@
  * of "Answer" on the screen opens it, wherever the person has been before, in one running app.
  */
 import { act, cleanup, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import type userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
