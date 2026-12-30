@@ -36,8 +36,9 @@ afterEach(() => {
 
 /** `id status due paid-on cents`, then the note if there is one. */
 const noted = (row: Row) =>
-  [row.id, row.status, row.due_on, row.occurred_on, row.amount, row.note || null]
-    .filter((part) => part !== null)
+  [row.id, row.status, row.due_on, row.occurred_on, row.amount]
+    .concat(row.note ? [row.note] : [])
+    .map(String)
     .join(' ');
 
 describe.each(ORDERS)('§3 on two whole Devices; %s first', (...order) => {
