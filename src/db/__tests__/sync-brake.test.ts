@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { utcMillis } from '@/domain';
 
+import { setDevicePreferenceStatement } from '../repositories/device-preferences-repository';
 import { insertMarkerStatement } from '../repositories/marker-statements';
 import { budgetStatement, testBudget } from '../testing/budget-fixture';
-import { addEntry, entryIds, entryStatement, ownFileName, uploadedIds } from './helpers/sync-data';
+import { addEntry, entryIds, entryStatement, uploadedIds } from './helpers/sync-data';
 import { createWorld, type Device } from './helpers/sync-devices';
 import { noticeKinds, numbered, removedElsewhere, safetyFiles } from './helpers/sync-scenarios';
 
@@ -45,14 +46,12 @@ describe('§4 limits of the brake', () => {
 
 describe('§4 while the brake asks', () => {
   it('names the count and the Device, and merges and uploads nothing', async () => {
-    const { a, b, ids } = await removedElsewhere(world, 22, 21);
-    const name = await ownFileName(a);
-    const file = world.drive.files().find((one) => one.name === name);
+    const { a, b, ids } = await removedElsewhere(world, 22, 21, [
+      setDevicePreferenceStatement('syncDeviceName', 'Study laptop'),
+    ]);
     await b.check();
 
-    expect(b.status().notices).toEqual([
-      { kind: 'brake', count: 21, device: file?.properties.deviceName },
-    ]);
+    expect(b.status().notices).toEqual([{ kind: 'brake', count: 21, device: 'Study laptop' }]);
     const sent = b.net.sent.length;
     await addEntry(a, 'from-a');
     await a.quiet();

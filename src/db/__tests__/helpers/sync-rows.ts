@@ -95,8 +95,12 @@ export const KEEP: Row = {
   epoch: 0,
   safety: [],
   steps: { requests: 6, writes: 2 },
-  done(_, { b }) {
+  async done(_, { a, b }) {
     expect(b.status().notices).toEqual([]);
+    // §4 Keep them: the matching Recently Deleted copies go.
+    for (const device of [a, b]) {
+      expect(await device.query('SELECT group_id FROM recently_deleted')).toEqual([]);
+    }
   },
 };
 

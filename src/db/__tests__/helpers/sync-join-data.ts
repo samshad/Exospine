@@ -1,5 +1,11 @@
 /** A Device whose Main Currency is USD, with everything that can name its Default Account. */
-import { type CurrencyCode, DEFAULT_ACCOUNT_ID, type SavedReportId, utcMillis } from '@/domain';
+import {
+  type CurrencyCode,
+  DEFAULT_ACCOUNT_ID,
+  type MinorUnits,
+  type SavedReportId,
+  utcMillis,
+} from '@/domain';
 
 import type { Statement } from '../../client/db-client';
 import { setDevicePreferenceStatement } from '../../repositories/device-preferences-repository';
@@ -16,7 +22,7 @@ const usd = { currency: USD };
 
 const usdSeed: Statement[] = [
   ...firstRunSeed(USD),
-  entryStatement('tea', 1000, usd),
+  entryStatement('tea', 1000, { ...usd, amount: 1300 as MinorUnits }),
   entryStatement('binned', 1000, usd),
   loanStatement(testLoan({ startMode: 'account', accountId: DEFAULT_ACCOUNT_ID, ...usd })),
   budgetStatement(testBudget({ accountIds: [DEFAULT_ACCOUNT_ID], ...usd })),
@@ -50,8 +56,8 @@ const one = async (device: Device, sql: string) =>
 export async function accountsNamed(device: Device) {
   return {
     entries: await device.query('SELECT id, account_id, currency, amount FROM entries ORDER BY id'),
-    loan: await one(device, 'SELECT account_id FROM loans'),
-    budget: await one(device, 'SELECT account_ids FROM budgets'),
+    loan: await one(device, 'SELECT account_id, principal FROM loans'),
+    budget: await one(device, 'SELECT account_ids, amount FROM budgets'),
     report: (await one(device, 'SELECT filter FROM saved_reports')).join(),
     bin: await one(device, 'SELECT account_ids FROM recently_deleted'),
     rows: (await one(device, 'SELECT rows_json FROM recently_deleted')).join(),

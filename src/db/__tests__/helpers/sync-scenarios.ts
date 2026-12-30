@@ -4,6 +4,7 @@ import { buildDeleteBundle, type EntryId, type MinorUnits, utcMillis } from '@/d
 import { getEntry } from '../../repositories/entries-repository';
 import { deleteBundleStatements } from '../../repositories/recently-deleted-repository';
 import { readUploadCopy } from '../../repositories/sync-state-repository';
+import type { Statement } from '../../client/db-client';
 import type { FakeDrive } from '../../testing/fake-drive';
 import { deviceFiles, entryIds, entryStatement } from './sync-data';
 import type { Device, World } from './sync-devices';
@@ -67,10 +68,15 @@ export async function behindBack(b: Device, work: () => Promise<unknown>) {
 }
 
 /** `a` removed `gone` of the `total` Entries both had; `b` has not looked yet. */
-export async function removedElsewhere(world: World, total: number, gone: number) {
+export async function removedElsewhere(
+  world: World,
+  total: number,
+  gone: number,
+  onA: readonly Statement[] = [],
+) {
   const ids = numbered(total);
   const a = await world.device({
-    seed: ids.map((id) => entryStatement(id, 1000, amount(numberedAmount(id)))),
+    seed: [...ids.map((id) => entryStatement(id, 1000, amount(numberedAmount(id)))), ...onA],
   });
   const b = await world.device();
   await behindBack(b, async () => {

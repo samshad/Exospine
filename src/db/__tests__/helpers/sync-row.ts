@@ -2,7 +2,7 @@
 import { expect } from 'vitest';
 
 import { getSyncState } from '../../repositories/sync-state-repository';
-import { dataOf, entries, uploaded } from './sync-data';
+import { dataOf, deviceFiles, entries, uploaded } from './sync-data';
 import type { Device, World } from './sync-devices';
 import { deviceEpochs, epochMarker, safetyFiles } from './sync-scenarios';
 
@@ -27,8 +27,10 @@ export interface Row {
   safety: readonly { reason: string; of: Side }[];
   /** How many Drive requests and database writes the faulted Device makes. */
   steps: { requests: number; writes: number };
+  /** The Devices that have a file in Drive at the end; both when not said. */
+  files?: readonly Side[];
   /** What else must hold at the end. */
-  done?(world: World, pair: Pair): void;
+  done?(world: World, pair: Pair): void | Promise<void>;
 }
 
 const SIDES = ['a', 'b'] as const;
@@ -76,13 +78,18 @@ function expectCopies(world: World, row: Row, old: ReadonlySet<string>) {
 
 /** The end of a row: both Devices, their files, the marker, the Safety Backups made since. */
 export async function expectEnd(world: World, row: Row, pair: Pair, old: ReadonlySet<string>) {
-  for (const side of SIDES) {
-    await expectItems(pair[side], row.after[side]);
+  const files = row.files ?? SIDES;
+  // One file for each of these Devices, and no other.
+  expect(deviceFiles(world.drive)).toHaveLength(files.length);
+  for (const side of files) {
     const file = (await uploaded(world.drive, pair[side])).entries;
     expect(
       file.map(({ id, title, amount }) => [id, title, amount]).sort(),
       `the file of ${side}`,
     ).toEqual(listed(row.after[side]).map(({ id, title, amount }) => [id, title, amount]));
+  }
+  for (const side of SIDES) {
+    await expectItems(pair[side], row.after[side]);
     await expectPlace(world, pair[side], row.epoch);
   }
   const marker = epochMarker(world.drive);
@@ -92,5 +99,5 @@ export async function expectEnd(world: World, row: Row, pair: Pair, old: Readonl
     if (row.epoch > 0) expect(place.restoreId).toBe(marker[0]?.restoreId);
   }
   expectCopies(world, row, old);
-  row.done?.(world, pair);
+  await row.done?.(world, pair);
 }
