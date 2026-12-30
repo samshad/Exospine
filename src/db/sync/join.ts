@@ -26,7 +26,7 @@ import { type UsableFiles, usableFiles } from './place-files';
 import { type DriveListing, readListing } from './read-listing';
 import { noticeStatement, planReplacement, replaceData } from './replace';
 import { type SafetyBackup, saveSafetyBackup } from './safety-backup';
-import { filesKey } from './sync-pass';
+import { joinKey } from './sync-pass';
 import { writeMerge } from './write-merge';
 
 /** How often the plan is made again when a save came between it and the write. */
@@ -50,13 +50,13 @@ const NOT_ASKED: Answer = { kind: 'not-asked' };
 const FAILED: Answer = { kind: 'failed' };
 
 /** Stops the join at a question of its own, which the next runs leave standing. */
-function stopAt(
-  { findings }: ActionParts,
+async function stopAt(
+  { run, findings }: ActionParts,
   listing: DriveListing,
   question: NonNullable<ActionParts['findings']['question']>,
-): Answer {
+): Promise<Answer> {
   findings.question = question;
-  findings.joinStop = filesKey(listing);
+  findings.joinStop = await joinKey(run, listing);
   return question.kind === 'newer-version' ? { kind: 'newer' } : NOT_ASKED;
 }
 

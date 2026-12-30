@@ -7,7 +7,7 @@ import { standing } from '@/domain/sync/epoch';
 import { isUntouched } from '@/domain/sync/first-join';
 
 import { readSyncDevice } from '../repositories/sync-device-repository';
-import { getSyncState, hasUnsent } from '../repositories/sync-state-repository';
+import { getSyncState, hasUnsent, readSeq } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
 import { readSyncedData } from '../snapshot/export-snapshot';
 import { checkDrive, type CheckOutcome } from './check';
@@ -125,12 +125,18 @@ async function syncJoined(parts: PassParts, listing: DriveListing, faults: Fault
   if (needed) await upload(parts, listing, faults);
 }
 
-/** The Device files as they are now, to tell whether a join would stop at the same again. */
-export const filesKey = ({ deviceFiles }: DriveListing): string =>
+const filesKey = ({ deviceFiles }: DriveListing): string =>
   deviceFiles
     .map((file) => `${file.id} ${file.revision}`)
     .sort()
     .join();
+
+/**
+ * The Device files and this Device's saves as they are now, to tell whether a join would stop at
+ * the same again: a clash may be mended in Drive or here.
+ */
+export const joinKey = async (run: SyncRun, listing: DriveListing): Promise<string> =>
+  `${String(await readSeq(run.client))} ${filesKey(listing)}`;
 
 /** A Device that never joined. */
 async function join(parts: PassParts, listing: DriveListing, faults: Faults): Promise<void> {
@@ -138,7 +144,9 @@ async function join(parts: PassParts, listing: DriveListing, faults: Faults): Pr
   if (listing.deviceFiles.length > 0) {
     if (isUntouched(await readSyncedData(run.client))) {
       await take(parts, listing, 'untouched', faults);
-    } else if (findings.joinStop !== filesKey(listing)) findings.question = { kind: 'join-choice' };
+    } else if (findings.joinStop !== (await joinKey(run, listing))) {
+      findings.question = { kind: 'join-choice' };
+    }
     return;
   }
   findings.question = null;

@@ -12,6 +12,7 @@ import type { ReadClient } from '../client/db-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { countWaiting, getSyncState, hasUnsent } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
+import type { NewerFile } from './place-files';
 import type { KeptSafetyHolder } from './safety-backup';
 
 export type SyncQuestion = Extract<
@@ -29,12 +30,14 @@ export interface SyncFindings {
   damaged: readonly string[];
   offline: boolean;
   uploading: boolean;
-  /** The Drive files a join was stopped at: while they are the same, its question stays. */
+  /** What a join was stopped at, as `joinKey` tells it: while that holds, its question stays. */
   joinStop: string | null;
   /** The Device these were found for; a Clear takes it away. */
   deviceId: string | null;
   /** Damaged files by id and revision, with the Device name: not downloaded again. */
   readonly damagedFiles: Map<string, string>;
+  /** Files from a newer version by id and revision: not downloaded again. */
+  readonly newerFiles: Map<string, NewerFile>;
   readonly keptSafety: KeptSafetyHolder;
 }
 
@@ -47,6 +50,7 @@ export const newFindings = (): SyncFindings => ({
   uploading: false,
   deviceId: null,
   damagedFiles: new Map(),
+  newerFiles: new Map(),
   behind: false,
   joinStop: null,
   keptSafety: { value: null },

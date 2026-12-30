@@ -10,7 +10,6 @@ import { readSyncDevice } from '../repositories/sync-device-repository';
 import {
   deleteSyncStateStatement,
   getSyncState,
-  type MergeBase,
   readAutoMade,
   readMergeBase,
 } from '../repositories/sync-state-repository';
@@ -18,6 +17,8 @@ import { readSyncedData } from '../snapshot/export-snapshot';
 import type { DriveFile } from './drive-port';
 import { isOfPlace, type Read, readFiles, type Unreadable } from './place-files';
 import type { DriveListing } from './read-listing';
+import { noticeStatement } from './replace';
+import type { SafetyBackup } from './safety-backup';
 import type { SyncRun } from './sync-run';
 import { writeMerge } from './write-merge';
 
@@ -48,8 +49,17 @@ async function unseen(run: SyncRun, { deviceFiles, marker }: DriveListing): Prom
 
 /** The person's answer to the brake, which is then not asked again. */
 export type BrakeAnswer =
-  /** `base` is that of the Safety Backup: a save that the copy does not hold stops the write. */
-  { readonly kind: 'apply'; readonly base: MergeBase } | { readonly kind: 'keep' };
+  /** `copy` is the Safety Backup: a save that it does not hold stops the write. */
+  { readonly kind: 'apply'; readonly copy: SafetyBackup } | { readonly kind: 'keep' };
+
+/** What the write of an answer holds besides the merge. */
+function answerStatements(answer: BrakeAnswer) {
+  // The rows may all be another Device's: the next run uploads them all the same.
+  const upload = deleteSyncStateStatement('ownRevision');
+  if (answer.kind === 'keep') return [upload];
+  // So that the person can download what was removed.
+  return [upload, noticeStatement({ kind: 'safety-saved', safetyId: answer.copy.id })];
+}
 
 type Merged = MergeStop | { readonly kind: 'written'; readonly changed: boolean };
 
@@ -78,11 +88,10 @@ async function mergeOnce(
   const incoming = files.map((file) => file.data);
   const outcome = await writeMerge(run, {
     plan: answer?.kind === 'keep' ? keepItems(local, plan) : plan,
-    base: answer?.kind === 'apply' ? answer.base : base,
+    base: answer?.kind === 'apply' ? answer.copy.base : base,
     incoming,
     seen,
-    // The rows may all be another Device's: the next run uploads them all the same.
-    ...(answer && { also: [deleteSyncStateStatement('ownRevision')] }),
+    ...(answer && { also: answerStatements(answer) }),
   });
   return outcome === 'written' ? { kind: 'written', changed: plan.changed } : { kind: outcome };
 }

@@ -92,6 +92,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       drive,
       stopped: () => stopped || accountNow() !== account,
       damagedFiles: findings.damagedFiles,
+      newerFiles: findings.newerFiles,
       keptSafety: findings.keptSafety,
     });
   }

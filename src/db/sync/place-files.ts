@@ -23,14 +23,17 @@ export interface Read {
   readonly ownUnread: boolean;
 }
 
+/** A file from a newer version of the app, and the Device that wrote it. */
+export interface NewerFile {
+  readonly kind: 'newer';
+  readonly found: number;
+  readonly supported: number;
+  readonly device: string;
+}
+
 /** What stops the reading of them all. */
 export type Unreadable =
-  | {
-      readonly kind: 'newer';
-      readonly found: number;
-      readonly supported: number;
-      readonly device: string;
-    }
+  | NewerFile
   /** A Drive fault that stops every request. */
   | { readonly kind: 'fault'; readonly error: DriveError };
 
@@ -40,6 +43,9 @@ export const isOfPlace = ({ properties }: DriveFile, marker: EpochMarker): boole
     { epoch: Number(properties.epoch ?? 0), restoreId: properties.restoreId ?? null },
     marker,
   );
+
+/** One content of a file: what was found in it stays true. */
+const contentKey = ({ id, revision }: DriveFile): string => `${id} ${revision}`;
 
 export async function readFiles(
   run: SyncRun,
@@ -52,9 +58,14 @@ export async function readFiles(
   let fault: DriveError | undefined;
   let ownUnread = false;
   const ownIds = new Set([own, ...extraOwn].map((file) => file?.id));
+  // Before any download: a newer file stops them all, so those ahead of it are not loaded either.
+  for (const file of listed) {
+    const newer = run.newerFiles.get(contentKey(file));
+    if (newer) return newer;
+  }
   for (const file of listed) {
     // The same content again is not loaded again, and is still named.
-    const key = `${file.id} ${file.revision}`;
+    const key = contentKey(file);
     const known = run.damagedFiles.get(key);
     if (known !== undefined) {
       damaged.push(known);
@@ -63,7 +74,9 @@ export async function readFiles(
     const read = await readDriveDeviceFile(run.drive, file);
     if (read.kind === 'newer') {
       const { found, supported, device } = read;
-      return { kind: 'newer', found, supported, device };
+      const newer: NewerFile = { kind: 'newer', found, supported, device };
+      run.newerFiles.set(key, newer);
+      return newer;
     }
     if (read.kind === 'damaged') {
       run.damagedFiles.set(key, read.device);

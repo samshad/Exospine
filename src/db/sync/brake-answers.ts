@@ -71,7 +71,7 @@ async function answerBrake(parts: ActionParts, kind: 'apply' | 'keep'): Promise<
     else {
       const saved = await saveSafetyBackup(run, 'brake');
       if (!saved.ok) return { kind: 'safety-failed' };
-      result = await mergeQuietly(run, read, { kind, base: saved.value.base });
+      result = await mergeQuietly(run, read, { kind, copy: saved.value });
     }
     if (result.kind === 'stale') continue;
     if (result.kind === 'busy') return { kind: 'saving' };
