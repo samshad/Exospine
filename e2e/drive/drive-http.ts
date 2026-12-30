@@ -62,6 +62,7 @@ export function driveHandler(store: DriveStore, { pageSize = 2 }: FakeDriveOptio
   const uploads = new Map<string, Upload>();
 
   function list(url: URL): Answer {
+    if (url.searchParams.get('spaces') !== 'appDataFolder') return fault(403, 'forbidden');
     const all = [...store.files.values()];
     const from = Number(url.searchParams.get('pageToken') ?? '0');
     const size = Math.min(pageSize, Number(url.searchParams.get('pageSize') ?? pageSize));
@@ -94,17 +95,29 @@ export function driveHandler(store: DriveStore, { pageSize = 2 }: FakeDriveOptio
   }
 
   function written(id: string | null, metadata: FileMetadata, text: string | null): Answer {
+    // As Drive with the app folder's scope alone: a file anywhere else is refused.
+    if (id === null && metadata.parents?.join() !== 'appDataFolder') {
+      return fault(403, 'insufficientFilePermissions');
+    }
     const file =
       id === null ? store.create(metadata, text ?? '') : store.update(id, metadata, text);
     return file === null ? fault(404, 'notFound') : json(resource(file));
   }
 
   function answer(request: Request, url: URL, op: DriveOp): Answer {
-    if (!(request.headers().authorization ?? '').startsWith('Bearer ya29.e2e-')) {
+    const token = request.headers().authorization ?? '';
+    if (!token.startsWith('Bearer ya29.e2e-') || store.refused.has(token)) {
       return fault(401, 'authError');
     }
     const planned = store.takeFault(op);
-    if (planned !== undefined) return fault(planned.status, planned.reason);
+    if (planned !== undefined) {
+      if (planned.status === 401) store.refused.add(token);
+      // Drive says 404 of a file that is gone, so it is gone here too.
+      if (planned.status === 404 && op === 'update') {
+        store.files.delete(url.pathname.split('/files/')[1] ?? '');
+      }
+      return fault(planned.status, planned.reason);
+    }
     const path = /^\/(?:upload\/)?drive\/v3\/files(?:\/([^/]+))?$/.exec(url.pathname);
     if (path === null) return fault(400, `unknownPath ${url.pathname}`);
     const id = path[1] === undefined ? null : decodeURIComponent(path[1]);

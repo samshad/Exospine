@@ -1,4 +1,4 @@
-/** What one Device says when Drive refuses, and that it goes on by itself (#884, plan §6). */
+/** When Drive refuses: what is said, and that the Entry arrives once it looks again (#884, §6). */
 import { expect } from '@playwright/test';
 
 import {
@@ -67,7 +67,11 @@ test('the fake Drive speaks the resumable upload', async ({ world }) => {
     const headers = { authorization: 'Bearer ya29.e2e-x', 'content-type': 'application/json' };
     const start = await fetch(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',
-      { method: 'POST', headers, body: JSON.stringify({ name: 'big.json' }) },
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'big.json', parents: ['appDataFolder'] }),
+      },
     );
     const next = start.headers.get('location') ?? '';
     const put = await fetch(next, { method: 'PUT', headers, body: '{"big":true}' });

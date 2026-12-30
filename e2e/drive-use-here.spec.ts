@@ -9,6 +9,7 @@ import {
   answerBox,
   checkNow,
   type Device,
+  entriesInDrive,
   expectEntry,
   expectInDrive,
   expectUpToDate,
@@ -36,6 +37,9 @@ const reasons = (drive: DriveStore) =>
     .map((file) => file.properties.reason)
     .sort();
 
+const markers = (drive: DriveStore) =>
+  drive.named('v1-epoch').map((file) => JSON.parse(file.text) as unknown);
+
 test('"Use here" during a Restore: the other tab finishes it once', async ({ world }) => {
   const { laptop, phone } = await pair(world);
   const file = await downloadBackup(laptop.page);
@@ -46,7 +50,11 @@ test('"Use here" during a Restore: the other tab finishes it once', async ({ wor
   await expectUpToDate(laptop.page);
 
   // Held: the upload of the restored data, after this Device was replaced.
-  const own = world.drive.named('v1-device-').map((saved) => saved.name);
+  // The laptop's file is the first one made.
+  const own = world.drive
+    .named('v1-device-')
+    .slice(0, 1)
+    .map((saved) => saved.name);
   const hold = world.drive.holdNext((op, name) => op === 'update' && own.includes(name));
   await startRestore(laptop.page, file);
   await hold.reached;
@@ -72,12 +80,14 @@ test('"Use here" during a Restore: the other tab finishes it once', async ({ wor
   await expectUpToDate(second);
   await expectUpToDate(phone.page);
   expect(reasons(world.drive)).toEqual(['restore', 'take-over']);
-  const devices = world.drive.named('v1-device-');
-  expect(devices).toHaveLength(2);
-  for (const saved of devices) {
-    expect(saved.text).toContain('Shared Lunch');
-    expect(saved.text).not.toContain('After Backup');
-  }
+  // Plan §10: the Restore raises the epoch once and erases nothing.
+  expect(markers(world.drive)).toMatchObject([{ epoch: 1, erasedEpoch: 0 }]);
+  // Plan §10, "Safety Backup always": both hold the data from before it was replaced.
+  expect(world.drive.named('v1-backup-safety-').map((saved) => saved.text)).toEqual([
+    expect.stringContaining('After Backup'),
+    expect.stringContaining('After Backup'),
+  ]);
+  expect(entriesInDrive(world.drive)).toEqual([[['Shared Lunch', 4250]], [['Shared Lunch', 4250]]]);
 });
 
 test('"Use here" during Erase All Data: the other tab finishes it', async ({ world }) => {
@@ -108,7 +118,9 @@ test('"Use here" during Erase All Data: the other tab finishes it', async ({ wor
   await expect(box).toBeHidden({ timeout: 20_000 });
   await expectInDrive(world.drive, 'Shared Lunch');
   await expectUpToDate(phone.page);
-  expect(world.drive.named('v1-device-')).toHaveLength(1);
+  expect(entriesInDrive(world.drive)).toEqual([[['Shared Lunch', 4250]]]);
+  // Plan §10: an erase writes old epoch + 1 in both.
+  expect(markers(world.drive)).toMatchObject([{ epoch: 1, erasedEpoch: 1 }]);
 
   await second.reload();
   await expect(second.getByRole('button', { name: 'Get Started' })).toBeVisible();

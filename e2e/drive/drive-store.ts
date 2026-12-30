@@ -15,6 +15,7 @@ export interface StoredFile {
 
 export interface FileMetadata {
   name?: string;
+  parents?: string[];
   properties?: Record<string, string | null>;
   appProperties?: Record<string, string | null>;
 }
@@ -55,6 +56,8 @@ export class DriveStore {
   readonly files = new Map<string, StoredFile>();
   /** One line per request answered: the operation, the status and the file's name. */
   readonly log: string[] = [];
+  /** Tokens answered 401 once: they stay refused. */
+  readonly refused = new Set<string>();
   private faults: PlannedFault[] = [];
   private made = 0;
   private holds: PlannedHold[] = [];
@@ -76,7 +79,10 @@ export class DriveStore {
     await hold?.gate;
   }
 
-  /** The next request of this kind is answered with the fault and changes nothing. */
+  /**
+   * The next request of this kind is answered with the fault. It changes nothing, but for a 404
+   * on an update, which removes the file, and a 401, after which the token stays refused.
+   */
   failNext(fault: PlannedFault): void {
     this.faults.push(fault);
   }

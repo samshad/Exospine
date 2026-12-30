@@ -5,6 +5,7 @@ import {
   answerBox,
   checkNow,
   connect,
+  entriesInDrive,
   expectEntry,
   expectInDrive,
   expectUpToDate,
@@ -73,6 +74,12 @@ for (const choice of ['Combine', 'Replace with my Drive data']) {
       // The Safety Backup made first still holds it.
       expect(world.drive.named('v1-backup-safety-').map((file) => file.text)).toEqual([
         expect.stringContaining('Phone Coffee'),
+      ]);
+      // The replaced data stays out of Drive, in the laptop's file and in the phone's.
+      await expectUpToDate(phone.page);
+      expect(entriesInDrive(world.drive)).toEqual([
+        [['Laptop Lunch', 4250]],
+        [['Laptop Lunch', 4250]],
       ]);
     }
   });

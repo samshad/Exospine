@@ -88,7 +88,7 @@ export async function setUp(page: Page, ...titles: string[]): Promise<void> {
   for (const title of titles) await addExpense(page, { amount: '42.50', title });
 }
 
-/** Signs in and waits until the Sync status of Data & Backup says all is sent. */
+/** Signs in and waits until Overview shows; the upload may still be going on. */
 export async function connect(page: Page, email: string): Promise<void> {
   await signIn(page, email);
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
@@ -115,6 +115,16 @@ export async function expectInDrive(
       timeout,
     })
     .toBe(true);
+}
+
+/** Title and amount of every Entry in each Device file: what Drive really holds. */
+export function entriesInDrive(drive: DriveStore): [string, number][][] {
+  return drive.named('v1-device-').map((file) => {
+    const { data } = JSON.parse(file.text) as {
+      data: { entries: { title: string; amount: number }[] };
+    };
+    return data.entries.map(({ title, amount }): [string, number] => [title, amount]);
+  });
 }
 
 export async function expectEntry(page: Page, title: string): Promise<void> {

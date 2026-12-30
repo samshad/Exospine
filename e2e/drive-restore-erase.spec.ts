@@ -36,8 +36,11 @@ test('a Restore on one Device is taken over by the other', async ({ world }) => 
   await openEntries(laptop.page);
   await expectEntry(laptop.page, 'Shared Lunch');
   await expect(laptop.page.getByText('After Backup', { exact: true })).toBeHidden();
-  const safety = world.drive.named('v1-backup-safety-').map((saved) => saved.text);
-  expect(safety.filter((text) => text.includes('After Backup')).length).toBeGreaterThan(0);
+  // Plan §10, "Safety Backup always": the Restore's and the take-over's both hold the old data.
+  expect(world.drive.named('v1-backup-safety-').map((saved) => saved.text)).toEqual([
+    expect.stringContaining('After Backup'),
+    expect.stringContaining('After Backup'),
+  ]);
 });
 
 test('Erase All Data on one, the notice on the other, Start Again', async ({ world }) => {
