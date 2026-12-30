@@ -3,7 +3,7 @@ import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/r
 import type { DbError } from '../client/db-client';
 import { AnswerLostError, StorageError } from '../client/storage-error';
 import { readSyncDevice } from '../repositories/sync-device-repository';
-import { hasUnsent } from '../repositories/sync-state-repository';
+import { getSyncState, hasUnsent } from '../repositories/sync-state-repository';
 import { clearThisDevice } from '../snapshot/clear-device';
 import { endCleared } from '../snapshot/end-clear';
 import { SYNC_ACTION_KEY } from '../sync/write-gate';
@@ -16,7 +16,7 @@ export interface UseClearDeviceOptions {
 /** The Clear did not save, and another tab has taken over: this one is stopped. */
 export class StoppedTabClearError extends StorageError {}
 
-/** Tied, with changes only here, and no Safety Backup: nothing was cleared, so ask the person. */
+/** Tied, with data Drive may not have, and no Safety Backup: nothing was cleared, so ask the person. */
 export class ClearSafetyBackupError extends Error {}
 
 export interface ClearDeviceInput {
@@ -51,7 +51,13 @@ export function useClearDevice(
     if (tracker.getState().stopped) return;
     const { tie } = await readSyncDevice(client);
     if (tie === null) return;
-    if (tracker.getState().unsavedCount === 0 && !(await hasUnsent(client))) return;
+    // Without `ownRevision` Drive never had a good upload, so nothing waiting proves nothing.
+    if (
+      tracker.getState().unsavedCount === 0 &&
+      !(await hasUnsent(client)) &&
+      (await getSyncState(client, 'ownRevision')) !== null
+    )
+      return;
     if ((await sync.beforeClear()).kind !== 'done') throw new ClearSafetyBackupError();
   }
 
