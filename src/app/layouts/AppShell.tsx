@@ -18,6 +18,7 @@ import { TopBar } from './TopBar';
 
 // Not needed at first paint, so each loads in its own chunk and keeps the main one small.
 const RefusedSaves = lazyNamed(() => import('./RefusedSaves'), 'RefusedSaves');
+const SyncBanner = lazyNamed(() => import('./SyncBanner'), 'SyncBanner');
 const CountedBalanceBanner = lazyNamed(
   () => import('./CountedBalanceBanner'),
   'CountedBalanceBanner',
@@ -68,11 +69,14 @@ export function AppShell() {
             scope={scope}
             onScopeChange={setScope}
           />
-          {/* Stacked banners: a newer version first, then save (SRS 03 §1); the Backup Reminder last; sync comes later. */}
+          {/* Stacked banners: a newer version first, then save (SRS 03 §1), then Sync; the Backup Reminder last. */}
           <ShellUpdateBanner />
           <SaveBanner />
           <Suspense fallback={null}>
             <RefusedSaves saves={refused.saves} dismiss={refused.dismiss} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <SyncBanner />
           </Suspense>
           <Suspense fallback={null}>
             <AutoPayRunner />

@@ -1,0 +1,79 @@
+import { BACKUP_MIME, useSyncActions } from '@/db';
+import { useWriteOnce } from '@/shared/hooks/use-write-once';
+import { downloadTextFile } from '@/shared/lib/download-text-file';
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+import { downloadFaultText, type NoticeAction, type NoticeButton } from '../model/sync-notice-view';
+import { useSignIn } from './use-sign-in';
+
+/** What the screen that shows a notice does itself. */
+export interface NoticeHandlers {
+  readonly onAnswer: () => void;
+  /** `busy` while the Reload waits for saves. */
+  readonly reload: { readonly busy: boolean; readonly run: () => void };
+}
+
+/** Container hook for the buttons of one Sync notice. */
+export function useNoticeButtons(
+  actions: readonly NoticeAction[],
+  { onAnswer, reload }: NoticeHandlers,
+): readonly NoticeButton[] {
+  const { dismissNotice, downloadSafetyBackup } = useSyncActions();
+  const { signInAndWait } = useSignIn();
+  const once = useWriteOnce();
+  const [running, setRunning] = useState<NoticeAction['kind'] | null>(null);
+
+  const answered = (kind: NoticeAction['kind'], work: () => Promise<unknown>) => {
+    void once(() => {
+      setRunning(kind);
+      return work().finally(() => {
+        setRunning(null);
+      });
+    });
+  };
+
+  const download = async (safetyId: string) => {
+    const result = await downloadSafetyBackup(safetyId);
+    if (result.kind !== 'done') {
+      toast.error(downloadFaultText(result.kind));
+      return;
+    }
+    try {
+      downloadTextFile(result.filename, result.text, BACKUP_MIME);
+    } catch {
+      toast.error(downloadFaultText('failed'));
+    }
+  };
+
+  const press = (action: NoticeAction) => {
+    switch (action.kind) {
+      case 'answer':
+        onAnswer();
+        return;
+      case 'reload':
+        reload.run();
+        return;
+      case 'sign-in':
+        answered(action.kind, signInAndWait);
+        return;
+      case 'dismiss':
+        answered(action.kind, dismissNotice);
+        return;
+      case 'download':
+        answered(action.kind, () => download(action.safetyId));
+    }
+  };
+
+  return actions.map((action) => {
+    const busy = action.kind === 'reload' ? reload.busy : running === action.kind;
+    return {
+      label: action.label,
+      busy,
+      disabled: busy || running !== null,
+      onPress: () => {
+        press(action);
+      },
+    };
+  });
+}
