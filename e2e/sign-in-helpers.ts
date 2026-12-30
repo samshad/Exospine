@@ -7,23 +7,50 @@ import {
   expect,
   type Locator,
   type Page,
+  type Request,
   test as base,
 } from '@playwright/test';
+
+import { routeDrive } from './drive/drive-http';
+import { DriveStore } from './drive/drive-store';
 
 export const APP = 'http://localhost:4174';
 export const SESSION = '__Host-exospine-session';
 
-/** A test that fails when anything it loaded was not on this machine. */
+/**
+ * A test that fails when anything it loaded was not on this machine. Drive is the fake's, in every
+ * context: a request to it passes only when the fake answered.
+ */
 export const test = base.extend<{ staysHome: undefined }>({
   staysHome: [
-    async ({ context }, use) => {
-      const hosts = new Set<string>();
-      context.on('request', (request) => {
-        const url = new URL(request.url());
-        if (url.protocol.startsWith('http')) hosts.add(url.hostname);
-      });
+    async ({ browser, context }, use) => {
+      const drive = new DriveStore();
+      const away: Request[] = [];
+      const answered = new Set<Request>();
+      const watch = async (watched: BrowserContext) => {
+        watched.on('request', (request) => {
+          const url = new URL(request.url());
+          const local = /(^|\.)localhost$/.test(url.hostname);
+          if (url.protocol.startsWith('http') && !local) away.push(request);
+        });
+        await routeDrive(watched, drive, { answered: (request) => answered.add(request) });
+      };
+      await watch(context);
+      // A context that a test makes itself is watched too.
+      const make = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const made = await make(options);
+        await watch(made);
+        return made;
+      };
       await use(undefined);
-      expect([...hosts].filter((host) => !/(^|\.)localhost$/.test(host))).toEqual([]);
+      browser.newContext = make;
+      // An answer may still be on its way; what the fake never answers stays in the list.
+      await expect
+        .poll(() =>
+          away.filter((one) => !answered.has(one)).map((one) => new URL(one.url()).hostname),
+        )
+        .toEqual([]);
     },
     { auto: true },
   ],
