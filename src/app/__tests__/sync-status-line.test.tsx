@@ -102,6 +102,13 @@ describe('§11 the status line', () => {
     await upToDate(b);
     b.net.setOffline(true);
 
+    // Nothing waits yet. The plan gives no text for this state: only "Up to date" may not stand.
+    await b.check();
+    const section = await syncSection();
+    await waitFor(() => {
+      expect(section.textContent).not.toMatch(/Up to date/);
+    }, SLOW);
+
     await addEntry(b, 'coffee');
     await line('Offline, 1 change waiting to upload');
 
