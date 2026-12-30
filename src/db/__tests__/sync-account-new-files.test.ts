@@ -64,7 +64,7 @@ describe('a Safety Backup, and the token runs out just before it', () => {
     await device.quiet();
 
     expect(device.login.count('refresh')).toBe((held.refreshes ?? NaN) + 1);
-    expect(result.ok).toBe(false);
+    expect(result?.ok).toBe(false);
     expect(wire.sent.slice(from).map(post)).toEqual([['GET', TOKEN_A]]);
     expect(namesIn(wire.drives.b)).toEqual([]);
     expect(wire.drives.a.files()).toEqual(files);
@@ -79,7 +79,7 @@ describe('a Safety Backup, and the token runs out just before it', () => {
     const result = await device.database.sync.restore(backup, 0);
     await device.quiet();
 
-    expect(result.ok).toBe(true);
+    expect(result?.ok).toBe(true);
     const [first, second] = wire.sent.slice(from);
     expect([post(first), post(second)]).toEqual([
       ['GET', TOKEN_A],
