@@ -72,7 +72,8 @@ describe('a Device never tied: its first listing is refused and the renewal answ
       account: OTHER_PERSON,
       seed: [entryStatement('theirs', 1000, { amount: 1300 as never })],
     });
-    other.close();    const files = wire.drives.b.files();
+    other.close();
+    const files = wire.drives.b.files();
     /** Only reads so far, with no content, and both Drives as before. */
     const untouched = () => {
       const reads = wire.sent.map(() => ['GET', '']);
