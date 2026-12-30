@@ -49,10 +49,15 @@ export async function startRestore(page: Page, file: string) {
   return box;
 }
 
-export async function startErase(page: Page): Promise<void> {
+/** The Erase All Data box, open, with ERASE typed and not yet pressed. */
+export async function openErase(page: Page) {
   await page.goto('/settings');
   await button(page, 'Erase All Data').click();
   const box = page.getByRole('dialog', { name: 'Erase All Data' });
   await box.getByLabel('Type ERASE to confirm').fill('ERASE');
-  await button(box, 'Erase All Data').click();
+  return box;
+}
+
+export async function startErase(page: Page): Promise<void> {
+  await button(await openErase(page), 'Erase All Data').click();
 }
