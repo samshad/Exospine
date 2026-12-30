@@ -19,7 +19,9 @@ import {
 } from './helpers/sync-scenarios';
 
 const world = createWorld();
-afterEach(() => world.end());
+afterEach(() => {
+  world.end();
+});
 
 const RENT = { rent: 1100 };
 const TEA = { tea: 1200 };
