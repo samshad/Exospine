@@ -20,23 +20,31 @@ function dateAndTime(at: UtcMillis, timeZone: string): string {
 
 /** A Restore or Erase All Data that has not ended. */
 function jobText({ job, tie }: SyncStatus, signedOut: boolean): string {
-  if (job === 'restore') return 'The restore is not finished. It goes on by itself.';
-  if (!signedOut) return 'Erase All Data is not finished. It goes on by itself.';
   const account = tie?.email ?? 'that account';
+  if (job === 'restore') {
+    const next = signedOut ? `Sign in with ${account} to finish it.` : 'It goes on by itself.';
+    return `The restore is not finished. ${next}`;
+  }
+  if (!signedOut) return 'Erase All Data is not finished. It goes on by itself.';
   return `Erase All Data is not finished. Signing in with ${account} finishes it and clears this device.`;
 }
 
-/**
- * The one line that says where the data stands; empty before the status is read, null for none.
- * `signedOut`: the account this Device syncs with is not the one signed in.
- */
+/** What the line needs beside the status. */
+export interface StatusLineContext {
+  /** The account this Device syncs with is not the one signed in. */
+  readonly signedOut: boolean;
+  /** The status took too long to read. */
+  readonly unread: boolean;
+  readonly timeZone: string;
+}
+
+/** The one line that says where the data stands; empty while the status is read, null for none. */
 export function syncStatusLine(
   status: SyncStatus,
-  signedOut: boolean,
-  timeZone: string,
+  { signedOut, unread, timeZone }: StatusLineContext,
 ): string | null {
   const { ready, job, activity, trouble, waiting, lastUploadAt, notices } = status;
-  if (!ready) return '';
+  if (!ready) return unread ? "Couldn't read the Sync status. Reload to try again." : '';
   if (job !== null) return jobText(status, signedOut);
   if (activity === 'off') return null;
   if (trouble !== null) return TROUBLE_TEXT[trouble];
@@ -45,9 +53,9 @@ export function syncStatusLine(
   if (activity === 'offline') {
     return waiting === 0 ? 'Offline' : `Offline, ${changes} waiting to upload`;
   }
-  // With nothing counted, markers or deleted copies are still to be sent.
+  // With nothing counted, something may still be to send, or to take over once it can go on.
   if (activity === 'waiting') {
-    return waiting === 0 ? 'Waiting to upload' : `${changes} waiting to upload`;
+    return waiting === 0 ? 'Waiting to sync' : `${changes} waiting to upload`;
   }
   if (notices.some(({ kind }) => !TOLD.includes(kind))) return null;
   if (lastUploadAt === null) return 'Up to date.';
