@@ -2,6 +2,9 @@ import { formatCivilDate, formatTimeOfDayToMinute, msUntilMidnight, todayIn } fr
 import type { UtcMillis } from '@/domain';
 import type { SyncNotice, SyncStatus } from '@/domain/sync/status';
 
+export const damagedText = (device: string): string =>
+  `Couldn't read the data of ${device}. Open Exospine there to mend it.`;
+
 export const MISSING_DATA_TEXT = "Couldn't find your data in Google Drive. Trying again soon.";
 
 const TROUBLE_TEXT: Record<NonNullable<SyncStatus['trouble']>, string> = {

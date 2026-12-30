@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { startOnDialog } from '@/components/ui/start-on-dialog';
 import { cn } from 'cn';
 import { Loader2Icon } from 'lucide-react';
 
@@ -37,7 +38,8 @@ export function QuestionDialog({
         if (!next && running === null) onClose();
       }}
     >
-      <DialogContent showCloseButton={running === null}>
+      {/* Not on the first answer: a held or second press on "Answer" would give it. */}
+      <DialogContent onOpenAutoFocus={startOnDialog} showCloseButton={running === null}>
         <DialogHeader className="min-w-0">
           <DialogTitle>{view.title}</DialogTitle>
           <DialogDescription className="wrap-anywhere">{view.text}</DialogDescription>

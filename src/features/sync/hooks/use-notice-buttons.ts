@@ -52,6 +52,8 @@ export function useNoticeButtons(
   const press = (action: NoticeAction) => {
     switch (action.kind) {
       case 'answer':
+        // The box opens under this press; a second one must not answer it.
+        guardSecondPress();
         onAnswer(notice);
         return;
       case 'reload':

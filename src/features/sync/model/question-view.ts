@@ -3,7 +3,7 @@ import { RESTORE_DRIVE_SAFETY_TEXT } from '@/shared/lib/restore-tied-texts';
 
 import { OFFLINE_TEXT, STILL_SAVING_TEXT } from './sign-in-view';
 import { syncNoticeView } from './sync-notice-view';
-import { MISSING_DATA_TEXT } from './sync-status-line';
+import { damagedText, MISSING_DATA_TEXT } from './sync-status-line';
 
 /** The notices that ask the person something. */
 export type SyncQuestion = Extract<
@@ -145,7 +145,7 @@ export function questionView(notice: SyncQuestion): QuestionView {
 export function faultText(fault: SyncActionFault): string {
   switch (fault.kind) {
     case 'damaged':
-      return `Couldn't read the data of ${fault.devices.join(', ')}. Open Exospine there to mend it.`;
+      return [...new Set(fault.devices)].map(damagedText).join(' ');
     case 'safety-failed':
       return RESTORE_DRIVE_SAFETY_TEXT;
     case 'missing':
