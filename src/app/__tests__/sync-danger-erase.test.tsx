@@ -6,6 +6,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
+import { fileNames, seedOtherFiles } from '../../db/__tests__/helpers/sync-replace-rows';
 import { epochMarker } from '../../db/__tests__/helpers/sync-scenarios';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 import * as danger from './helpers/sync-danger';
@@ -105,6 +106,8 @@ describe('§11 the Erase box', () => {
 
   it('erases once, however often it is pressed', async () => {
     const { a, b, user } = await opened();
+    // A Safety Backup and the other files an Erase must delete (plan §10).
+    seedOtherFiles(world.drive);
     const release = world.drive.hold('remove');
     const box = await danger.openErase(user);
     await user.type(box.field, 'ERASE');
@@ -124,6 +127,7 @@ describe('§11 the Erase box', () => {
     await act(() => a.check());
     expect(await money(a)).toEqual({ rent: 1200 });
     expect(a.status().notices.map((one) => one.kind)).toEqual(['erased']);
+    expect(fileNames(world.drive)).toEqual(['v1-epoch.json']);
   });
 
   it('offline says so and erases nothing', async () => {
