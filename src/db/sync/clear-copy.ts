@@ -17,12 +17,14 @@ export async function keepClearCopy({ run, account }: ActionParts): Promise<Sync
   if (!settled) return failed;
   const { tie, deviceId } = await readSyncDevice(run.client);
   if (tie === null || account(tie) === null) return failed;
+  // Read before Drive is asked: no time limit ends it if a save begins to hang meanwhile.
+  const place = await readEpochPlace(run.client);
   // After an Erase All Data a copy would put the data back into Drive (SRS 02 §5.3.12).
   try {
     const listed = await readListing(run.drive, deviceId);
     if (!listed.ok) return failed;
     const { marker } = listed.value;
-    if (standing(await readEpochPlace(run.client), marker) === 'erased') return failed;
+    if (standing(place, marker) === 'erased') return failed;
   } catch {
     return failed;
   }
