@@ -65,6 +65,8 @@ for (const [choice, message] of REFUSALS) {
     await page.goto('/settings/data-backup');
     await expectNoControls(page);
     await expectNoMessage(page);
+    // Again after that second: the sign-in part loads late, and "not there yet" is not "not there".
+    await expectNoControls(page);
   });
 }
 
@@ -87,6 +89,7 @@ test('Back on the Google page, while local only', async ({ page, context }) => {
   await expectNoControls(page);
   await expect(page).toHaveURL(`${APP}/settings/data-backup`);
   await expectNoMessage(page);
+  await expectNoControls(page);
   expect(await sessionCookie(context)).toBeUndefined();
 });
 
