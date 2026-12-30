@@ -1,4 +1,5 @@
 /** Each Sync notice, brought about on the real Sync and the fake Drive. */
+import type { MinorUnits } from '@/domain/money';
 import { removedFileName } from '@/domain/sync/drive-files';
 
 import { setDevicePreferenceStatement } from '../../../db/repositories/device-preferences-repository';
@@ -29,6 +30,15 @@ export async function removed(world: World) {
   const a = await world.device(rent());
   const b = await world.device();
   world.drive.seed(removedFileName((await tieId(b)) ?? ''), '{}');
+  return { a, b };
+}
+
+/** As `removed`, and `a` has a "milk" of 13.00 since, so that Start Again has something to write. */
+export async function removedWithNews(world: World) {
+  const { a, b } = await removed(world);
+  const milk = { amount: 1300 as MinorUnits };
+  await a.save('entry:milk', [entryStatement('milk', 1000, milk)]);
+  await a.quiet();
   return { a, b };
 }
 

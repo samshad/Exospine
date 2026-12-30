@@ -50,6 +50,20 @@ async function startedAgainAfterRemoval(held: OpenBox, drive: FakeDrive) {
   expect(await inDrive(drive, a)).toEqual({ rent: 1200 });
 }
 
+/** Plan §10 Start Again: uploaded and merged, so both Devices and both files hold both Entries. */
+export async function startedAgainWithNews(held: OpenBox, drive: FakeDrive) {
+  const a = must(held.a);
+  await a.check();
+  const both = { rent: 1200, milk: 1300 };
+  for (const device of [held.b, a]) {
+    expect(await money(device)).toEqual(both);
+    expect(await inDrive(drive, device)).toEqual(both);
+  }
+  const names = drive.files().map((file) => file.name);
+  expect(names).not.toContain(removedFileName((await tieId(held.b)) ?? ''));
+  expect(reasons(drive)).toEqual([]);
+}
+
 export const ANSWERS: readonly Answer[] = [
   {
     box: JOIN,

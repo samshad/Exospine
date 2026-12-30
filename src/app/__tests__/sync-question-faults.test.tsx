@@ -10,8 +10,18 @@ import { setDevicePreferenceStatement } from '../../db/repositories/device-prefe
 import { deviceFiles, holdings } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { joinChoiceAfterRestore } from '../../db/__tests__/helpers/sync-scenarios';
-import { type Box, boxOf, JOIN, openBox, type OpenBox } from './helpers/sync-boxes';
-import { type Answer, ANSWERS, reasons } from './helpers/sync-outcomes';
+import {
+  type Box,
+  boxOf,
+  BRAKE,
+  ERASED,
+  JOIN,
+  openBox,
+  type OpenBox,
+  REMOVED,
+} from './helpers/sync-boxes';
+import { removedWithNews } from './helpers/sync-notice-states';
+import { type Answer, ANSWERS, reasons, startedAgainWithNews } from './helpers/sync-outcomes';
 import { must, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -22,7 +32,8 @@ afterEach(() => {
   world.end();
 });
 
-const answerOf = (name: string) => must(ANSWERS.find((one) => one.name === name));
+const answerOf = (box: Box, name: string) =>
+  must(ANSWERS.find((one) => one.box === box && one.name === name));
 
 interface Fault {
   readonly fault: string;
@@ -125,19 +136,16 @@ const DRIVE = [BUSY, UNREACHED, OFFLINE];
 // The plan names the waiting save for Replace; the other answers that stop for it are held here too.
 // "Start Again" is left out: no row of the plan says it waits for a save.
 const ALL = [...DRIVE, STILL_SAVING];
-const each = (name: string, faults: readonly Fault[]) =>
-  faults.map((fault) => ({
-    ...answerOf(name),
-    ...fault,
-    notice: answerOf(name).box.notice,
-  }));
+const each = (box: Box, name: string, faults: readonly Fault[]) =>
+  faults.map((fault) => ({ ...answerOf(box, name), ...fault, notice: box.notice }));
 
 const CASES: readonly (Answer & Fault & { notice: string })[] = [
-  ...each('Combine', ALL),
-  ...each('Replace with my Drive data', [NO_SAFETY_BACKUP, DAMAGED, MISSING, ...ALL]),
-  ...each('Apply', [NO_SAFETY_BACKUP, ...ALL]),
-  ...each('Keep them', ALL),
-  ...each('Start Again', DRIVE),
+  ...each(JOIN, 'Combine', ALL),
+  ...each(JOIN, 'Replace with my Drive data', [NO_SAFETY_BACKUP, DAMAGED, MISSING, ...ALL]),
+  ...each(BRAKE, 'Apply', [NO_SAFETY_BACKUP, ...ALL]),
+  ...each(BRAKE, 'Keep them', ALL),
+  ...each(ERASED, 'Start Again', DRIVE),
+  ...each(REMOVED, 'Start Again', DRIVE),
 ];
 
 /** After a Sync run the question is still asked, and nothing on the Device has changed. */
@@ -185,9 +193,16 @@ describe('§10 a fault of an answer', () => {
 });
 
 // Plan §10: "Storage refuses the replace | Old data whole | ... or the notice stays open".
-const REFUSED = ['Combine', 'Replace with my Drive data', 'Apply', 'Keep them', 'Start Again'].map(
-  (name) => ({ ...answerOf(name), notice: answerOf(name).box.notice }),
-);
+// A removed Device that has nothing new to take in writes nothing: give it something.
+const WITH_NEWS = {
+  box: { ...REMOVED, setUp: removedWithNews },
+  outcome: startedAgainWithNews,
+};
+const REFUSED = ANSWERS.map((one) => ({
+  ...one,
+  ...(one.box === REMOVED ? WITH_NEWS : {}),
+  notice: one.box.notice,
+}));
 
 describe('§10 storage refuses the write of an answer', () => {
   it.each(REFUSED)('$notice "$name": old data whole, still asked', async (entry) => {
@@ -199,9 +214,16 @@ describe('§10 storage refuses the write of an answer', () => {
 
     await user.click(button(entry.name));
 
+    // A closed box is done too; the question itself is looked at next.
     await waitFor(() => {
-      expect(button(entry.name)).not.toHaveAttribute('aria-disabled', 'true');
+      if (boxOf(entry.box)) {
+        expect(button(entry.name)).not.toHaveAttribute('aria-disabled', 'true');
+      }
     }, SLOW);
+    await b.quiet();
+    // Before another run, which may finish the work by itself: old data whole, still asked.
+    expect(await holdings(b)).toEqual(before);
+    expect(b.status().notices.map((one) => one.kind)).toContain(entry.notice);
     await stillAsked(held, entry.notice, before);
 
     await user.click(button(entry.name));
