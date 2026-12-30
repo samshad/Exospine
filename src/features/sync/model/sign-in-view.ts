@@ -3,13 +3,15 @@ export type SignInStatus = 'checking' | 'signed-in' | 'offline' | 'expired' | 'l
 export const GOOGLE_SYNC_TEXT = 'Google Sync';
 export const SIGN_IN_TEXT = 'Sign in with Google';
 export const MANAGE_SYNC_TEXT = 'Manage Google Sync';
-export const STILL_SAVING_TEXT = 'Exospine is still saving. Try again in a moment.';
+
+export const CHECKING_TEXT = 'Checking your sign-in…';
+export const EXPIRED_TEXT = 'Sign-in expired';
 
 const STATE_TEXT: Record<SignInStatus, string> = {
-  checking: 'Checking your sign-in…',
+  checking: CHECKING_TEXT,
   'signed-in': 'Signed in',
   offline: 'Signed in, but offline',
-  expired: 'Sign-in expired',
+  expired: EXPIRED_TEXT,
   'local-only': 'Local only',
 };
 
@@ -34,14 +36,18 @@ export interface SignInView {
   readonly canSignOut: boolean;
 }
 
-/** What the sign-in controls show; null while they stay hidden. */
+/**
+ * What the sign-in controls show; null while they stay hidden. A `tied` Device keeps them also
+ * while sign-in is not offered, as its status and notices stand among them.
+ */
 export function signInView(
   status: SignInStatus,
   email: string | null,
   offered: boolean,
+  tied = false,
 ): SignInView | null {
   if (status === 'checking' && email === null) return null;
-  if (status === 'local-only' && !offered) return null;
+  if (status === 'local-only' && !offered && !tied) return null;
   return {
     status,
     email,

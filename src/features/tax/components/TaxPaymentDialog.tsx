@@ -59,6 +59,8 @@ export interface TaxPaymentDialogData {
 interface TaxPaymentDialogProps {
   direction: Direction;
   filing: TaxFiling;
+  /** Which of several filings the payment is for; null: no line. */
+  which: string | null;
   data: TaxPaymentDialogData;
   onCloseAutoFocus: ComponentProps<typeof EditorDialog>['onCloseAutoFocus'];
 }
@@ -66,6 +68,7 @@ interface TaxPaymentDialogProps {
 export function TaxPaymentDialog({
   direction,
   filing,
+  which,
   data,
   onCloseAutoFocus,
 }: TaxPaymentDialogProps) {
@@ -88,6 +91,7 @@ export function TaxPaymentDialog({
       onCloseAutoFocus={onCloseAutoFocus}
     >
       <p>{formatDateRange(filing.periodStart, filing.periodEnd)}</p>
+      {which !== null && <p>{which}</p>}
       <fieldset disabled={data.locked} className="flex min-w-0 flex-col gap-4">
         <AccountPicker
           accounts={data.accounts}

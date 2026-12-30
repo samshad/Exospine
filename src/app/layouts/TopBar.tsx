@@ -1,5 +1,7 @@
+import { useSyncStatus } from '@/db';
 import { type Book, type BookScope } from '@/domain';
-import { SettingsIcon } from 'lucide-react';
+import { cn } from 'cn';
+import { SettingsIcon, TriangleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { BookSwitcher } from '@/components/domain/BookSwitcher';
@@ -24,15 +26,52 @@ function Brand() {
   );
 }
 
-function SettingsLink() {
+/** An icon-only link of the bar. */
+function IconLink({
+  to,
+  label,
+  icon: Icon,
+  colour,
+}: {
+  to: string;
+  label: string;
+  icon: typeof SettingsIcon;
+  colour: string;
+}) {
   return (
     <Link
-      to="/settings"
-      aria-label={SETTINGS_TEXT}
-      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      to={to}
+      aria-label={label}
+      className={cn(
+        'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-accent',
+        colour,
+      )}
     >
-      <SettingsIcon className="size-5" aria-hidden="true" />
+      <Icon className="size-5" aria-hidden="true" />
     </Link>
+  );
+}
+
+/** The end of the bar. "Sync problem" shows while there is one; a restore or saved copy is only news. */
+function EndLinks() {
+  const { notices } = useSyncStatus();
+  return (
+    <div className="flex gap-2">
+      {notices.some(({ kind }) => kind !== 'restored' && kind !== 'safety-saved') && (
+        <IconLink
+          to="/settings/data-backup"
+          label="Sync problem"
+          icon={TriangleAlertIcon}
+          colour="text-warning"
+        />
+      )}
+      <IconLink
+        to="/settings"
+        label={SETTINGS_TEXT}
+        icon={SettingsIcon}
+        colour="text-muted-foreground hover:text-accent-foreground"
+      />
+    </div>
   );
 }
 
@@ -47,7 +86,7 @@ export function TopBar({ wide, hasBusinessBook, books, scope, onScopeChange }: T
       <header aria-label="Top bar" className="border-b bg-background">
         <div className="flex items-center justify-between gap-2 px-4 py-1">
           <Brand />
-          <SettingsLink />
+          <EndLinks />
         </div>
         {hasBusinessBook && <div className="flex px-4 pb-2">{switcher('w-full')}</div>}
       </header>
@@ -63,7 +102,7 @@ export function TopBar({ wide, hasBusinessBook, books, scope, onScopeChange }: T
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-2">
           {switcher()}
-          <SettingsLink />
+          <EndLinks />
         </div>
       </div>
     </header>

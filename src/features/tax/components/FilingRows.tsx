@@ -13,6 +13,8 @@ import {
 
 export interface FilingActions {
   readonly books: readonly Book[];
+  /** What tells a filing from its twins; null when it has none. */
+  readonly markOf: (filing: TaxFiling) => string | null;
   /** An unmark is running: every "Unmark" waits for it. */
   readonly busy: boolean;
   readonly onEdit: (filing: TaxFiling) => void;
@@ -31,17 +33,22 @@ export function FiledLines({ lines }: { lines: readonly string[] }) {
 export function FilingButtons({
   filing,
   books,
+  markOf,
   busy,
   onEdit,
   onUnmark,
 }: FilingActions & { filing: TaxFiling }) {
+  const mark = markOf(filing);
+  // Twins put equal buttons under each other: each gets a full target. One filing keeps its size.
+  const height = mark === null ? undefined : 'min-h-11';
   return (
     <div className="flex flex-wrap gap-2">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        aria-label={filingActionName(EDIT_FILING_TEXT, filing, books)}
+        className={height}
+        aria-label={filingActionName(EDIT_FILING_TEXT, filing, books, mark)}
         onClick={() => {
           onEdit(filing);
         }}
@@ -52,7 +59,8 @@ export function FilingButtons({
         type="button"
         variant="outline"
         size="sm"
-        aria-label={filingActionName(UNMARK_TEXT, filing, books)}
+        className={height}
+        aria-label={filingActionName(UNMARK_TEXT, filing, books, mark)}
         disabled={busy}
         onClick={(event) => {
           onUnmark(filing, event.currentTarget);
@@ -61,6 +69,34 @@ export function FilingButtons({
         {UNMARK_TEXT}
       </Button>
     </div>
+  );
+}
+
+/** The filings of exactly the period when there are several: each with all that is its own. */
+export function OwnFilings({
+  labelledBy,
+  filings,
+  linesOf,
+  paymentsOf,
+  ...actions
+}: FilingActions & {
+  labelledBy: string;
+  filings: readonly TaxFiling[];
+  linesOf: (filing: TaxFiling) => readonly string[];
+  paymentsOf: (filing: TaxFiling) => ReactNode;
+}) {
+  return (
+    <ul aria-labelledby={labelledBy} className="w-full min-w-0 space-y-4">
+      {filings.map((filing) => (
+        <li key={filing.id} className="min-w-0 space-y-2 text-sm wrap-anywhere">
+          <p className="font-medium">{actions.markOf(filing)}</p>
+          <FiledLines lines={linesOf(filing)} />
+          {filing.note !== null && <p className="whitespace-pre-wrap">{filing.note}</p>}
+          {paymentsOf(filing)}
+          <FilingButtons filing={filing} {...actions} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -90,7 +126,7 @@ export function FilingRows({
             <li key={filing.id} className="min-w-0 space-y-1 text-sm wrap-anywhere">
               <p className="font-medium">{filingPeriodName(filing)}</p>
               {covers !== null && <p>{covers}</p>}
-              <p>{filedOnText(filing.filedOn)}</p>
+              <p>{actions.markOf(filing) ?? filedOnText(filing.filedOn)}</p>
               <FiledLines lines={linesOf(filing)} />
               {paymentsOf(filing)}
               {filing.note !== null && <p className="whitespace-pre-wrap">{filing.note}</p>}

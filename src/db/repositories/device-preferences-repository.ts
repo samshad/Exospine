@@ -20,7 +20,10 @@ export type DevicePreferenceKey =
   | 'loanHeroShows'
   | 'lastBackupAt'
   | 'onboardingDone'
-  | 'primaryAccountId';
+  | 'primaryAccountId'
+  | 'syncDeviceId'
+  | 'syncDeviceName'
+  | 'syncTie';
 
 export async function listDevicePreferences(
   client: ReadClient,
@@ -52,6 +55,14 @@ export function setDevicePreferenceStatement(
     sql: `INSERT INTO device_preferences (key, value) SELECT ?, ? WHERE ${guard.sql}
       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     params: [key, value, ...guard.params],
+  };
+}
+
+/** Stores a preference only while the key holds nothing. */
+export function addDevicePreferenceStatement(key: DevicePreferenceKey, value: string): Statement {
+  return {
+    sql: 'INSERT INTO device_preferences (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
+    params: [key, value],
   };
 }
 

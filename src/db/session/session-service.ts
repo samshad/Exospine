@@ -1,47 +1,22 @@
-import { deviceNow } from '@/shared/lib/device-clock';
 import { createEmitter } from '@/shared/lib/emitter';
-import type { RefreshAnswer, SignInOutcome } from '@/shared/lib/login-contract';
 
-import { isCount, isRecord, isText } from '@/shared/lib/json-guards';
 import type { KeyValueStore } from '../save/ports';
 import type { SaveTracker } from '../save/save-tracker';
+import { createHeldToken, readRefreshAnswer } from './access-token';
 import { LOGIN_WAIT_MS, type LoginPort } from './login-port';
 import { createSessionMemory } from './session-note';
+import {
+  type ReturnResult,
+  sameState,
+  type SessionService,
+  type SessionState,
+} from './session-state';
 import { createTimeLimits } from './time-limits';
 
-export type SessionState =
-  | { kind: 'checking'; email: string | null }
-  | { kind: 'signed-in' | 'offline' | 'expired'; email: string | null }
-  | { kind: 'local-only' };
-
-export type ReturnResult =
-  { kind: 'signed-in'; email: string | null } | { kind: 'cancelled' | 'failed' | 'scopes' } | null;
-
-export interface SessionService {
-  readonly getState: () => SessionState;
-  readonly subscribe: (listener: () => void) => () => void;
-  /** Nothing reaches the server before this. Only the first call acts. */
-  start(outcome: SignInOutcome | null): Promise<ReturnResult>;
-  check(): Promise<void>;
-  signIn(hint?: string): Promise<'leaving' | 'saving'>;
-  signOut(): Promise<void>;
-  getAccessToken(): Promise<string | null>;
-  stop(): void;
-}
+export type { ReturnResult, SessionService, SessionState } from './session-state';
 
 /** How long a press on "Sign in with Google" waits for the saves. */
 const SAVE_WAIT_MS = 5_000;
-/** A token is given up this long before Google ends it. */
-const TOKEN_MARGIN_MS = 60_000;
-
-/** The body of a 200 answer, or null when it cannot be read. */
-function readRefreshAnswer(value: unknown): RefreshAnswer | null {
-  if (!isRecord(value)) return null;
-  const { accessToken, expiresIn, email, accountId } = value;
-  if (!isText(accessToken) || !isText(email) || !isText(accountId)) return null;
-  if (!isCount(expiresIn) || !Number.isFinite(expiresIn)) return null;
-  return { accessToken, expiresIn, email, accountId };
-}
 
 type Refreshed = 'signed-in' | 'expired' | 'offline' | 'ignored';
 
@@ -60,7 +35,7 @@ export function createSessionService(deps: {
   const isStopped = () => stopped;
   // Raised by a sign-out and a stop: an answer asked for before changes nothing.
   let epoch = 0;
-  let token: { value: string; from: number; until: number } | null = null;
+  const token = createHeldToken();
   let refreshing: Promise<Refreshed> | null = null;
   let signingOut: Promise<void> | null = null;
   let stopListening: (() => void) | null = null;
@@ -68,12 +43,11 @@ export function createSessionService(deps: {
   const first = memory.readNote();
   let state: SessionState =
     first && !memory.signOutPending.isSet()
-      ? { kind: 'checking', email: first.email }
+      ? { kind: 'checking', email: first.email, accountId: first.accountId }
       : { kind: 'local-only' };
 
   function publish(next: SessionState): void {
-    const email = (of: SessionState) => (of.kind === 'local-only' ? null : of.email);
-    if (next.kind === state.kind && email(next) === email(state)) return;
+    if (sameState(next, state)) return;
     state = next;
     changed.emit();
   }
@@ -87,11 +61,6 @@ export function createSessionService(deps: {
     return started && !stopped && state.kind !== 'local-only' && !memory.signOutPending.isSet();
   }
 
-  function reusable(): boolean {
-    const now = deviceNow();
-    return token !== null && now >= token.from && now < token.until;
-  }
-
   /** `fresh`: the first refresh of a new sign-in, where 401 means it never took. */
   async function askForToken(fresh: boolean): Promise<Refreshed> {
     const at = epoch;
@@ -100,20 +69,19 @@ export function createSessionService(deps: {
     const body = answer?.status === 200 ? readRefreshAnswer(answer.body) : null;
     if (body) {
       const { accessToken, expiresIn, email, accountId } = body;
-      const from = deviceNow();
-      token = { value: accessToken, from, until: from + expiresIn * 1000 - TOKEN_MARGIN_MS };
+      token.hold(accessToken, expiresIn);
       memory.writeNote({ email, accountId });
-      publish({ kind: 'signed-in', email });
+      publish({ kind: 'signed-in', email, accountId });
       return 'signed-in';
     }
-    const email = memory.readNote()?.email ?? null;
+    const { email, accountId } = memory.readNote() ?? { email: null, accountId: null };
     if (answer?.status !== 401) {
-      publish({ kind: 'offline', email });
+      publish({ kind: 'offline', email, accountId });
       return 'offline';
     }
-    token = null;
+    token.drop();
     if (fresh) memory.removeNote();
-    publish(fresh ? { kind: 'local-only' } : { kind: 'expired', email });
+    publish(fresh ? { kind: 'local-only' } : { kind: 'expired', email, accountId });
     return 'expired';
   }
 
@@ -139,7 +107,7 @@ export function createSessionService(deps: {
   }
 
   async function check(): Promise<void> {
-    if (mayAsk() && !reusable()) await refresh();
+    if (mayAsk() && token.value() === null) await refresh();
   }
 
   async function backOnline(): Promise<void> {
@@ -160,8 +128,8 @@ export function createSessionService(deps: {
   async function takeSignIn(): Promise<ReturnResult> {
     memory.signOutPending.clear();
     memory.writeNote({ email: null, accountId: null });
-    token = null;
-    publish({ kind: 'checking', email: null });
+    token.drop();
+    publish({ kind: 'checking', email: null, accountId: null });
     const result = await refresh(true);
     if (result === 'ignored') return null;
     if (result === 'expired') return { kind: 'failed' };
@@ -185,11 +153,14 @@ export function createSessionService(deps: {
     },
     check,
     async signIn(hint) {
+      // Leaving without a connection would end on the browser's own error page.
+      if (!login.isOnline()) return 'offline';
       const at = epoch;
       await signingOut;
       const saved = await limits.within(SAVE_WAIT_MS, () => tracker.settle(SAVE_WAIT_MS));
       // A sign-out or a stop pressed meanwhile wins.
       if (!saved || stopped || at !== epoch) return 'saving';
+      if (!login.isOnline()) return 'offline';
       memory.signInStarted.set();
       login.leaveForGoogle(hint);
       return 'leaving';
@@ -199,23 +170,25 @@ export function createSessionService(deps: {
       // Never signed in, or signed out already: nothing to tell the server.
       if (state.kind === 'local-only' && !memory.readNote()) return Promise.resolve();
       epoch += 1;
-      token = null;
+      token.drop();
       memory.removeNote();
       memory.signOutPending.set();
       publish({ kind: 'local-only' });
       // Left for the next start, here or in the tab that took over.
       return started && !stopped ? sendSignOut() : Promise.resolve();
     },
-    async getAccessToken() {
+    async getAccessToken(options) {
       if (!mayAsk()) return null;
-      if (reusable()) return token?.value ?? null;
+      if (options?.fresh) token.drop();
+      const held = token.value();
+      if (held !== null) return held;
       const result = await refresh();
-      return result === 'signed-in' ? (token?.value ?? null) : null;
+      return result === 'signed-in' ? token.value() : null;
     },
     stop() {
       stopped = true;
       epoch += 1;
-      token = null;
+      token.drop();
       stopListening?.();
       stopListening = null;
       limits.endAll();

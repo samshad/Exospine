@@ -18,6 +18,7 @@ import { TopBar } from './TopBar';
 
 // Not needed at first paint, so each loads in its own chunk and keeps the main one small.
 const RefusedSaves = lazyNamed(() => import('./RefusedSaves'), 'RefusedSaves');
+const SyncBanner = lazyNamed(() => import('./SyncBanner'), 'SyncBanner');
 const CountedBalanceBanner = lazyNamed(
   () => import('./CountedBalanceBanner'),
   'CountedBalanceBanner',
@@ -26,6 +27,7 @@ const BackupReminderBanner = lazyNamed(
   () => import('./BackupReminderBanner'),
   'BackupReminderBanner',
 );
+const UNDER_SAVES = [SyncBanner, AutoPayRunner, CountedBalanceBanner, BackupReminderBanner];
 
 /** The frame around every Workspace: bars, a banner slot and the current page. */
 export function AppShell() {
@@ -68,21 +70,18 @@ export function AppShell() {
             scope={scope}
             onScopeChange={setScope}
           />
-          {/* Stacked banners: a newer version first, then save (SRS 03 §1); the Backup Reminder last; sync comes later. */}
+          {/* Stacked banners: a newer version first, then save (SRS 03 §1), then Sync; the Backup Reminder last. */}
           <ShellUpdateBanner />
           <SaveBanner />
           <Suspense fallback={null}>
             <RefusedSaves saves={refused.saves} dismiss={refused.dismiss} />
           </Suspense>
-          <Suspense fallback={null}>
-            <AutoPayRunner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <CountedBalanceBanner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <BackupReminderBanner />
-          </Suspense>
+          {/* Each in its own Suspense, so one that still loads holds no other back. */}
+          {UNDER_SAVES.map((Part, place) => (
+            <Suspense key={place} fallback={null}>
+              <Part />
+            </Suspense>
+          ))}
           <main className="mx-auto w-full max-w-[1472px] flex-1 px-4 py-6">
             <TopBarScopeContext value={setScope}>
               <ViewedScopeContext value={scope}>

@@ -2,17 +2,11 @@ import {
   type AccountId,
   type BackupEnvelope,
   backupFilename,
-  customReportStateJson,
   err,
-  hasBound,
   MAX_BACKUP_BYTES,
   ok,
-  olderTypedMarksOf,
-  parseCustomReportStateText,
   repairBackupLinks,
-  resolveRestoredPrimaryAccountId,
   type Result,
-  stampBounds,
   todayIn,
   UNSUPPORTED_FILE_TEXT,
   utcMillis,
@@ -28,21 +22,15 @@ import {
   RESTORE_UNSAVED_TEXT,
 } from '@/shared/lib/restore-clear-texts';
 
-import type { ReadClient, Statement } from '../client/db-client';
 import { AnswerLostError } from '../client/storage-error';
 import { hasAnyEntries } from '../repositories/any-entries-query';
-import {
-  getDevicePreference,
-  setDevicePreferenceStatement,
-} from '../repositories/device-preferences-repository';
-import { getFormattingSettings } from '../repositories/settings-repository';
+import { getDevicePreference } from '../repositories/device-preferences-repository';
 import { hasAnyTaxFilings } from '../repositories/tax-filings-repository';
-import { saveKeys } from '../save/save-keys';
-import { saveThroughTracker } from '../save/save-write';
+import { settleInTime } from '../save/saves-hang';
 import { MIGRATIONS } from '../schema/migrations';
 import type { Database } from '../startup/start-database';
 import { buildBackupSnapshot, computeBackupChecksum } from './export-snapshot';
-import { buildRestoreStatements } from './restore-statements';
+import { writeRestore } from './restore-write';
 
 export interface RestoreBackupInput {
   readonly rawText: string;
@@ -68,6 +56,14 @@ export type RestoreBackupErrorCode =
   | 'broken-reference'
   | 'safety-backup-failed'
   | 'unsaved-changes'
+  /** A save got no answer in 10 s. */
+  | 'saving'
+  /** Tied: Drive cannot be reached without a connection. */
+  | 'offline'
+  /** Tied: a Sync notice has to be answered first. */
+  | 'sync-question'
+  /** Tied: a Restore or Erase All Data is not done yet. */
+  | 'busy'
   | 'storage';
 
 export interface RestoreBackupError {
@@ -112,27 +108,8 @@ export async function parseAndVerifyBackup(
   return ok(envelopeResult.value);
 }
 
-/**
- * The unsaved report of this device stays through a Restore, but the file brings its own number
- * format. A bound without marks gets the marks it is read in now, so it keeps its amount.
- * A report may change between this read and the write: that one is newer, and stays.
- */
-async function keepLastReportMarks(client: ReadClient): Promise<Statement[]> {
-  const text = await getDevicePreference(client, 'customReportLast');
-  const last = parseCustomReportStateText(text);
-  if (last === null || last.filter.typedMarks !== undefined || !hasBound(last.filter)) return [];
-  const older = olderTypedMarksOf(await getFormattingSettings(client));
-  const filter = stampBounds(last.filter, older);
-  return [
-    setDevicePreferenceStatement('customReportLast', customReportStateJson({ ...last, filter }), {
-      sql: "EXISTS (SELECT 1 FROM device_preferences WHERE key = 'customReportLast' AND value = ?)",
-      params: [text],
-    }),
-  ];
-}
-
 /** What a Restore that changed nothing says: a stopped tab says that instead. */
-function unchanged(
+export function unchanged(
   tracker: Database['tracker'],
   code: RestoreBackupErrorCode,
   text: string,
@@ -163,13 +140,14 @@ async function readFirst<T>(
 /**
  * A Restore does not start on top of unsaved changes: each is tried once, and what stays unsaved
  * stops it, as does a follow-up step (a check, a change planned again) still open after 5 s.
- * A stopped tab says that instead, whatever still waits.
+ * A stopped tab says that instead, whatever still waits. A save with no answer is given up on.
  */
 async function saveWaitingChanges(
   tracker: Database['tracker'],
 ): Promise<RestoreBackupError | null> {
-  const saved = await tracker.settle(5_000);
+  const saved = await settleInTime(tracker);
   if (tracker.getState().stopped) return { code: 'storage', message: OTHER_TAB_TEXT };
+  if (saved === null) return { code: 'saving', message: RESTORE_UNSAVED_TEXT };
   return saved ? null : { code: 'unsaved-changes', message: RESTORE_UNSAVED_TEXT };
 }
 
@@ -193,6 +171,17 @@ export async function restoreBackupSnapshot(
   const unsaved = await saveWaitingChanges(database.tracker);
   if (unsaved) return err(unsaved);
 
+  // Read from the database: `Database.preferences` is a copy from the start.
+  const tie = await readFirst(database.tracker, () =>
+    getDevicePreference(database.client, 'syncTie'),
+  );
+  if (!tie.ok) return tie;
+  if (tie.value !== null) {
+    const answer = await database.sync.restore(envelope, repairedCount);
+    // Null: Sync is not loaded, so there is no way to Drive.
+    return answer ?? err(noSafetyBackup(database.tracker));
+  }
+
   if (input.safetyBackup === true) {
     const holdsData = await readFirst(
       database.tracker,
@@ -214,23 +203,10 @@ export async function restoreBackupSnapshot(
     }
   }
 
-  const device = await readFirst(database.tracker, async () => ({
-    rawPrimary: await getDevicePreference(database.client, 'primaryAccountId'),
-    reportMarks: await keepLastReportMarks(database.client),
-  }));
-  if (!device.ok) return device;
-  const { rawPrimary, reportMarks } = device.value;
-  const currentPrimaryId = rawPrimary === null ? null : (rawPrimary as AccountId);
-  const nextPrimaryId = resolveRestoredPrimaryAccountId(envelope.data.accounts, currentPrimaryId);
-
-  const statements = [
-    ...buildRestoreStatements(envelope, currentPrimaryId, nextPrimaryId),
-    ...reportMarks,
-  ];
-  try {
-    await saveThroughTracker(database.tracker, saveKeys.backupRestore, statements);
-  } catch (error) {
-    if (error instanceof AnswerLostError) {
+  const written = await writeRestore(database, envelope.data);
+  if (written.kind === 'unread') return err(notSaved(database.tracker));
+  if (written.kind === 'failed') {
+    if (written.error instanceof AnswerLostError) {
       return err({ code: 'storage', message: RESTORE_ANSWER_LOST_TEXT });
     }
     return err(notSaved(database.tracker));
@@ -239,7 +215,7 @@ export async function restoreBackupSnapshot(
   return ok({
     restoredAt: envelope.exportedAt,
     safetyBackupDownloaded,
-    primaryAccountId: nextPrimaryId,
+    primaryAccountId: written.primaryAccountId,
     repairedCount,
   });
 }

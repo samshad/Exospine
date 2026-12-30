@@ -1,7 +1,9 @@
 /** Refusing, Back, offline and offline sign-out (#859). */
 import { expect, type Page } from '@playwright/test';
 
+import { expectUpToDate } from './drive/drive-helpers';
 import { finishFirstRun } from './helpers';
+import { goOffline } from './offline';
 import {
   account,
   answerGoogle,
@@ -9,8 +11,10 @@ import {
   button,
   type Choice,
   endGrant,
+  expectExpired,
   expectNoControls,
   expectNoMessage,
+  expectSignedOut,
   newEmail,
   openDataBackup,
   sessionCookie,
@@ -62,6 +66,8 @@ for (const [choice, message] of REFUSALS) {
     await page.goto('/settings/data-backup');
     await expectNoControls(page);
     await expectNoMessage(page);
+    // Again after that second: the sign-in part loads late, and "not there yet" is not "not there".
+    await expectNoControls(page);
   });
 }
 
@@ -84,6 +90,7 @@ test('Back on the Google page, while local only', async ({ page, context }) => {
   await expectNoControls(page);
   await expect(page).toHaveURL(`${APP}/settings/data-backup`);
   await expectNoMessage(page);
+  await expectNoControls(page);
   expect(await sessionCookie(context)).toBeUndefined();
 });
 
@@ -98,26 +105,27 @@ test('Back on the Google page, while signed in and while expired', async ({ page
 
   await endGrant(request, email);
   await page.reload();
-  await button(page, 'Sign in with Google').click();
+  await (await expectExpired(page)).again.click();
   await expect(page.getByRole('heading', { name: 'Fake Google' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByText('Sign-in expired', { exact: true })).toBeVisible();
+  await expectExpired(page);
   await expect(page.getByText(email)).toBeVisible();
   await expectNoMessage(page);
   await expect(page).not.toHaveURL(/sign-in/);
   expect((await account(request, email)).grants).toBe(1);
 });
 
-test('offline the app reloads and keeps the account, and recovers', async ({ page, context }) => {
+test('offline the app reloads and keeps the account, and recovers', async ({ page }) => {
   const email = await signedIn(page);
-  await context.setOffline(true);
+  const offline = await goOffline(page);
   await page.reload();
   await expect(page.getByText('Signed in, but offline', { exact: true })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await page.goto('/settings');
   await expect(page.getByText('Google Drive Offline', { exact: true })).toBeVisible();
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
-  await context.setOffline(false);
+  expect(offline.tried).toEqual([]);
+  await offline.end();
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await expect(page.getByText('Google Drive Offline')).toBeHidden();
 });
@@ -128,19 +136,22 @@ test('signing out offline counts at once, and reaches Google later', async ({
   request,
 }) => {
   const email = await signedIn(page);
-  await context.setOffline(true);
+  // Tied from just before the first upload (plan §9).
+  await expectUpToDate(page);
+  const offline = await goOffline(page);
   await signOut(page);
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   await page.reload();
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   expect(await sessionCookie(context)).toBeDefined();
   expect((await account(request, email)).revokes).toBe(0);
+  expect(offline.tried).toEqual([]);
 
-  await context.setOffline(false);
+  await offline.end();
   await expect.poll(() => sessionCookie(context)).toBeUndefined();
   await expect.poll(async () => (await account(request, email)).revokes).toBe(1);
   await page.reload();
-  await expectNoControls(page);
+  await expectSignedOut(page, email);
   expect((await account(request, email)).revokes).toBe(1);
 });
 

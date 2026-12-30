@@ -48,7 +48,7 @@ function trigger(table: string, event: 'INSERT' | 'UPDATE' | 'DELETE', body: str
 }
 
 /**
- * What waits for upload (ADR 0062). Both tables stay on the Device. The triggers act only while
+ * What waits for upload. Both tables stay on the Device. The triggers act only while
  * `sync_state` holds `recording`, so a Device that never joined Sync stores nothing. A change of an
  * item's key marks the old item and the new one.
  */

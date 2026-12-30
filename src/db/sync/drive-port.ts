@@ -10,6 +10,8 @@ export interface DriveFile {
   /** Changes with the content only. Empty for a file that is not ours and has none. */
   readonly revision: string;
   readonly createdTime: string;
+  /** The content's length in bytes. */
+  readonly size: number;
   readonly properties: DriveProperties;
 }
 
@@ -27,6 +29,9 @@ export type DriveResult<T> = Result<T, DriveError>;
 
 /** The token for one request, or null. `fresh` drops the one Drive has just refused. */
 export type DriveToken = (options?: { readonly fresh: true }) => Promise<string | null>;
+
+/** The session's account at this moment, as `signedInAccount` says it. */
+export type DriveAccount = () => string | null | undefined;
 
 export interface DrivePort {
   /** Every file, from every page. */

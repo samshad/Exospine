@@ -7,6 +7,7 @@ import {
   fixedOwnership,
   testEntry,
 } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { type EntryId, utcMillis } from '@/domain';
 import { act, screen, waitFor } from '@testing-library/react';
@@ -73,6 +74,7 @@ async function openAt(at: number, seed: readonly Statement[], path = '/overview'
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
         login: createFakeLoginPort(),
+        drive: openFakeDrive,
       });
       if (result.kind !== 'ready') return result;
       held.database = result.database;

@@ -11,6 +11,8 @@ export interface SettingsHubPageProps {
   readonly taxRates?: ReactNode;
   /** Draws the Data & Backup card with the sign-in parts (filled by the app). */
   readonly dataBackupCard?: ((render: (parts: HubCardParts) => ReactNode) => ReactNode) | undefined;
+  /** The Erase All Data row of the Danger zone (filled by the app). */
+  readonly eraseAll?: ReactNode;
 }
 
 /**
@@ -27,12 +29,18 @@ export function SettingsHubPage({
   onResetBookScope,
   taxRates,
   dataBackupCard,
+  eraseAll,
 }: SettingsHubPageProps) {
   const hub = useSettingsHub({ onResetBookScope });
   return (
     <>
       {hub.clearDialogOpen && <HoldBack busy={hub.isClearRunning} />}
-      <SettingsHubView {...hub} taxRates={taxRates} dataBackupCard={dataBackupCard} />
+      <SettingsHubView
+        {...hub}
+        taxRates={taxRates}
+        dataBackupCard={dataBackupCard}
+        eraseAll={eraseAll}
+      />
     </>
   );
 }

@@ -31,16 +31,8 @@ export async function computeBackupChecksum(
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Exports all 16 synced tables and sorted `schema_migrations.id[]` as an ADR 0023 v1 snapshot. */
-export async function buildBackupSnapshot(
-  client: ReadClient,
-  options?: BuildBackupSnapshotOptions,
-): Promise<BackupEnvelope> {
-  const migrationRows = await client.query<{ id: string }>(
-    'SELECT id FROM schema_migrations ORDER BY id ASC',
-  );
-  const migrations = migrationRows.map((row) => row.id);
-
+/** The rows of the 16 synced tables, as a Backup holds them. */
+export async function readSyncedData(client: ReadClient): Promise<BackupData> {
   const tableEntries = await Promise.all(
     SYNCED_BACKUP_TABLES.map(async (table) => {
       const cols = SYNCED_TABLE_COLUMNS[table].join(', ');
@@ -51,7 +43,20 @@ export async function buildBackupSnapshot(
     }),
   );
 
-  const data = Object.fromEntries(tableEntries) as unknown as BackupData;
+  return Object.fromEntries(tableEntries) as unknown as BackupData;
+}
+
+/** Exports all 16 synced tables and sorted `schema_migrations.id[]` as an ADR 0023 v1 snapshot. */
+export async function buildBackupSnapshot(
+  client: ReadClient,
+  options?: BuildBackupSnapshotOptions,
+): Promise<BackupEnvelope> {
+  const migrationRows = await client.query<{ id: string }>(
+    'SELECT id FROM schema_migrations ORDER BY id ASC',
+  );
+  const migrations = migrationRows.map((row) => row.id);
+
+  const data = await readSyncedData(client);
   const checksum = await computeBackupChecksum(data);
 
   return {
