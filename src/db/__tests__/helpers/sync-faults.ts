@@ -38,6 +38,10 @@ export interface DeviceNet extends DrivePort {
   inFlight(): number;
   /** The Device dies at its next request of `op`: before it, or after with `done`. */
   cutAt(op: FakeDriveOp, at?: StepOptions): void;
+  /** One request of `op` of this Device alone is answered `failed` and changes nothing. */
+  failAt(op: FakeDriveOp, at?: { skip?: number }): void;
+  /** True once the fault of `failAt` was given. */
+  failed(): boolean;
   /** Only this Device is offline; `FakeDrive.goOffline` cuts off every one. */
   setOffline(value: boolean): void;
 }
@@ -57,6 +61,8 @@ export function createDeviceNet(
   let offline = false;
   let open = 0;
   let cut: { op: FakeDriveOp; skip: number; done: boolean } | null = null;
+  let fail: { op: FakeDriveOp; skip: number } | null = null;
+  let gave = false;
   const nameOf = (id: string) => drive.files().find((file) => file.id === id)?.name ?? id;
 
   async function pass<T>(request: SentRequest, work: () => Promise<DriveResult<T>>) {
@@ -79,6 +85,14 @@ export function createDeviceNet(
         return never<DriveResult<T>>();
       }
     }
+    if (fail?.op === request.op) {
+      if (fail.skip > 0) fail.skip -= 1;
+      else {
+        fail = null;
+        gave = true;
+        return err({ fault: 'failed' as const });
+      }
+    }
     if (offline) return err({ fault: 'offline' as const });
     open += 1;
     const answer = await work();
@@ -92,6 +106,10 @@ export function createDeviceNet(
     cutAt(op, { done = false, skip = 0 } = {}) {
       cut = { op, skip, done };
     },
+    failAt(op, { skip = 0 } = {}) {
+      fail = { op, skip };
+    },
+    failed: () => gave,
     setOffline(value) {
       offline = value;
     },

@@ -1,7 +1,7 @@
 /** Plan §10 (QB1): Combine, Replace and an Untouched Device, whole and cut after each step. */
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { cutEveryStep, FAULTS, PARTS, stepsOf } from './helpers/sync-cuts';
+import { cutEveryStep, FAULTS, stepsOf } from './helpers/sync-cuts';
 import { COMBINE, REPLACE, UNTOUCHED } from './helpers/sync-rows';
 
 describe.each([
@@ -9,14 +9,13 @@ describe.each([
   ['Replace', REPLACE],
   ['Untouched Device', UNTOUCHED],
 ])('§10 %s', (name, row) => {
-  it('the good path, whole', async () => {
-    const steps = await stepsOf(row);
-    console.info(`${name}: ${steps.requests.join(' ')}; ${String(steps.writes)} writes`);
+  it('the good path, whole, in the expected number of steps', async () => {
+    const { requests, writes } = await stepsOf(row);
+    console.info(`${name}: ${requests.join(' ')}; ${String(writes)} writes`);
+    expect({ requests: requests.length, writes }).toEqual(row.steps);
   });
 
-  describe.each(FAULTS)('cut off after each step: %s', (fault) => {
-    it.each(PARTS)('every eighth step, from step %i on', async (part) => {
-      await cutEveryStep(row, fault, part);
-    });
+  it.each(FAULTS)('cut off after each step: %s', async (fault) => {
+    await cutEveryStep(row, fault);
   });
 });
