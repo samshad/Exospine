@@ -15,7 +15,7 @@ import type { Statement } from '../../client/db-client';
 import { newQueryClient } from '../../hooks/query-client';
 import type { SaveKey } from '../../save/save-keys';
 import type { DriveToken } from '../../sync/drive-port';
-import { type Database, startDatabase } from '../../startup/start-database';
+import { type Database, type StartupDeps, startDatabase } from '../../startup/start-database';
 import { createFakeDrive, type FakeDrive } from '../../testing/fake-drive';
 import { createFakeLoginPort, FAKE_REFRESH_ANSWER } from '../../testing/fake-login-port';
 import { fixedOwnership } from '../../testing/fake-tabs';
@@ -39,13 +39,22 @@ export interface DeviceOptions {
   firstRun?: boolean;
   /** False: started and signed in, but `connect` is not yet called. */
   connect?: boolean;
+  /** The way to Drive in place of the fake port, with the account's first access token. */
+  wire?: {
+    readonly drive: StartupDeps['drive'];
+    readonly sent: readonly unknown[];
+    readonly token: string;
+    inFlight(): number;
+  };
 }
 
 export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}) {
   const account = options.account ?? PERSON;
   const storage = createMemoryStorage();
   const login = createFakeLoginPort();
-  login.answerRefresh({ status: 200, body: { ...FAKE_REFRESH_ANSWER, ...account } });
+  const accessToken = options.wire?.token ?? FAKE_REFRESH_ANSWER.accessToken;
+  const answer = { ...FAKE_REFRESH_ANSWER, ...account, accessToken };
+  login.answerRefresh({ status: 200, body: answer });
   const disk = createDeviceDisk();
   let life: Life = { dead: true, die: () => undefined };
   let driveToken: DriveToken = () => Promise.resolve(null);
@@ -85,10 +94,12 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
       requestPersistence: () => Promise.resolve(),
       storage,
       login,
-      drive: (token) => {
-        driveToken = token;
-        return Promise.resolve(net);
-      },
+      drive:
+        options.wire?.drive ??
+        ((token) => {
+          driveToken = token;
+          return Promise.resolve(net);
+        }),
     });
     if (result.kind !== 'ready') throw new Error(`database did not start: ${result.kind}`);
     started = database = result.database;
@@ -133,9 +144,11 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
         await tick();
         if (life.dead) return;
         const status = device.status();
-        const now = `${String(net.sent.length)} ${JSON.stringify(status)}`;
+        const traffic = options.wire ?? net;
+        const now = `${String(traffic.sent.length)} ${JSON.stringify(status)}`;
         const busy =
-          net.inFlight() > 0 || (connected && (!status.ready || status.activity === 'uploading'));
+          traffic.inFlight() > 0 ||
+          (connected && (!status.ready || status.activity === 'uploading'));
         still = !busy && now === seen ? still + 1 : 0;
         seen = now;
         if (still >= 20) return;

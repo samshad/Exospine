@@ -24,6 +24,7 @@ const makeClient = (
       return handler(req, init);
     },
     token,
+    account: () => 'account-1',
     now,
   });
   return { client, seen };
@@ -221,6 +222,7 @@ describe('drive-client: list, download, create, update, remove, and resumable up
     const client = createDriveClient({
       fetch: fetchSpy,
       token: () => Promise.resolve('tok-1'),
+      account: () => 'account-1',
       now: () => 1_700_000_000_000 as UtcMillis,
     });
 
