@@ -29,6 +29,15 @@ const makeClient = (
   return { client, seen };
 };
 
+// Drive v3 sends these only when the request names them in `fields`. The size is read back after
+// a Safety Backup (build plan §10).
+const READ = ['size', 'headRevisionId', 'createdTime', 'properties'];
+const expectAskedFor = (req: Request | undefined, names: readonly string[] = READ) => {
+  const fields = req === undefined ? null : new URL(req.url).searchParams.get('fields');
+  for (const name of names)
+    expect(fields, req === undefined ? 'no request' : `${req.method} ${req.url}`).toContain(name);
+};
+
 describe('drive-client: list, download, create, update, remove, and resumable upload', () => {
   it('lists across two pages (pageSize=100, spaces=appDataFolder), sets security init flags, and maps missing headRevisionId to empty string', async () => {
     const { client, seen } = makeClient((req) => {
@@ -93,6 +102,7 @@ describe('drive-client: list, download, create, update, remove, and resumable up
       expect(init.credentials).toBe('omit');
       expect(init.cache).toBe('no-store');
       expect(req.headers.get('authorization')).toBe('Bearer tok-1');
+      expectAskedFor(req, [...READ, 'nextPageToken']);
     }
   });
 
@@ -172,6 +182,29 @@ describe('drive-client: list, download, create, update, remove, and resumable up
     expect(seen).toHaveLength(2);
     expect(seen[0]?.req.method).toBe('POST');
     expect(seen[1]?.req.method).toBe('PUT');
+  });
+
+  it.each([
+    ['a small', 'x'],
+    ['a resumable', 'x'.repeat(5 * 1024 * 1024 + 16)],
+  ])('asks for every field it reads on %s create and update', async (_name, body) => {
+    const { client, seen } = makeClient((req) => {
+      const resumable = new URL(req.url).searchParams.get('uploadType') === 'resumable';
+      if (resumable && req.method !== 'PUT') {
+        const location = `${DRIVE_ORIGIN}/upload/drive/v3/files?upload_id=abc`;
+        return new Response(null, { status: 200, headers: { location } });
+      }
+      const createdTime = '2026-02-01T00:00:00Z';
+      return jsonResponse({ id: 'f1', name: 'a', headRevisionId: 'r1', size: '1', createdTime });
+    });
+
+    expect((await client.create('a', {}, body)).ok).toBe(true);
+    expect((await client.update('f1', {}, body)).ok).toBe(true);
+
+    // The `PUT` of a resumable upload goes to the address the opening request was given.
+    const asking = seen.filter(({ req }) => req.method !== 'PUT');
+    expect(asking.map(({ req }) => req.method)).toEqual(['POST', 'PATCH']);
+    for (const { req } of asking) expectAskedFor(req);
   });
 
   it('refuses a resumable upload Location on another host with failed', async () => {
