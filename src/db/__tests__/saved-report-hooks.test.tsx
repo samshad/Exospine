@@ -76,8 +76,8 @@ describe('Saved Report hooks', () => {
     });
     await waitFor(() => {
       expect(result.current.list.data?.map((r) => `${r.name}:${String(r.sortOrder)}`)).toEqual([
-        'B:0',
-        'A:1',
+        'B:-1',
+        'A:0',
       ]);
     });
     const one = renderHook(() => useSavedReport(second), {

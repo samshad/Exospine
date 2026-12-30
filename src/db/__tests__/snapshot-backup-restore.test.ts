@@ -442,8 +442,8 @@ describe('snapshot backup and restore', () => {
       );
       const before = await listRows(db);
       expect(before.map((row) => [row.id, row.sort_order])).toEqual([
-        ['r1', 1],
-        ['r2', 0],
+        ['r1', 0],
+        ['r2', -1],
       ]);
       const snapshot = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
       expect(snapshot.data.saved_reports.map((row) => row.name).sort()).toEqual([

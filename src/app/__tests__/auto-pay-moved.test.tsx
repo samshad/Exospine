@@ -120,11 +120,14 @@ it('leaves a bill moved to an earlier day, and the next run pays it once', async
   expect(await stored(app)).toEqual(paidOnce('2026-12-08', '2027-01-10'));
 });
 
-it('pays a bill that was moved away and back to the same day once', async () => {
+it('leaves a bill that was moved away and back waiting; the next run pays it once', async () => {
   const app = await openWithKeptRun([sub()]);
   await move(app, 'u1', '2027-01-05');
   await move(app, 'u1', '2026-12-10');
   await sendKept(app);
+  expect(await stored(app)).toEqual([waiting('2026-12-10')]);
+
+  await runOn(app, '2026-12-13');
   expect(await stored(app)).toEqual(paidOnce('2026-12-10', '2027-01-10'));
 });
 

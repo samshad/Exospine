@@ -120,11 +120,11 @@ describe('Save Report pressed more than once in one dialog', () => {
     const { disk, tracker, press, list } = await setUp(['Old', 'New']);
     disk.mode = 'loses';
     expect(await press(A, 'Tax')).toBe('kept');
-    expect(await list()).toEqual(['Tax:0', 'New:1', 'Old:2']);
+    expect(await list()).toEqual(['Tax:-2', 'New:-1', 'Old:0']);
     disk.mode = 'works';
     expect(await press(A, 'Tax')).toEqual({ kind: 'created', id: A });
     await act(() => tracker.flush());
-    expect(await list()).toEqual(['Tax:0', 'New:1', 'Old:2']);
+    expect(await list()).toEqual(['Tax:-2', 'New:-1', 'Old:0']);
   });
 
   it('lets a late repeat of a stored first try pass without a change', async () => {
@@ -133,7 +133,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     await press(A, 'Tax');
     disk.mode = 'works';
     expect(await act(() => tracker.flush())).toBe(true);
-    expect(await list()).toEqual(['Tax:0', 'Old:1']);
+    expect(await list()).toEqual(['Tax:-1', 'Old:0']);
   });
 
   it('gives the stored first try the second name', async () => {
@@ -142,7 +142,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     await press(A, 'Tax');
     disk.mode = 'works';
     expect(await press(A, 'Tax 2026')).toEqual({ kind: 'created', id: A });
-    expect(await list()).toEqual(['Tax 2026:0', 'Old:1']);
+    expect(await list()).toEqual(['Tax 2026:-1', 'Old:0']);
   });
 
   it('gives it the second name and state too when the first try lands during the second press', async () => {
@@ -161,7 +161,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     release();
     await retry;
     expect(await second).toEqual({ kind: 'created', id: A });
-    expect(await list()).toEqual(['Tax 2026:0', 'Old:1']);
+    expect(await list()).toEqual(['Tax 2026:-1', 'Old:0']);
     expect((await listSavedReports(client))[0]?.state.filter.search).toBe('milk');
   });
 
@@ -175,7 +175,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     expect(await press(A, 'Tax 2026')).toEqual({ kind: 'created', id: A });
     const names = await list();
     expect(names).toHaveLength(200);
-    expect(names[0]).toBe('Tax 2026:0');
+    expect(names[0]).toBe('Tax 2026:-199');
   });
 
   it('refuses the name of another report on the first and on the second press', async () => {
@@ -185,7 +185,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     await press(A, 'Tax');
     disk.mode = 'works';
     expect(await press(A, 'OTHER')).toEqual({ kind: 'name-taken' });
-    expect(await list()).toEqual(['Tax:0', 'Other:1']);
+    expect(await list()).toEqual(['Tax:-1', 'Other:0']);
   });
 
   it('makes two reports for two dialogs', async () => {
@@ -194,7 +194,7 @@ describe('Save Report pressed more than once in one dialog', () => {
     await press(A, 'Tax');
     disk.mode = 'works';
     expect(await press(B, 'Rent')).toEqual({ kind: 'created', id: B });
-    expect(await list()).toEqual(['Rent:0', 'Tax:1']);
+    expect(await list()).toEqual(['Rent:-1', 'Tax:0']);
   });
 });
 
