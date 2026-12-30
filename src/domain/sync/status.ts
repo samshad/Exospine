@@ -32,7 +32,8 @@ export interface SyncStatus {
   readonly activity: 'off' | 'uploading' | 'up-to-date' | 'waiting' | 'offline';
   readonly waiting: number;
   readonly lastUploadAt: UtcMillis | null;
-  readonly trouble: 'busy' | 'full' | 'failed' | null;
+  /** `missing`: Drive holds no file with the data this Device has to take over. */
+  readonly trouble: 'busy' | 'full' | 'failed' | 'missing' | null;
   /** The names of the Devices whose file is damaged. */
   readonly damaged: readonly string[];
   /** Already in order. */

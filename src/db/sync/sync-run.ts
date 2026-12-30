@@ -11,6 +11,7 @@ import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
 import type { DrivePort, DriveResult } from './drive-port';
+import type { KeptSafetyHolder } from './safety-backup';
 
 export interface SyncRun {
   readonly client: ReadClient;
@@ -21,6 +22,7 @@ export interface SyncRun {
   readonly stopped: () => boolean;
   /** Damaged files by id and revision, with the Device name, kept for this start. */
   readonly damagedFiles: Map<string, string>;
+  readonly keptSafety: KeptSafetyHolder;
   /** Notes about Sync's own files. False: not written. */
   readonly write: (statements: readonly Statement[]) => Promise<boolean>;
 }
@@ -32,6 +34,7 @@ export interface SyncRunParts {
   readonly drive: DrivePort;
   readonly stopped: () => boolean;
   readonly damagedFiles: Map<string, string>;
+  readonly keptSafety: KeptSafetyHolder;
 }
 
 function guarded(drive: DrivePort, stopped: () => boolean): DrivePort {

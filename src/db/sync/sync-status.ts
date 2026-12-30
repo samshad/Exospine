@@ -12,6 +12,7 @@ import type { ReadClient } from '../client/db-client';
 import { readSyncDevice } from '../repositories/sync-device-repository';
 import { countWaiting, getSyncState, hasUnsent } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
+import type { KeptSafetyHolder } from './safety-backup';
 
 export type SyncQuestion = Extract<
   SyncNotice,
@@ -23,6 +24,8 @@ export interface SyncFindings {
   /** Read from Drive again by each run. */
   gone: 'erased' | 'removed' | null;
   trouble: SyncStatus['trouble'];
+  /** Another Device restored a Backup, and its data is not here yet. */
+  behind: boolean;
   damaged: readonly string[];
   offline: boolean;
   uploading: boolean;
@@ -30,6 +33,7 @@ export interface SyncFindings {
   deviceId: string | null;
   /** Damaged files by id and revision, with the Device name: not downloaded again. */
   readonly damagedFiles: Map<string, string>;
+  readonly keptSafety: KeptSafetyHolder;
 }
 
 export const newFindings = (): SyncFindings => ({
@@ -41,6 +45,8 @@ export const newFindings = (): SyncFindings => ({
   uploading: false,
   deviceId: null,
   damagedFiles: new Map(),
+  behind: false,
+  keptSafety: { value: null },
 });
 
 interface Stored {
@@ -78,7 +84,7 @@ function activityOf(
   if (found.uploading) return 'uploading';
   const behind = stored.unsent || !stored.uploaded;
   const held = found.question !== null || found.gone !== null || found.trouble !== null;
-  return behind || held ? 'waiting' : 'up-to-date';
+  return behind || held || found.behind ? 'waiting' : 'up-to-date';
 }
 
 function noticesOf(session: SessionState, stored: Stored, found: SyncFindings): SyncNotice[] {

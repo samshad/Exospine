@@ -78,6 +78,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       drive,
       stopped: () => stopped || accountNow() !== account,
       damagedFiles: findings.damagedFiles,
+      keptSafety: findings.keptSafety,
     });
     return syncPass({ run: syncRun, findings, session: session.getState, changed: status.refresh });
   }
