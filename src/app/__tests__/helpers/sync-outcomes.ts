@@ -41,6 +41,15 @@ async function startedAgain({ b }: OpenBox, drive: FakeDrive) {
   expect(reasons(drive)).toEqual([]);
 }
 
+/** After a removal the other Device still has the same data, and its file stays in Drive. */
+async function startedAgainAfterRemoval(held: OpenBox, drive: FakeDrive) {
+  const a = must(held.a);
+  await a.check();
+  await startedAgain(held, drive);
+  expect(await money(a)).toEqual({ rent: 1200 });
+  expect(await inDrive(drive, a)).toEqual({ rent: 1200 });
+}
+
 export const ANSWERS: readonly Answer[] = [
   {
     box: JOIN,
@@ -59,8 +68,11 @@ export const ANSWERS: readonly Answer[] = [
     name: 'Replace with my Drive data',
     call: 'replace',
     async outcome({ a, b }, drive, copies) {
+      await a?.check();
       expect(await money(b)).toEqual({ rent: 1100 });
       expect(await money(must(a))).toEqual({ rent: 1100 });
+      // The discarded "tea" is not in this Device's file.
+      expect(await inDrive(drive, b)).toEqual({ rent: 1100 });
       // Plan §10: Replace saves one Safety Backup; a Restore before it left its own.
       expect(reasons(drive)).toEqual([...copies, 'replace']);
     },
@@ -70,6 +82,7 @@ export const ANSWERS: readonly Answer[] = [
     name: 'Apply',
     call: 'applyDeletions',
     async outcome({ a, b }, drive) {
+      await a?.check();
       expect(await money(b)).toEqual(LEFT);
       expect(await money(must(a))).toEqual(LEFT);
       expect(await inDrive(drive, b)).toEqual(LEFT);
@@ -89,5 +102,5 @@ export const ANSWERS: readonly Answer[] = [
     },
   },
   { box: ERASED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
-  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
+  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgainAfterRemoval },
 ];
