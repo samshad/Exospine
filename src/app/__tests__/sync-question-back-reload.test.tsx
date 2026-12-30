@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addEntry, deviceFiles } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { BRAKE, boxClosed, boxOf, JOIN, openBox, type OpenBox } from './helpers/sync-boxes';
-import { ANSWERS, money } from './helpers/sync-outcomes';
+import { ANSWERS, money, reasons } from './helpers/sync-outcomes';
 import { DATA, noticeLine, pageDrawn, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -46,10 +46,11 @@ const ANSWERED = ANSWERS.filter(({ box }) => box === JOIN || box === BRAKE).flat
 describe('§13 answered: not asked again', () => {
   it.each(ANSWERED)('$notice "$name", then $how', async (row) => {
     const held = await openBox(world, row.box, DATA, { from: '/overview' });
+    const copies = reasons(world.drive);
     await held.user.click(held.button(row.name));
     await boxClosed();
     await act(() => held.b.quiet());
-    await row.outcome(held, world.drive);
+    await row.outcome(held, world.drive, copies);
 
     await row.leave(held);
     await act(() => held.b.check());
@@ -61,7 +62,7 @@ describe('§13 answered: not asked again', () => {
     expect(screen.queryByRole('button', { name: 'Answer' })).not.toBeInTheDocument();
     expect(boxOf(row.box)).not.toBeInTheDocument();
     expect(held.b.status().notices.map((one) => one.kind)).not.toContain(row.notice);
-    await row.outcome(held, world.drive);
+    await row.outcome(held, world.drive, copies);
   });
 });
 
