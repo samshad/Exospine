@@ -59,7 +59,7 @@ export const CLEAR: Row = {
   epoch: 3,
   places: { a: 3, b: 0 },
   safety: [{ reason: 'clear', of: 'b' }],
-  steps: { requests: 1, writes: 2 },
+  steps: { requests: 3, writes: 2 },
   // Again only when nothing was cleared: `mine` is still here. Data that comes back without it
   // would be a second Clear that the person has to press, and `end` fails on it.
   async again(b) {
