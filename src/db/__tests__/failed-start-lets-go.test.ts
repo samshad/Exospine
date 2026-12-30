@@ -9,6 +9,7 @@ import { createTabOwnership } from '../tabs/tab-ownership';
 import { createFakeBrowser } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 beforeEach(() => {
@@ -51,6 +52,7 @@ function tab(
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
   return { start, reload, ownership };
 }

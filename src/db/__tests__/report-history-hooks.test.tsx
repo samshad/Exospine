@@ -27,6 +27,7 @@ import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
 import { entrySeed } from '../testing/seeds';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 let writer: DbClient | null = null;
@@ -45,6 +46,7 @@ async function startLedger() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   await writer?.transaction(categorySeed([testCategory({ id: 'cat-groceries' as CategoryId })]));

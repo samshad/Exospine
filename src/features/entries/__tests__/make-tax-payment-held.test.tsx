@@ -13,6 +13,7 @@ import {
   wrapperFor,
 } from '@/db/testing';
 import { taxFilingStatement, testTaxFiling } from '@/db/testing/tax-filing-fixture';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CategoryId, CivilDate, EntryId, TaxFilingId, UtcMillis } from '@/domain';
 import { isRetryingSave } from '@/shared/lib/retrying-save';
@@ -41,6 +42,7 @@ async function open() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

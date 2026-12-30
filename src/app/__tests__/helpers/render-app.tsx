@@ -12,6 +12,7 @@ import {
   firstRunSeed,
   fixedOwnership,
 } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { CurrencyCode } from '@/domain';
 import { preloadLazyPages } from '@/shared/lib/lazy-page';
@@ -75,6 +76,7 @@ export function memoryStart(
       requestPersistence: () => Promise.resolve(),
       storage,
       login,
+      drive: openFakeDrive,
     });
     if (result.kind === 'ready' && seed.length > 0) {
       const seeded = await result.database.tracker.write(saveKeys.preference('seed'), seed);

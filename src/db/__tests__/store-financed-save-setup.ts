@@ -27,6 +27,7 @@ import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import { financedLoan, START } from './financed-tax-setup';
 import { COSTS, STUDIO } from './tax-gap-setup';
@@ -183,6 +184,7 @@ export async function openSaveApp(more: readonly Statement[] = []) {
       requestPersistence: () => Promise.resolve(),
       storage: counts.otherTab(),
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
   return {
     database,

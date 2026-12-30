@@ -149,3 +149,6 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
     },
   };
 }
+
+/** The `drive` of `StartupDeps` for a test that only has to start the app. */
+export const openFakeDrive = (): Promise<FakeDrive> => Promise.resolve(createFakeDrive());

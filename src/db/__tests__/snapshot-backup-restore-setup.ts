@@ -14,6 +14,7 @@ import { startDatabase } from '../startup/start-database';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 export async function openReadyDatabase() {
@@ -24,6 +25,7 @@ export async function openReadyDatabase() {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (result.kind !== 'ready') throw new Error('database did not start');
   return result.database;

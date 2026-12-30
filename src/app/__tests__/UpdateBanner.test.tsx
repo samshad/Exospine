@@ -1,5 +1,6 @@
 import { type Database, saveKeys, startDatabase, type StartupResult } from '@/db';
 import { createMemoryClient, createMemoryStorage, fixedOwnership } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -34,6 +35,7 @@ function startWithFailingSaves(control: { failing: boolean }, held: { database?:
       requestPersistence: () => Promise.resolve(),
       storage: createMemoryStorage(),
       login: createFakeLoginPort(),
+      drive: openFakeDrive,
     });
     if (result.kind !== 'ready') return result;
     held.database = result.database;
