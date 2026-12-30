@@ -75,6 +75,8 @@ describe('§10 Clear This Device when the Safety Backup cannot be saved', () => 
     const { a, b, user } = await askedAnyway();
     const files = danger.driveNow(world);
 
+    // Drive can be reached again, so a deletion there would be seen.
+    b.net.setOffline(false);
     await user.click(screen.getByRole('button', { name: ANYWAY }));
 
     await waitFor(async () => {
@@ -83,6 +85,8 @@ describe('§10 Clear This Device when the Safety Backup cannot be saved', () => 
     await waitFor(() => {
       expect(b.login.count('signOut')).toBe(1);
     }, SLOW);
+    await act(() => b.check());
+    expect(await money(b)).toEqual({});
     expect(danger.driveNow(world)).toEqual(files);
     expect(reasons(world.drive)).toEqual([]);
     await act(() => a.check());
@@ -100,6 +104,7 @@ describe('Clear This Device while an Erase All Data is not finished', () => {
       const box = await danger.openClear(user);
       expect(within(box.dialog).getByText(STOPS)).toBeVisible();
       const files = danger.driveNow(world);
+      const sent = b.net.sent.length;
 
       await user.type(box.field, 'CLEAR');
       await user.click(box.confirm);
@@ -110,6 +115,11 @@ describe('Clear This Device while an Erase All Data is not finished', () => {
       await waitFor(() => {
         expect(b.status().job).toBeNull();
       }, SLOW);
+      // The files prove nothing while `remove` is held: none was sent since the word was typed.
+      await waitFor(() => {
+        expect(b.login.count('signOut')).toBeGreaterThan(0);
+      }, SLOW);
+      expect(b.net.sent.slice(sent).filter((one) => one.op === 'remove')).toEqual([]);
       expect(danger.driveNow(world)).toEqual(files);
       await act(() => a.check());
       expect(await money(a)).toEqual({ rent: 1200 });
