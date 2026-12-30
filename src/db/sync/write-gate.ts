@@ -17,7 +17,7 @@ const LOOK_AGAIN_MS = 100;
 const CLOSED_MS = 15_000;
 
 /**
- * Keeps saves and a merge apart, in one tab (ADR 0062). Only the tab that owns the data saves, so
+ * Keeps saves and a merge apart, in one tab. Only the tab that owns the data saves, so
  * no other tab needs to be held.
  */
 export interface WriteGate {
