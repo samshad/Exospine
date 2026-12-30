@@ -3,9 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 
-import { entryStatement } from '../../../db/__tests__/helpers/sync-data';
+import { dataOf, entryStatement } from '../../../db/__tests__/helpers/sync-data';
 import { type Device, tick, type World } from '../../../db/__tests__/helpers/sync-devices';
-import { backupOf } from '../../../db/__tests__/helpers/sync-scenarios';
+import { backupOf, safetyFiles } from '../../../db/__tests__/helpers/sync-scenarios';
 import { openApp, type OpenOptions, pageDrawn, SLOW } from './sync-screen';
 
 export type User = ReturnType<typeof userEvent.setup>;
@@ -16,6 +16,14 @@ export const CLEAR = 'Clear This Device';
 
 export const driveNow = (world: World) =>
   Object.fromEntries(world.drive.files().map((file) => [file.name, file.text]));
+
+/** Id to amount of each Safety Backup of reason `restore` in Drive. */
+export const restoreCopies = (world: World) =>
+  safetyFiles(world.drive)
+    .filter((file) => file.properties.reason === 'restore')
+    .map((file) =>
+      Object.fromEntries(dataOf(file.text).entries.map((row) => [row.id, row.amount])),
+    );
 
 /** `a` and `b` in step with `rent` of 12.00. */
 export async function twoInStep(world: World) {

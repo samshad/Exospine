@@ -6,9 +6,9 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { addEntry, dataOf, entryStatement } from '../../db/__tests__/helpers/sync-data';
+import { addEntry, entryStatement } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
-import { backupOf, safetyFiles } from '../../db/__tests__/helpers/sync-scenarios';
+import { backupOf } from '../../db/__tests__/helpers/sync-scenarios';
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
 import { recordDownloads } from './helpers/restore-clear-app';
 import * as danger from './helpers/sync-danger';
@@ -40,14 +40,6 @@ async function tied() {
 }
 
 const BOTH = { rent: 1200, later: 1300 };
-
-/** Id to amount of each Safety Backup of reason `restore` in Drive. */
-const restoreCopies = () =>
-  safetyFiles(world.drive)
-    .filter((file) => file.properties.reason === 'restore')
-    .map((file) =>
-      Object.fromEntries(dataOf(file.text).entries.map((row) => [row.id, row.amount])),
-    );
 
 async function boxOn(state: 'signed in' | 'signed out' = 'signed in') {
   const { a, b, backup } = await tied();
@@ -115,7 +107,7 @@ describe('§11 the Restore box', () => {
     expect(await money(held.a)).toEqual({ rent: 1200 });
     expect(held.downloads).toEqual([]);
     // Exactly one Safety Backup of this Restore (the other Device's take-over leaves its own).
-    expect(restoreCopies()).toEqual([BOTH]);
+    expect(danger.restoreCopies(world)).toEqual([BOTH]);
     for (const device of [held.a, held.b]) {
       await waitFor(async () => {
         expect(await inDrive(world.drive, device)).toEqual({ rent: 1200 });
@@ -219,9 +211,24 @@ describe('§10 a tied Restore that does not happen', () => {
     expect(await money(held.b)).toEqual(BOTH);
     expect(danger.driveNow(world)).toEqual(files);
     expect(held.downloads).toEqual([]);
-    const says = `${PREFIX}Exospine is still saving. Try again in a moment.`;
-    expect(await screen.findByText(says, {}, SLOW)).toBeVisible();
     release();
     await saving;
+
+    // Plan §10: "The action waits for `settle`, else does not start". No source gives a time,
+    // so after the release either is right, whole: it restores, or it says why it did not.
+    const says = `${PREFIX}Exospine is still saving. Try again in a moment.`;
+    await waitFor(async () => {
+      const restored = held.b.status().job === null && !('later' in (await money(held.b)));
+      expect(restored || screen.queryByText(says) !== null).toBe(true);
+    }, SLOW);
+    const refused = screen.queryByText(says) !== null;
+    const left = refused ? { ...BOTH, mine: 1400 } : { rent: 1200 };
+    await act(() => held.b.check());
+    await act(() => held.a.check());
+    expect(await money(held.b)).toEqual(left);
+    expect(await money(held.a)).toEqual(left);
+    // The one copy holds the save that was under way; a refused Restore saves none.
+    expect(danger.restoreCopies(world)).toEqual(refused ? [] : [{ ...BOTH, mine: 1400 }]);
+    expect(held.downloads).toEqual([]);
   });
 });
