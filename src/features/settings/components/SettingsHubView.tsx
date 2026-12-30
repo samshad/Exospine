@@ -51,6 +51,11 @@ export interface SettingsHubViewProps {
   readonly onOpenClearDialog: () => void;
   readonly onClearDialogOpenChange: (open: boolean) => void;
   readonly onConfirmClearDevice: () => void;
+  readonly askWithoutCopy: boolean;
+  readonly onConfirmWithoutCopy: () => void;
+  readonly filesStayInDrive: boolean;
+  /** The Erase All Data row of the Danger zone (filled by the app). */
+  readonly eraseAll?: ReactNode;
 }
 
 /** 6-card Settings hub (`/settings`) matching 03 §2.7.1 responsive layout. */
@@ -79,6 +84,10 @@ export function SettingsHubView({
   onOpenClearDialog,
   onClearDialogOpenChange,
   onConfirmClearDevice,
+  askWithoutCopy,
+  onConfirmWithoutCopy,
+  filesStayInDrive,
+  eraseAll,
 }: SettingsHubViewProps) {
   const protection =
     persisted === null ? undefined : (
@@ -203,6 +212,7 @@ export function SettingsHubView({
               Clear This Device
             </Button>
           </CardContent>
+          {eraseAll}
         </Card>
       </div>
 
@@ -213,6 +223,9 @@ export function SettingsHubView({
         onDownloadBackup={onDownloadBackup}
         onOpenChange={onClearDialogOpenChange}
         onConfirm={onConfirmClearDevice}
+        askWithoutCopy={askWithoutCopy}
+        onConfirmWithoutCopy={onConfirmWithoutCopy}
+        filesStayInDrive={filesStayInDrive}
       />
 
       <VersionLine version={version} onCopy={onCopyVersion} />

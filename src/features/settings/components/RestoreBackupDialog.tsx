@@ -11,7 +11,16 @@ import {
 import { Input } from '@/components/ui/input';
 import { useId, useState } from 'react';
 
+/** What the box has to know about Sync. */
+export interface RestoreSync {
+  /** False until the Sync status is read: then `tied` means nothing yet. */
+  readonly ready: boolean;
+  /** This Device's data also goes to Google Drive, and from there to the other devices. */
+  readonly tied: boolean;
+}
+
 interface RestoreBackupDialogProps {
+  sync?: RestoreSync | undefined;
   open: boolean;
   fileName: string;
   hasEntries: boolean;
@@ -31,13 +40,24 @@ export function RestoreBackupDialog({
   error,
   onCancel,
   onConfirm,
+  sync = { ready: true, tied: false },
 }: RestoreBackupDialogProps) {
+  const { ready, tied } = sync;
   const [safetyBackup, setSafetyBackup] = useState(true);
   const [confirmText, setConfirmText] = useState('');
   const checkboxId = useId();
   const confirmInputId = useId();
 
-  const canConfirm = confirmText === 'RESTORE' && !isRestoring;
+  // What the box says changed: the word is typed again, under the new lines. Not while the
+  // Restore runs, which the person has already confirmed.
+  const says = !ready ? 'unknown' : tied ? 'tied' : 'untied';
+  const [said, setSaid] = useState(says);
+  if (said !== says && !isRestoring) {
+    setSaid(says);
+    setConfirmText('');
+  }
+
+  const canConfirm = ready && confirmText === 'RESTORE' && !isRestoring;
 
   return (
     <Dialog
@@ -53,8 +73,19 @@ export function RestoreBackupDialog({
             This replaces all local data and synced settings with {fileName}.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {hasEntries && (
+        <div className="flex flex-col gap-4" aria-busy={!ready}>
+          {!ready && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Checking Google Sync…
+            </p>
+          )}
+          {ready && tied && (
+            <div className="flex flex-col gap-1 text-sm break-words">
+              <p>This also replaces the data on your other devices.</p>
+              <p>A Safety Backup is saved to Google Drive first.</p>
+            </div>
+          )}
+          {ready && !tied && hasEntries && (
             <label
               htmlFor={checkboxId}
               className="flex cursor-pointer items-center gap-2.5 text-sm"
@@ -94,14 +125,22 @@ export function RestoreBackupDialog({
           </p>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={isRestoring} onClick={onCancel}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isRestoring}
+            onClick={onCancel}
+            className="min-h-11"
+          >
             Cancel
           </Button>
           <OwnPressButton
             variant="destructive"
             disabled={!canConfirm}
+            className="min-h-11"
             onClick={() => {
-              onConfirm(safetyBackup);
+              // A tied Device saves its Safety Backup to Drive: no file is downloaded as well.
+              onConfirm(!tied && safetyBackup);
             }}
           >
             {isRestoring ? 'Restoring…' : 'Restore'}
