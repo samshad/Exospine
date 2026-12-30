@@ -10,6 +10,7 @@ import { readSyncDevice } from '../repositories/sync-device-repository';
 import { getSyncState, hasUnsent, readSeq } from '../repositories/sync-state-repository';
 import type { SessionState } from '../session/session-state';
 import { readSyncedData } from '../snapshot/export-snapshot';
+import { noteAsked, wasAsked } from './asked-note';
 import { checkDrive, type CheckOutcome } from './check';
 import { goOnErase } from './erase';
 import { joinEmptyDrive } from './first-upload';
@@ -122,11 +123,8 @@ async function syncJoined(parts: PassParts, listing: DriveListing, faults: Fault
   const outcome = await checkDrive(run, listing);
   if (run.stopped() || !noteCheck(findings, outcome, faults)) return;
   const own = await getSyncState(run.client, 'ownRevision');
-  const needed =
-    (outcome.kind === 'done' && outcome.changed) ||
-    own === null ||
-    listing.own?.revision !== own ||
-    (await hasUnsent(run.client));
+  // A merge that changed the data took `ownRevision` away in its own write.
+  const needed = own === null || listing.own?.revision !== own || (await hasUnsent(run.client));
   if (needed) await upload(parts, listing, faults);
 }
 
@@ -146,17 +144,32 @@ export const joinKey = async (run: SyncRun, listing: DriveListing): Promise<stri
 /** A Device that never joined. */
 async function join(parts: PassParts, listing: DriveListing, faults: Faults): Promise<void> {
   const { run, findings } = parts;
+  const account = () => accountOf(parts.session(), null);
   if (listing.deviceFiles.length > 0) {
     if (isUntouched(await readSyncedData(run.client))) {
       await take(parts, listing, 'untouched', faults);
-    } else if (findings.joinStop !== (await joinKey(run, listing))) {
+      return;
+    }
+    if (findings.joinStop !== (await joinKey(run, listing))) {
       findings.question = { kind: 'join-choice' };
+    }
+    // An Erase All Data still removing files must not count as asked since it, or the question
+    // would stay open after they are gone.
+    const { erasedEpoch } = listing.marker;
+    if (listing.deviceFiles.some((file) => Number(file.properties.epoch ?? 0) >= erasedEpoch)) {
+      await noteAsked(run, findings, account(), listing.marker);
     }
     return;
   }
+  findings.joinStop = null;
+  // Once asked, only "Combine" sends this Device's data: "Replace" must never end as that.
+  if (await wasAsked(run, findings, account(), listing.marker)) {
+    findings.question = { kind: 'join-choice' };
+    return;
+  }
   findings.question = null;
-  const tied = await joinEmptyDrive(run, listing, () => accountOf(parts.session(), null));
-  if (tied) await upload(parts, listing, faults);
+  const joined = await joinEmptyDrive(run, listing, account);
+  if (joined.kind === 'done') await upload(parts, listing, faults);
 }
 
 /** No normal run while a job is open: it is gone on with here. True when one may follow. */
@@ -180,9 +193,10 @@ async function walk(parts: PassParts, faults: Faults): Promise<boolean> {
   // After a Clear, what was found belongs to data that is gone.
   if (findings.deviceId !== null && findings.deviceId !== device.deviceId) {
     Object.assign(findings, { question: null, gone: null, trouble: null, damaged: [] });
-    Object.assign(findings, { behind: false, joinStop: null });
+    Object.assign(findings, { behind: false, joinStop: null, asked: null });
   }
   findings.deviceId = device.deviceId;
+  if (device.tie !== null) findings.asked = null;
   if (!accountOf(parts.session(), device.tie)) return false;
   const job = await getSyncState(run.client, 'job');
   // Walked again after it: the job may have moved this Device's place.
