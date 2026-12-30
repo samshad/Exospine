@@ -118,7 +118,7 @@ export function mergeData(
 }
 
 /** What writing `data` over `local` takes. */
-function changesFrom(local: BackupData, data: BackupData): MergeResult {
+export function changesFrom(local: BackupData, data: BackupData): MergeResult {
   const different = byTable((table, rows) => {
     const before = new Map(rows(local).map((row) => [rowKey(table, row), row]));
     return rows(data).filter((row) => {
