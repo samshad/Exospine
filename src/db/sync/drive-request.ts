@@ -4,7 +4,7 @@ import { err, ok } from '@/domain/result';
 import { isRecord, isText } from '@/shared/lib/json-guards';
 
 import { createTimeLimits } from '../session/time-limits';
-import type { DriveError, DriveResult, DriveToken } from './drive-port';
+import type { DriveAccount, DriveError, DriveResult, DriveToken } from './drive-port';
 
 export const DRIVE_ORIGIN = 'https://www.googleapis.com';
 
@@ -17,6 +17,7 @@ const BUSY_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitE
 export interface DriveRequestDeps {
   readonly fetch: (url: string, init: RequestInit) => Promise<Response>;
   readonly token: DriveToken;
+  readonly account: DriveAccount;
   readonly now: () => UtcMillis;
 }
 
@@ -63,12 +64,19 @@ function retryAfterMs(value: string | null, now: UtcMillis): number | undefined 
 
 export function createDriveRequest(deps: DriveRequestDeps) {
   // Taken off `deps`: the browser's `fetch` refuses to run as a method of another object.
-  const { fetch: fetchFrom, token, now } = deps;
+  const { fetch: fetchFrom, token, account, now } = deps;
   const limits = createTimeLimits();
 
-  async function once(request: DriveRequest, bearer: string): Promise<DriveReply | null> {
+  /** `refused`: the account is no longer the call's, so nothing was sent. */
+  async function once(
+    request: DriveRequest,
+    bearer: string,
+    sameAccount: () => boolean,
+  ): Promise<DriveReply | 'refused' | null> {
     const abort = new AbortController();
     const reply = await limits.within(ANSWER_WAIT_MS, async () => {
+      // Looked at here, with no await before `fetch`: the account can change during any wait.
+      if (!sameAccount()) return 'refused';
       const response = await fetchFrom(request.url, {
         method: request.method,
         headers: { ...request.headers, Authorization: `Bearer ${bearer}` },
@@ -86,35 +94,50 @@ export function createDriveRequest(deps: DriveRequestDeps) {
     return reply;
   }
 
-  return {
-    /** Any HTTP answer but a refused token, which is renewed once. */
-    async send(request: DriveRequest): Promise<DriveResult<DriveReply>> {
-      try {
-        let bearer = await token();
-        for (let attempt = 0; bearer !== null && attempt < 2; attempt += 1) {
-          const reply = await once(request, bearer);
-          if (reply === null) return err({ fault: 'offline' });
-          if (reply.status !== 401) return ok(reply);
-          bearer = attempt === 0 ? await token({ fresh: true }) : null;
-        }
-        return err({ fault: 'signed-out' });
-      } catch {
-        return err({ fault: 'failed' });
+  /** Any HTTP answer but a refused token, which is renewed once. */
+  async function send(
+    request: DriveRequest,
+    sameAccount: () => boolean,
+  ): Promise<DriveResult<DriveReply>> {
+    try {
+      let bearer = await token();
+      for (let attempt = 0; bearer !== null && attempt < 2; attempt += 1) {
+        const reply = await once(request, bearer, sameAccount);
+        if (reply === 'refused') break;
+        if (reply === null) return err({ fault: 'offline' });
+        if (reply.status !== 401) return ok(reply);
+        bearer = attempt === 0 ? await token({ fresh: true }) : null;
       }
-    },
-    /** What an answer that is not a success means. */
-    faultOf({ status, headers, text }: DriveReply): DriveError {
-      const reasons = status === 403 ? reasonsOf(text) : [];
-      if (reasons.includes('storageQuotaExceeded')) return { fault: 'full' };
-      if (status === 404) return { fault: 'gone' };
-      const busy = status === 429 || status >= 500 || reasons.some((r) => BUSY_REASONS.includes(r));
-      if (!busy) return { fault: 'failed' };
-      const wait = retryAfterMs(headers.get('Retry-After'), now());
-      return wait === undefined ? { fault: 'busy' } : { fault: 'busy', retryAfterMs: wait };
+      return err({ fault: 'signed-out' });
+    } catch {
+      return err({ fault: 'failed' });
+    }
+  }
+
+  /** What an answer that is not a success means. */
+  function faultOf({ status, headers, text }: DriveReply): DriveError {
+    const reasons = status === 403 ? reasonsOf(text) : [];
+    if (reasons.includes('storageQuotaExceeded')) return { fault: 'full' };
+    if (status === 404) return { fault: 'gone' };
+    const busy = status === 429 || status >= 500 || reasons.some((r) => BUSY_REASONS.includes(r));
+    if (!busy) return { fault: 'failed' };
+    const wait = retryAfterMs(headers.get('Retry-After'), now());
+    return wait === undefined ? { fault: 'busy' } : { fault: 'busy', retryAfterMs: wait };
+  }
+
+  return {
+    /**
+     * For one call of the port, made as it begins: all its requests go out for the account of that
+     * moment, or not at all.
+     */
+    forCall() {
+      const noted = account();
+      const sameAccount = () => noted !== undefined && account() === noted;
+      return { send: (request: DriveRequest) => send(request, sameAccount), faultOf };
     },
   };
 }
 
-export type DriveSender = ReturnType<typeof createDriveRequest>;
+export type DriveSender = ReturnType<ReturnType<typeof createDriveRequest>['forCall']>;
 
 export const succeeded = (reply: DriveReply): boolean => reply.status >= 200 && reply.status < 300;

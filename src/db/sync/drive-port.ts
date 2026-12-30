@@ -30,6 +30,9 @@ export type DriveResult<T> = Result<T, DriveError>;
 /** The token for one request, or null. `fresh` drops the one Drive has just refused. */
 export type DriveToken = (options?: { readonly fresh: true }) => Promise<string | null>;
 
+/** The session's account at this moment, as `signedInAccount` says it. */
+export type DriveAccount = () => string | null | undefined;
+
 export interface DrivePort {
   /** Every file, from every page. */
   list(): Promise<DriveResult<DriveFile[]>>;

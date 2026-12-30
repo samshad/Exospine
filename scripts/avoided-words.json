@@ -129,7 +129,7 @@
     "Combine or replace?": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
     "Combine": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
     "Combine puts both together, here and on your other devices. An item already deleted on another device may be removed here too.": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
-    "Start Again combines the data on this device with your Google Drive data, and your other devices get it. If your data was restored from a Backup meanwhile, this device takes the restored data instead, after saving a Safety Backup to Google Drive.": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge",
+    "Start Again combines the data on this device with your Google Drive data, and your other devices get it. If your data was restored from a Backup meanwhile, this device takes the restored data instead, after saving a Safety Backup to Google Drive.": "Sync's Start Again after an erase or a removal of the Device (SRS 02 §5.3.12 and §5.3.14), not an Account Merge",
     "This device and your Google Drive both have data. Combine them, or replace what is here?": "the user's choice at the first sign-in (SRS 02 §5.3.15), not an Account Merge"
   }
 }

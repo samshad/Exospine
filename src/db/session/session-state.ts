@@ -25,6 +25,11 @@ export interface SessionService {
   stop(): void;
 }
 
+/** `undefined` when signed out, which differs from every account id and from none. */
+export function signedInAccount(state: SessionState): string | null | undefined {
+  return state.kind === 'local-only' ? undefined : state.accountId;
+}
+
 /** True when there is nothing to tell the listeners. */
 export function sameState(one: SessionState, other: SessionState): boolean {
   if (one.kind === 'local-only' || other.kind === 'local-only') return one.kind === other.kind;
