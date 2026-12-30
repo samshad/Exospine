@@ -19,6 +19,8 @@ export interface SyncRun {
   /** Guarded: once stopped, every call answers `failed`. */
   readonly drive: DrivePort;
   readonly stopped: () => boolean;
+  /** Damaged files by id and revision, with the Device name, kept for this start. */
+  readonly damagedFiles: Map<string, string>;
   /** Notes about Sync's own files. False: not written. */
   readonly write: (statements: readonly Statement[]) => Promise<boolean>;
 }
@@ -29,6 +31,7 @@ export interface SyncRunParts {
   readonly queryClient: QueryClient;
   readonly drive: DrivePort;
   readonly stopped: () => boolean;
+  readonly damagedFiles: Map<string, string>;
 }
 
 function guarded(drive: DrivePort, stopped: () => boolean): DrivePort {

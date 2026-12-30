@@ -77,13 +77,22 @@ async function readFiles(
   const damaged: string[] = [];
   let fault: DriveError | undefined;
   for (const file of listed) {
+    // The same content again is not loaded again, and is still named.
+    const key = `${file.id} ${file.revision}`;
+    const known = run.damagedFiles.get(key);
+    if (known !== undefined) {
+      damaged.push(known);
+      continue;
+    }
     const read = await readDriveDeviceFile(run.drive, file);
     if (read.kind === 'newer') {
       const { found, supported, device } = read;
       return { kind: 'newer', found, supported, device };
     }
-    if (read.kind === 'damaged') damaged.push(read.device);
-    else if (read.kind === 'ok') {
+    if (read.kind === 'damaged') {
+      run.damagedFiles.set(key, read.device);
+      damaged.push(read.device);
+    } else if (read.kind === 'ok') {
       files.push({ ...read.file, device: read.device });
       seen.push({ id: file.id, revision: file.revision });
     } else if (['offline', 'signed-out', 'busy'].includes(read.error.fault)) {
