@@ -9,15 +9,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DownloadIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import type { EraseAllState } from '../model/erase-all-state';
-import { ERASE_ALL_HINT, ERASE_ALL_TEXT } from '../model/erase-all-texts';
+import { ERASE_ALL_BACKUP_TEXT, ERASE_ALL_HINT, ERASE_ALL_TEXT } from '../model/erase-all-texts';
 
 /** The Erase All Data box: it needs ERASE typed, and says what goes and what stays. */
 export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
   const inputId = useId();
-  const { isErasing, unfinished, blocked, fault, typed } = box;
+  const { isErasing, isExportingBackup, unfinished, blocked, fault, typed } = box;
 
   return (
     <Dialog open={box.open} onOpenChange={box.onOpenChange}>
@@ -38,6 +39,16 @@ export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
                 there.
               </p>
             </div>
+            {/* Not off with `blocked`: the download needs only this device. */}
+            <OwnPressButton
+              variant="outline"
+              disabled={isExportingBackup || isErasing}
+              onClick={box.onDownloadBackup}
+              className="min-h-11 w-full sm:w-auto sm:self-start"
+            >
+              <DownloadIcon aria-hidden="true" />
+              {ERASE_ALL_BACKUP_TEXT}
+            </OwnPressButton>
             <div className="flex flex-col gap-2">
               <label htmlFor={inputId} className="text-sm font-medium">
                 Type ERASE to confirm
@@ -86,7 +97,8 @@ export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
           {unfinished === null && (
             <OwnPressButton
               variant="destructive"
-              disabled={typed !== 'ERASE' || blocked !== null || isErasing}
+              // Off while a Backup is made, so the erase can't overtake the file.
+              disabled={typed !== 'ERASE' || blocked !== null || isErasing || isExportingBackup}
               onClick={box.onConfirm}
               className="min-h-11 w-full sm:w-auto"
             >
