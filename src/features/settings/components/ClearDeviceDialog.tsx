@@ -99,6 +99,7 @@ export function ClearDeviceDialog({
               autoComplete="off"
               disabled={isPending}
               autoFocus
+              className="min-h-11"
             />
           </div>
         )}
