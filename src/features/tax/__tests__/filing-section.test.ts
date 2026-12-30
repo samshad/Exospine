@@ -27,13 +27,13 @@ describe('filingSectionOf', () => {
     expect(filingSectionOf(slot())).toEqual({
       state: 'ready',
       button: 'mark',
-      own: null,
+      own: [],
       others: [],
     });
     expect(filingSectionOf(slot({ status: 'partly-filed', filings: [july] }))).toEqual({
       state: 'ready',
       button: 'mark',
-      own: null,
+      own: [],
       others: [july],
     });
   });
@@ -43,14 +43,14 @@ describe('filingSectionOf', () => {
     expect(filingSectionOf(slot({ status: 'filed', filings: others }))).toEqual({
       state: 'covered',
       button: 'mark',
-      own: null,
+      own: [],
       others,
     });
   });
 
   it('has no button with a filing of exactly this period, begun or not', () => {
     const own = q3();
-    const found = { state: 'own', button: null, own, others: [] };
+    const found = { state: 'own', button: null, own: [own], others: [] };
     expect(filingSectionOf(slot({ status: 'filed', filings: [own] }))).toEqual(found);
     expect(
       filingSectionOf(slot({ status: 'filed', filings: [own], today: date('2026-06-30') })),

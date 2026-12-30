@@ -182,7 +182,7 @@ describe('filingsInPeriod', () => {
     }: { pick?: TaxBookPick; books?: readonly Book[]; period?: Period } = {},
   ) => {
     const { own, others } = filingsInPeriod({ period, pick, books, filings });
-    return { own: own?.id ?? null, others: others.map((f) => f.id) };
+    return { own: own.map((f) => f.id), others: others.map((f) => f.id) };
   };
 
   it('gives the filing with these dates as own, and the others that share a day', () => {
@@ -195,7 +195,7 @@ describe('filingsInPeriod', () => {
       filing('before', '2025-10-01', '2025-12-31'),
       filing('after', '2026-04-01', '2026-06-30'),
     ];
-    expect(read(filings)).toEqual({ own: 'q1', others: ['into', 'jan', 'year', 'out'] });
+    expect(read(filings)).toEqual({ own: ['q1'], others: ['into', 'jan', 'year', 'out'] });
   });
 
   it('has no own filing for dates that only overlap the period', () => {
@@ -203,19 +203,19 @@ describe('filingsInPeriod', () => {
       filing('short', '2026-01-01', '2026-03-30'),
       filing('late', '2026-01-02', '2026-03-31'),
     ];
-    expect(read(filings)).toEqual({ own: null, others: ['short', 'late'] });
+    expect(read(filings)).toEqual({ own: [], others: ['short', 'late'] });
   });
 
   it('lists a labelled filing of the same dates among the others', () => {
-    expect(read([q1({ taxLabel: 'GST' })])).toEqual({ own: null, others: ['q1'] });
-    expect(read([q1({ taxLabel: '' })])).toEqual({ own: 'q1', others: [] });
+    expect(read([q1({ taxLabel: 'GST' })])).toEqual({ own: [], others: ['q1'] });
+    expect(read([q1({ taxLabel: '' })])).toEqual({ own: ['q1'], others: [] });
   });
 
   it('takes the filing of the stored Book as own, not one that only covers it', () => {
     const filings = [q1(), shopFiling('shop', '2026-01-01', '2026-03-31')];
-    expect(read(filings)).toEqual({ own: 'q1', others: ['shop'] });
-    expect(read(filings, { pick: shop.id })).toEqual({ own: 'shop', others: ['q1'] });
-    expect(read([q1()], { pick: shop.id })).toEqual({ own: null, others: ['q1'] });
+    expect(read(filings)).toEqual({ own: ['q1'], others: ['shop'] });
+    expect(read(filings, { pick: shop.id })).toEqual({ own: ['shop'], others: ['q1'] });
+    expect(read([q1()], { pick: shop.id })).toEqual({ own: [], others: ['q1'] });
   });
 
   it.each([
@@ -225,7 +225,7 @@ describe('filingsInPeriod', () => {
     ['all business Books, with one Book picked', shop.id, null],
   ] as const)('takes a filing for %s as own', (_name, pick, bookId) => {
     const books = [home, shop];
-    expect(read([q1({ bookId })], { pick, books })).toEqual({ own: 'q1', others: [] });
+    expect(read([q1({ bookId })], { pick, books })).toEqual({ own: ['q1'], others: [] });
   });
 
   it('lists the filing of an archived Book, and only those of the Books in view', () => {
@@ -239,15 +239,16 @@ describe('filingsInPeriod', () => {
     expect(read(filings, { pick: shop.id }).others).toEqual(['shop']);
   });
 
+  // Plan §11 B9: two filings of one period are both own, oldest first.
   it.each([
-    ['the older by creation', 2000, 1000, 'b', 'a'],
-    ['the lower id when both were created together', 1000, 1000, 'a', 'b'],
-  ])('takes %s of two equal filings as own', (_name, first, second, own, other) => {
+    ['the older by creation', 2000, 1000, ['b', 'a']],
+    ['the lower id when both were created together', 1000, 1000, ['a', 'b']],
+  ])('lists both of two equal filings as own, first %s', (_name, first, second, own) => {
     const filings = [
       q1({ id: 'b' as TaxFilingId, createdAt: utcMillis(second) }),
       q1({ id: 'a' as TaxFilingId, createdAt: utcMillis(first) }),
     ];
-    expect(read(filings)).toEqual({ own, others: [other] });
+    expect(read(filings)).toEqual({ own, others: [] });
   });
 
   it('sorts the others by first day, last day, Book order with all first, then id', () => {
@@ -263,12 +264,12 @@ describe('filingsInPeriod', () => {
   });
 
   it('gives nothing with Home in view', () => {
-    expect(read([q1(), january], { pick: 'home' })).toEqual({ own: null, others: [] });
+    expect(read([q1(), january], { pick: 'home' })).toEqual({ own: [], others: [] });
   });
 
   it('gives nothing for All time', () => {
     const over = { pick: 'business', period: ALL_TIME } as const;
-    expect(read([q1(), january], over)).toEqual({ own: null, others: [] });
+    expect(read([q1(), january], over)).toEqual({ own: [], others: [] });
   });
 });
 
