@@ -1,11 +1,5 @@
 /** A Device whose Main Currency is USD, with everything that can name its Default Account. */
-import {
-  type AccountId,
-  type CurrencyCode,
-  DEFAULT_ACCOUNT_ID,
-  type SavedReportId,
-  utcMillis,
-} from '@/domain';
+import { type CurrencyCode, DEFAULT_ACCOUNT_ID, type SavedReportId, utcMillis } from '@/domain';
 
 import type { Statement } from '../../client/db-client';
 import { setDevicePreferenceStatement } from '../../repositories/device-preferences-repository';
