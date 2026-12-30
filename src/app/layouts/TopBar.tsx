@@ -1,5 +1,6 @@
 import { useSyncStatus } from '@/db';
 import { type Book, type BookScope } from '@/domain';
+import { cn } from 'cn';
 import { SettingsIcon, TriangleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
@@ -41,7 +42,10 @@ function IconLink({
     <Link
       to={to}
       aria-label={label}
-      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-accent ${colour}`}
+      className={cn(
+        'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md hover:bg-accent',
+        colour,
+      )}
     >
       <Icon className="size-5" aria-hidden="true" />
     </Link>

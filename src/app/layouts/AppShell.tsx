@@ -27,6 +27,7 @@ const BackupReminderBanner = lazyNamed(
   () => import('./BackupReminderBanner'),
   'BackupReminderBanner',
 );
+const UNDER_SAVES = [SyncBanner, AutoPayRunner, CountedBalanceBanner, BackupReminderBanner];
 
 /** The frame around every Workspace: bars, a banner slot and the current page. */
 export function AppShell() {
@@ -75,18 +76,12 @@ export function AppShell() {
           <Suspense fallback={null}>
             <RefusedSaves saves={refused.saves} dismiss={refused.dismiss} />
           </Suspense>
-          <Suspense fallback={null}>
-            <SyncBanner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <AutoPayRunner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <CountedBalanceBanner />
-          </Suspense>
-          <Suspense fallback={null}>
-            <BackupReminderBanner />
-          </Suspense>
+          {/* Each in its own Suspense, so one that still loads holds no other back. */}
+          {UNDER_SAVES.map((Part, place) => (
+            <Suspense key={place} fallback={null}>
+              <Part />
+            </Suspense>
+          ))}
           <main className="mx-auto w-full max-w-[1472px] flex-1 px-4 py-6">
             <TopBarScopeContext value={setScope}>
               <ViewedScopeContext value={scope}>
