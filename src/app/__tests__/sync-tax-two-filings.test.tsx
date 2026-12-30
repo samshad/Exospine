@@ -185,6 +185,6 @@ describe('two filings from a merge of two Devices (§11 B9)', () => {
     await screenOf(b);
     await button('Mark Q3 2026 as Filed');
     expect(await filingButtons()).toEqual([]);
-    await tileName(/^(?!.*Filed$)/);
+    await tileName(/^(?!.*filed$)/i);
   });
 });

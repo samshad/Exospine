@@ -116,7 +116,7 @@ describe('two filings of one period (§11 B9)', () => {
     await waitFor(() => {
       expect(screen.queryByText(DATE_B)).toBeNull();
     });
-    await tileName(/^(?!.*Filed$)/);
+    await tileName(/^(?!.*filed$)/i);
   });
 
   const SAME = 'Filed on Oct 15, 2026';
