@@ -7,23 +7,52 @@ import {
   expect,
   type Locator,
   type Page,
+  type Request,
   test as base,
 } from '@playwright/test';
+
+import { routeDrive } from './drive/drive-http';
+import { DriveStore } from './drive/drive-store';
+import { holdOffline } from './offline';
 
 export const APP = 'http://localhost:4174';
 export const SESSION = '__Host-exospine-session';
 
-/** A test that fails when anything it loaded was not on this machine. */
+/**
+ * A test that fails when anything it loaded was not on this machine. Drive is the fake's, in every
+ * context: a request to it passes only when the fake answered.
+ */
 export const test = base.extend<{ staysHome: undefined }>({
   staysHome: [
-    async ({ context }, use) => {
-      const hosts = new Set<string>();
-      context.on('request', (request) => {
-        const url = new URL(request.url());
-        if (url.protocol.startsWith('http')) hosts.add(url.hostname);
-      });
+    async ({ browser, context }, use) => {
+      const drive = new DriveStore();
+      const away: Request[] = [];
+      const answered = new Set<Request>();
+      const watch = async (watched: BrowserContext) => {
+        watched.on('request', (request) => {
+          const url = new URL(request.url());
+          const local = /(^|\.)localhost$/.test(url.hostname);
+          if (url.protocol.startsWith('http') && !local) away.push(request);
+        });
+        await holdOffline(watched);
+        await routeDrive(watched, drive, { answered: (request) => answered.add(request) });
+      };
+      await watch(context);
+      // A context that a test makes itself is watched too.
+      const make = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const made = await make(options);
+        await watch(made);
+        return made;
+      };
       await use(undefined);
-      expect([...hosts].filter((host) => !/(^|\.)localhost$/.test(host))).toEqual([]);
+      browser.newContext = make;
+      // An answer may still be on its way; what the fake never answers stays in the list.
+      await expect
+        .poll(() =>
+          away.filter((one) => !answered.has(one)).map((one) => new URL(one.url()).hostname),
+        )
+        .toEqual([]);
     },
     { auto: true },
   ],
@@ -108,4 +137,38 @@ export async function expectNoControls(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Google Sync', exact: true })).toBeHidden();
   await expect(button(page, 'Logout')).toBeHidden();
   await expect(button(page, 'Sign in with Google')).toBeHidden();
+}
+
+/**
+ * Expired: "Sign-in expired" and "Sign in with Google" stand twice on purpose, in the pinned notice
+ * and in M5.1's state (plan §9 `sign-in-expired`, §11 B6 "pinned notices; sign-in state").
+ */
+export async function expectExpired(page: Page) {
+  const says = page.getByText('Sign-in expired', { exact: true });
+  const state = page.getByRole('status').filter({ hasText: /^Sign-in expired$/ });
+  const noticeLine = says.and(page.locator(':not([role="status"])')).locator('..');
+  const notice = button(noticeLine, 'Sign in with Google');
+  const again = button(button(page, 'Logout').locator('..'), 'Sign in with Google');
+  await expect(says).toHaveCount(2);
+  await expect(button(page, 'Sign in with Google')).toHaveCount(2);
+  for (const one of [state, notice, again]) await expect(one).toBeVisible();
+  return { notice, again };
+}
+
+/**
+ * After "Sign out" a tied Device keeps the section (Boss Man, 2026-12-30, #33; SRS 02 §5.1.9, plan
+ * §11 B8): "Local only", "Device name" and "Sign in with Google", so the person can sign in again.
+ */
+export async function expectSignedOut(page: Page, email: string): Promise<void> {
+  const section = page
+    .locator('div')
+    .filter({ has: page.getByRole('heading', { name: 'Google Sync', exact: true }) })
+    .filter({ hasNotText: 'Backup & Restore' })
+    .first();
+  await expect(section.getByText('Local only', { exact: true })).toBeVisible();
+  await expect(section.getByLabel('Device name')).toBeVisible();
+  await expect(button(section, 'Sign in with Google')).toBeVisible();
+  await expect(button(page, 'Sign in with Google')).toHaveCount(1);
+  await expect(button(page, 'Logout')).toHaveCount(0);
+  await expect(page.getByText(email)).toHaveCount(0);
 }

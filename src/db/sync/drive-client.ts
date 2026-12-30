@@ -16,7 +16,7 @@ import {
 
 const FILES = `${DRIVE_ORIGIN}/drive/v3/files`;
 const UPLOAD = `${DRIVE_ORIGIN}/upload/drive/v3/files`;
-const FILE_FIELDS = 'id,name,headRevisionId,createdTime,properties';
+const FILE_FIELDS = 'id,name,headRevisionId,createdTime,size,properties';
 const LIST_FIELDS = `nextPageToken,incompleteSearch,files(${FILE_FIELDS})`;
 const FOLDER = 'appDataFolder';
 const JSON_TYPE = 'application/json';
@@ -37,11 +37,13 @@ function readProperties(value: unknown): DriveProperties {
 /** Null when a field is missing. A file of ours must have a revision. */
 function readFile(value: unknown): DriveFile | null {
   if (!isRecord(value)) return null;
-  const { id, name, createdTime, headRevisionId, properties } = value;
+  const { id, name, createdTime, headRevisionId, size, properties } = value;
   if (!isText(id) || !isText(name) || !isText(createdTime)) return null;
   if (!isText(headRevisionId) && readDriveName(name) !== null) return null;
   const revision = isText(headRevisionId) ? headRevisionId : '';
-  return { id, name, revision, createdTime, properties: readProperties(properties) };
+  // Drive gives the size as text, and none for a file that is not ours and has no content.
+  const bytes = isText(size) ? Number(size) || 0 : 0;
+  return { id, name, revision, createdTime, size: bytes, properties: readProperties(properties) };
 }
 
 interface Page {
@@ -156,20 +158,29 @@ async function upload(
 }
 
 export function createDriveClient(deps: DriveRequestDeps): DrivePort {
-  const drive = createDriveRequest(deps);
+  const requests = createDriveRequest(deps);
+  // `forCall` comes before any await, in every method.
   return {
-    list: () => list(drive),
+    list: () => list(requests.forCall()),
     async download(id) {
+      const drive = requests.forCall();
       const url = `${FILES}/${encodeURIComponent(id)}?alt=media`;
       const sent = await drive.send({ method: 'GET', url });
       if (!sent.ok) return sent;
       return succeeded(sent.value) ? ok(sent.value.text) : err(drive.faultOf(sent.value));
     },
     create: (name, properties, text) =>
-      upload(drive, 'POST', UPLOAD, { name, parents: [FOLDER], properties }, text),
+      upload(requests.forCall(), 'POST', UPLOAD, { name, parents: [FOLDER], properties }, text),
     update: (id, properties, text) =>
-      upload(drive, 'PATCH', `${UPLOAD}/${encodeURIComponent(id)}`, { properties }, text),
+      upload(
+        requests.forCall(),
+        'PATCH',
+        `${UPLOAD}/${encodeURIComponent(id)}`,
+        { properties },
+        text,
+      ),
     async remove(id) {
+      const drive = requests.forCall();
       const url = `${FILES}/${encodeURIComponent(id)}`;
       const sent = await drive.send({ method: 'DELETE', url });
       if (!sent.ok) return sent;

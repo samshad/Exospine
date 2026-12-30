@@ -63,7 +63,7 @@ export function insertRowStatement(
 }
 
 export function buildRestoreStatements(
-  envelope: BackupEnvelope,
+  envelope: Pick<BackupEnvelope, 'data'>,
   currentPrimaryId: AccountId | null,
   nextPrimaryId: AccountId | null,
 ): Statement[] {

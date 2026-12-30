@@ -23,5 +23,10 @@ export function DatabaseProvider({ database, children }: DatabaseProviderProps) 
     });
   }, [database, queryClient]);
 
+  // Once per database: a second call does nothing.
+  useEffect(() => {
+    database.sync.connect(queryClient);
+  }, [database, queryClient]);
+
   return <DatabaseContext value={database}>{children}</DatabaseContext>;
 }

@@ -65,16 +65,21 @@ export function goneWrite(key: SaveKey): UnaskedWrite<GoneResult> {
   return { key, statements: [], result: { kind: 'gone' } };
 }
 
-/** One mutation per user action: one Save Tracker call, then refresh each listed query. */
+/**
+ * One mutation per user action: one Save Tracker call, then refresh each listed query. A plan
+ * answers a Promise only when its statements are loaded on demand.
+ */
 export function usePlannedWrite<Input, Output = void>(
-  plan: (input: Input, now: UtcMillis) => UnaskedWrite<Output>,
+  plan: (input: Input, now: UtcMillis) => UnaskedWrite<Output> | Promise<UnaskedWrite<Output>>,
   invalidate: readonly QueryKey[],
 ): UseMutationResult<Output, DbError, Input> {
   const { tracker } = useDatabase();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: Input) => {
-      const { key, statements, result } = plan(input, utcMillis(deviceNow()));
+      const planned = plan(input, utcMillis(deviceNow()));
+      // Awaited only when it is a Promise: a plan that answers directly reaches the Tracker at once.
+      const { key, statements, result } = planned instanceof Promise ? await planned : planned;
       await saveThroughTracker(tracker, key, statements);
       return result;
     },

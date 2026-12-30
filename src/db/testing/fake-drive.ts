@@ -51,12 +51,13 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
   let made = 0;
   let revisions = 0;
 
-  const fileOf = ({ id, name, revision, createdTime, properties }: FakeStoredFile): DriveFile => ({
-    id,
-    name,
-    revision,
-    createdTime,
-    properties: { ...properties },
+  const fileOf = (file: FakeStoredFile): DriveFile => ({
+    id: file.id,
+    name: file.name,
+    revision: file.revision,
+    createdTime: file.createdTime,
+    size: file.size,
+    properties: { ...file.properties },
   });
 
   /** One request: it waits while held, then works unless a fault was set for it. */
@@ -85,7 +86,8 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
   ): DriveFile {
     revisions += 1;
     const revision = `revision-${String(revisions)}`;
-    const file = { id, name, createdTime, revision, properties: { ...properties }, text };
+    const size = new TextEncoder().encode(text).byteLength;
+    const file = { id, name, createdTime, revision, size, properties: { ...properties }, text };
     stored.set(id, file);
     return fileOf(file);
   }
@@ -147,3 +149,6 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
     },
   };
 }
+
+/** The `drive` of `StartupDeps` for a test that only has to start the app. */
+export const openFakeDrive = (): Promise<FakeDrive> => Promise.resolve(createFakeDrive());

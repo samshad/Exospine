@@ -1,7 +1,10 @@
 import { useDeviceToday } from '@/components/domain';
+import { OFFLINE_TEXT, STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
 import {
   BACKUP_MIME,
+  OfflineRestoreError,
   parseAndVerifyBackup,
+  SavingRestoreError,
   UnsavedRestoreError,
   useBackupRestore,
   useCsvExport,
@@ -34,6 +37,13 @@ function formatRestoreError(message: string): string {
   return message === UNSUPPORTED_FILE_TEXT
     ? UNSUPPORTED_FILE_TEXT
     : `Couldn't restore backup: ${message}`;
+}
+
+/** The line of a Restore that did not start and keeps its file; null for any other failure. */
+function notStartedText(error: unknown): string | null {
+  if (error instanceof SavingRestoreError) return STILL_SAVING_TEXT;
+  if (error instanceof OfflineRestoreError) return OFFLINE_TEXT;
+  return error instanceof UnsavedRestoreError ? formatRestoreError(error.message) : null;
 }
 
 async function validateBackupFile(file: File): Promise<Result<PendingRestoreFile, string>> {
@@ -160,10 +170,11 @@ export function useDataBackup(onResetBookScope?: () => void): DataBackupState {
           toast.success(message);
         })
         .catch((error: unknown) => {
-          if (error instanceof UnsavedRestoreError) {
+          const notStarted = notStartedText(error);
+          if (notStarted !== null) {
             // The dialog stays with its file, and shows the line itself: no toast.
             confirmed.current = false;
-            setRestoreError(formatRestoreError(error.message));
+            setRestoreError(notStarted);
             return;
           }
           setPendingRestore(null);

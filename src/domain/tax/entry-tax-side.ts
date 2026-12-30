@@ -1,6 +1,5 @@
 import { type Entry, toCountableEntry } from '../entries/entry';
-import type { CategoryKind } from '../entries/entry-facts';
-import { entryHasTax } from '../entries/entry-filter';
+import { type CategoryKind, entryHasTax } from '../entries/entry-facts';
 import { isRefund } from '../entries/refund';
 
 export type TaxSide = 'paid' | 'collected';

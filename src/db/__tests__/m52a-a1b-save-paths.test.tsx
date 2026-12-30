@@ -118,6 +118,8 @@ describe('A1b save paths — worked-out next ids and settleSave', () => {
       title: 'Keep me',
       dueOn: '2027-01-25',
     });
+    const ids = await database.client.query<{ id: string }>('SELECT id FROM entries ORDER BY id');
+    expect(ids.map((r) => r.id)).toEqual(['e2', 'e2_n1']);
   });
 
   it('edit with next row when marker is older writes BOTH the edit and the next row', async () => {

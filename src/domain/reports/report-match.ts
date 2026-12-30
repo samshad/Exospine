@@ -7,9 +7,9 @@ import { amountBounds, type AmountBound } from '../entries/amount-bounds';
 import type { CurrencyCode } from '../money/currency-code';
 import { countsToward } from '../entries/counting';
 import { toCountableEntry, type Entry, type EntryId } from '../entries/entry';
+import { entryHasTax } from '../entries/entry-facts';
 import {
   EMPTY_FILTER,
-  entryHasTax,
   entryMatchesFilter,
   type EntryFilter,
   type EntryFilterContext,

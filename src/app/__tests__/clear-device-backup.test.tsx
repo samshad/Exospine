@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordFiles } from './helpers/record-files';
 import { renderApp } from './helpers/render-app';
 import { faultyApp, isClear, type User } from './helpers/restore-clear-app';
 
@@ -20,23 +21,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-
-/** Every file the app hands to the browser, by name and content. */
-function recordFiles() {
-  const blobs: Blob[] = [];
-  const files: { name: string; blob: Blob | undefined }[] = [];
-  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
-    blobs.push(blob as Blob);
-    return 'blob:mock-url';
-  });
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    files.push({ name: this.download, blob: blobs.at(-1) });
-  });
-  return files;
-}
 
 /** Settings over one saved Entry; counts the writes of a clear. */
 async function openSettings() {

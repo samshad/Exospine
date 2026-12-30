@@ -85,11 +85,11 @@ function mergeTable<R extends object>(
 }
 
 /**
- * Merges this Device's data with the files of other Devices (ADR 0062). The newer row wins, a
+ * Merges this Device's data with the files of other Devices. The newer row wins, a
  * Delete Marker at or after it removes it, and the order of the files does not matter.
  *
  * `autoMade`: the item keys (`transfer_group` for a Transfer half, else the id) of the Entries
- * that Auto-pay made here and that nobody has touched or uploaded since.
+ * that Auto-pay made here and that nobody has touched or uploaded since (ADR 0064).
  */
 export function mergeData(
   local: BackupData,

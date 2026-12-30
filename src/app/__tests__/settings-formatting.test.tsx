@@ -6,6 +6,7 @@ import {
   fixedOwnership,
   testAccount,
 } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CurrencyCode } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -57,6 +58,7 @@ describe('Formatting & Regional (/settings/formatting)', () => {
         requestPersistence: () => Promise.resolve(),
         storage,
         login: createFakeLoginPort(),
+        drive: openFakeDrive,
       });
       if (result.kind === 'ready' && !seeded) {
         seeded = true;

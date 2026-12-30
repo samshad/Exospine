@@ -200,16 +200,12 @@ async function budgetStatements(
     );
 }
 
-/** Merging the Primary Account moves Primary with it, decided on what is stored when the batch runs. */
-const movePrimaryStatement = (source: Account, target: Account): Statement =>
-  setDevicePreferenceStatement(
-    'primaryAccountId',
-    primaryAfterMerge(source, target, source.id) ?? target.id,
-    {
-      sql: `EXISTS (SELECT 1 FROM device_preferences WHERE key = 'primaryAccountId' AND value = ?)`,
-      params: [source.id],
-    },
-  );
+/** Moves Primary from `from` to `to`, decided on what is stored when the batch runs. */
+export const movePrimaryStatement = (from: string, to: string): Statement =>
+  setDevicePreferenceStatement('primaryAccountId', to, {
+    sql: `EXISTS (SELECT 1 FROM device_preferences WHERE key = 'primaryAccountId' AND value = ?)`,
+    params: [from],
+  });
 
 /**
  * Atomic Account Merge batch (02 §4.3.9, ADR 0012): moves every Entry on the source at write time
@@ -258,7 +254,7 @@ export async function mergeAccountStatements(
     )),
     ...binMergeStatements(binItems, source, target, now),
     dropCountedWatchesStatement(source.id, target.id),
-    movePrimaryStatement(source, target),
+    movePrimaryStatement(source.id, primaryAfterMerge(source, target, source.id) ?? target.id),
     removeSourceStatement(source.id),
   ];
   const notDefault = { sql: 'is_default = 0', params: [] };

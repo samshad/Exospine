@@ -25,6 +25,7 @@ import { goalStatement, testGoal } from '../testing/goal-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
 import { wrapperFor } from '../testing/query-wrapper';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 
 export const CHEQUING = 'chq' as AccountId;
@@ -50,6 +51,7 @@ export async function openApp(seed: readonly Statement[] = []) {
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (started.kind !== 'ready') throw new Error('database did not start');
   const { database } = started;

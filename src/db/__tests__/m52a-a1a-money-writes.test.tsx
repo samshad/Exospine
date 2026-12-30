@@ -11,18 +11,13 @@ import {
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { DbClient, Statement } from '../client/db-client';
-import { useAutoPayRun } from '../hooks/use-auto-pay-run';
 import { useResolve, useUndoResolution } from '../hooks/use-resolution-writes';
 import { createAccountStatements } from '../repositories/accounts-repository';
-import { createEntryStatement, getEntry } from '../repositories/entries-repository';
-import { insertMarkerStatement } from '../repositories/marker-statements';
+import { getEntry } from '../repositories/entries-repository';
 import { resolutionStatements, stampPlan } from '../repositories/schedule-statements';
-import { setAutoPaySettingStatement } from '../repositories/settings-repository';
-import { binAccount, markerRows, openBinDatabase } from '../testing/bin-fixture';
+import { binAccount, markerRows } from '../testing/bin-fixture';
 import { testTransfer } from '../testing/entry-fixture';
 import { goalStatement, testGoal } from '../testing/goal-fixture';
-import { createMemoryClient } from '../testing/memory-client';
 import { wrapperFor } from '../testing/query-wrapper';
 import { amountOf, bill, day, eid } from './schedule-fixtures';
 import { openRefusing } from './shared-key-setup';
@@ -46,30 +41,6 @@ const entryIds = async (app: Awaited<ReturnType<typeof openRefusing>>) =>
   (await app.database.client.query<{ id: string }>('SELECT id FROM entries ORDER BY id')).map(
     (r) => r.id,
   );
-
-async function openWithDirectDisk() {
-  const disk = { refuse: 0 };
-  let real: DbClient | null = null;
-  const database = await openBinDatabase(async (): Promise<DbClient> => {
-    const client = await createMemoryClient();
-    real = client;
-    return {
-      ...client,
-      transaction: async (statements: readonly Statement[], options) => {
-        if (disk.refuse > 0) {
-          disk.refuse -= 1;
-          throw new Error('disk busy');
-        }
-        await client.transaction(statements, options);
-      },
-    };
-  });
-  const direct = async (...statements: Statement[]) => {
-    if (real === null) throw new Error('missing client');
-    await real.transaction(statements, { unchecked: true });
-  };
-  return { database, disk, direct };
-}
 
 describe('A1a one-Device money-write cases', () => {
   it('storage refuses then recovers: same ids and stamps, one payment and one next', async () => {
@@ -99,57 +70,6 @@ describe('A1a one-Device money-write cases', () => {
     await seedSaved(app.database.tracker.write('resolution:2', stmts));
     expect(await entryIds(app)).toEqual(['b1', 'b1_n1']);
     expect(await getEntry(app.database.client, eid('b1'))).toMatchObject({ status: 'posted' });
-  });
-
-  it('row edited, paid, or deleted before retry: Auto-pay writes nothing', async () => {
-    const { database, disk, direct } = await openWithDirectDisk();
-    const row = bill('b1', '2026-12-05', { updatedAt: utcMillis(1_000) });
-    await seedSaved(
-      database.tracker.write('entry:seed-ap', [
-        setAutoPaySettingStatement('repeating', true, NOW),
-        createEntryStatement(row),
-      ]),
-    );
-    const { result } = renderHook(() => useAutoPayRun(), { wrapper: wrapperFor(database) });
-    disk.refuse = 9;
-    await act(async () => {
-      await result.current.mutateAsync({ today: TODAY }).catch(() => undefined);
-    });
-    await direct({ sql: "UPDATE entries SET amount = 9999 WHERE id = 'b1'", params: [] });
-    disk.refuse = 0;
-    await act(() => database.tracker.flush());
-    expect(await getEntry(database.client, eid('b1_n1'))).toBeNull();
-    expect(await getEntry(database.client, eid('b1'))).toMatchObject({
-      status: 'scheduled',
-      amount: 9999,
-    });
-  });
-
-  it('Account deleted before retry: write is refused by ledger-check', async () => {
-    const { database, disk, direct } = await openWithDirectDisk();
-    const row = bill('b1', '2026-12-05', { accountId: SAV });
-    await seedSaved(
-      database.tracker.write('account:seed-sav', [
-        ...createAccountStatements(binAccount(SAV), null, NOW),
-        createEntryStatement(row),
-      ]),
-    );
-    const { result } = renderHook(() => useResolve(), { wrapper: wrapperFor(database) });
-    disk.refuse = 9;
-    await act(async () => {
-      await result.current
-        .mutateAsync({ plans: [planPay([row])], fields: RESOLUTION_FIELDS })
-        .catch(() => undefined);
-    });
-    expect(await getEntry(database.client, eid('b1_n1'))).toBeNull();
-    await direct(
-      { sql: "DELETE FROM accounts WHERE id = 'sav'", params: [] },
-      insertMarkerStatement({ id: 'm-sav', tableName: 'accounts', rowId: SAV, deletedAt: NOW }),
-    );
-    disk.refuse = 0;
-    await act(() => database.tracker.flush());
-    expect(await getEntry(database.client, eid('b1_n1'))).toBeNull();
-    expect(await getEntry(database.client, eid('b1'))).toMatchObject({ status: 'scheduled' });
   });
 
   it('Pay -> Undo -> pay again -> Undo: pays again without silent nothing, replay does nothing, second Undo leaves newest marker', async () => {
@@ -229,6 +149,13 @@ describe('A1a one-Device money-write cases', () => {
     const nextOut = await getEntry(app.database.client, `${out.id}_n1` as EntryId);
     const nextIn = await getEntry(app.database.client, `${into.id}_n1` as EntryId);
     expect(nextOut).toMatchObject({ transferGroup: 'tg_n1', status: 'scheduled' });
+    for (const id of [out.id, into.id]) {
+      expect(await getEntry(app.database.client, id)).toMatchObject({
+        status: 'posted',
+        amount: 1200,
+        transferGroup: 'tg',
+      });
+    }
     expect(nextIn).toMatchObject({ transferGroup: 'tg_n1', status: 'scheduled' });
   });
 

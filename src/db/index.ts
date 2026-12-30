@@ -8,6 +8,7 @@ export * from './budgets';
 export * from './goals';
 export * from './loans';
 export * from './reports';
+export * from './sync-device';
 export * from './tax';
 export { useDatabase } from './hooks/database-context';
 export { type FiledQuestionPort, FiledQuestionProvider } from './hooks/filed-question-port';
@@ -92,6 +93,7 @@ export {
 } from './hooks/use-category-merge';
 export { type MergeAccountsInput, useMergeAccounts } from './hooks/use-account-merge';
 export * from './hooks/use-clear-device';
+export { useEraseAllData } from './hooks/use-erase-all-data';
 export { AnswerLostError } from './client/storage-error';
 export { errorMessage } from './client/error-message';
 export {
@@ -217,6 +219,9 @@ export type { FilteredPage } from './repositories/filtered-entries';
 export { LoanRowUndoError } from './repositories/recently-deleted-undo-loans';
 export type { WaitingQuery } from './repositories/schedule-queries';
 export type { SelectionRow } from './repositories/selection-rows';
+export { type SyncActions, useSyncActions, useSyncStatus } from './hooks/use-sync';
+export type { DrivePort, DriveToken } from './sync/drive-port';
+export type { SyncService } from './sync/sync-service';
 export { browserKeyValueStore, type KeyValueStore } from './save/ports';
 export { type SaveKey, saveKeys } from './save/save-keys';
 export type { SaveState } from './save/save-state';

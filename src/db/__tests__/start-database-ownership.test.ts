@@ -7,6 +7,7 @@ import { startDatabase, type StartupResult } from '../startup/start-database';
 import { fixedOwnership } from '../testing/fake-tabs';
 import { createMemoryClient } from '../testing/memory-client';
 import { createMemoryStorage } from '../testing/memory-storage';
+import { openFakeDrive } from '../testing/fake-drive';
 import { createFakeLoginPort } from '../testing/fake-login-port';
 import type { OwnershipState, TabOwnership } from '../tabs/tab-ownership';
 
@@ -64,6 +65,7 @@ async function started(
     requestPersistence: () => Promise.resolve(),
     storage: createMemoryStorage(),
     login: createFakeLoginPort(),
+    drive: openFakeDrive,
   });
   if (result.kind !== 'ready') throw new Error(`expected ready, got ${result.kind}`);
   return result.database;

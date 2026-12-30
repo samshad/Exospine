@@ -1,5 +1,6 @@
 import { createTabOwnership, saveKeys, startDatabase, type StartupResult } from '@/db';
 import { createFakeBrowser, createMemoryClient, createMemoryStorage } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort, type FakeLoginPort } from '@/db/testing/fake-login-port';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,6 +33,7 @@ function tab(
       requestPersistence: () => Promise.resolve(),
       storage: storage.otherTab(),
       login,
+      drive: openFakeDrive,
     });
     if (result.kind === 'ready') {
       await result.database.tracker.write(saveKeys.preference('seed'), ONBOARDED);

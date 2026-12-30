@@ -1,4 +1,12 @@
-import { AnswerLostError, StoppedTabClearError, useClearDevice } from '@/db';
+import { STILL_SAVING_TEXT } from '@/shared/lib/sync-texts';
+import {
+  AnswerLostError,
+  ClearSafetyBackupError,
+  SavingClearError,
+  StoppedTabClearError,
+  useClearDevice,
+  useSyncStatus,
+} from '@/db';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import {
   CLEAR_ANSWER_LOST_TEXT,
@@ -14,6 +22,7 @@ import { forgetImportToast } from './held-imports';
 
 /** What a Clear This Device that did not save says. */
 function clearFailureText(error: unknown): string {
+  if (error instanceof SavingClearError) return STILL_SAVING_TEXT;
   if (error instanceof AnswerLostError) return CLEAR_ANSWER_LOST_TEXT;
   return error instanceof StoppedTabClearError ? OTHER_TAB_TEXT : CLEAR_FAILED_TEXT;
 }
@@ -26,6 +35,12 @@ export interface ClearDeviceDialogState {
   readonly onOpenClearDialog: () => void;
   readonly onClearDialogOpenChange: (open: boolean) => void;
   readonly onConfirmClearDevice: () => void;
+  /** No Safety Backup could be saved and nothing was cleared: the box asks what to do. */
+  readonly askWithoutCopy: boolean;
+  /** The yes to that question, and nothing else. */
+  readonly onConfirmWithoutCopy: () => void;
+  /** An Erase All Data is not done: a Clear drops it, and files not deleted yet stay in Drive. */
+  readonly filesStayInDrive: boolean;
 }
 
 /** Container hook for the Clear This Device box, on each page that draws it. */
@@ -45,15 +60,17 @@ export function useClearDeviceDialog(
   });
 
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
+  const [askWithoutCopy, setAskWithoutCopy] = useState(false);
+  const filesStayInDrive = useSyncStatus().job === 'erase';
   const clearOnce = useWriteOnce();
   // Read by the page, which holds Back while the Device is being cleared.
   const clearing = useRef(false);
-  const onConfirmClearDevice = () => {
+  const clear = (input?: { readonly withoutSafetyBackup: true }) => {
     if (clearDeviceMutation.isPending) return;
     // A failed clear keeps the dialog open, to be pressed again.
     void clearOnce(() => {
       clearing.current = true;
-      return clearDeviceMutation.mutateAsync().finally(() => {
+      return clearDeviceMutation.mutateAsync(input).finally(() => {
         clearing.current = false;
       });
     })?.then(
@@ -62,6 +79,17 @@ export function useClearDeviceDialog(
         forgetImportToast();
       },
       (error: unknown) => {
+        if (error instanceof ClearSafetyBackupError) {
+          // The question takes the button's place: the same press must not answer it.
+          guardSecondPress();
+          setAskWithoutCopy(true);
+          return;
+        }
+        if (error instanceof SavingClearError && input?.withoutSafetyBackup) {
+          // Back to the plain Clear, which tries the copy again. The button changes under the press.
+          guardSecondPress();
+          setAskWithoutCopy(false);
+        }
         toastIfNotKept(error, clearFailureText(error));
       },
     );
@@ -72,12 +100,21 @@ export function useClearDeviceDialog(
     isClearing: clearDeviceMutation.isPending,
     isClearRunning: () => clearing.current,
     onOpenClearDialog: () => {
+      setAskWithoutCopy(false);
       setClearDialogOpen(true);
     },
     onClearDialogOpenChange: (open: boolean) => {
       if (clearDeviceMutation.isPending) return;
       setClearDialogOpen(open);
+      setAskWithoutCopy(false);
     },
-    onConfirmClearDevice,
+    onConfirmClearDevice: () => {
+      clear();
+    },
+    askWithoutCopy,
+    onConfirmWithoutCopy: () => {
+      clear({ withoutSafetyBackup: true });
+    },
+    filesStayInDrive,
   };
 }

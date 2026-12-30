@@ -13,6 +13,7 @@ const jsonResponse = (body: unknown, status: number, headers?: Record<string, st
 
 const NOW = () => 1_700_000_000_000 as UtcMillis;
 const TOK = () => Promise.resolve('tok');
+const SAME = () => 'account-1';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -36,6 +37,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
         return Promise.resolve(new Response('hello-data', { status: 200 }));
       },
       token,
+      account: SAME,
       now: NOW,
     });
 
@@ -47,6 +49,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
     const failing = createDriveClient({
       fetch: () => Promise.resolve(new Response('unauthorized', { status: 401 })),
       token: token2,
+      account: SAME,
       now: NOW,
     });
     expect(await failing.download('f1')).toEqual({ ok: false, error: { fault: 'signed-out' } });
@@ -58,6 +61,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
     const client = createDriveClient({
       fetch: fetchSpy,
       token: () => Promise.resolve(null),
+      account: SAME,
       now: NOW,
     });
     expect(await client.download('f1')).toEqual({ ok: false, error: { fault: 'signed-out' } });
@@ -66,7 +70,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
 
   it('maps 5xx, 429, and 403 quota/dailyLimitExceeded to busy and parses Retry-After', async () => {
     const make = (res: Response) =>
-      createDriveClient({ fetch: () => Promise.resolve(res), token: TOK, now: NOW });
+      createDriveClient({ fetch: () => Promise.resolve(res), token: TOK, account: SAME, now: NOW });
 
     expect(
       await make(new Response('err', { status: 503, headers: { 'retry-after': '12' } })).download(
@@ -96,7 +100,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
 
   it('maps 403 storageQuotaExceeded to full, 404 to gone, and other 403/400 to failed', async () => {
     const make = (res: Response) =>
-      createDriveClient({ fetch: () => Promise.resolve(res), token: TOK, now: NOW });
+      createDriveClient({ fetch: () => Promise.resolve(res), token: TOK, account: SAME, now: NOW });
 
     expect(
       await make(
@@ -120,6 +124,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
     const netFail = createDriveClient({
       fetch: () => Promise.reject(new TypeError('Failed to fetch')),
       token: TOK,
+      account: SAME,
       now: NOW,
     });
     expect(await netFail.download('f')).toEqual({ ok: false, error: { fault: 'offline' } });
@@ -133,6 +138,7 @@ describe('drive-client fault mapping (§6, Boss-Man #11)', () => {
           });
         }),
       token: TOK,
+      account: SAME,
       now: NOW,
     });
     const pending = slow.download('f');

@@ -10,6 +10,7 @@ import {
   testCategory,
   testEntry,
 } from '@/db/testing';
+import { openFakeDrive } from '@/db/testing/fake-drive';
 import { createFakeLoginPort } from '@/db/testing/fake-login-port';
 import type { AccountId, CategoryId, CivilDate, CurrencyCode, EntryId, MinorUnits } from '@/domain';
 import * as downloadMod from '@/shared/lib/download-csv';
@@ -188,6 +189,7 @@ describe('CSV export flows', () => {
         requestPersistence: () => Promise.resolve(),
         storage: createMemoryStorage(),
         login: createFakeLoginPort(),
+        drive: openFakeDrive,
       });
       if (result.kind === 'ready') {
         await result.database.tracker.write(saveKeys.preference('seed'), seedLedger());
