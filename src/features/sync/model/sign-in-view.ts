@@ -6,6 +6,7 @@ export const MANAGE_SYNC_TEXT = 'Manage Google Sync';
 export const STILL_SAVING_TEXT = 'Exospine is still saving. Try again in a moment.';
 
 export const EXPIRED_TEXT = 'Sign-in expired';
+export const OFFLINE_TEXT = 'Google Drive is unavailable while offline';
 
 const STATE_TEXT: Record<SignInStatus, string> = {
   checking: 'Checking your sign-in…',
@@ -36,14 +37,18 @@ export interface SignInView {
   readonly canSignOut: boolean;
 }
 
-/** What the sign-in controls show; null while they stay hidden. */
+/**
+ * What the sign-in controls show; null while they stay hidden. A `tied` Device keeps them also
+ * while sign-in is not offered, as its status and notices stand among them.
+ */
 export function signInView(
   status: SignInStatus,
   email: string | null,
   offered: boolean,
+  tied = false,
 ): SignInView | null {
   if (status === 'checking' && email === null) return null;
-  if (status === 'local-only' && !offered) return null;
+  if (status === 'local-only' && !offered && !tied) return null;
   return {
     status,
     email,
