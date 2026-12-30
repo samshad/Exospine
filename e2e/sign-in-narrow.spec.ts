@@ -2,6 +2,7 @@
 import { expect } from '@playwright/test';
 
 import { finishFirstRun } from './helpers';
+import { goOffline } from './offline';
 import { expectNoSidewaysScroll, expectWholeText } from './sign-in-layout';
 import {
   APP,
@@ -15,7 +16,7 @@ import {
 
 test.use({ baseURL: APP, viewport: { width: 320, height: 640 } });
 
-test('a 254-character email and the offline badge are whole', async ({ page, context }) => {
+test('a 254-character email and the offline badge are whole', async ({ page }) => {
   const unique = newEmail().split('@')[0] ?? '';
   const domain = '@example.test';
   const email = `${unique}${'x'.repeat(254 - unique.length - domain.length)}${domain}`;
@@ -36,7 +37,7 @@ test('a 254-character email and the offline badge are whole', async ({ page, con
   await expectWholeText(page.getByText(email));
   await expectNoSidewaysScroll(page);
 
-  await context.setOffline(true);
+  await goOffline(page);
   await page.goto('/settings');
   await expectWholeText(page.getByText('Google Drive Offline', { exact: true }));
   await expectNoSidewaysScroll(page);
