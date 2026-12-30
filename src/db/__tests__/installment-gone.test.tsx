@@ -58,7 +58,12 @@ const inputFor = (paying: EntryId | null, loanId = LOAN) => ({
 
 /** Another tab pays with its clock at `at`. */
 async function pay(database: Database, paying: EntryId | null, at: number, loanId = LOAN) {
-  const env = { nextId, groupId: `pay-${String(at)}-${loanId}`, now: utcMillis(at) };
+  const env = {
+    nextId,
+    groupId: `pay-${String(at)}-${loanId}`,
+    now: utcMillis(at),
+    stamp: 'now' as const,
+  };
   const outcome = await payLoan(database.client, inputFor(paying, loanId), env);
   if (!outcome.ok) throw new Error(outcome.error);
   await store(database, outcome.value.statements);
@@ -66,7 +71,7 @@ async function pay(database: Database, paying: EntryId | null, at: number, loanI
 
 /** Another tab edits the Loan to 5 Installments, which replaces those that wait. */
 async function edit(database: Database, at: number) {
-  const env = { groupId: 'edit', nextId, now: utcMillis(at) };
+  const env = { groupId: 'edit', nextId, now: utcMillis(at), stamp: 'now' as const };
   await store(database, await realEdit(database.client, LOAN, { installmentCount: 5 }, env, START));
 }
 
@@ -112,7 +117,8 @@ const CASES: readonly (readonly [string, 'already' | 'not-recorded', Meanwhile])
       await change(db, `UPDATE entries SET updated_at = updated_at + 50 WHERE ${PAYMENT}`);
     },
   ],
-  ['it was paid with the clock set back', 'not-recorded', (db, old) => pay(db, old, BEHIND)],
+  // A1c raises the stamp above the Installment's updated_at even when the clock is set back.
+  ['it was paid with the clock set back', 'already', (db, old) => pay(db, old, BEHIND)],
   [
     'it was paid, and the payment was deleted since',
     'not-recorded',

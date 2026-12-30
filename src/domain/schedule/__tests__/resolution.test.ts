@@ -37,8 +37,8 @@ const base = {
   paidOn: day('2027-02-01'),
   amount: null,
   fromNowOn: false,
-  nextIds: [id('rent2'), id('rent3')],
-  nextGroup: null,
+  fallbackId: () => 'fb',
+  stamp: 'now' as const,
   now: utcMillis(5_000),
 };
 
@@ -58,7 +58,7 @@ describe('planResolution', () => {
     const { next } = planResolution([rent()], base);
     expect(next).toHaveLength(1);
     expect(next[0]).toMatchObject({
-      id: 'rent2',
+      id: 'rent1_n1',
       status: 'scheduled',
       dueOn: '2027-03-05',
       occurredOn: '2027-03-05',
@@ -103,11 +103,11 @@ describe('planResolution', () => {
   it('settles both Transfer halves together and makes both next halves (story 43)', () => {
     const from = rent({ id: id('t1'), kind: 'transfer', transferGroup: 'g1' });
     const to = rent({ id: id('t2'), kind: 'transfer', transferGroup: 'g1', direction: 'inflow' });
-    const plan = planResolution([from, to], { ...base, nextGroup: 'g2' });
+    const plan = planResolution([from, to], base);
     expect(plan.rows.map((r) => r.status)).toEqual(['posted', 'posted']);
     expect(plan.next.map((r) => [r.id, r.transferGroup, r.direction])).toEqual([
-      ['rent2', 'g2', 'outflow'],
-      ['rent3', 'g2', 'inflow'],
+      ['t1_n1', 'g1_n1', 'outflow'],
+      ['t2_n1', 'g1_n1', 'inflow'],
     ]);
   });
 
@@ -176,7 +176,7 @@ describe('planResolution', () => {
     });
     const to = { ...from, id: id('t2'), direction: 'inflow' as const };
     const editedHalves = [from, to].map((r) => ({ ...r, equivalentAmount: amount(1200) }));
-    const both = planResolution(editedHalves, { ...base, nextGroup: 'g2', planned: [from, to] });
+    const both = planResolution(editedHalves, { ...base, planned: [from, to] });
     expect(both.rows.map((r) => r.equivalentAmount)).toEqual([1200, 1200]);
     expect(both.next.map((r) => r.equivalentAmount)).toEqual([900, 900]);
   });

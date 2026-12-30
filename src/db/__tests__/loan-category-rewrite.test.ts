@@ -67,7 +67,7 @@ async function open(loan: Loan) {
 }
 
 async function save(change: Partial<Loan>, startOn = '2026-12-01') {
-  const env = { groupId: 'g', nextId, now: utcMillis(9) };
+  const env = { groupId: 'g', nextId, now: utcMillis(9), stamp: 'now' as const };
   await client.transaction(await realEdit(client, 'loan-1' as LoanId, change, env, date(startOn)));
 }
 

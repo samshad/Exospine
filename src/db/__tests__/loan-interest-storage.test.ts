@@ -71,7 +71,12 @@ describe('the interest Category and the amount paid each time of a Loan', () => 
       interestCategoryId: 'cat-other' as CategoryId,
       installmentPaymentAmount: 30000 as MinorUnits,
     };
-    const env = { groupId: 'edit', nextId: () => 'none' as EntryId, now: utcMillis(2000) };
+    const env = {
+      groupId: 'edit',
+      nextId: () => 'none' as EntryId,
+      now: utcMillis(2000),
+      stamp: 'now' as const,
+    };
     await writeBin(database, await realEdit(database.client, loan.id, next, env, START));
     expect(await read(database)).toEqual(next);
   });

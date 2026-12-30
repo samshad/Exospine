@@ -286,8 +286,8 @@ describe('Mark paid, sent again', () => {
     paidOn: day('2026-12-06'),
     amount: null,
     fromNowOn: false,
-    nextIds: [eid('q')],
-    nextGroup: null,
+    fallbackId: () => 'fb',
+    stamp: 'now',
     now: LATER,
   });
   const press = { plans: [plan], fields: RESOLUTION_FIELDS };
@@ -295,7 +295,7 @@ describe('Mark paid, sent again', () => {
   it('pays once and makes one next occurrence', async () => {
     const s = await start(source);
     await s.twice(() => s.hooks().resolve.mutateAsync(press));
-    expect(await s.rows()).toEqual(['p 1200', 'q 1200']);
+    expect(await s.rows()).toEqual(['p 1200', 'p_n1 1200']);
     expect((await getEntry(s.db, source.id))?.status).toBe('posted');
   });
 
@@ -307,9 +307,9 @@ describe('Mark paid, sent again', () => {
         .hooks()
         .resolve.mutateAsync(press)
         .finally(async () => {
-          const written = (await getEntry(s.db, eid('q')))?.updatedAt;
+          const written = (await getEntry(s.db, eid('p_n1')))?.updatedAt;
           if (written === undefined) throw new Error('not written');
-          const undo = undoOf(stampPlan(plan, written), written);
+          const undo = undoOf(stampPlan(plan, written));
           takeBack.push(...undoResolutionStatements(undo, utcMillis(written + 1)));
           await s.db.transaction(takeBack);
         });

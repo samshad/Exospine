@@ -11,7 +11,7 @@ import { setAutoPaySettingStatement } from '../repositories/settings-repository'
 import { binEntry, openBinDatabase } from '../testing/bin-fixture';
 import { goalStatement, testGoal } from '../testing/goal-fixture';
 import type { Database } from '../startup/start-database';
-import { amountOf, bill, day, eid } from './schedule-fixtures';
+import { amountOf, bill, day } from './schedule-fixtures';
 
 const NOW = utcMillis(50_000);
 const TODAY = day('2026-12-10');
@@ -55,8 +55,8 @@ async function payNow(database: Database, row: Entry) {
     paidOn: day('2026-12-06'),
     amount: null,
     fromNowOn: false,
-    nextIds: [eid('n1')],
-    nextGroup: null,
+    fallbackId: () => 'fb',
+    stamp: 'now',
     now: NOW,
   });
   // The editor and the list build this plan with no Goal check; the write adds it.
@@ -79,7 +79,7 @@ describe('the Goal stop rule at the write (story 42)', () => {
     const database = await seeded(40000, [row]);
     const { undo } = await payNow(database, row);
     expect(await waitingDates(database)).toEqual(['2027-01-05']);
-    expect(undo[0]?.next).toEqual(['n1']);
+    expect(undo[0]?.next).toEqual([expect.objectContaining({ id: 'c1_n1' })]);
     expect(undo[0]).not.toHaveProperty('goalStopped');
   });
 

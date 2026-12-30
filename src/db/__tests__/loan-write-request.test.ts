@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 const NOW = utcMillis(100);
-const env = { nextId: () => 'unused' as EntryId, groupId: 'g', now: NOW };
+const env = { nextId: () => 'unused' as EntryId, groupId: 'g', now: NOW, stamp: 'now' as const };
 const payment = (amount: number, over: Partial<Entry> = {}): Entry =>
   loanRow('pay', LOAN, 'loan-payment', amount, {
     direction: 'inflow',
