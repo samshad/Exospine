@@ -1,7 +1,6 @@
 /**
- * Plan §13 (QB2), "An Entry form while a merge arrives": "What was typed stays" after a change;
- * untouched, "The form shows the row as it was opened". The merge is a real one from a second
- * Device, and saving, Back or Reload afterwards loses nothing of it.
+ * Plan §13 (QB2), "An Entry form while a merge arrives": what was typed stays; untouched, the newest
+ * row shows (Boss Man, 2026-12-30, fault 7). Saving, Back or Reload afterwards loses nothing.
  */
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -61,6 +60,7 @@ async function mergeArrives(a: Device, b: Device, more?: () => Promise<unknown>)
   await act(() => b.quiet());
 }
 
+const MERGED = { rent: 5000, tea: 1200, coffee: 450 };
 const BUS_MARKER = { table_name: 'entries', row_id: 'bus', deleted_at: 8000 };
 
 /** After one more round both Devices and both Drive files hold exactly `held` (title: cents). */
@@ -105,8 +105,6 @@ describe('§13 a merge arrives while a new Entry is typed', () => {
     expect(form.title).toHaveDisplayValue('Lunch');
     return { a, b, app, user, form };
   }
-
-  const MERGED = { rent: 5000, tea: 1200, coffee: 450 };
 
   it('what was typed stays, and saving it keeps all of the merge', async () => {
     const { a, b, user, form } = await typed();
@@ -159,13 +157,16 @@ async function editing(typeTitle: string | null, sameRow = false) {
   expect(form.title).toBeInTheDocument();
   expect(form.title).toHaveDisplayValue(typeTitle ?? 'tea');
   // A field nobody typed in, of a row changed there too, is judged only on an untouched form.
-  if (!sameRow || typeTitle === null) expect(shownValue(form.amount)).toBe(opened);
+  if (!sameRow) expect(shownValue(form.amount)).toBe(opened);
+  else if (typeTitle === null) {
+    await waitFor(() => {
+      expect(shownValue(form.amount)).toMatch(/^99(\.00)?$/);
+    }, SLOW);
+  }
   return { a, b, app, user, form };
 }
 
 describe('§13 a merge arrives while an Entry is changed', () => {
-  const MERGED = { rent: 5000, tea: 1200, coffee: 450 };
-
   it('what was typed stays, and saving it keeps all of the merge', async () => {
     const { a, b, user, form } = await editing('Green tea');
 
@@ -212,13 +213,17 @@ describe('§13 a merge arrives while an Entry is changed', () => {
 });
 
 describe('§13 a merge arrives while an Entry form is untouched', () => {
-  it('the form shows the row as it was opened', async () => {
-    const { a, b } = await editing(null, true);
+  // Boss Man, 2026-12-30, fault 7: an untouched form shows the newest row.
+  it('the form shows the newest row, and Save keeps it', async () => {
+    const { a, b, user, form } = await editing(null, true);
 
+    // Today's Save of an untouched form writes nothing and leaves the form open.
+    await user.click(form.button('Save'));
+    await act(() => new Promise<void>((done) => setTimeout(done, 1000)));
+
+    expect(shownValue(form.amount)).toMatch(/^99(\.00)?$/);
     await everywhere(a, b, { rent: 5000, tea: 9900, coffee: 450 });
   });
-
-  const MERGED = { rent: 5000, tea: 1200, coffee: 450 };
 
   it('Back asks nothing, saves nothing and keeps all of the merge', async () => {
     const { a, b, app } = await editing(null);
