@@ -14,6 +14,7 @@ import {
   editBill,
   expectSettled,
   goOffline,
+  line,
   ORDERS,
   type Row,
   setClock,
@@ -22,7 +23,14 @@ import {
 } from './helpers/sync-bills';
 import { uploaded } from './helpers/sync-data';
 import { createWorld } from './helpers/sync-devices';
-import { expectRemaining, loanDevices, renameLoan, waiting } from './helpers/sync-installments';
+import {
+  expectRemaining,
+  installments,
+  loanDevices,
+  loanLine,
+  renameLoan,
+  waiting,
+} from './helpers/sync-installments';
 import { pressPay } from './helpers/sync-presses';
 
 const world = createWorld();
@@ -34,12 +42,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** `id status due paid-on cents`, then the note if there is one. */
-const noted = (row: Row) =>
-  [row.id, row.status, row.due_on, row.occurred_on, row.amount]
-    .concat(row.note ? [row.note] : [])
-    .map(String)
-    .join(' ');
+/** `line`, then the note if there is one. */
+const noted = (row: Row) => (row.note ? `${line(row)} ${String(row.note)}` : line(row));
 
 describe.each(ORDERS)('§3 on two whole Devices; %s first', (...order) => {
   const [first, second] = order;
@@ -99,6 +103,19 @@ describe.each(ORDERS)('§3 on two whole Devices; %s first', (...order) => {
     ];
     await expectSettled(world, pair, { rows, gone: [] }, '2026-12-12');
   });
+
+  it('§3: paid by a person, then deleted on the phone: the next bill stays', async () => {
+    const pair = await twoDevices(world, [billOf('2026-12-05')]);
+    goOffline(pair);
+    setClock('2026-12-11');
+    await pressPay(pair.laptop, 'bill', '2026-12-11', 4500);
+    setClock('2026-12-12');
+    await deleteBill(pair.phone, 'bill');
+    await comeOnline(pair[first], pair[second]);
+
+    const rows = ['bill_n1 scheduled 2027-01-05 2027-01-05 4500'];
+    await expectSettled(world, pair, { rows, gone: ['bill'], binned: 1 }, '2026-12-12');
+  });
 });
 
 describe('§3 "An Installment never vanishes"', () => {
@@ -130,12 +147,12 @@ describe('§3 "An Installment never vanishes"', () => {
     const devices = { phone: pair.phone, laptop: pair.laptop, tablet };
     for (const [name, device] of Object.entries(devices)) {
       const held = await waiting(device);
-      expect(
-        held.find((row) => row.id === i1),
-        name,
-      ).toMatchObject({ occurred_on: '2026-12-05', amount: 20000, title });
-      expect(held.map((row) => row.id).sort(), name).toEqual([...ids].sort());
+      expect(held.find((row) => row.id === i1)?.title, name).toBe(title);
+      const stored = await device.query(`SELECT * FROM entries WHERE status = 'scheduled'`);
+      expect(stored.map(loanLine).sort(), name).toEqual(installments(ids).sort());
       const file = await uploaded(world.drive, device);
+      const filed = (file.entries as Row[]).filter((row) => row.status === 'scheduled');
+      expect(filed.map(loanLine).sort(), `${name} file`).toEqual(installments(ids).sort());
       expect(file.entries.map((row) => row.id).sort(), `${name} file`).toEqual(
         (await device.query('SELECT id FROM entries')).map((row) => row.id).sort(),
       );

@@ -151,12 +151,29 @@ export interface Expected {
 
 export type Row = Record<string, unknown>;
 
-/** `id status due paid-on cents`, and `until <day>` for an end date. */
-const line = (row: Row) =>
+/** Nothing for the monthly rule that every seeded bill has; else `every <n> <unit>`. */
+export const rule = (row: Row) =>
+  row.repeat_every === 1 && row.repeat_unit === 'monthly'
+    ? []
+    : ['every', row.repeat_every, row.repeat_unit];
+
+const dated = (row: Row) =>
   [row.id, row.status, row.due_on, row.occurred_on, row.amount]
     .concat(row.repeat_end_on ? ['until', row.repeat_end_on] : [])
-    .map(String)
-    .join(' ');
+    .concat(rule(row));
+
+/** As `line`, with the Account and direction always written: for the halves of a Transfer. */
+export const accountLine = (row: Row) =>
+  [...dated(row), row.account_id, row.direction].map(String).join(' ');
+
+/**
+ * `id status due paid-on cents`, and `until <day>` for an end date. A repeat rule that is not
+ * monthly, and an Account and direction that are not Cash going out, are written too.
+ */
+export const line = (row: Row) =>
+  row.account_id === 'default' && row.direction === 'outflow'
+    ? dated(row).map(String).join(' ')
+    : accountLine(row);
 
 const lines = (rows: readonly unknown[], written = line) => (rows as Row[]).map(written).sort();
 

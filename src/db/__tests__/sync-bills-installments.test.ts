@@ -11,9 +11,11 @@ import {
   expectStored,
   goOffline,
   ORDERS,
+  type Pair,
   setClock,
   start,
 } from './helpers/sync-bills';
+import { uploaded } from './helpers/sync-data';
 import { createWorld } from './helpers/sync-devices';
 import {
   expectRemaining,
@@ -36,6 +38,14 @@ afterEach(() => {
 });
 
 const DAY = '2026-12-12';
+
+/** Both were offline: neither Device file holds the payment of `installment` yet. */
+async function expectNotUploaded(pair: Pair, installment: string) {
+  for (const device of [pair.phone, pair.laptop]) {
+    const file = await uploaded(world.drive, device);
+    expect(file.entries.map((row) => row.id)).not.toContain(`${installment}_p`);
+  }
+}
 const line = loanLine;
 
 describe.each(ORDERS)('§2 Installments on two Devices; %s first', (...order) => {
@@ -51,6 +61,7 @@ describe.each(ORDERS)('§2 Installments on two Devices; %s first', (...order) =>
       await start(device, DAY);
       expect((await waiting(device)).map((row) => row.id)).toEqual(ids.slice(1));
     }
+    await expectNotUploaded(pair, i1);
     await comeOnline(pair[first], pair[second]);
 
     const rows = [principal, `${i1}_p posted 2026-12-05 20000`, ...installments(ids, 1)];
@@ -118,6 +129,7 @@ describe.each(ORDERS)('§2 Installments on two Devices; %s first', (...order) =>
     const titles = (await waiting(pair.phone)).map((row) => row.title);
     setClock(DAY);
     await start(pair.laptop, DAY);
+    await expectNotUploaded(pair, i1);
     await comeOnline(pair[first], pair[second]);
 
     const paid = [principal, `${i1}_p posted 2026-12-05 20000`, ...installments(ids, 1)];

@@ -13,6 +13,7 @@ import {
   goOffline,
   ORDERS,
   type Row,
+  rule,
   setClock,
   start,
   subscription,
@@ -33,9 +34,12 @@ afterEach(() => {
 
 const savings = () => accountStatement(testAccount({ name: 'Savings' }));
 
-/** `id status cents group`. */
+/** `id status cents group account direction`, and the repeat rule if it is not monthly. */
 const half = (row: Row) =>
-  [row.id, row.status, row.amount, row.transfer_group].map(String).join(' ');
+  [row.id, row.status, row.amount, row.transfer_group, row.account_id, row.direction]
+    .concat(rule(row))
+    .map(String)
+    .join(' ');
 
 /** A posted $12.00 Entry, `shop`, on two Devices that are then both offline. */
 async function plainEntry() {
@@ -55,7 +59,11 @@ describe.each(ORDERS)('§3 half a Transfer never stays alone; %s first', (...ord
     await switchToTransfer(pair.laptop, 'shop', 'in-laptop', 'g-laptop');
     await comeOnline(pair[first], pair[second]);
 
-    const rows = ['in-laptop posted 1200 g-laptop', 'shop posted 1200 g-laptop'];
+    // A plain or one-off row has no repeat rule.
+    const rows = [
+      'in-laptop posted 1200 g-laptop acc-1 inflow every null null',
+      'shop posted 1200 g-laptop default outflow every null null',
+    ];
     await expectSettled(world, pair, { rows, gone: ['in-phone'], line: half }, '2026-12-03');
   });
 
@@ -67,7 +75,7 @@ describe.each(ORDERS)('§3 half a Transfer never stays alone; %s first', (...ord
     await editBill(pair.laptop, 'shop', { amount: 5000 as MinorUnits });
     await comeOnline(pair[first], pair[second]);
 
-    const rows = ['shop posted 5000 null'];
+    const rows = ['shop posted 5000 null default outflow every null null'];
     await expectSettled(world, pair, { rows, gone: ['in-phone'], line: half }, '2026-12-03');
   });
 
@@ -90,7 +98,7 @@ describe.each(ORDERS)('§3 half a Transfer never stays alone; %s first', (...ord
     // As row 3: an uploaded Auto-payment keeps its next pair, and never one half of it.
     const uploadedFirst = first === 'laptop';
     const rows = uploadedFirst
-      ? ['t-in_n1 scheduled 4500 t_n1', 't-out_n1 scheduled 4500 t_n1']
+      ? ['t-in_n1 scheduled 4500 t_n1 acc-1 inflow', 't-out_n1 scheduled 4500 t_n1 default outflow']
       : [];
     const gone = uploadedFirst ? ['t-in', 't-out'] : ['t-in', 't-in_n1', 't-out', 't-out_n1'];
     await expectSettled(world, pair, { rows, gone, binned, line: half }, '2026-12-12');
