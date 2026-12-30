@@ -3,11 +3,13 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { removedFileName } from '@/domain/sync/drive-files';
 import { orderNotices } from '@/domain/sync/notices';
 import type { SyncNotice } from '@/domain/sync/status';
 
 import { dataOf } from '../../db/__tests__/helpers/sync-data';
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
+import { tieId } from '../../db/__tests__/helpers/sync-replace-rows';
 import { syncSection, toasts } from './helpers/sign-in-screen';
 import * as state from './helpers/sync-notice-states';
 import { DATA, noticeLine, openApp, SLOW, syncProblemLinks, must } from './helpers/sync-screen';
@@ -81,6 +83,21 @@ describe('all the notices at once', () => {
       const before = must(lines[at]);
       expect(before.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
+  });
+
+  it('§9 two real ones: the status lists "removed" before "restored", on screen too', async () => {
+    const { b } = await state.restoredElsewhere(world);
+    await b.check();
+    world.drive.seed(removedFileName((await tieId(b)) ?? ''), '{}');
+    await b.check();
+    expect(b.status().notices.map((one) => one.kind)).toEqual(['removed', 'restored']);
+
+    await openApp(b, DATA);
+
+    const section = await syncSection();
+    const removed = await within(section).findByText(must(LISTED[1]?.text), {}, SLOW);
+    const restored = await within(section).findByText(must(LISTED[8]?.text), {}, SLOW);
+    expect(removed.compareDocumentPosition(restored)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it.each([

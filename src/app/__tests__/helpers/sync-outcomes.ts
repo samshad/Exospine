@@ -29,7 +29,8 @@ export interface Answer {
   name: string;
   call: string;
   /** The whole outcome, on both Devices and in Drive. */
-  outcome: (held: OpenBox, drive: FakeDrive) => Promise<void>;
+  /** `copies`: the reasons of the Safety Backups that were there before the press. */
+  outcome: (held: OpenBox, drive: FakeDrive, copies: readonly unknown[]) => Promise<void>;
 }
 
 async function startedAgain({ b }: OpenBox, drive: FakeDrive) {
@@ -37,6 +38,29 @@ async function startedAgain({ b }: OpenBox, drive: FakeDrive) {
   expect(await inDrive(drive, b)).toEqual({ rent: 1200 });
   const names = drive.files().map((file) => file.name);
   expect(names).not.toContain(removedFileName((await tieId(b)) ?? ''));
+  expect(reasons(drive)).toEqual([]);
+}
+
+/** After a removal the other Device still has the same data, and its file stays in Drive. */
+async function startedAgainAfterRemoval(held: OpenBox, drive: FakeDrive) {
+  const a = must(held.a);
+  await a.check();
+  await startedAgain(held, drive);
+  expect(await money(a)).toEqual({ rent: 1200 });
+  expect(await inDrive(drive, a)).toEqual({ rent: 1200 });
+}
+
+/** Plan §10 Start Again: uploaded and merged, so both Devices and both files hold both Entries. */
+export async function startedAgainWithNews(held: OpenBox, drive: FakeDrive) {
+  const a = must(held.a);
+  await a.check();
+  const both = { rent: 1200, milk: 1300 };
+  for (const device of [held.b, a]) {
+    expect(await money(device)).toEqual(both);
+    expect(await inDrive(drive, device)).toEqual(both);
+  }
+  const names = drive.files().map((file) => file.name);
+  expect(names).not.toContain(removedFileName((await tieId(held.b)) ?? ''));
   expect(reasons(drive)).toEqual([]);
 }
 
@@ -57,10 +81,14 @@ export const ANSWERS: readonly Answer[] = [
     box: JOIN,
     name: 'Replace with my Drive data',
     call: 'replace',
-    async outcome({ a, b }, drive) {
+    async outcome({ a, b }, drive, copies) {
+      await a?.check();
       expect(await money(b)).toEqual({ rent: 1100 });
       expect(await money(must(a))).toEqual({ rent: 1100 });
-      expect(reasons(drive)).toEqual(['replace']);
+      // The discarded "tea" is not in this Device's file.
+      expect(await inDrive(drive, b)).toEqual({ rent: 1100 });
+      // Plan §10: Replace saves one Safety Backup; a Restore before it left its own.
+      expect(reasons(drive)).toEqual([...copies, 'replace']);
     },
   },
   {
@@ -68,6 +96,7 @@ export const ANSWERS: readonly Answer[] = [
     name: 'Apply',
     call: 'applyDeletions',
     async outcome({ a, b }, drive) {
+      await a?.check();
       expect(await money(b)).toEqual(LEFT);
       expect(await money(must(a))).toEqual(LEFT);
       expect(await inDrive(drive, b)).toEqual(LEFT);
@@ -87,5 +116,5 @@ export const ANSWERS: readonly Answer[] = [
     },
   },
   { box: ERASED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
-  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgain },
+  { box: REMOVED, name: 'Start Again', call: 'startAgain', outcome: startedAgainAfterRemoval },
 ];

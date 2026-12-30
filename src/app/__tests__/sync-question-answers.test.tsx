@@ -1,5 +1,5 @@
 /** Plan §10 and §11 B7 (QB2): each button of a question box does its action once. */
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setDevicePreferenceStatement } from '../../db/repositories/device-preferences-repository';
@@ -7,7 +7,7 @@ import { setDevicePreferenceStatement } from '../../db/repositories/device-prefe
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import { BOXES, boxOf, ERASED, openBox, REMOVED, WRONG } from './helpers/sync-boxes';
 import type { OpenBox } from './helpers/sync-boxes';
-import { ANSWERS, money } from './helpers/sync-outcomes';
+import { ANSWERS, money, reasons } from './helpers/sync-outcomes';
 import { DATA, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: true }));
@@ -43,7 +43,8 @@ describe('§11 B7 what a box says', () => {
     const { dialog, button } = await openBox(world, box);
 
     expect(dialog).toHaveTextContent(box.asks);
-    for (const effect of box.effects) expect(dialog).toHaveTextContent(effect);
+    // Each is the whole text of its element: nothing may stand before or after it there.
+    for (const effect of box.effects) expect(within(dialog).getByText(effect)).toBeInTheDocument();
     for (const name of box.choices) expect(button(name)).toBeEnabled();
     expect(screen.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
   });
@@ -55,6 +56,7 @@ describe('§10 a pressed button stays disabled until its action has answered', (
     const { b, app, button } = held;
     const others = entry.box.choices.filter((name) => name !== entry.name);
     for (const name of [entry.name, ...others]) expect(button(name)).toBeEnabled();
+    const copies = reasons(world.drive);
     const release = (['list', 'create', 'update'] as const).map((op) => b.net.hold(op));
 
     await entry.run(held, entry.name);
@@ -73,7 +75,7 @@ describe('§10 a pressed button stays disabled until its action has answered', (
     await b.quiet();
     expect(app.calls).toEqual([entry.call]);
     expect(b.status().notices.map((one) => one.kind)).not.toContain(entry.notice);
-    await entry.outcome(held, world.drive);
+    await entry.outcome(held, world.drive, copies);
     expect(screen.queryByText(entry.box.asks)).not.toBeInTheDocument();
   });
 });
