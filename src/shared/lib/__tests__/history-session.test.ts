@@ -13,6 +13,7 @@ const PREFIXES = [
   'reports-custom:',
   'calendar-day:',
   'entry-amount:',
+  'page-place:',
 ];
 
 beforeEach(() => {

@@ -9,6 +9,7 @@ import {
   useUndoBulkEdit,
 } from '@/db';
 import type { BookId, BulkAction } from '@/domain';
+import { toast } from 'sonner';
 
 import { planRows } from '../model/bulk-plan-rows';
 import {
@@ -22,6 +23,7 @@ import type { BulkAccountDialogData, BulkBookDialogData } from '../model/bulk-mo
 import type { Selection } from '@/domain';
 import type { SelectionActions } from '@/domain';
 import { useBulkFlow } from '@/components/domain/selection/use-bulk-flow';
+import { allGone, type TickedPress } from '@/components/domain/selection/use-ticked-press';
 import { heldBack } from '@/components/domain/held-entries';
 
 interface Moving {
@@ -30,12 +32,13 @@ interface Moving {
 }
 
 /**
- * Account and Book in the Selection bar: the dialog snapshots the rows read now (their stamps
+ * Account and Book in the Selection bar: the dialog snapshots the rows read for the press (their stamps
  * guard the write), `useBulkEdit` writes, the toast hangs off the promise with Undo, and the
  * selection clears when something changed (D12, D20).
  */
 export function useBulkMoveAction(
   selection: Selection,
+  press: TickedPress<SelectionRow>,
   viewedBookId: BookId | null,
 ): {
   actions: SelectionActions;
@@ -49,7 +52,7 @@ export function useBulkMoveAction(
   const bulkEdit = useBulkEdit();
   const undoEdit = useUndoBulkEdit();
   const live = useSelectionRows(selection.keys).data ?? [];
-  const flow = useBulkFlow<Moving>(selection, live, bulkEdit.isPending);
+  const flow = useBulkFlow<Moving>(selection, bulkEdit.isPending);
   const moving = flow.picked;
   const save = useSaveState();
   const held = (rows: readonly SelectionRow[]) =>
@@ -59,8 +62,17 @@ export function useBulkMoveAction(
     );
 
   const open = (what: Moving['what']) => () => {
-    if (held(live)) return;
-    flow.open(planRows(what, live, accounts), { what, rows: live });
+    press(BULK_MOVE_FAILED_TEXT, (rows, keys) => {
+      if (allGone(rows, keys) || held(rows)) return;
+      const plan = planRows(what, rows, accounts);
+      // The hint that disables Account is unknown until the rows are read.
+      const hint = what === 'account' ? targetsHint('move', plan, accounts) : null;
+      if (hint !== null) {
+        toast.warning(hint);
+        return;
+      }
+      flow.open(plan, { what, rows });
+    });
   };
 
   const write = (pick: BulkEditPick, name: string) => {

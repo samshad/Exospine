@@ -1,11 +1,4 @@
-import {
-  type SelectionRow,
-  useAccounts,
-  useBulkEdit,
-  useCategories,
-  useSelectionRows,
-  useUndoBulkEdit,
-} from '@/db';
+import { type SelectionRow, useAccounts, useBulkEdit, useCategories, useUndoBulkEdit } from '@/db';
 import { toast } from 'sonner';
 
 import {
@@ -21,30 +14,35 @@ import type { BulkCategoryDialogData } from '../model/bulk-category-dialog';
 import type { Selection } from '@/domain';
 import type { SelectionActions } from '@/domain';
 import { useBulkFlow } from '@/components/domain/selection/use-bulk-flow';
+import { allGone, type TickedPress } from '@/components/domain/selection/use-ticked-press';
 import { useHeldBack } from './use-held-back';
 
 /**
- * Category in the Selection bar: opens the dialog on the rows read now (their stamps guard the
+ * Category in the Selection bar: opens the dialog on the rows read for the press (their stamps guard the
  * write), writes through `useBulkEdit`, then toasts with Undo and clears the selection (D12).
  * The toast hangs off the promise, so it shows and Undo works whatever the dialog does.
  */
-export function useBulkCategoryAction(selection: Selection): {
+export function useBulkCategoryAction(
+  selection: Selection,
+  press: TickedPress<SelectionRow>,
+): {
   actions: SelectionActions;
   saving: boolean;
   dialog: BulkCategoryDialogData | null;
 } {
-  const live = useSelectionRows(selection.keys).data ?? [];
   const accounts = useAccounts().data ?? [];
   const categories = useCategories().data ?? [];
   const bulkEdit = useBulkEdit();
   const undoEdit = useUndoBulkEdit();
-  const flow = useBulkFlow<readonly SelectionRow[]>(selection, live, bulkEdit.isPending);
+  const flow = useBulkFlow<readonly SelectionRow[]>(selection, bulkEdit.isPending);
 
   const held = useHeldBack();
 
   const open = () => {
-    if (held(live)) return;
-    flow.open(planRows('category', live, accounts, categories), live);
+    press(BULK_CATEGORY_FAILED_TEXT, (read, keys) => {
+      if (allGone(read, keys) || held(read)) return;
+      flow.open(planRows('category', read, accounts, categories), read);
+    });
   };
   const rows = flow.picked;
 

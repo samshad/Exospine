@@ -197,6 +197,8 @@ describe('a currency code as a word', () => {
     ['before another word', 'cad trip', ['trip', 'trip-cad']],
     // By its words: "cad" is in the title, and 99.00 is the amount in either currency.
     ['after an amount', '99.00 cad', ['trip', 'trip-cad']],
+    // The amount with its code is one side of OR, so every "coffee" is found, at any amount.
+    ['after an amount, before OR', '99.00 cad OR coffee', ['coffee', 'trip', 'trip-cad']],
     ['another code', '99.00 usd', ['trip']],
     ['no code at all', '12.50 lunch', ['twelve', 'twelve-usd']],
     ['an unknown code', '12.50 qqq', []],

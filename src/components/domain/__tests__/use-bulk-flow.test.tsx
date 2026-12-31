@@ -1,11 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { toast, announceBulk, guardSecondPress, rows } = vi.hoisted(() => ({
+const { toast, announceBulk, guardSecondPress } = vi.hoisted(() => ({
   guardSecondPress: vi.fn(),
   toast: Object.assign(vi.fn(), { warning: vi.fn(), error: vi.fn() }),
   announceBulk: vi.fn(),
-  rows: [{ id: 'a' }, { id: 'b' }],
 }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/shared/lib/second-press', () => ({ guardSecondPress }));
@@ -24,7 +23,7 @@ const tail = {
 function setup(pending = false) {
   const clear = vi.fn();
   const selection = { clear };
-  const hook = renderHook(() => useBulkFlow<string>(selection, rows, pending));
+  const hook = renderHook(() => useBulkFlow<string>(selection, pending));
   return { ...hook, clear };
 }
 const outcome = (entries: number) => ({ token: null, done: { entries }, skipped: [] });
@@ -58,16 +57,6 @@ describe('useBulkFlow', () => {
     });
     expect(announceBulk).toHaveBeenCalledTimes(1);
     expect(guardSecondPress).toHaveBeenCalledTimes(calls);
-  });
-
-  it('does nothing with no live rows', () => {
-    const selection = { clear: vi.fn() };
-    const { result } = renderHook(() => useBulkFlow<string>(selection, [], false));
-    act(() => {
-      result.current.open(some, 'pick');
-    });
-    expect(result.current.picked).toBeNull();
-    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('shows "Nothing changed." and keeps picked null when no row is eligible', () => {
@@ -143,7 +132,7 @@ describe('useBulkFlow', () => {
   it('ignores cancel while a write is pending and closes otherwise', () => {
     const selection = { clear: vi.fn() };
     const { result, rerender } = renderHook(
-      ({ pending }) => useBulkFlow<string>(selection, rows, pending),
+      ({ pending }) => useBulkFlow<string>(selection, pending),
       { initialProps: { pending: false } },
     );
     act(() => {
