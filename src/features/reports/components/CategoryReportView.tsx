@@ -1,4 +1,6 @@
-import { LoadError, TooLargeNotice } from '@/components/domain';
+import { TitledLoadError } from '@/components/domain/TitledLoadError';
+import { HeldHeight } from '@/components/domain/HeldHeight';
+import { TooLargeNotice } from '@/components/domain';
 import { ALL_BOOKS_SCOPE } from '@/domain';
 import { Button } from '@/components/ui/button';
 import { DOWNLOAD_CSV_TEXT } from '@/shared/lib/common-texts';
@@ -39,31 +41,34 @@ export function CategoryReportView({ data }: { data: CategoryReportData }) {
         </Button>
       </header>
       <CategoryToolbar data={data} />
-      {data.status === 'error' && (
-        <div className="flex flex-col gap-2 rounded-md border px-4 py-6">
-          <p className="font-medium">{CATEGORY_ERROR_TITLE_TEXT}</p>
-          <LoadError message={CATEGORY_ERROR_TEXT} onRetry={data.retry} />
-        </div>
-      )}
-      {data.empty && (
-        <div className="flex flex-col items-center gap-2 rounded-md border px-4 py-12 text-center">
-          <p className="font-medium">{emptyTitle(data.kind)}</p>
-          <p className="text-sm text-muted-foreground">
-            {emptyHint(data.kind, data.month, data.lookBack)}
-          </p>
-        </div>
-      )}
-      {view !== null && (
-        <>
-          {view.tooLarge && <TooLargeNotice scope={ALL_BOOKS_SCOPE} />}
-          <CategoryTiles tiles={view.tiles} />
-          <ShareCard data={data} slices={view.slices} total={view.total} />
-          <BenchmarksList data={data} items={view.items} />
-          {data.detail !== null && (
-            <CategoryDetail key={data.detail.key} data={data} detail={data.detail} />
-          )}
-        </>
-      )}
+      <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-4">
+        {data.status === 'error' && (
+          <TitledLoadError
+            title={CATEGORY_ERROR_TITLE_TEXT}
+            message={CATEGORY_ERROR_TEXT}
+            onRetry={data.retry}
+          />
+        )}
+        {data.empty && (
+          <div className="flex flex-col items-center gap-2 rounded-md border px-4 py-12 text-center">
+            <p className="font-medium">{emptyTitle(data.kind)}</p>
+            <p className="text-sm text-muted-foreground">
+              {emptyHint(data.kind, data.month, data.lookBack)}
+            </p>
+          </div>
+        )}
+        {view !== null && (
+          <>
+            {view.tooLarge && <TooLargeNotice scope={ALL_BOOKS_SCOPE} />}
+            <CategoryTiles tiles={view.tiles} />
+            <ShareCard data={data} slices={view.slices} total={view.total} />
+            <BenchmarksList data={data} items={view.items} />
+            {data.detail !== null && (
+              <CategoryDetail key={data.detail.key} data={data} detail={data.detail} />
+            )}
+          </>
+        )}
+      </HeldHeight>
     </section>
   );
 }

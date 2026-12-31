@@ -1,4 +1,6 @@
-import { LoadError, TooLargeNotice } from '@/components/domain';
+import { HeldHeight } from '@/components/domain/HeldHeight';
+import { TooLargeNotice } from '@/components/domain';
+import { TitledLoadError } from '@/components/domain/TitledLoadError';
 import { ALL_BOOKS_SCOPE, EMPTY_FILTER } from '@/domain';
 import { SettingsPageHeader } from '@/components/domain/SettingsPageHeader';
 import { useId } from 'react';
@@ -60,30 +62,33 @@ export function AccountYearView({
       {data.noAccounts ? (
         <Notice title={NO_ACCOUNTS_TITLE_TEXT} hint={NO_ACCOUNTS_HINT_TEXT} />
       ) : data.status === 'error' ? (
-        <div className="flex flex-col gap-2 rounded-md border px-4 py-6">
-          <p className="font-medium">{LEDGER_ERROR_TITLE_TEXT}</p>
-          <LoadError message={YEAR_ERROR_TEXT} onRetry={data.retry} />
-        </div>
+        <TitledLoadError
+          title={LEDGER_ERROR_TITLE_TEXT}
+          message={YEAR_ERROR_TEXT}
+          onRetry={data.retry}
+        />
       ) : (
         <>
           <AccountYearToolbar data={data} />
-          {data.status === 'ready' && data.future && (
-            <Notice title={futureYearTitle(data.year)} hint={FUTURE_YEAR_HINT_TEXT} />
-          )}
-          {data.status === 'ready' && stats !== null && account !== null && (
-            <>
-              <AccountYearChart data={data} stats={stats} describedBy={statsId} />
-              <AccountYearStats stats={stats} id={statsId} />
-              {data.laterNote !== null && (
-                <p className="text-sm text-muted-foreground">{data.laterNote}</p>
-              )}
-              <AccountYearTable
-                caption={stats.subtitle}
-                rows={data.rows}
-                currency={account.currency}
-              />
-            </>
-          )}
+          <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-4">
+            {data.status === 'ready' && data.future && (
+              <Notice title={futureYearTitle(data.year)} hint={FUTURE_YEAR_HINT_TEXT} />
+            )}
+            {data.status === 'ready' && stats !== null && account !== null && (
+              <>
+                <AccountYearChart data={data} stats={stats} describedBy={statsId} />
+                <AccountYearStats stats={stats} id={statsId} />
+                {data.laterNote !== null && (
+                  <p className="text-sm text-muted-foreground">{data.laterNote}</p>
+                )}
+                <AccountYearTable
+                  caption={stats.subtitle}
+                  rows={data.rows}
+                  currency={account.currency}
+                />
+              </>
+            )}
+          </HeldHeight>
         </>
       )}
     </section>

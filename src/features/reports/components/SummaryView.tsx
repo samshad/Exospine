@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import { LoadError, TooLargeNotice } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import { PeriodPicker } from '@/components/domain/period/PeriodPicker';
@@ -86,7 +87,9 @@ export function SummaryView({ picker, data }: { picker: PeriodPickerState; data:
         value={data.mode}
         onChange={data.onMode}
       />
-      <SummaryBody data={data} />
+      <HeldHeight loading={data.status === 'loading'} className="flex min-w-0 flex-col gap-4">
+        <SummaryBody data={data} />
+      </HeldHeight>
     </section>
   );
 }
