@@ -13,6 +13,7 @@ const HISTORY_SESSION_PREFIXES = [
   'reports-custom:',
   'calendar-day:',
   'entry-amount:',
+  'page-place:',
 ] as const;
 
 /** Set once another tab cleared the device: the pages still mounted must not write again. */

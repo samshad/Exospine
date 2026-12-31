@@ -1,19 +1,20 @@
 import { civilDate, parseCivilDate, type CivilDate } from '../dates/civil-date';
 import { monthNumber } from '../dates/month-names';
-import { foldText } from '../text/fold';
 import type { NumberMarks } from '../money/amount-text';
-import type { CurrencyInfo } from '../money/currency-registry';
+import type { CurrencyCode } from '../money/currency-code';
+import { currencyInfoFor, type CurrencyInfo } from '../money/currency-registry';
 import { MAX_MINOR_UNITS, type MinorUnits } from '../money/money';
-import { withoutSignJoiner } from '../money/sign-joiner';
+import { foldText, withoutInvisible } from '../text/fold';
+import {
+  findAmountPhrases,
+  numberTerm,
+  type SearchClause,
+  type SearchTerm,
+  type SearchUnit,
+} from './entry-search-amounts';
+import { searchClauses } from './entry-search-clauses';
 
-export type SearchTerm =
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'amount'; readonly whole: string; readonly fraction: string }
-  | { readonly kind: 'date'; readonly date: CivilDate }
-  | { readonly kind: 'year'; readonly year: number };
-
-/** Any term in the clause may match; every clause must match. */
-export type SearchClause = readonly SearchTerm[];
+export type { SearchClause, SearchTerm };
 
 export const MAX_SEARCH_TERMS = 20;
 
@@ -46,28 +47,6 @@ function datePhrase(tokens: Token[], at: number): CivilDate | null {
   return made.ok ? made.value : null;
 }
 
-/** A leading sign or currency symbol, in either order: "-12", "$12.50", "-$12", "$-12". */
-const AMOUNT_PREFIX = /^(?:[-+\u2212]\p{Sc}?|\p{Sc}[-+\u2212]?)/u;
-
-function stripGroupedThousands(rawWhole: string, thousands: string): string | null {
-  if (thousands === '' || !rawWhole.includes(thousands)) return rawWhole;
-  const groups = rawWhole.split(thousands);
-  const [first, ...rest] = groups;
-  if (first === undefined || !/^\d{1,3}$/.test(first)) return null;
-  if (rest.length === 0 || rest.some((g) => !/^\d{3}$/.test(g))) return null;
-  return groups.join('');
-}
-
-function numberTerm(word: string, marks: NumberMarks): SearchTerm | null {
-  const bare = word.replace(AMOUNT_PREFIX, '');
-  const parts = bare.split(marks.decimal);
-  if (parts.length > 2) return null;
-  const whole = stripGroupedThousands(parts[0] ?? '', marks.thousands);
-  const fraction = parts[1] ?? '';
-  if (whole === null || !/^\d+$/.test(whole) || !/^\d*$/.test(fraction)) return null;
-  return { kind: 'amount', whole, fraction };
-}
-
 function termsOfWord(word: string, marks: NumberMarks): SearchTerm[] {
   const terms: SearchTerm[] = [{ kind: 'text', text: foldText(word) }];
   const iso = parseCivilDate(word);
@@ -78,36 +57,49 @@ function termsOfWord(word: string, marks: NumberMarks): SearchTerm[] {
   return terms;
 }
 
+/** Every word and date phrase of the text, in order. */
+function unitsOf(text: string, marks: NumberMarks): SearchUnit[] {
+  const tokens = tokenise(withoutInvisible(text));
+  const units: SearchUnit[] = [];
+  let link: SearchUnit['link'] = 'space';
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token === undefined) continue;
+    if ('op' in token) {
+      link = token.op;
+      continue;
+    }
+    const date = datePhrase(tokens, i);
+    if (date === null) {
+      units.push({ link, word: token.word, terms: termsOfWord(token.word, marks) });
+    } else {
+      units.push({ link, word: null, terms: [{ kind: 'date', date }] });
+      i += 2;
+    }
+    link = 'space';
+  }
+  return units;
+}
+
 /**
  * Splits search text into AND clauses of OR terms. Words join with a space,
  * `&&` or `AND`; `||` or `OR` joins the words on each side into one clause.
  * A number is an amount term and a text term; a leading sign or currency
  * symbol is dropped from the amount term. Only the first 20 words or
- * dates count.
+ * dates count. Invisible characters are ignored.
+ *
+ * An amount as the app shows it, or as copied from it ("1 250,50 $ CAD",
+ * "12,50€", "kr25.00 SEK"), is also read as one amount, beside its words and
+ * never in place of them. With a currency code it matches that currency.
  */
-export function parseSearch(text: string, marks: NumberMarks): SearchClause[] {
-  const tokens = tokenise(withoutSignJoiner(text));
-  const clauses: SearchTerm[][] = [];
-  let joinNext = false;
-  let used = 0;
-  for (let i = 0; i < tokens.length && used < MAX_SEARCH_TERMS; i++) {
-    const token = tokens[i];
-    if (token === undefined) continue;
-    if ('op' in token) {
-      joinNext = token.op === 'or';
-      continue;
-    }
-    const date = datePhrase(tokens, i);
-    const terms: SearchTerm[] =
-      date === null ? termsOfWord(token.word, marks) : [{ kind: 'date', date }];
-    if (date !== null) i += 2;
-    const last = clauses[clauses.length - 1];
-    if (joinNext && last !== undefined) last.push(...terms);
-    else clauses.push(terms);
-    joinNext = false;
-    used++;
-  }
-  return clauses
+export function parseSearch(
+  text: string,
+  marks: NumberMarks,
+  info: (code: CurrencyCode) => CurrencyInfo = currencyInfoFor,
+): SearchClause[] {
+  const units = unitsOf(text, marks);
+  const phrases = findAmountPhrases(units, MAX_SEARCH_TERMS, { marks, info });
+  return searchClauses(units, phrases, MAX_SEARCH_TERMS)
     .map((c) => c.filter((t) => t.kind !== 'text' || t.text !== ''))
     .filter((c) => c.length > 0);
 }
@@ -115,12 +107,13 @@ export function parseSearch(text: string, marks: NumberMarks): SearchClause[] {
 /**
  * The Minor Units an amount term can mean in one currency: "12.5" is
  * 1250 to 1259, "12" is 1200 to 1299. Null when the term has more decimals
- * than the currency, or is too large.
+ * than the currency, is too large, or is for another currency.
  */
 export function amountTermRange(
   term: Extract<SearchTerm, { kind: 'amount' }>,
   currency: CurrencyInfo,
 ): [MinorUnits, MinorUnits] | null {
+  if (term.currency !== undefined && term.currency !== currency.code) return null;
   if (term.fraction.length > currency.exponent) return null;
   const low = BigInt(term.whole + term.fraction.padEnd(currency.exponent, '0'));
   const high = low + 10n ** BigInt(currency.exponent - term.fraction.length) - 1n;

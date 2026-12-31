@@ -64,12 +64,18 @@ function open(path: string, seed = SEED) {
     );
     return rows.map((row) => row.text);
   };
-  /** Pastes `text` into the Entries search and waits until Rent is filtered away. */
+  /**
+   * Pastes `text` into the Entries search and waits until Rent is filtered away. It searches where
+   * the closed box left the person: one more `router.navigate('/entries')` here would open a second,
+   * clean list, and a slow render of that one wipes the pasted words.
+   */
   const search = async (text: string) => {
-    await router.navigate('/entries');
     await screen.findByRole('button', { name: /Rent/ });
-    await user.click(screen.getByRole('textbox', { name: /^Search by name/ }));
+    expect(router.state.location.pathname).toBe('/entries');
+    const field = screen.getByRole('textbox', { name: /^Search by name/ });
+    await user.click(field);
     await user.paste(text);
+    expect(field).toHaveValue(text);
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /Rent/ })).not.toBeInTheDocument();
     });

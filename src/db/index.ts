@@ -177,6 +177,7 @@ export {
   useUndoResolution,
 } from './hooks/use-resolution-writes';
 export { useBulkRemoveReads, useSelectionRows } from './hooks/use-selection-rows';
+export { useReadSelectionRows } from './hooks/use-selection-rows';
 export { isSwitchNotMade, type TransferWrite, useSaveTransfer } from './hooks/use-transfer-writes';
 export { useConfirmMainCurrency, useMainCurrency } from './hooks/use-main-currency';
 export { useSetMainCurrency } from './hooks/use-set-main-currency';
