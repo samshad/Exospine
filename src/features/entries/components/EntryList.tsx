@@ -30,6 +30,8 @@ interface EntryListProps {
   categories: readonly Category[];
   books: readonly Book[];
   selection: Selection;
+  /** The rows are still those of the search before. */
+  rowsAreOld: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;
@@ -45,6 +47,7 @@ export function EntryList({
   categories,
   books,
   selection,
+  rowsAreOld,
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
@@ -82,6 +85,8 @@ export function EntryList({
     <div
       ref={scrollRef}
       data-virtual-scroll
+      // Read where the place of the list is kept (`use-page-place.ts`).
+      data-rows={rowsAreOld ? 'old' : hasNextPage ? 'more' : 'all'}
       className="h-[calc(100dvh-14rem)] min-h-64 overflow-auto rounded-md border"
     >
       <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>

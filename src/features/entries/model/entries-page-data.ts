@@ -75,6 +75,8 @@ export interface EntriesPageData {
   /** True until the Tax setting is known: a file could hold Entries the kept choice leaves out. */
   csvShut: boolean;
   books: readonly Book[];
+  /** New search words wait for the typing to rest: the items are still those of the old ones. */
+  rowsAreOld: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;

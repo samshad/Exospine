@@ -188,6 +188,7 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
     panel: { open: panelOpen && taxRead, setOpen: setPanelOpen, showTaxedOnly: taxOn },
     csvShut: !taxRead,
     books: booksQuery.data ?? [],
+    rowsAreOld: searchWords !== shown.search,
     hasNextPage: list.hasNextPage,
     isFetchingNextPage: list.isFetchingNextPage,
     fetchNextPage: nextPageLoader(list),

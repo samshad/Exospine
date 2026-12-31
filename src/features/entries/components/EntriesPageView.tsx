@@ -147,6 +147,7 @@ export function EntriesPageView({ page }: { page: EntriesPageData }) {
           categories={page.categories}
           books={page.books}
           selection={selection}
+          rowsAreOld={page.rowsAreOld}
           hasNextPage={page.hasNextPage}
           isFetchingNextPage={page.isFetchingNextPage}
           fetchNextPage={page.fetchNextPage}
