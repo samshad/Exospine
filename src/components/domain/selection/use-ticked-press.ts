@@ -54,13 +54,16 @@ export function useTickedPress<Row>(
   };
 }
 
-/** True when every ticked Entry is gone, and then says so: a press is never silent. */
+/**
+ * True when every ticked Entry is gone, and then says so: a press is never silent.
+ * Delete passes no skips, because a delete skips no changed Entry.
+ */
 export function allGone(
   rows: readonly unknown[],
   keys: readonly string[],
-  text: (skipped: readonly BulkWriteSkip[]) => string = nothingChangedText,
+  skipped: readonly BulkWriteSkip[] = [{ reason: 'changed', count: keys.length }],
 ): boolean {
   if (rows.length > 0) return false;
-  toast.warning(text([{ reason: 'changed', count: keys.length }]));
+  toast.warning(nothingChangedText(skipped));
   return true;
 }

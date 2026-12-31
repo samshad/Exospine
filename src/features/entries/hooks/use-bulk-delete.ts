@@ -33,7 +33,7 @@ export function useBulkDeleteAction(
   const run = () => {
     if (bulkDelete.isPending) return;
     press(bulkDeleteFailedText, (rows, keys) => {
-      if (allGone(rows, keys, nothingDeletedText)) return;
+      if (allGone(rows, keys, [])) return;
       const ticked = rows.map((row) => row.entry);
       if (heldBack(ticked, save)) return;
       once(() => {
