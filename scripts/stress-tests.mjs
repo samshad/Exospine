@@ -36,11 +36,11 @@ function resolveImport(from, name, known) {
  * Picks the tests to repeat. `changed`: the files added or changed; `files`: every file of the
  * repo; `read(path)`: the text of one. A changed test helper brings in each test that imports it,
  * also through other helpers. `direct` are the tests that changed themselves, `viaHelper` the
- * others, `unused` the changed helpers that no test imports.
+ * others, `unused` the changed helpers that no test imports. A test that is gone is in no list.
  */
 export function pickTests({ changed, files, read }) {
   const known = new Set(files);
-  const direct = new Set(changed.filter(isTest));
+  const direct = new Set(changed.filter((path) => isTest(path) && known.has(path)));
   const viaHelper = new Set();
   const helpers = changed.filter((path) => HELPER.test(path) && !isTest(path));
   const importers = new Map();
@@ -245,6 +245,11 @@ async function main(args) {
   console.log(
     `Test files added or changed: ${direct.length}; using a changed helper: ${viaHelper.length}; in this part: ${count}.`,
   );
+  const gone = git('diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', base, 'HEAD');
+  for (const test of gone.filter(isTest)) {
+    console.log(`Deleted or renamed away, so not repeated: ${test}`);
+  }
+  if (count === 0) console.log('Nothing to repeat in this part.');
   for (const helper of unused) {
     console.log(`Changed, but no test file imports it, so it brings in no test: ${helper}`);
   }

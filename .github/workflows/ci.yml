@@ -5,9 +5,9 @@ on:
     branches: [master]
   # A push to master runs `light` and `tests` again, then `deploy` builds the same commit afresh on
   # GitHub and publishes it: master can move without a PR, and a PR's run may have seen an older
-  # master. Only when GitHub proves that the PR's run tested exactly these files, all green, do
-  # `light` and `tests` end at once (see "Tested before"). `deploy` always builds and tests in a
-  # real browser.
+  # master. Only when GitHub proves that the PR's run tested exactly these files, all green, does
+  # `light` only look for files that do not belong here, and do `tests` end at once (see "Tested
+  # before"). `deploy` always builds and tests in a real browser.
   # A docs-only change (see "Sort the change") skips the tests and the deploy.
   push:
     branches: [master]
@@ -173,7 +173,6 @@ jobs:
       # and this repository uses the SHA-256 object format, so check out by hand.
       # A self-hosted runner keeps its workspace between jobs, so start empty.
       - name: Check out
-        if: needs.runner.outputs.tested != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         # The run's own commit, not its branch: every job tests the same code, also one that is
@@ -188,17 +187,17 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
-        if: needs.runner.outputs.tested != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           # GitHub's npm cache on ubuntu-latest only; the self-hosted runner keeps ~/.npm on a volume.
-          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
-          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
+          # Not without an install, which would save an empty cache for everyone.
+          cache: ${{ runner.environment == 'github-hosted' && needs.runner.outputs.tested != 'true' && 'npm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' && needs.runner.outputs.tested != 'true' }}
 
-      # Also for a docs-only change: it can bring in such a file too.
+      # Always: also for a docs-only change, which can bring in such a file too, and when the files
+      # were tested before the merge.
       - name: App files only
-        if: needs.runner.outputs.tested != 'true'
         run: node scripts/check-app-only.mjs
 
       # Against the tip of master, not the pull request's base: an older base could let an entry

@@ -65,6 +65,7 @@ async function prove({ repo, sha, api }) {
   const merged = pulls.filter((pull) => pull.merged_at && pull.merge_commit_sha === sha);
   need(merged.length === 1, `${merged.length} merged pull requests made this commit, not one`);
   const [{ number, base, head }] = merged;
+  need(Number.isSafeInteger(number), 'the pull request of the commit has no number');
   need(base?.ref === 'master' && base.repo?.full_name === repo, `#${number} is not into master`);
   need(head?.repo?.full_name === repo, `#${number} comes from another repository`);
   need(SHA.test(head.sha), `the newest commit of #${number} cannot be read`);
