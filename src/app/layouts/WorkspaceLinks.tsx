@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { NavLink, useLocation } from 'react-router';
 
 import { VISIBLE_WORKSPACES } from '../router/workspaces';
-import { tabTapState } from './use-tab-top';
+import { tabTapState } from './use-page-place';
 
 interface WorkspaceLinksProps {
   /** `top`: tabs in the top bar. `bottom`: equal-width tabs along the screen bottom. */
