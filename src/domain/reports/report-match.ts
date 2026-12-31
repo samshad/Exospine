@@ -92,7 +92,7 @@ export function reportMatcher(f: ReportFilter, ctx: ReportMatchContext): (e: Ent
     // The Book picks replace the page scope; `bookIds` narrows below.
     scope: ALL_BOOKS_SCOPE,
     budgets: [],
-    terms: parseSearch(f.search, ctx.marks),
+    terms: parseSearch(f.search, ctx.marks, ctx.info),
     bounds,
     info: ctx.info,
     partner: () => null,
