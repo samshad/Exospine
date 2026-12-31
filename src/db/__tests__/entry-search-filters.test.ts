@@ -2,11 +2,10 @@
 /** Entries search with the other filters, the five sorts, the page ends, totals and keys. */
 import {
   type AccountId,
-  buildCurrencyRegistry,
   type CategoryId,
   type CivilDate,
   type CurrencyCode,
-  type CurrencyInfo,
+  currencyLookup,
   DEFAULT_MARKS,
   EMPTY_FILTER,
   type Entry,
@@ -18,6 +17,7 @@ import {
   type MinorUnits,
   type TaxRate,
   utcMillis,
+  registryWithFallback,
 } from '@/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -36,13 +36,7 @@ import { testEntry, testTransfer } from '../testing/entry-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { entrySeed } from '../testing/seeds';
 
-const made = buildCurrencyRegistry();
-if (!made.ok) throw new Error('registry');
-const info = (code: CurrencyCode): CurrencyInfo => {
-  const found = made.value.find(code);
-  if (!found.ok) throw new Error('currency');
-  return found.value;
-};
+const info = currencyLookup(registryWithFallback([]));
 
 const cash = 'cash' as AccountId;
 const bank = 'bank' as AccountId;

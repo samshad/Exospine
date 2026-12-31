@@ -7,16 +7,16 @@
  */
 import {
   type AccountId,
-  buildCurrencyRegistry,
   type CategoryId,
   type CivilDate,
   type CurrencyCode,
-  type CurrencyInfo,
+  currencyLookup,
   DEFAULT_MARKS,
   EMPTY_FILTER,
   type Entry,
   type EntryId,
   type MinorUnits,
+  registryWithFallback,
 } from '@/domain';
 import { forAll, type Random } from '@/test/property';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,13 +35,7 @@ const SEED = Number(process.env.SEARCH_SEED ?? 20261230);
 const ENTRIES = Number(process.env.SEARCH_ENTRIES ?? 600);
 const SEARCHES = Number(process.env.SEARCH_SEARCHES ?? 200);
 
-const made = buildCurrencyRegistry();
-if (!made.ok) throw new Error('registry');
-const info = (code: CurrencyCode): CurrencyInfo => {
-  const found = made.value.find(code);
-  if (!found.ok) throw new Error('currency');
-  return found.value;
-};
+const info = currencyLookup(registryWithFallback([]));
 const DIGITS: Record<string, number> = { CAD: 2, JPY: 0, BHD: 3 };
 
 // No month names, no Greek, and none of the other shapes that are open questions.

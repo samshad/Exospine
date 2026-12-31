@@ -2,12 +2,11 @@
 /** Entries search, 02 §4.4 rule 15, at the db seam: one ledger, expected ids written by hand. */
 import {
   type AccountId,
-  buildCurrencyRegistry,
   buildDeleteBundle,
   type CategoryId,
   type CivilDate,
   type CurrencyCode,
-  type CurrencyInfo,
+  currencyLookup,
   DEFAULT_MARKS,
   EMPTY_FILTER,
   type Entry,
@@ -17,6 +16,7 @@ import {
   type MinorUnits,
   type NumberMarks,
   utcMillis,
+  registryWithFallback,
 } from '@/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -33,13 +33,7 @@ import { testEntry } from '../testing/entry-fixture';
 import { createMemoryClient } from '../testing/memory-client';
 import { entrySeed } from '../testing/seeds';
 
-const made = buildCurrencyRegistry();
-if (!made.ok) throw new Error('registry');
-const info = (code: CurrencyCode): CurrencyInfo => {
-  const found = made.value.find(code);
-  if (!found.ok) throw new Error('currency');
-  return found.value;
-};
+const info = currencyLookup(registryWithFallback([]));
 
 const account = (id: string, name: string, over = {}) =>
   testAccount({ id: id as AccountId, name, ...over });
