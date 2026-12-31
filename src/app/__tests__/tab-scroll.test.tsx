@@ -54,6 +54,27 @@ describe('a tap on the tab of the Workspace that is shown', () => {
   });
 });
 
+describe('a tap on the tab of another Workspace', () => {
+  it.each([
+    ['Overview', '/plan', 'Plan'],
+    ['Entries', '/overview', 'Overview'],
+    ['Accounts', '/entries', 'Entries'],
+    ['Plan', '/accounts', 'Accounts'],
+    ['Reports', '/overview', 'Overview'],
+  ])('opens %s at the top, from a scrolled %s', async (to, path, from) => {
+    const user = await open(path, from);
+    document.documentElement.scrollTop = 500;
+
+    await user.click(tab(to));
+
+    await screen.findByRole('heading', { level: 1, name: new RegExp(`${to}$`) });
+    expect(tab(to)).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => {
+      expect(document.documentElement.scrollTop).toBe(0);
+    });
+  });
+});
+
 describe('Reports, after a tap on its tab', () => {
   it('leaves the page where the person scrolled it when they step a month', async () => {
     const user = await open('/reports', 'Reports');
