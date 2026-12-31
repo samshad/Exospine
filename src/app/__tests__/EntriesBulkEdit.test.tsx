@@ -275,7 +275,10 @@ describe('Bulk Account and the Book', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Account' }));
     await user.click(screen.getByRole('option', { name: 'Savings · CAD' }));
     await user.click(within(dialog).getByRole('button', { name: 'Move' }));
-    expect(await screen.findByText('2 moved to Savings. 1 is now in Acme.')).toBeVisible();
+    // A toast is in the page a moment before it is shown.
+    await waitFor(() => {
+      expect(screen.getByText('2 moved to Savings. 1 is now in Acme.')).toBeVisible();
+    });
     expect(await column('account_id', 'b')).toBe('sav');
     expect(await column('book_id', 'a')).toBe('biz');
     expect(await column('book_id', 'b')).toBe('biz');
