@@ -308,6 +308,42 @@ _Avoid_: Guest, offline mode, signed-out mode
 The state of a **Device** that was **Signed In** until Google or the browser ended the sign-in. Its data stays, and signing in again brings it back.
 _Avoid_: Logged out, session timeout
 
+**Account Tie**:
+The one Google account a **Device** syncs with, kept on that Device from its first **Sync**. Signing out keeps it; only **Clear This Device** and **Erase All Data** remove it.
+_Avoid_: Linked account, connected account
+
+**First Join**:
+The first **Sync** of a **Device** with data that is already in Drive.
+_Avoid_: Initial sync, onboarding sync
+
+**Combine**:
+The choice at the **First Join** that keeps what is on this **Device** and in Drive, merged into one.
+_Avoid_: Merge (that is an **Account Merge** or a **Category Merge**)
+
+**Replace**:
+The choice at the **First Join** that drops what is on this **Device** and takes the data from Drive, after a **Safety Backup**.
+_Avoid_: Overwrite, reset
+
+**Large-deletion Brake**:
+The pause before many deletions from another **Device** are applied here, until the person applies them or keeps the items.
+_Avoid_: Delete guard, safety stop
+
+**Restore Epoch**:
+The number that goes up with every Restore for all **Devices**. Data from before the newest one is no longer merged.
+_Avoid_: Version, generation
+
+**Clear This Device**:
+Removing all data and the **Account Tie** from this **Device** only. Drive and the other Devices keep theirs.
+_Avoid_: Reset, log out
+
+**Erase All Data**:
+Removing everything Exospine keeps in Drive's hidden folder and on this **Device**. The other Devices keep their data until the person chooses on each: **Clear This Device** or **Start Again**.
+_Avoid_: Delete account, factory reset
+
+**Start Again**:
+The choice, on a **Device** that finds Drive erased or that was removed from **Sync**, to keep its data and upload it as new.
+_Avoid_: Rejoin, resync
+
 **Backup**:
 A dated snapshot of all data and synced settings. A **Safety Backup** is one made automatically before a risky action.
 

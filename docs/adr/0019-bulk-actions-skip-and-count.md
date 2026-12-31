@@ -4,6 +4,8 @@
 
 The write of the eligible rows is still one all-or-nothing save: if that save fails, nothing is written. When no row is eligible, a warning toast explains why and offers no Undo, e.g. "Nothing deleted. Closed accounts are read-only history."
 
+A ticked Entry can be gone by the time of the press, deleted in the meantime, such as a Transfer or an Entry on a Closed Account. Category, Account, Book and "Remove from" a Budget or Goal count it as changed: "1 entry changed since skipped.", or "2 entries changed since skipped." When all ticked Entries are gone, the toast is "Nothing changed." with that line after it. Delete and Copy to account do not count an Entry that is gone; with all of them gone they say only "Nothing changed." (#957)
+
 ## Considered Options
 
 - **Refuse the whole action (the 03 default).** Dropped: one stray row blocks the user from a 25-row clean-up, and the only fix is hunting for the row by hand.
