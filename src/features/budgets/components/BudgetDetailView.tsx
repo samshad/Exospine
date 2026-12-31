@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DetailHeader, LoadError } from '@/components/domain';
@@ -101,26 +102,28 @@ export function BudgetDetailView({
         }
       />
       {data.stepper !== null && <BudgetPeriodStepper stepper={data.stepper} onStep={data.onStep} />}
-      {data.status === 'error' && (
-        <LoadError message={DETAIL_LOAD_FAILED_TEXT} onRetry={data.retry} />
-      )}
-      {body !== null && (
-        <>
-          <BudgetHero budget={budget} body={body} onToggle={data.onToggle} />
-          <BudgetMetrics metrics={body.metrics} currency={budget.currency} />
-          {charts}
-          <BudgetCountedList
-            days={data.days}
-            showAllTo={data.showAllTo}
-            filtered={data.filtered}
-            pending={data.listPending}
-            onShowAll={data.onShowAll}
-            books={data.books}
-            hasMore={data.hasMore}
-            onMore={data.onMore}
-          />
-        </>
-      )}
+      <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-4">
+        {data.status === 'error' && (
+          <LoadError message={DETAIL_LOAD_FAILED_TEXT} onRetry={data.retry} />
+        )}
+        {body !== null && (
+          <>
+            <BudgetHero budget={budget} body={body} onToggle={data.onToggle} />
+            <BudgetMetrics metrics={body.metrics} currency={budget.currency} />
+            {charts}
+            <BudgetCountedList
+              days={data.days}
+              showAllTo={data.showAllTo}
+              filtered={data.filtered}
+              pending={data.listPending}
+              onShowAll={data.onShowAll}
+              books={data.books}
+              hasMore={data.hasMore}
+              onMore={data.onMore}
+            />
+          </>
+        )}
+      </HeldHeight>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import { FiltersPanel, LoadError, TooLargeNotice } from '@/components/domain';
 import { type FilingSlot, taxBookScope } from '@/domain';
 import { useReturnFocus } from '@/shared/hooks/use-return-focus';
@@ -68,28 +69,30 @@ export function TaxReportView({
           <FiltersPanel {...data.panel} hideKinds onCloseAutoFocus={panelFocus.onCloseAutoFocus} />
         </>
       )}
-      {status === 'error' && <LoadError message={TAX_REPORT_ERROR_TEXT} onRetry={data.retry} />}
-      {data.tooLargeFilter !== null && data.pick !== null && (
-        <TooLargeNotice scope={taxBookScope(data.pick)} filter={data.tooLargeFilter} />
-      )}
-      {data.blocks.map((block) => (
-        <TaxCurrencySection
-          key={block.currency}
-          block={block}
-          shape={data.shape}
-          showsBadge={data.blocks.length > 1}
-          wide={data.wide}
-          books={data.books}
-          categories={data.categories}
-          categoriesOn={data.categoriesOn}
-        />
-      ))}
-      {emptyName !== null && (
-        <ReportEmpty title={noPaidEntriesText(emptyName)} lines={[PICK_ANOTHER_PERIOD_TEXT]} />
-      )}
-      {/* Under no other condition, so an open dialog stays while the report loads. */}
-      {data.filingSlot !== null && filingSection?.(data.filingSlot)}
-      {data.taxed !== null && <TaxedEntries data={data.taxed} />}
+      <HeldHeight loading={status === 'loading'} className="flex min-w-0 flex-col gap-4">
+        {status === 'error' && <LoadError message={TAX_REPORT_ERROR_TEXT} onRetry={data.retry} />}
+        {data.tooLargeFilter !== null && data.pick !== null && (
+          <TooLargeNotice scope={taxBookScope(data.pick)} filter={data.tooLargeFilter} />
+        )}
+        {data.blocks.map((block) => (
+          <TaxCurrencySection
+            key={block.currency}
+            block={block}
+            shape={data.shape}
+            showsBadge={data.blocks.length > 1}
+            wide={data.wide}
+            books={data.books}
+            categories={data.categories}
+            categoriesOn={data.categoriesOn}
+          />
+        ))}
+        {emptyName !== null && (
+          <ReportEmpty title={noPaidEntriesText(emptyName)} lines={[PICK_ANOTHER_PERIOD_TEXT]} />
+        )}
+        {/* Under no other condition, so an open dialog stays while the report loads. */}
+        {data.filingSlot !== null && filingSection?.(data.filingSlot)}
+        {data.taxed !== null && <TaxedEntries data={data.taxed} />}
+      </HeldHeight>
     </section>
   );
 }
