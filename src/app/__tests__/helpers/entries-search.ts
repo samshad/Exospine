@@ -128,6 +128,22 @@ export async function openList(path = '/entries', historyKey?: string) {
   return { ...app, user, search, press, go, tapTab };
 }
 
+const realInterval = globalThis.setInterval;
+const clearRealInterval = globalThis.clearInterval;
+
+/** Runs `steps` while the clock stands still, so the 250 ms search pause cannot end in between. */
+export async function withinPause(steps: () => Promise<void>) {
+  vi.setTimerTickMode('manual');
+  // A click waits for a timer of 0 ms: only those run.
+  const beat = realInterval(() => vi.advanceTimersByTime(0), 1);
+  try {
+    await steps();
+  } finally {
+    clearRealInterval(beat);
+    vi.setTimerTickMode('interval');
+  }
+}
+
 /** Lets the 250 ms search pause, and well more, go by. */
 export async function pause() {
   await act(async () => {

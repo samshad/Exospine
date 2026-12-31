@@ -17,6 +17,7 @@ import {
   row,
   rows,
   setUpSearchClock,
+  withinPause,
 } from './helpers/entries-search';
 
 vi.mock('@/db/repositories/filtered-entries', async (importOriginal) => {
@@ -97,6 +98,30 @@ describe('Typing in the Entries search', () => {
     await user.tripleClick(field());
     await user.paste('  box \n  lunch  ');
     await rows(['Lunch box']);
+  });
+});
+
+describe('"Select all" right after typing', () => {
+  it.each([
+    ['fewer', 'lunch', LUNCHES, 'lunch box', ['Lunch box']],
+    ['more', 'lunch box', ['Lunch box'], 'lunch', LUNCHES],
+  ])('selects the finds of the new words: %s', async (_name, before, first, after, finds) => {
+    const { search, user } = await openList();
+    await search(before);
+    await rows(first);
+    await pause();
+    await withinPause(async () => {
+      await user.tripleClick(field());
+      await user.paste(after);
+      await user.click(screen.getByRole('checkbox', { name: 'Select Lunch box' }));
+      await user.click(screen.getByRole('button', { name: 'Select all' }));
+    });
+    await rows(finds);
+    await pause();
+    expect(screen.getByText(/^\d+ selected/)).toHaveTextContent(`${String(finds.length)} selected`);
+    for (const title of finds) {
+      expect(screen.getByRole('checkbox', { name: `Select ${title}` })).toBeChecked();
+    }
   });
 });
 
