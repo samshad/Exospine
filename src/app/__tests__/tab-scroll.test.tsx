@@ -18,6 +18,8 @@ async function open(path: string, name: string) {
   await screen.findByRole('navigation', { name: 'Workspaces' });
   await screen.findAllByRole('heading', { level: 1 });
   expect(tab(name)).toHaveAttribute('aria-current', 'page');
+  // Before its rows are there, Entries has nothing to scroll in a real browser; jsdom would let us.
+  if (path === '/entries') await screen.findByRole('button', { name: /Milk/ });
   return userEvent.setup();
 }
 
@@ -41,7 +43,6 @@ describe('a tap on the tab of the Workspace that is shown', () => {
 
   it('on Entries moves the list inside to the top too', async () => {
     const user = await open('/entries', 'Entries');
-    await screen.findByRole('button', { name: /Milk/ });
     const list = document.querySelector('main div.overflow-auto');
     if (list === null) throw new Error('no list');
     list.scrollTop = 300;
