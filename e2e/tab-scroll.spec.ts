@@ -130,17 +130,21 @@ test('Reports: after a tap on its tab, a month step does not move the page', asy
     await expect.poll(() => panel.innerText()).not.toBe(shown);
     await expect(page.getByText(/Shop 1\b/).first()).toBeAttached();
   };
-  // Known older fault, not tested here: the first visit to a month can jump to the top, tab tap or
-  // not, as the page is short while the month loads. So visit it once before the measured step.
-  await stepBack();
-  await page.getByRole('button', { name: 'Next month' }).click();
-  await expect.poll(() => panel.innerText()).toBe(shown);
-
-  await scrollTo150();
   await tapTab(page, 'Reports');
   await expect.poll(() => pageAt(page)).toBe(0);
 
   await scrollTo150();
+  // A slow phone, and a month not opened before: it takes a while to load (#958).
+  const device = await page.context().newCDPSession(page);
+  await device.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.evaluate(
+    `window.placesSeen = []; addEventListener('scroll', () => placesSeen.push(Math.round(scrollY)))`,
+  );
   await stepBack();
+  // Two frames later the new month is drawn and any move it caused has been told.
+  await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   expect(await pageAt(page)).toBe(150);
+  // Nor did it move and come back while the month loaded.
+  const seen = await page.evaluate<number[]>('placesSeen');
+  expect(seen.filter((at) => at !== 150)).toEqual([]);
 });
