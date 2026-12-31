@@ -21,8 +21,8 @@ async function pass(ms: number) {
 }
 
 /**
- * No run before `ms` have passed, then one. `good`: the run is not refused, so it may have its one
- * more pass.
+ * No run before `ms` have passed, then one. `good`: the run is not refused, so it uploads and may
+ * list once more after that. No 30 s check may be due in the millisecond in which `ms` end.
  */
 async function nextRunAfter(device: Device, ms: number, good = false) {
   const before = lists(device);
@@ -54,6 +54,9 @@ describe('§9 busy', () => {
     ['at most one hour', 7_200_000, 3_600_000],
   ])('waits %s', async (_, asked, waited) => {
     const a = await world.device();
+    // Both waits are whole multiples of the 30 s check. From here they end half way between two
+    // checks; else a check due in the same millisecond can add its own list after the good run.
+    await pass(15_000);
     world.drive.failNext('list', 'busy', { retryAfterMs: asked });
     await addEntry(a, 'coffee');
     await a.quiet();
