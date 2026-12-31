@@ -1,5 +1,5 @@
 /** "Copy to account…" pressed while the same ticks are read again, after an Undo. */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toasts } from './helpers/bulk-undo';
@@ -46,15 +46,18 @@ describe('Copy pressed while the ticked row is read again after Undo of another 
     held.release();
     await app.settle();
     // Throws when there are two.
-    const box = within(screen.getByRole('dialog'));
+    const box = within(await screen.findByRole('dialog'));
     expect(box.getByRole('button', { name: 'Copy' })).toBeVisible();
     await action('Copy').box?.(app);
     await app.settle();
+    const copied = () => toasts().filter((text) => text.startsWith('Copied 1 to Savings.'));
+    await waitFor(() => {
+      expect(copied()).toHaveLength(1);
+    });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await app.seen()).toEqual([expect.stringMatching(/^INSERT:/)]);
     expect(
       await app.peek("SELECT title, account_id FROM entries WHERE id NOT IN ('a', 'b', 'c')"),
     ).toEqual([{ title: 'Rent', account_id: 'sav' }]);
-    expect(toasts().filter((text) => text.startsWith('Copied 1 to Savings.'))).toHaveLength(1);
   });
 });

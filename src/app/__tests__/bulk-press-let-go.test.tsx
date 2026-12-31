@@ -2,7 +2,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { toasts } from './helpers/bulk-undo';
+import { expectToast, toasts } from './helpers/bulk-undo';
 import { SEARCH } from './helpers/entries-search';
 import { action, changed, pressDuringRead } from './helpers/held-bar';
 import { startClock } from './helpers/schedule-app';
@@ -88,16 +88,18 @@ describe('another bar button pressed during the read', () => {
     await app.press('Category');
     app.release();
     await app.settle();
+    await expectToast(action('Delete').done);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(toasts()).toEqual([expect.stringMatching(action('Delete').done)]);
     expect(await app.seen()).toEqual(changed('DELETE', 'a', 'b'));
   });
 
   it('after Category, Delete deletes nothing: the Category box opens', async () => {
     const app = await pressDuringRead('Category');
     await app.press('Delete');
+    app.release();
+    await screen.findByRole('dialog');
     await answered(app, 'Category');
+    await expectToast(action('Category').done);
     expect(await app.seen()).toEqual(changed('UPDATE', 'a', 'b'));
-    expect(toasts()).toEqual([expect.stringMatching(action('Category').done)]);
   });
 });

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { toasts } from './helpers/bulk-undo';
+import { expectToast, toasts } from './helpers/bulk-undo';
 import { action, type ActionName, HELD, pressDuringRead, matching } from './helpers/held-bar';
 import { startClock } from './helpers/schedule-app';
 
@@ -23,7 +23,7 @@ async function expectWaiting(app: Awaited<ReturnType<typeof pressDuringRead>>) {
 /** The action ran once, on Rent and Gym only, and the box is gone. */
 async function expectDoneOnce(app: Awaited<ReturnType<typeof pressDuringRead>>, name: ActionName) {
   const { done, wrote } = action(name);
-  expect(toasts()).toEqual([expect.stringMatching(done)]);
+  await expectToast(done);
   const seen = await app.seen();
   expect(seen).toEqual(matching(wrote));
   expect(seen.join()).not.toMatch(/:c\b/);
@@ -38,7 +38,8 @@ describe('a Selection bar button pressed while the ticked rows are still being r
     await app.settle();
     const { box } = action(name);
     if (box) {
-      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      // Throws when there are two.
+      await screen.findByRole('dialog');
       expect(await app.seen()).toEqual([]);
       await box(app);
       await app.settle();
@@ -70,12 +71,13 @@ describe('a Selection bar button pressed while the ticked rows are still being r
       await app.tick('Cinema');
       app.release();
       await app.settle();
-      const { box, wrote } = action(name);
+      const { box, done, wrote } = action(name);
       if (box) {
         await box(app);
         await app.settle();
         expect(screen.queryByText(/ selected/)).toBeNull();
       }
+      await expectToast(done);
       expect(await app.seen()).toEqual(matching(wrote));
     },
   );
@@ -87,7 +89,7 @@ describe('the box opened after the read', () => {
     await app.press('Account');
     app.release();
     await app.settle();
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await screen.findByRole('dialog');
     await action('Category').box?.(app);
     await app.settle();
     await expectDoneOnce(app, 'Category');

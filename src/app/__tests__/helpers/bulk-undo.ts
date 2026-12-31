@@ -10,7 +10,8 @@ import {
 import { budgetStatement, testBudget } from '@/db/testing/budget-fixture';
 import { goalStatement, testGoal } from '@/db/testing/goal-fixture';
 import type { AccountId, BudgetId, CategoryId, CivilDate, EntryId, GoalId } from '@/domain';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { expect } from 'vitest';
 
 import { openKeptApp } from './kept-app';
 import { editor } from './schedule-app';
@@ -149,3 +150,9 @@ export const binned = async (app: App) => {
 
 export const toasts = () =>
   [...document.querySelectorAll('[data-sonner-toast]')].map((one) => one.textContent);
+
+/** Waits until the one toast on the screen says this. */
+export const expectToast = (says: RegExp) =>
+  waitFor(() => {
+    expect(toasts()).toEqual([expect.stringMatching(says)]);
+  });

@@ -33,6 +33,15 @@ async function tickAndPress(app: App, name: ActionName) {
 /** What the action did to Rent and Gym; a copy adds two rows. */
 const onTicked = async (app: App) => (await app.seen()).filter((what) => !what.endsWith(':c'));
 const wrote = (name: ActionName) => matching(action(name).wrote);
+const expectWrote = (app: App, name: ActionName) =>
+  waitFor(async () => {
+    expect(await onTicked(app)).toEqual(wrote(name));
+  });
+
+/** All that a bar action can change on Cinema, which is not ticked for it. */
+const cinema = (app: App) =>
+  app.peek(`SELECT title, amount, category_id, goal_id, account_id, book_id, excluded_budget_ids
+    FROM entries WHERE id = 'c'`);
 
 describe('right after a Save of an Entry, two ticks and a press', () => {
   it.each(NAMES)('%s runs, on the rows as saved', async (name) => {
@@ -52,7 +61,7 @@ describe('right after a Save of an Entry, two ticks and a press', () => {
     await app.go(action(name).path);
     await app.peek('DELETE FROM seen');
     await tickAndPress(app, name);
-    expect(await onTicked(app)).toEqual(wrote(name));
+    await expectWrote(app, name);
     const sql = `SELECT amount FROM entries WHERE id = '${saved}'`;
     if (name === 'Delete') {
       const bin = await app.peek<{ rows_json: string }>('SELECT rows_json FROM recently_deleted');
@@ -70,15 +79,15 @@ describe('right after Undo of a bulk change, other Entries ticked and a press', 
     const app = await openBar(name);
     const goal = name === 'Remove from this goal';
     const first: ActionName = goal ? name : 'Category';
+    const before = await cinema(app);
+    expect(before).toHaveLength(1);
     await app.tick('Cinema');
     await app.press(action(first).button);
     await action(first).box?.(app);
     await app.press('Undo');
     await tickAndPress(app, name);
-    expect(await onTicked(app)).toEqual(wrote(name));
+    await expectWrote(app, name);
     // Cinema is as it was before the undone change.
-    expect(await app.peek("SELECT category_id, goal_id FROM entries WHERE id = 'c'")).toEqual([
-      { category_id: 'cat-food', goal_id: goal ? 'g1' : null },
-    ]);
+    expect(await cinema(app)).toEqual(before);
   });
 });

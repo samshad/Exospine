@@ -1,11 +1,19 @@
 /** A held read of the ticked rows that fails, or finds them gone or in two currencies. */
 import { accountStatement, entrySeed, testAccount, testEntry } from '@/db/testing';
 import type { AccountId, CivilDate, CurrencyCode, EntryId } from '@/domain';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { toasts } from './helpers/bulk-undo';
-import { action, changed, HELD, openBar, pressDuringRead, matching } from './helpers/held-bar';
+import { expectToast } from './helpers/bulk-undo';
+import {
+  action,
+  type ActionName,
+  changed,
+  HELD,
+  openBar,
+  pressDuringRead,
+  matching,
+} from './helpers/held-bar';
 import { startClock } from './helpers/schedule-app';
 
 beforeEach(() => {
@@ -16,17 +24,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** What the person is told when the read fails. */
+const FAILED: Partial<Record<ActionName, RegExp>> = {
+  Delete: /^Could not delete the selected entries\.$/,
+  Category: /^Could not change the category\.$/,
+  Account: /^Could not move the selected entries\.$/,
+  Book: /^Could not move the selected entries\.$/,
+  'Remove from this budget':
+    /^Couldn't remove the entries from this budget\. Nothing was changed\.$/,
+  'Remove from this goal': /^Couldn't remove the entries from this goal\. Nothing was changed\.$/,
+};
+
 describe('the read a press waits for', () => {
   it.each(HELD)('%s: fails, is told, keeps the ticks, and the next press works', async (name) => {
     const app = await pressDuringRead(name);
     app.fail();
-    await app.settle();
+    await expectToast(FAILED[name] ?? /^$/);
     app.control.failReads = null;
     await app.settle();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await app.seen()).toEqual([]);
-    expect(toasts()).toHaveLength(1);
-    expect(toasts()[0]).not.toMatch(action(name).done);
+    await expectToast(FAILED[name] ?? /^$/);
     expect(await app.box('Rent')).toBeChecked();
     expect(await app.box('Gym')).toBeChecked();
     const { button, box, wrote } = action(name);
@@ -36,7 +54,9 @@ describe('the read a press waits for', () => {
       await box(app);
       await app.settle();
     }
-    expect(await app.seen()).toEqual(matching(wrote));
+    await waitFor(async () => {
+      expect(await app.seen()).toEqual(matching(wrote));
+    });
   });
 
   it.each(HELD)('%s: says "Nothing changed." when both ticked are gone', async (name) => {
@@ -44,7 +64,7 @@ describe('the read a press waits for', () => {
     await app.peek("DELETE FROM entries WHERE id IN ('a', 'b')");
     app.release();
     await app.settle();
-    expect(toasts()).toEqual([expect.stringMatching(/^Nothing changed\./)]);
+    await expectToast(/^Nothing changed\./);
     expect(screen.queryByRole('dialog')).toBeNull();
     // Only the two deletes made behind the screen.
     expect(await app.seen()).toEqual(changed('DELETE', 'a', 'b'));
@@ -61,7 +81,9 @@ describe('the read a press waits for', () => {
       await app.settle();
     }
     const event = name === 'Delete' ? 'DELETE' : 'UPDATE';
-    expect(await app.seen()).toEqual([...changed('DELETE', 'a'), ...changed(event, 'b')].sort());
+    await waitFor(async () => {
+      expect(await app.seen()).toEqual([...changed('DELETE', 'a'), ...changed(event, 'b')].sort());
+    });
   });
 });
 
