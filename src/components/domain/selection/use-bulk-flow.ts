@@ -32,13 +32,12 @@ export interface BulkFlow<Picked> {
 
 /**
  * The steps every bulk Entry-list Category, Account, Book and Copy action shares. `open` is the open guard:
- * nothing while a write runs or nothing is selected, and a "Nothing changed." toast (the selection
+ * nothing while a write runs, and a "Nothing changed." toast (the selection
  * stays, D20) when no row is eligible. `finish` closes the dialog, clears the selection only when
  * something changed (D12, D20), toasts with Undo, and toasts the failed text when the change was not kept.
  */
 export function useBulkFlow<Picked>(
   selection: { readonly clear: () => void },
-  live: readonly unknown[],
   pending: boolean,
 ): BulkFlow<Picked> {
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -49,7 +48,7 @@ export function useBulkFlow<Picked>(
   return {
     picked,
     open: (plan, next) => {
-      if (pending || live.length === 0) return;
+      if (pending) return;
       if (plan.eligible.length === 0) {
         toast.warning(nothingChangedText(plan.skipped));
         return;

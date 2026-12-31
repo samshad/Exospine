@@ -6,6 +6,7 @@ import {
   useFilteredEntries,
   useFilteredTotals,
   useMainCurrency,
+  useReadSelectionRows,
   useTaxEnabled,
 } from '@/db';
 import { useFilterLinks } from '@/db/loans';
@@ -40,6 +41,7 @@ import { loadState } from '@/shared/lib/load-status';
 import { nextPageLoader } from '@/shared/lib/next-page';
 import { TYPING_DELAY_MS } from '@/shared/lib/typing-delay';
 import { type ListAddress, useListFilter } from './use-list-filter';
+import { useTickedPress } from '@/components/domain/selection/use-ticked-press';
 import { useBulkCategoryAction } from './use-bulk-category';
 import { useBulkCopyAction } from './use-bulk-copy';
 import { useBulkDeleteAction } from './use-bulk-delete';
@@ -110,12 +112,14 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
   );
   // Select all reads the words as typed and shows them now, so it never uses the old search.
   const selection = useSelection(rows, shown, scope, flushSearch);
-  const deleting = useBulkDeleteAction(selection);
-  const categorising = useBulkCategoryAction(selection);
+  // One for the whole bar: one press waits at a time.
+  const press = useTickedPress(selection, useReadSelectionRows());
+  const deleting = useBulkDeleteAction(selection, press);
+  const categorising = useBulkCategoryAction(selection, press);
   const viewedBookId = viewedBookOf(scope, booksQuery.data ?? [])?.id ?? null;
-  const moving = useBulkMoveAction(selection, viewedBookId);
-  const copying = useBulkCopyAction(selection, viewedBookId);
-  const unbudgeting = useBulkRemoveBudgetAction(selection, filteredBudgetId(shown));
+  const moving = useBulkMoveAction(selection, press, viewedBookId);
+  const copying = useBulkCopyAction(selection, press, viewedBookId);
+  const unbudgeting = useBulkRemoveBudgetAction(selection, press, filteredBudgetId(shown));
   const bulk = {
     actions: {
       ...deleting.actions,
