@@ -4,7 +4,8 @@ import type { AccountId, CivilDate, CurrencyCode, EntryId } from '@/domain';
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { expectToast } from './helpers/bulk-undo';
+import { expectToast, toasts } from './helpers/bulk-undo';
+import { GONE } from './helpers/gone-words';
 import {
   action,
   type ActionName,
@@ -59,12 +60,14 @@ describe('the read a press waits for', () => {
     });
   });
 
-  it.each(HELD)('%s: says "Nothing changed." when both ticked are gone', async (name) => {
+  it.each(HELD)('%s: says that nothing changed when both ticked are gone', async (name) => {
     const app = await pressDuringRead(name);
     await app.peek("DELETE FROM entries WHERE id IN ('a', 'b')");
     app.release();
     await app.settle();
-    await expectToast(/^Nothing changed\./);
+    await waitFor(() => {
+      expect(toasts()).toEqual([GONE[name].all]);
+    });
     expect(screen.queryByRole('dialog')).toBeNull();
     // Only the two deletes made behind the screen.
     expect(await app.seen()).toEqual(changed('DELETE', 'a', 'b'));
@@ -83,6 +86,9 @@ describe('the read a press waits for', () => {
     const event = name === 'Delete' ? 'DELETE' : 'UPDATE';
     await waitFor(async () => {
       expect(await app.seen()).toEqual([...changed('DELETE', 'a'), ...changed(event, 'b')].sort());
+    });
+    await waitFor(() => {
+      expect(toasts()).toEqual([`${GONE[name].one}Undo`]);
     });
   });
 });
