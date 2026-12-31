@@ -74,6 +74,7 @@ const WORDS = [
   'walnut',
 ];
 const OTHER_WORDS = ['zzyzx', 'kumquat', 'gazebo', 'qqq'];
+const CODES = new Set(Intl.supportedValuesOf('currency'));
 
 interface Ledger {
   readonly entries: Entry[];
@@ -238,6 +239,10 @@ function wordTerm(random: Random, view: View): Term {
   }
   if (oneIn(random, 12)) word = random.pick(OTHER_WORDS);
   else if (oneIn(random, 10)) word = `${word}q`;
+  // A number and a currency code are also read as one amount, and beside OR that amount is one side
+  // (reading rules 3 and 5, pinned in entry-search-shown-text.test.ts). The check here knows no
+  // codes, so a cut-out word that is one ("ern", "all", "cop") gets a letter more.
+  if (CODES.has(fold(word).toUpperCase())) word = `${word}q`;
   return { kind: 'word', typed: casing(random, word) };
 }
 
