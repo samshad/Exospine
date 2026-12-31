@@ -231,7 +231,7 @@ function sideFragment(f: EntryFilter, ctx: FilterSqlContext): SqlFragment | null
 
 /** The same rule as `entryMatchesFilter`, as SQL over `entries e` with the joins below. */
 export function filterWhere(f: EntryFilter, ctx: FilterSqlContext): FilterSql {
-  const terms = parseSearch(f.search, ctx.marks ?? DEFAULT_MARKS);
+  const terms = parseSearch(f.search, ctx.marks ?? DEFAULT_MARKS, ctx.info);
   const search = searchFragment(terms, ctx.currencies, ctx.info);
   const parts: (SqlFragment | null)[] = [
     scopeFragment(ctx.scope),
