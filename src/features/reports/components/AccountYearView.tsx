@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import { LoadError, TooLargeNotice } from '@/components/domain';
 import { ALL_BOOKS_SCOPE, EMPTY_FILTER } from '@/domain';
 import { SettingsPageHeader } from '@/components/domain/SettingsPageHeader';
@@ -67,23 +68,25 @@ export function AccountYearView({
       ) : (
         <>
           <AccountYearToolbar data={data} />
-          {data.status === 'ready' && data.future && (
-            <Notice title={futureYearTitle(data.year)} hint={FUTURE_YEAR_HINT_TEXT} />
-          )}
-          {data.status === 'ready' && stats !== null && account !== null && (
-            <>
-              <AccountYearChart data={data} stats={stats} describedBy={statsId} />
-              <AccountYearStats stats={stats} id={statsId} />
-              {data.laterNote !== null && (
-                <p className="text-sm text-muted-foreground">{data.laterNote}</p>
-              )}
-              <AccountYearTable
-                caption={stats.subtitle}
-                rows={data.rows}
-                currency={account.currency}
-              />
-            </>
-          )}
+          <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-4">
+            {data.status === 'ready' && data.future && (
+              <Notice title={futureYearTitle(data.year)} hint={FUTURE_YEAR_HINT_TEXT} />
+            )}
+            {data.status === 'ready' && stats !== null && account !== null && (
+              <>
+                <AccountYearChart data={data} stats={stats} describedBy={statsId} />
+                <AccountYearStats stats={stats} id={statsId} />
+                {data.laterNote !== null && (
+                  <p className="text-sm text-muted-foreground">{data.laterNote}</p>
+                )}
+                <AccountYearTable
+                  caption={stats.subtitle}
+                  rows={data.rows}
+                  currency={account.currency}
+                />
+              </>
+            )}
+          </HeldHeight>
         </>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import { PresetPeriodPicker } from '@/components/domain/period/PresetPeriodPicker';
 
 import { LoadError } from '@/components/domain';
@@ -74,27 +75,32 @@ export function CustomReportView({ data }: { data: CustomReportData }) {
               onClearAll={data.panel.onClearAll}
             />
           </fieldset>
-          {data.results.status === 'error' && (
-            <LoadError message={REPORT_ERROR_TEXT} onRetry={data.results.onRetry} />
-          )}
-          {data.results.status === 'ready' && (
-            <>
-              {data.views.compare === null && (
-                <ReportTiles totals={data.results.totals} taxOn={data.panel.taxOn} />
-              )}
-              {data.results.empty ? (
-                <ReportEmpty lines={data.results.emptyLines} />
-              ) : data.views.compare !== null ? (
-                <CompareView compare={data.views.compare} />
-              ) : data.views.shown === 'breakdown' ? (
-                <BreakdownView views={data.views} />
-              ) : data.views.shown === 'trend' ? (
-                <TrendView views={data.views} />
-              ) : (
-                <ReportList results={data.results} />
-              )}
-            </>
-          )}
+          <HeldHeight
+            loading={data.results.status === 'loading'}
+            className="flex min-w-0 flex-col gap-4"
+          >
+            {data.results.status === 'error' && (
+              <LoadError message={REPORT_ERROR_TEXT} onRetry={data.results.onRetry} />
+            )}
+            {data.results.status === 'ready' && (
+              <>
+                {data.views.compare === null && (
+                  <ReportTiles totals={data.results.totals} taxOn={data.panel.taxOn} />
+                )}
+                {data.results.empty ? (
+                  <ReportEmpty lines={data.results.emptyLines} />
+                ) : data.views.compare !== null ? (
+                  <CompareView compare={data.views.compare} />
+                ) : data.views.shown === 'breakdown' ? (
+                  <BreakdownView views={data.views} />
+                ) : data.views.shown === 'trend' ? (
+                  <TrendView views={data.views} />
+                ) : (
+                  <ReportList results={data.results} />
+                )}
+              </>
+            )}
+          </HeldHeight>
         </div>
       </div>
       {dialog !== null && <SaveReportDialog data={dialog} />}

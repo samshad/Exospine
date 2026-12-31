@@ -1,4 +1,6 @@
-import { FiltersPanel, LoadError, TooLargeNotice, useLoadMoreSentinel } from '@/components/domain';
+import { TitledLoadError } from '@/components/domain/TitledLoadError';
+import { HeldHeight } from '@/components/domain/HeldHeight';
+import { FiltersPanel, TooLargeNotice, useLoadMoreSentinel } from '@/components/domain';
 import { SettingsPageHeader } from '@/components/domain/SettingsPageHeader';
 import { SummaryLine } from '@/components/domain/SummaryLine';
 import { useReturnFocus } from '@/shared/hooks/use-return-focus';
@@ -62,44 +64,47 @@ export function MonthlyLedgerView({ data }: { data: MonthlyLedgerData }) {
           <FiltersPanel {...panel} onCloseAutoFocus={panelFocus.onCloseAutoFocus} />
         </>
       )}
-      {data.status === 'error' && (
-        <div className="flex flex-col gap-2 rounded-md border px-4 py-6">
-          <p className="font-medium">{LEDGER_ERROR_TITLE_TEXT}</p>
-          <LoadError message={LEDGER_ERROR_TEXT} onRetry={data.retry} />
-        </div>
-      )}
-      {data.status === 'ready' && (
-        <>
-          <h3 className="text-base font-medium">
-            {ledgerHeading(data.month, data.count, data.taxOn ? data.basis : null)}
-          </h3>
-          {data.rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-md border px-4 py-12 text-center">
-              <p className="font-medium">{ledgerEmptyTitle(data.month)}</p>
-              <p className="text-sm text-muted-foreground">{LEDGER_EMPTY_HINT_TEXT}</p>
-            </div>
-          ) : data.wide ? (
-            <LedgerTable
-              rows={data.rows}
-              taxOn={data.taxOn}
-              onOpen={data.openEntry}
-              end={<LedgerEnd data={data} />}
-            />
-          ) : (
-            <>
-              <LedgerCards
+      <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-4">
+        {data.status === 'error' && (
+          <TitledLoadError
+            title={LEDGER_ERROR_TITLE_TEXT}
+            message={LEDGER_ERROR_TEXT}
+            onRetry={data.retry}
+          />
+        )}
+        {data.status === 'ready' && (
+          <>
+            <h3 className="text-base font-medium">
+              {ledgerHeading(data.month, data.count, data.taxOn ? data.basis : null)}
+            </h3>
+            {data.rows.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-md border px-4 py-12 text-center">
+                <p className="font-medium">{ledgerEmptyTitle(data.month)}</p>
+                <p className="text-sm text-muted-foreground">{LEDGER_EMPTY_HINT_TEXT}</p>
+              </div>
+            ) : data.wide ? (
+              <LedgerTable
                 rows={data.rows}
-                books={data.books}
                 taxOn={data.taxOn}
-                basis={data.basis}
                 onOpen={data.openEntry}
+                end={<LedgerEnd data={data} />}
               />
-              <LedgerEnd data={data} />
-            </>
-          )}
-          <SummaryLine rows={data.summary} />
-        </>
-      )}
+            ) : (
+              <>
+                <LedgerCards
+                  rows={data.rows}
+                  books={data.books}
+                  taxOn={data.taxOn}
+                  basis={data.basis}
+                  onOpen={data.openEntry}
+                />
+                <LedgerEnd data={data} />
+              </>
+            )}
+            <SummaryLine rows={data.summary} />
+          </>
+        )}
+      </HeldHeight>
     </section>
   );
 }
