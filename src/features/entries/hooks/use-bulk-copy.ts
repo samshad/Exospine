@@ -18,6 +18,7 @@ import {
 import { sameMembers } from '@/shared/lib/list-sets';
 import { guardEveryPress } from '@/shared/lib/second-press';
 import { useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 
 import { heldCopies, useCloseWhenCopied, useHeldCopy } from './held-copies';
 import { BULK_COPY_FAILED_TEXT, copiedText, copyTargetsFor, targetsHint } from '../model/bulk-move';
@@ -27,6 +28,7 @@ import type { Selection } from '@/domain';
 import type { SelectionActions } from '@/domain';
 import { announceBulk } from '@/components/domain/selection/bulk-announce';
 import { type BulkTail, useBulkFlow } from '@/components/domain/selection/use-bulk-flow';
+import { allGone, type TickedPress } from '@/components/domain/selection/use-ticked-press';
 import { useHeldBack } from './use-held-back';
 
 /** One press of Copy: its toast and its selection are its own, also when another copy waits too. */
@@ -51,6 +53,7 @@ function useCopyBookName(accounts: readonly Account[], viewedBookId: BookId | nu
  */
 export function useBulkCopyAction(
   selection: Selection,
+  press: TickedPress<SelectionRow>,
   viewedBookId: BookId | null,
 ): {
   actions: SelectionActions;
@@ -77,14 +80,23 @@ export function useBulkCopyAction(
     announceBulk(outcome, tail.doneText, tail.undo);
   });
   const live = useSelectionRows(selection.keys).data ?? [];
-  const flow = useBulkFlow<readonly SelectionRow[]>(selection, live, bulkCopy.isPending);
+  const flow = useBulkFlow<readonly SelectionRow[]>(selection, bulkCopy.isPending);
   const rows = flow.picked;
-  const livePlan = planRows('copy', live, accounts);
   const held = useHeldBack();
 
   const open = () => {
-    if (held(live)) return;
-    flow.open(livePlan, live);
+    press(BULK_COPY_FAILED_TEXT, (read, gone) => {
+      if (allGone(read, gone, []) || held(read)) return;
+      const readPlan = planRows('copy', read, accounts);
+      // The hint that disables Copy is unknown until the rows are read.
+      const hint = targetsHint('copy', readPlan, accounts);
+      if (hint !== null) {
+        toast.warning(hint);
+        return;
+      }
+      // No `gone`: Copy's words do not count the ticked Entries that are gone.
+      flow.open(readPlan, read);
+    });
   };
 
   const plan = rows === null ? null : planRows('copy', rows, accounts);
@@ -135,7 +147,7 @@ export function useBulkCopyAction(
       : null;
   return {
     actions: { copy: open },
-    copyHint: targetsHint('copy', livePlan, accounts),
+    copyHint: targetsHint('copy', planRows('copy', live, accounts), accounts),
     saving: bulkCopy.isPending,
     dialog,
   };

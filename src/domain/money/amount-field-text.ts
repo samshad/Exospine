@@ -23,9 +23,9 @@ const DATE_OR_PHONE =
 const NEGATIVE = new RegExp(`^\\+?\\(+[^${CALCULATOR_SIGNS}]*\\)+$|[-\u2212]{2}`);
 
 const escaped = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
-const withoutDot = (name: string): string => name.replace(/\.$/, '');
+export const withoutDot = (name: string): string => name.replace(/\.$/, '');
 /** Without invisible marks and outer spaces, and with every space a normal one. */
-const plain = (text: string): string =>
+export const plain = (text: string): string =>
   text
     .replace(/\p{Cf}/gu, '')
     .replace(/\p{Zs}/gu, ' ')
@@ -35,7 +35,7 @@ const isoCodes: ReadonlySet<string> = new Set(ISO_CURRENCIES.map((c) => c.code))
 let knownSymbols: ReadonlySet<string> | undefined;
 
 /** The built-in symbols that hold letters ("kr", "zł", "C$") and are no code, without their last dot. */
-function letterSymbols(): ReadonlySet<string> {
+export function letterSymbols(): ReadonlySet<string> {
   knownSymbols ??= new Set(
     [
       ...ISO_CURRENCIES.map((c) => currencySymbol(c.code) ?? ''),

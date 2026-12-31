@@ -85,6 +85,15 @@ describe('parseSearch', () => {
     expect(parse('2026')[0]).toContainEqual({ kind: 'year', year: 2026 });
     expect(parse('99')[0]?.some((t) => t.kind === 'year')).toBe(false);
   });
+  it.each([
+    ['999', false],
+    ['1000', true],
+    ['9999', true],
+    ['10000', false],
+  ])('reads %s as a year: %s', (typed, isYear) => {
+    expect(parse(typed)[0]?.some((t) => t.kind === 'year')).toBe(isYear);
+  });
+
   it('reads date phrases and ISO dates', () => {
     expect(parse('march 10 2026')).toEqual([[{ kind: 'date', date: '2026-03-10' }]]);
     expect(parse('Mar 10, 2026 milk')[0]).toEqual([{ kind: 'date', date: '2026-03-10' }]);

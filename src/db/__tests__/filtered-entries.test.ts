@@ -4,7 +4,6 @@ import {
   type AccountId,
   type Budget,
   type BudgetId,
-  buildCurrencyRegistry,
   type GoalId,
   type LoanId,
   amountBounds,
@@ -13,7 +12,7 @@ import {
   type CategoryId,
   type CivilDate,
   type CurrencyCode,
-  type CurrencyInfo,
+  currencyLookup,
   DEFAULT_MARKS,
   EMPTY_FILTER,
   type Entry,
@@ -25,6 +24,7 @@ import {
   HOME_BOOK_ID,
   type MinorUnits,
   parseSearch,
+  registryWithFallback,
 } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -49,14 +49,7 @@ afterEach(async () => {
   await client.close();
 });
 
-const made = buildCurrencyRegistry();
-if (!made.ok) throw new Error('registry');
-const registry = made.value;
-const info = (c: CurrencyCode): CurrencyInfo => {
-  const found = registry.find(c);
-  if (!found.ok) throw new Error('currency');
-  return found.value;
-};
+const info = currencyLookup(registryWithFallback([]));
 const CAD = 'CAD' as CurrencyCode;
 const JPY = 'JPY' as CurrencyCode;
 const eid = (s: string) => s as EntryId;

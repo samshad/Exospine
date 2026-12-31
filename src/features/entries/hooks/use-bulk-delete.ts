@@ -1,6 +1,7 @@
 import { heldBack, holdEntries } from '@/components/domain/held-entries';
+import { allGone, type TickedPress } from '@/components/domain/selection/use-ticked-press';
 import { holdPaymentsOf } from '@/components/domain/held-payments';
-import { useBulkDelete, useSaveState, useSelectionRows } from '@/db';
+import { type SelectionRow, useBulkDelete, useSaveState } from '@/db';
 import { useReadTaxPaidAgain } from '@/db/tax';
 import { useWriteOnce } from '@/shared/hooks/use-write-once';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
@@ -17,36 +18,40 @@ import type { SelectionActions } from '@/domain';
  * Save Tracker retries stays quiet (ADR 0024). The rows are held until it is settled, as the Delete
  * of an editor holds them: a Save would turn a row that is gone into half a Transfer.
  */
-export function useBulkDeleteAction(selection: Selection): {
+export function useBulkDeleteAction(
+  selection: Selection,
+  press: TickedPress<SelectionRow>,
+): {
   actions: SelectionActions;
   saving: boolean;
 } {
-  const rows = useSelectionRows(selection.keys);
   const bulkDelete = useBulkDelete();
   const showUndo = useUndoGroupToast();
   const once = useWriteOnce();
   const readPaid = useReadTaxPaidAgain();
   const save = useSaveState();
   const run = () => {
-    const live = rows.data;
-    if (bulkDelete.isPending || live === undefined || live.length === 0) return;
-    const ticked = live.map((row) => row.entry);
-    if (heldBack(ticked, save)) return;
-    once(() => {
-      const write = holdEntries(ticked, bulkDelete.mutateAsync({ rows: live }));
-      return holdPaymentsOf(ticked, write, readPaid);
-    })
-      ?.then(({ groupId, done, skipped }) => {
-        if (groupId === null) {
-          toast.warning(nothingDeletedText(skipped));
-          return;
-        }
-        selection.clear();
-        showUndo(bulkDeletedText(done, skipped), groupId, ticked);
+    if (bulkDelete.isPending) return;
+    press(bulkDeleteFailedText, (rows, gone) => {
+      if (allGone(rows, gone, [])) return;
+      const ticked = rows.map((row) => row.entry);
+      if (heldBack(ticked, save)) return;
+      once(() => {
+        const write = holdEntries(ticked, bulkDelete.mutateAsync({ rows }));
+        return holdPaymentsOf(ticked, write, readPaid);
       })
-      .catch((error: unknown) => {
-        toastIfNotKept(error, bulkDeleteFailedText);
-      });
+        ?.then(({ groupId, done, skipped }) => {
+          if (groupId === null) {
+            toast.warning(nothingDeletedText(skipped));
+            return;
+          }
+          selection.clear();
+          showUndo(bulkDeletedText(done, skipped), groupId, ticked);
+        })
+        .catch((error: unknown) => {
+          toastIfNotKept(error, bulkDeleteFailedText);
+        });
+    });
   };
   return { actions: { delete: run }, saving: bulkDelete.isPending };
 }

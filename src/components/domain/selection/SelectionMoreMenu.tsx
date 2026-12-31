@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,14 +21,25 @@ export interface BarAction {
 
 /** The actions that do not fit a narrow bar (D27); disabled ones keep their hint link. */
 export function SelectionMoreMenu({ actions }: { actions: readonly BarAction[] }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  // A box opens after its rows are read, while the menu is closing: it would take the focused item,
+  // soon gone, as its opener and lose the focus on Cancel.
+  useEffect(() => {
+    if (!open && content.current?.contains(document.activeElement)) {
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
+        <Button ref={trigger} type="button" variant="outline" size="sm">
           More
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent ref={content} align="end">
         {actions.map((action) => (
           <Fragment key={action.name}>
             <DropdownMenuItem
