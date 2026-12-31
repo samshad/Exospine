@@ -70,6 +70,21 @@ const on = (id: string, date: string, title = 'dated') =>
 const half = (id: string, over: Partial<Entry>) =>
   e(id, 'Shift', { kind: 'transfer', categoryId: null, transferGroup: 'tg1', ...over });
 
+const months = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
 const entries: Entry[] = [
   // words
   e('w1', 'apple banana'),
@@ -136,6 +151,9 @@ const entries: Entry[] = [
   on('y2031', '2031-07-07'),
   e('iso', 'ref 2026-03-10'),
   e('feb', 'february 30 2026 voucher'),
+  ...months.map((_, i) =>
+    on(`month-${String(i + 1)}`, `2025-${String(i + 1).padStart(2, '0')}-17`),
+  ),
 ];
 
 let client: DbClient;
@@ -380,32 +398,11 @@ describe('dates', () => {
     ['date OR word', 'march 10 2026 || cherry', ['d0310', 'w3', 'w4']],
     ['word OR date', 'cherry OR Sep 5, 2026', ['d0905', 'w3', 'w4']],
   ]);
-  const months = [
-    'january',
-    'february',
-    'march',
-    'april',
-    'may',
-    'june',
-    'july',
-    'august',
-    'september',
-    'october',
-    'november',
-    'december',
-  ];
   it.each(months.map((m, i) => [m, i + 1] as const))(
     '%s, long and short, in any case',
     async (month, number) => {
-      const expected = entries
-        .filter((x) => x.occurredOn === `2024-${String(number).padStart(2, '0')}-15`)
-        .map((x) => x.id as string)
-        .filter((id) => id !== 'p5');
-      const want = number === 6 ? expected.sort() : [];
       for (const word of [month, month.slice(0, 3), month.toUpperCase()]) {
-        const ids = await find(`${word} 15 2024`);
-        // A Transfer half is dated too: every seeded 15 June row is in `expected`.
-        expect(ids).toEqual(want);
+        expect(await find(`${word} 17 2025`)).toEqual([`month-${String(number)}`]);
       }
     },
   );

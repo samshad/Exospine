@@ -4,11 +4,12 @@ import { listFilteredPage } from '@/db/repositories/filtered-entries';
 import type * as FilteredEntries from '@/db/repositories/filtered-entries';
 import { moneyText } from '@/test/money-text';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { useBookScopeStore } from '../state/book-scope-store';
 import type { BookId } from '@/domain';
 import {
+  advance,
   ALL,
   field,
   LUNCHES,
@@ -32,9 +33,14 @@ const clearButton = () => screen.queryByRole('button', { name: 'Clear search' })
 describe('Typing in the Entries search', () => {
   it('keeps every letter, waits for a pause, and ends on the last text', async () => {
     const { search, user } = await openList();
-    await search('lunch');
-    await user.type(field(), ' box');
-    expect(field()).toHaveValue('lunch box');
+    await withinPause(async () => {
+      await search('lunch');
+      await advance(200);
+      await user.type(field(), ' box');
+      expect(field()).toHaveValue('lunch box');
+      await advance(200);
+      expect(ALL.filter((title) => row(title) !== null)).toEqual(ALL);
+    });
     await rows(['Lunch box']);
   });
 
@@ -42,6 +48,9 @@ describe('Typing in the Entries search', () => {
     const list = vi.mocked(listFilteredPage);
     const real = list.getMockImplementation();
     if (real === undefined) throw new Error('no read');
+    onTestFinished(() => {
+      list.mockImplementation(real);
+    });
     const { search } = await openList();
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -69,7 +78,6 @@ describe('Typing in the Entries search', () => {
     await pause();
     await rows(['Salary pay']);
     expect(field()).toHaveValue('salary');
-    list.mockImplementation(real);
   });
 
   it('shows the whole list, with no late narrowing, when cleared during the wait', async () => {

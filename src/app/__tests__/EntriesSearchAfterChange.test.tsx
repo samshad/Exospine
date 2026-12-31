@@ -3,7 +3,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { ALL, field, LUNCHES, openList, rows, setUpSearchClock } from './helpers/entries-search';
+import {
+  ALL,
+  field,
+  LUNCHES,
+  openList,
+  pause,
+  rows,
+  setUpSearchClock,
+} from './helpers/entries-search';
 
 setUpSearchClock();
 
@@ -39,8 +47,11 @@ describe('A searched list after a change', () => {
     await addEntry(app, 'Lunch snack');
     await rows([...LUNCHES, 'Lunch snack'], known);
     await addEntry(app, 'Taxi');
+    await pause();
     await rows([...LUNCHES, 'Lunch snack'], known);
     expect(field()).toHaveValue('lunch');
+    await app.search('taxi');
+    await rows(['Taxi'], known);
   });
 
   it('drops an edited Entry that no longer matches, and finds it by its new title', async () => {
@@ -112,11 +123,13 @@ describe('A searched list behind a closed box', () => {
     const dialog = await openRow(app, 'Lunch box');
     await app.user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await closed();
+    await pause();
     await rows(LUNCHES);
     expect(field()).toHaveValue('lunch');
     await openRow(app, 'Lunch box');
     await app.user.keyboard('{Escape}');
     await closed();
+    await pause();
     await rows(LUNCHES);
     expect(field()).toHaveValue('lunch');
     await app.search('salary');
