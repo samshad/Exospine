@@ -84,6 +84,30 @@ friction or feels unnatural in real life.
   Shell text Claude Code cannot parse waits for a person's approval, and the
   `no-stuck-prompts` hook refuses it.
 
+## Scope of changes
+
+Aim for small, focused changes by default so slices and PRs stay easy to review.
+Prioritize engineering quality over diff size: never force a band-aid patch when
+a broader fix is clearly better. Do not hunt for unrelated refactors; only
+expand scope or push back when you directly hit an obvious structural problem
+during the task.
+
+- **Go small:** Use a localized fix or addition when it solves the problem
+  cleanly without adding technical debt or duplicating shared logic.
+- **Go big:** Propose a rewrite, shared module/Core slice, or meaningful cleanup
+  when a localized fix would clearly degrade maintainability. Get **Owner**
+  approval before starting unapproved broad work (or **Boss Man** approval when
+  within delegated Away Mode bounds and clear of Hard Red Lines). **Leads and
+  Workers** treat delegated tickets as authorized, stay within their assigned
+  scope, and escalate out-of-scope structural fixes up the tree instead of
+  starting them unilaterally.
+- **Precedence:** This section overrides any rule, skill, or default that forces
+  small changes at the expense of engineering quality. It never overrides safety
+  rules, Hard Red Lines, git/approval guardrails, protected workflow paths,
+  `docs/srs/`, Lead folder ownership, or blind-QA boundaries. If the Owner or
+  Boss Man acknowledges the trade-off and still confirms a narrow fix, implement
+  it.
+
 ## Worker rules
 
 1. **Stay in scope.** Create or change only files inside the paths your ticket
