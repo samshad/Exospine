@@ -15,6 +15,7 @@ import { BottomTabBar } from './BottomTabBar';
 import { SaveBanner } from './SaveBanner';
 import { ShellUpdateBanner } from './ShellUpdateBanner';
 import { TopBar } from './TopBar';
+import { useTabTop } from './use-tab-top';
 
 // Not needed at first paint, so each loads in its own chunk and keeps the main one small.
 const RefusedSaves = lazyNamed(() => import('./RefusedSaves'), 'RefusedSaves');
@@ -38,6 +39,7 @@ export function AppShell() {
   const businessActive = hasActiveBusinessBook(books);
   const loaded = booksQuery.isSuccess;
   const offered = isScopeOffered(scope, books);
+  useTabTop();
 
   // From the First Run Gate, which hears the refusals on every page.
   const refused = useOutletContext<RefusedSavesState>();

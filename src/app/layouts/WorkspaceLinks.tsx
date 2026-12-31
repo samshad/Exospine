@@ -1,7 +1,8 @@
 import { cn } from 'cn';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 
 import { VISIBLE_WORKSPACES } from '../router/workspaces';
+import { tabTapState } from './use-tab-top';
 
 interface WorkspaceLinksProps {
   /** `top`: tabs in the top bar. `bottom`: equal-width tabs along the screen bottom. */
@@ -23,11 +24,13 @@ const LINK_CLASSES = {
 /** The visible Workspace links, in order, shared by the top bar and the bottom tab bar. */
 export function WorkspaceLinks({ variant }: WorkspaceLinksProps) {
   const classes = LINK_CLASSES[variant];
+  const { key: fromKey } = useLocation();
   return VISIBLE_WORKSPACES.map((workspace) => {
     const link = (
       <NavLink
         key={workspace.id}
         to={workspace.path}
+        state={tabTapState(fromKey)}
         className={({ isActive }) => cn(classes.base, isActive && classes.active)}
       >
         {workspace.label}
