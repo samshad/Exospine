@@ -78,7 +78,7 @@ export function useTickedPress<Row extends { readonly entry: Entry }>(
 
 /**
  * True when every ticked Entry is gone, and then says so: a press is never silent.
- * Delete passes no skips, because a delete skips no changed Entry.
+ * Delete and Copy pass no skips, because their words do not count an Entry that is gone.
  */
 export function allGone(
   rows: readonly unknown[],

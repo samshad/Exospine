@@ -86,7 +86,7 @@ export function useBulkCopyAction(
 
   const open = () => {
     press(BULK_COPY_FAILED_TEXT, (read, gone) => {
-      if (allGone(read, gone) || held(read)) return;
+      if (allGone(read, gone, []) || held(read)) return;
       const readPlan = planRows('copy', read, accounts);
       // The hint that disables Copy is unknown until the rows are read.
       const hint = targetsHint('copy', readPlan, accounts);
