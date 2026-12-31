@@ -87,7 +87,9 @@ describe('the read a press waits for', () => {
     await waitFor(async () => {
       expect(await app.seen()).toEqual([...changed('DELETE', 'a'), ...changed(event, 'b')].sort());
     });
-    expect(toasts()).toEqual([`${GONE[name].one}Undo`]);
+    await waitFor(() => {
+      expect(toasts()).toEqual([`${GONE[name].one}Undo`]);
+    });
   });
 });
 

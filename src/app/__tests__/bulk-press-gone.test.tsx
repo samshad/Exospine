@@ -1,4 +1,6 @@
 /** Ticked Entries that were deleted elsewhere after they were read and before the press. */
+import { entrySeed, testEntry, testTransfer } from '@/db/testing';
+import type { AccountId, CivilDate, EntryId } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,6 +59,29 @@ describe('ticked Entries gone before the press', () => {
     expect(await app.peek('SELECT id FROM recently_deleted')).toEqual([]);
   });
 
+  it('tells a gone Transfer, once, and a gone Entry of a Closed Account as changed', async () => {
+    const app = await openBar('Category', [
+      ...entrySeed([
+        testEntry({
+          id: 'd' as EntryId,
+          title: 'Old dinner',
+          accountId: 'old' as AccountId,
+          occurredOn: '2026-12-04' as CivilDate,
+        }),
+        ...testTransfer('mv', 'default' as AccountId, 'sav' as AccountId, {
+          occurredOn: '2026-12-04' as CivilDate,
+        }),
+      ]),
+    ]);
+    await app.tick('Rent', 'Old dinner', 'Cash → Savings');
+    await app.settle();
+    await app.peek("DELETE FROM entries WHERE id = 'd' OR transfer_group IS NOT NULL");
+    await app.press('Category');
+    await action('Category').box?.(app);
+    await app.settle();
+    await expectWords('1 changed to Housing. 2 entries changed since skipped.Undo');
+  });
+
   it('counts one gone at the press and one gone while the box is open', async () => {
     const app = await pressAfterGone('Category', 'a');
     await screen.findByRole('dialog');
@@ -71,7 +96,7 @@ describe('ticked Entries gone before the press', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await app.user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await app.settle();
-    await app.user.click(screen.getByRole('button', { name: 'Clear' }));
+    await app.press('Clear');
     await app.tick('Gym', 'Cinema');
     await app.settle();
     await app.press('Category');
