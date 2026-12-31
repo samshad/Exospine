@@ -20,7 +20,7 @@ const store = historySession<Place>({
   isEmpty: (place) => place.every((part) => part < 1),
 });
 
-/** Router state of a Workspace tab link: the history key of the page the tap came from. */
+/** Router state of a Workspace tab link: the history key of the page whose link was tapped. */
 export function tabTapState(fromKey: string): { readonly tabFrom: string } {
   return { tabFrom: fromKey };
 }
@@ -45,13 +45,16 @@ function createPlaceKeeper(redraw: () => void) {
   let list: HTMLElement | null = null;
   let rest: number | undefined;
 
+  const keep = () => {
+    const shown = innerList();
+    if (shown === null || covered || leaving || wanted !== null || page === SHARED_KEY) return;
+    store.write(page, placeOf(shown));
+  };
   const save = () => {
     if (rest === undefined) return;
     window.clearTimeout(rest);
     rest = undefined;
-    const shown = innerList();
-    if (shown === null || covered || leaving || wanted !== null || page === SHARED_KEY) return;
-    store.write(page, placeOf(shown));
+    keep();
   };
   const saveSoon = () => {
     window.clearTimeout(rest);
@@ -114,8 +117,10 @@ function createPlaceKeeper(redraw: () => void) {
         // Before the paint, once the rows of this commit are drawn.
         queueMicrotask(settle);
       } else {
-        // A Replace (a filter) keeps a place still to be reached, and the new key gets the place.
+        // A Replace (a filter) keeps a place still to be reached. Its new key gets the place at
+        // once, as the page may be left right away, and again once the scroll rests.
         if (how === NavigationType.Push) wanted = null;
+        else keep();
         saveSoon();
       }
     },
@@ -163,8 +168,9 @@ function createPlaceKeeper(redraw: () => void) {
  * Keeps the place of a page with an inner list, in this browser tab only: after closing an editor
  * over it, on Back, Forward and Reload, the page and its list stand where they stood.
  *
- * A tap on a Workspace tab opens it at the top. The state names the page left, not just "go to
- * top": pages that replace their address copy the state (a month step), and must not jump.
+ * A tap on a Workspace tab opens it at the top. The state names a page, not just "go to top":
+ * pages that replace their address copy the state (a month step), and must not jump. So a tap is
+ * a name other than the one shown last.
  */
 export function usePagePlace(): void {
   const location = useLocation();
@@ -173,7 +179,7 @@ export function usePagePlace(): void {
   const tabFrom = tabFromOf(location.state);
   const navigationType = useNavigationType();
   const [, redraw] = useReducer((tick: number) => tick + 1, 0);
-  const shownKey = useRef<string | null>(null);
+  const last = useRef<{ key: string; tabFrom: string | null } | null>(null);
   const keeper = useRef<ReturnType<typeof createPlaceKeeper> | null>(null);
 
   useLayoutEffect(() => {
@@ -182,11 +188,13 @@ export function usePagePlace(): void {
   }, []);
 
   useLayoutEffect(() => {
-    const previous = shownKey.current;
-    if (previous === key) return;
-    shownKey.current = key;
-    // Forward to a page once opened by a tab tap is no tap.
-    const tapped = navigationType !== NavigationType.Pop && tabFrom === previous;
+    const previous = last.current;
+    if (previous?.key === key) return;
+    last.current = { key, tabFrom };
+    // Forward to a page once opened by a tab tap is no tap. Not compared with the key shown last:
+    // a replace may be drawn between the tap and its page.
+    const tapped =
+      navigationType !== NavigationType.Pop && tabFrom !== null && tabFrom !== previous?.tabFrom;
     const how = tapped ? 'tab' : navigationType;
     keeper.current?.show(key, covers, previous === null ? 'first' : how);
   }, [key, covers, tabFrom, navigationType]);
