@@ -1,3 +1,4 @@
+import { HeldHeight } from '@/components/domain/HeldHeight';
 import {
   LoadError,
   MoneyAmount,
@@ -78,9 +79,13 @@ export function AccountDetailsView({
             <p className="text-sm text-muted-foreground">Balance</p>
           </div>
           <AccountActions data={data} />
-          {data.totals !== null && <AccountTotals totals={data.totals} currency={data.currency} />}
-          <CategoryBreakdown data={data} />
-          <AccountEntriesList data={data} />
+          <HeldHeight loading={data.status === 'loading'} className="flex flex-col gap-6">
+            {data.totals !== null && (
+              <AccountTotals totals={data.totals} currency={data.currency} />
+            )}
+            <CategoryBreakdown data={data} />
+            <AccountEntriesList data={data} />
+          </HeldHeight>
         </>
       )}
       {dialogs}
