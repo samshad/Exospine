@@ -1,5 +1,6 @@
 import { HeldHeight } from '@/components/domain/HeldHeight';
-import { LoadError, TooLargeNotice } from '@/components/domain';
+import { TooLargeNotice } from '@/components/domain';
+import { TitledLoadError } from '@/components/domain/TitledLoadError';
 import { ALL_BOOKS_SCOPE, EMPTY_FILTER } from '@/domain';
 import { SettingsPageHeader } from '@/components/domain/SettingsPageHeader';
 import { useId } from 'react';
@@ -61,10 +62,11 @@ export function AccountYearView({
       {data.noAccounts ? (
         <Notice title={NO_ACCOUNTS_TITLE_TEXT} hint={NO_ACCOUNTS_HINT_TEXT} />
       ) : data.status === 'error' ? (
-        <div className="flex flex-col gap-2 rounded-md border px-4 py-6">
-          <p className="font-medium">{LEDGER_ERROR_TITLE_TEXT}</p>
-          <LoadError message={YEAR_ERROR_TEXT} onRetry={data.retry} />
-        </div>
+        <TitledLoadError
+          title={LEDGER_ERROR_TITLE_TEXT}
+          message={YEAR_ERROR_TEXT}
+          onRetry={data.retry}
+        />
       ) : (
         <>
           <AccountYearToolbar data={data} />
