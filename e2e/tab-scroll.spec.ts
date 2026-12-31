@@ -115,6 +115,41 @@ test('Entries: Back to a filtered list keeps the place of the list', async ({ pa
   await expect.poll(() => listAt(page)).toBe(left);
 });
 
+test('Entries: Reload keeps the place of the page and of the list', async ({ page }) => {
+  await startWithEntries(page, 200);
+  await tapTab(page, 'Entries');
+  const left = await scrollEntries(page);
+  await page.reload();
+  await expect.poll(() => places(page)).toEqual(left);
+});
+
+test('Entries: after Overview, Back keeps the place of the page and of the list', async ({
+  page,
+}) => {
+  await startWithEntries(page, 200);
+  await tapTab(page, 'Entries');
+  const left = await scrollEntries(page);
+  await tapTab(page, 'Overview');
+  await page.goBack();
+  await expect.poll(() => places(page)).toEqual(left);
+});
+
+test('Entries: after its own tab, Back to a filtered list keeps the place of the page', async ({
+  page,
+}) => {
+  await startWithEntries(page, 200);
+  await tapTab(page, 'Entries');
+  await page.getByRole('radio', { name: 'Expense' }).click();
+  await expect(page).toHaveURL(/side=expense/);
+  await scrollEntries(page);
+  const left = await pageAt(page);
+  await tapTab(page, 'Entries');
+  await expect.poll(() => places(page)).toEqual([0, 0]);
+  await page.goBack();
+  await expect(page).toHaveURL(/side=expense/);
+  await expect.poll(() => pageAt(page)).toBe(left);
+});
+
 test('from a scrolled Overview or Accounts, Entries opens with the search field on the screen', async ({
   page,
 }) => {
