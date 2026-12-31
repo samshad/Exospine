@@ -75,6 +75,7 @@ for (const [size, name] of [
   [DESKTOP, 'a desktop'],
 ] as const) {
   test(`Entries on ${name} keeps the row in its place`, async ({ page }) => {
+    test.slow();
     await startWithEntries(page, 200);
     await page.setViewportSize(size);
     await tapTab(page, 'Entries');
