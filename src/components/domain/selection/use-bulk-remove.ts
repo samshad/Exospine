@@ -3,7 +3,7 @@ import type { BulkWriteSkip, Entry, Selection } from '@/domain';
 import { heldBack } from '../held-entries';
 import type { BulkWritten } from './bulk-announce';
 import { useBulkFlow } from './use-bulk-flow';
-import { allGone, type TickedPress } from './use-ticked-press';
+import { allGone, type TickedPress, withGone } from './use-ticked-press';
 
 export interface BulkRemoveConfig<Row, Token extends BulkWritten> {
   readonly selection: Selection;
@@ -32,8 +32,8 @@ export function useBulkRemove<Row extends { readonly entry: Entry }, Token exten
   const flow = useBulkFlow<never>(selection, pending);
   return () => {
     if (pending) return;
-    press(failedText, (rows, keys) => {
-      if (allGone(rows, keys)) return;
+    press(failedText, (rows, gone) => {
+      if (allGone(rows, gone)) return;
       const ticked = rows.map((row) => row.entry);
       if (heldBack(ticked, save)) return;
       flow.finish(
@@ -41,7 +41,7 @@ export function useBulkRemove<Row extends { readonly entry: Entry }, Token exten
           write(rows).then(({ token, removed, skipped }) => ({
             token,
             done: { entries: removed },
-            skipped,
+            skipped: withGone(skipped, gone),
           })),
         { doneText, undo, failedText },
       );

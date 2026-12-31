@@ -39,9 +39,9 @@ export function useBulkCategoryAction(
   const held = useHeldBack();
 
   const open = () => {
-    press(BULK_CATEGORY_FAILED_TEXT, (read, keys) => {
-      if (allGone(read, keys) || held(read)) return;
-      flow.open(planRows('category', read, accounts, categories), read);
+    press(BULK_CATEGORY_FAILED_TEXT, (read, gone) => {
+      if (allGone(read, gone) || held(read)) return;
+      flow.open(planRows('category', read, accounts, categories), read, gone);
     });
   };
   const rows = flow.picked;

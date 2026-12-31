@@ -62,8 +62,8 @@ export function useBulkMoveAction(
     );
 
   const open = (what: Moving['what']) => () => {
-    press(BULK_MOVE_FAILED_TEXT, (rows, keys) => {
-      if (allGone(rows, keys) || held(rows)) return;
+    press(BULK_MOVE_FAILED_TEXT, (rows, gone) => {
+      if (allGone(rows, gone) || held(rows)) return;
       const plan = planRows(what, rows, accounts);
       // The hint that disables Account is unknown until the rows are read.
       const hint = what === 'account' ? targetsHint('move', plan, accounts) : null;
@@ -71,7 +71,7 @@ export function useBulkMoveAction(
         toast.warning(hint);
         return;
       }
-      flow.open(plan, { what, rows });
+      flow.open(plan, { what, rows }, gone);
     });
   };
 
