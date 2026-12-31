@@ -1,10 +1,12 @@
 /** What a person does while a pressed bar button still waits for the ticked rows. */
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toasts } from './helpers/bulk-undo';
+import { SEARCH } from './helpers/entries-search';
 import { action, changed, pressDuringRead } from './helpers/held-bar';
 import { startClock } from './helpers/schedule-app';
+import { tickedRowsRead } from './helpers/ticked-read';
 
 beforeEach(() => {
   startClock();
@@ -57,10 +59,23 @@ describe.each(['Delete', 'Category'] as const)('%s pressed during the read, then
     expect([[], changed(event, 'a', 'b')]).toContainEqual(await app.seen());
   });
 
-  it('a search change: nothing, or once on exactly what was ticked at the press', async () => {
-    const app = await pressDuringRead(name);
-    await app.go('/entries?q=cin');
-    await app.settle();
+  it.each([
+    {
+      what: 'typed search words',
+      change: async (app: App) => {
+        await app.user.type(screen.getByLabelText(SEARCH), 'cin');
+        expect(screen.getByLabelText(SEARCH)).toHaveValue('cin');
+      },
+    },
+    { what: 'a filter in the address', change: (app: App) => app.go('/entries?side=income') },
+  ])('$what: nothing, or once on exactly what was ticked at the press', async ({ change }) => {
+    const read = tickedRowsRead();
+    const app = await pressDuringRead(name, [], read.match);
+    await change(app);
+    await waitFor(() => {
+      expect(screen.queryByRole('checkbox', { name: 'Select Rent' })).toBeNull();
+    });
+    expect(read.asked).not.toEqual([]);
     await answered(app, name);
     const event = name === 'Delete' ? 'DELETE' : 'UPDATE';
     expect([[], changed(event, 'a', 'b')]).toContainEqual(await app.seen());

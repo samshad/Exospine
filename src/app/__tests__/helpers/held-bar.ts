@@ -204,8 +204,8 @@ export async function openBar(name: ActionName, extra: readonly Statement[] = []
     },
     seen: async () =>
       (await peek<{ what: string }>('SELECT what FROM seen ORDER BY what')).map((row) => row.what),
-    /** Every read asked from now on waits; `release` answers them, `fail` breaks them. */
-    hold: () => {
+    /** Every matching read asked from now on waits; `release` answers, `fail` breaks them. */
+    hold: (match = /./) => {
       let release = (): void => undefined;
       let fail = (): void => undefined;
       const until = new Promise<void>((done, broke) => {
@@ -220,18 +220,22 @@ export async function openBar(name: ActionName, extra: readonly Statement[] = []
         };
       });
       until.catch(() => undefined);
-      control.holdReads = { match: /./, until };
+      control.holdReads = { match, until };
       return { release, fail };
     },
   };
 }
 
 /** Rent is ticked and read; Gym's tick and the press come while reads are held. */
-export async function pressDuringRead(name: ActionName, extra: readonly Statement[] = []) {
+export async function pressDuringRead(
+  name: ActionName,
+  extra: readonly Statement[] = [],
+  match?: RegExp,
+) {
   const app = await openBar(name, extra);
   await app.tick('Rent');
   await app.settle();
-  const held = app.hold();
+  const held = app.hold(match);
   await app.tick('Gym');
   await app.press(ACTIONS[name].button);
   await app.settle();
