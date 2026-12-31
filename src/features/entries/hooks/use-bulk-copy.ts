@@ -85,8 +85,8 @@ export function useBulkCopyAction(
   const held = useHeldBack();
 
   const open = () => {
-    press(BULK_COPY_FAILED_TEXT, (read, keys) => {
-      if (allGone(read, keys) || held(read)) return;
+    press(BULK_COPY_FAILED_TEXT, (read, gone) => {
+      if (allGone(read, gone) || held(read)) return;
       const readPlan = planRows('copy', read, accounts);
       // The hint that disables Copy is unknown until the rows are read.
       const hint = targetsHint('copy', readPlan, accounts);
@@ -94,6 +94,7 @@ export function useBulkCopyAction(
         toast.warning(hint);
         return;
       }
+      // No `gone`: Copy's words do not count the ticked Entries that are gone.
       flow.open(readPlan, read);
     });
   };
