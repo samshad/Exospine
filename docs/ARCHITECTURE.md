@@ -88,7 +88,7 @@ docs/                     Only on the `dev` branch
   adr/                    Decision records
   specs/                  Build plans, one per spec
   srs/                    Read-only reference specs
-.github/workflows/ci.yml  Runs the steps of `npm run check`: the tests in parts, the other steps beside them
+.github/workflows/ci.yml  Runs the steps of `npm run check` (tests in parts), the real-browser test and the stress job, then deploys `master`
 ```
 
 Features: `overview`, `entries`, `accounts`, `books`, `categories`, `recently-deleted`, `scheduled`, `budgets`, `goals-loans`, `reports`, `tax`, `settings`, `sync`.
@@ -198,7 +198,7 @@ These hold everywhere and are not open for redesign.
 
 ## 8. Guardrails enforced by tooling
 
-`npm run check` runs every step listed in `scripts/check.mjs` (types, lint, the SQL and text checks, tests, duplicates, the strict build, formatting), the tests beside the lighter steps, stops at the first red step and must pass with zero warnings. The contract map and co-author checks live on `dev` and are run by hand (`AGENTS.md`). CI runs it on every pull request to `master` and again on every push to `master`, one lane to a job: the lighter steps on one machine and the tests in several parts on machines of their own (one part on the self-hosted runner). The job "Typecheck, lint, test, build" is green only when all of them are, and only when that passes does a separate job on GitHub's own runner build the same commit afresh, run the real-browser test on that build and deploy it. Spec merges are checked locally. When only Markdown outside `src/`, `public/`, `e2e/` and `scripts/` changed, CI runs just the formatting check on the pull request, and neither tests nor deploys on `master`.
+`npm run check` runs every step listed in `scripts/check.mjs` (types, lint, the SQL and text checks, tests, duplicates, the strict build, formatting), the tests beside the lighter steps, stops at the first red step and must pass with zero warnings. The contract map and co-author checks live on `dev` and are run by hand (`AGENTS.md`). CI runs it on every pull request to `master`, one lane to a job: the lighter steps on one machine and the tests in ten parts on machines of their own (one part on the self-hosted runner). Beside them run the real-browser test and the stress job, which repeats each test file that the pull request adds or changes, or whose helper it changes, up to 20 times (`scripts/stress-tests.mjs`); one red repeat makes it red. A change to `src/test/setup.ts`, or to a file that only it imports, repeats nothing. The job "Typecheck, lint, test, build", which the merge waits for, runs only on pull requests and is green only when all of these are. A push to `master` runs the lighter steps and the tests again, unless `scripts/tested-before.mjs` proves through GitHub that the merged pull request's newest run tested exactly the same files, all green at the first try; then only the "App files only" check runs. Any doubt means the full run. When both pass, a separate job on GitHub's own runner always builds the same commit afresh, runs the real-browser test on that build and deploys it. Spec merges are checked locally. When only Markdown outside `src/`, `public/`, `e2e/` and `scripts/` changed, CI runs just the formatting check on the pull request, and neither tests nor deploys on `master`.
 
 | Guardrail | Enforced by |
 | --- | --- |
