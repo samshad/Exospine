@@ -89,6 +89,8 @@ export const row = (title: string) =>
 
 /** Waits until exactly these rows of `known` are on the list. */
 export async function rows(shown: readonly string[], known: readonly string[] = ALL) {
+  // A list that is still loading has no rows either.
+  if (shown.length === 0) await screen.findByText('No entries match your current filters.');
   await waitFor(() => {
     expect(known.filter((title) => row(title) !== null)).toEqual(shown);
   });
@@ -128,6 +130,7 @@ export async function openList(path = '/entries', historyKey?: string) {
   return { ...app, user, search, press, go, tapTab };
 }
 
+const realTimeout = globalThis.setTimeout;
 const realInterval = globalThis.setInterval;
 const clearRealInterval = globalThis.clearInterval;
 
@@ -142,6 +145,14 @@ export async function withinPause(steps: () => Promise<void>) {
     clearRealInterval(beat);
     vi.setTimerTickMode('interval');
   }
+}
+
+/** Within `withinPause`: moves the clock, then gives the list real time to follow. */
+export async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await new Promise((resolve) => realTimeout(resolve, 100));
+  });
 }
 
 /** Lets the 250 ms search pause, and well more, go by. */

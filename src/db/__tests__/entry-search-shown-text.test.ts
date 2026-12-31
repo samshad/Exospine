@@ -27,7 +27,10 @@ import { createMemoryClient } from '../testing/memory-client';
 import { entrySeed } from '../testing/seeds';
 
 const info = currencyLookup(
-  registryWithFallback([{ code: 'PTS', name: 'Points', symbol: 'pt', exponent: 2 }]),
+  registryWithFallback([
+    { code: 'PTS', name: 'Points', symbol: 'pt', exponent: 2 },
+    { code: 'QUE', name: 'Quests', symbol: 'q', exponent: 2 },
+  ]),
 );
 const e = (id: string, title: string, amount = 777, currency = 'CAD', over = {}) =>
   testEntry({
@@ -51,6 +54,10 @@ beforeAll(async () => {
       e('thousand', 'rent', 125050),
       e('thousand-near', 'rent', 125051),
       e('million', 'house', 1025050000),
+      // what wrong groups would give: 125,50 and 12 505,00 and 1 025 050 000,00
+      e('wrong-two', 'rent', 12550),
+      e('wrong-four', 'rent', 1250500),
+      e('wrong-first', 'house', 102505000000),
       e('words', 'box 1', 25050),
       e('part', 'other', 25050),
       e('table', 'table 1 250'),
@@ -64,6 +71,7 @@ beforeAll(async () => {
       e('dinar', 'dates', 12505, 'BHD'),
       e('krona', 'bus', 2500, 'SEK'),
       e('points', 'reward', 2500, 'PTS'),
+      e('quests', 'badge', 3300, 'QUE'),
       e('trip', 'cad trip', 9900, 'USD'),
       e('trip-cad', 'cad trip', 9900),
       // characters nobody sees
@@ -146,6 +154,8 @@ describe('an amount with the sign after it', () => {
     ['with a minus', '\u221212.50\u00a0$', twelve],
     ['with a word', 'lunch 12.50 $', ['twelve', 'twelve-usd']],
     ['another amount', '12.52 $', []],
+    ['a sign of one letter stays a word', '33.00 q', []],
+    ['a sign of one letter before its code', '33.00 q QUE', ['quests']],
   ]);
   describe('comma decimal', () => {
     run(COMMA, [
