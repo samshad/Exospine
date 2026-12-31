@@ -53,15 +53,35 @@ async function expectSameRow(page: Page, row: Row, after: string): Promise<void>
     .toPass({ timeout: 5000 });
 }
 
-/** Until the page is idle and a little longer: a kept place has nothing left to wait for. */
-const settled = (page: Page) =>
-  page.evaluate('new Promise((done) => requestIdleCallback(() => setTimeout(done, 500)))');
+/**
+ * Looks at each drawn frame for a second, and at least 30 of them on a slow machine: how far the
+ * page and the list inside went from where they stood, at most. Not `requestIdleCallback`: when
+ * nothing on the page needs a new frame, Chromium may never call it.
+ */
+const furthestMoves = (page: Page) =>
+  page.evaluate<[page: number, list: number]>(`new Promise((done) => {
+    const places = () =>
+      [scrollY, document.querySelector('main div.overflow-auto')?.scrollTop ?? Infinity];
+    const from = places();
+    const furthest = [0, 0];
+    const start = performance.now();
+    let frames = 0;
+    const look = () => {
+      places().forEach((at, i) => {
+        furthest[i] = Math.max(furthest[i], Math.round(Math.abs(at - from[i])));
+      });
+      frames += 1;
+      if (frames >= 30 && performance.now() - start >= 1000) done(furthest);
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  })`);
 
 /** At the top, and not moved away again a moment later. */
 async function expectStaysAtTop(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /Shop/ }).first()).toBeVisible();
   await expect.poll(() => places(page)).toEqual([0, 0]);
-  await settled(page);
+  expect(await furthestMoves(page)).toEqual([0, 0]);
   expect(await places(page)).toEqual([0, 0]);
 }
 
@@ -212,7 +232,8 @@ test('Entries: the wheel at once after Reload wins over the kept place, and Clea
     })
     .toBeLessThan(60);
   const rested = Number(await listAt(page));
-  await settled(page);
+  const [, listMoved] = await furthestMoves(page);
+  expect(listMoved).toBeLessThan(60);
   expect(Math.abs(Number(await listAt(page)) - rested)).toBeLessThan(60);
 
   await page.getByRole('link', { name: 'Settings' }).click();
