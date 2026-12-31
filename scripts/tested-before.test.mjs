@@ -177,6 +177,11 @@ describe('testedBefore rule 1: the pushed commit', () => {
 
   refuses('refuses an answer for another commit', (w) => (w.pushed.sha = hex('other')));
   refuses('refuses a commit without a tree', (w) => delete w.pushed.tree);
+  // Without the tree in both answers, rule 4 has nothing to tell apart.
+  refuses('refuses when neither commit has a tree', (w) => {
+    delete w.pushed.tree;
+    delete w.head.tree;
+  });
   refuses('refuses a commit without a parent', (w) => (w.pushed.parents = []));
   refuses('refuses a commit with two parents', (w) =>
     w.pushed.parents.push({ sha: hex('second parent') }),
@@ -244,6 +249,15 @@ describe('testedBefore rule 5: the run', () => {
 
   // The jobs of the older run are all good, so that picking it would say yes.
   const olderJobs = { [jobsPath(OLDER)]: listed(jobList()) };
+  // A script that first drops the bad run and then takes the newest would say yes.
+  for (const [field, value] of WRONG) {
+    refuses(
+      `refuses the newest with ${field} ${value?.full_name ?? value} over a green older one`,
+      (w) => (w.runs = runList(run(RUN, { [field]: value }), run(OLDER))),
+      olderJobs,
+    );
+  }
+
   const NOT_GREEN = [
     ['red', { conclusion: 'failure' }],
     ['cancelled', { conclusion: 'cancelled' }],
@@ -533,8 +547,24 @@ describe('tested-before as a program', () => {
 
 const workflow = () => readFileSync(join(SCRIPTS, '..', '.github', 'workflows', 'ci.yml'), 'utf8');
 
-/** The lines of a text without its comment lines. */
-const code = (text) => text.split(/\r?\n/).filter((line) => !/^\s*#/.test(line));
+/** A line without its end comment: a `#` after a space, outside quotes. */
+function uncomment(line) {
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    if (quote) {
+      if (line[i] === quote) quote = '';
+    } else if (line[i] === "'" || line[i] === '"') quote = line[i];
+    else if (line[i] === '#' && /\s/.test(line[i - 1] ?? '')) return line.slice(0, i);
+  }
+  return line;
+}
+
+/** The lines of a text without its comments. */
+const code = (text) =>
+  text
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*#/.test(line))
+    .map(uncomment);
 
 /** The lines of one job: from its key at two spaces up to the next such key. */
 function jobBlock(text, key) {
@@ -590,11 +620,14 @@ const looseReads = (text) =>
     .filter(
       (line) => !/^\s+tested:\s*\$\{\{\s*steps\.[\w-]+\.outputs\.tested\s*\}\}\s*$/.test(line),
     )
-    .filter((line) => /outputs\.tested\b(?!\s*[!=]=\s*'true')/.test(line));
+    .filter((line) =>
+      /outputs(?:\.tested\b|\[\s*['"]tested['"]\s*\])(?!\s*[!=]=\s*'true')/.test(line),
+    );
 
 const onPushOnly = (text) => {
   const found = /^\s*(?:- )?if:(.*)$/m.exec(text)?.[1] ?? '';
-  return /github\.event_name\s*==\s*'push'/.test(found) && !found.includes('||');
+  const widened = found.includes('||') || /!\s*\(/.test(found);
+  return /github\.event_name\s*==\s*'push'/.test(found) && !widened;
 };
 
 describe('the small reader of ci.yml', () => {
@@ -629,6 +662,13 @@ describe('the small reader of ci.yml', () => {
     assert.deepEqual(jobKeys(MADE_UP), ['first', 'second', 'third']);
   });
 
+  it('cuts an end comment, and keeps a "#" in quotes', () => {
+    assert.deepEqual(code('needs: [a] # b'), ['needs: [a] ']);
+    assert.deepEqual(code(`name: "Two # three" # four`), ['name: "Two # three" ']);
+    assert.deepEqual(code("if: x == ' #' && y#z"), ["if: x == ' #' && y#z"]);
+    assert.equal(onPushOnly(code("  - if: always() # github.event_name == 'push'")[0]), false);
+  });
+
   it('fails on a job that is not there', () => {
     assert.throws(() => jobBlock(MADE_UP, 'deploy'), /not found/);
   });
@@ -640,6 +680,8 @@ describe('the small reader of ci.yml', () => {
     assert.equal(onPushOnly("  - if: github.event_name == 'push' || true"), false);
     assert.equal(looseReads("    if: needs.a.outputs.tested != 'true'").length, 0);
     assert.equal(looseReads('    if: needs.a.outputs.tested').length, 1);
+    assert.equal(looseReads("    if: needs.a.outputs['tested']").length, 1);
+    assert.equal(onPushOnly("  - if: ${{ !(github.event_name == 'push') }}"), false);
     assert.equal(looseReads("    if: needs.a.outputs.tested != 'false'").length, 1);
     assert.equal(looseReads('      tested: ${{ steps.t.outputs.tested }}').length, 0);
   });
@@ -656,6 +698,21 @@ describe('ci.yml', () => {
     const steps = stepsOf(workflow()).filter((s) => /node\s+scripts\/tested-before\.mjs/.test(s));
     assert.ok(steps.length > 0, 'no step runs tested-before.mjs');
     for (const step of steps) assert.ok(onPushOnly(step), 'the step is not for a push only');
+  });
+
+  it('hands on `tested` only from the step that runs the script', () => {
+    const text = workflow();
+    const ids = stepsOf(text)
+      .filter((step) => /node\s+scripts\/tested-before\.mjs/.test(step))
+      .map((step) => /^\s*(?:- )?id:\s*([\w-]+)\s*$/m.exec(step)?.[1]);
+    for (const line of code(text).filter((l) => /(^|[\s{,])tested:/.test(l))) {
+      const id = /^\s*tested:\s*\$\{\{\s*steps\.([\w-]+)\.outputs\.tested\s*\}\}\s*$/.exec(
+        line,
+      )?.[1];
+      assert.ok(id && ids.includes(id), 'a `tested:` line is not the output of that step');
+    }
+    const writes = code(text).filter((line) => line.includes('tested='));
+    assert.equal(writes.length, 0, 'a line writes `tested=` itself');
   });
 
   it('names its jobs as the script looks for them', () => {

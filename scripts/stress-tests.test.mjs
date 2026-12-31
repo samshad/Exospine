@@ -187,6 +187,21 @@ describe('pickTests: chains, circles and lists', () => {
     });
   });
 
+  it('names an unused helper also when a used helper and a test changed', () => {
+    const repository = {
+      'src/testing/used.ts': HELPER,
+      'src/testing/unused.ts': HELPER,
+      'src/a.test.ts': imports('./testing/used'),
+      'src/b.test.ts': TEST,
+    };
+    const changed = ['src/testing/used.ts', 'src/testing/unused.ts', 'src/b.test.ts'];
+    assert.deepEqual(pick(repository, changed), {
+      direct: ['src/b.test.ts'],
+      viaHelper: ['src/a.test.ts'],
+      unused: ['src/testing/unused.ts'],
+    });
+  });
+
   const circle = {
     'src/testing/p.ts': imports('./q'),
     'src/testing/q.ts': imports('./p'),
@@ -321,6 +336,8 @@ describe('repeatTests: how often', () => {
     ['runs one copy at a time by itself', [5], { aim: 3, budgetMs: 1000 }, [1, 1, 1]],
     ['never goes above a small aim', [5], { aim: 4, copies: 10, budgetMs: 1000 }, [4]],
     ['calls once with no budget', [10], { aim: 50, budgetMs: 0 }, [1]],
+    // After 3 calls of 10 copies: 30 + 10 = 40, above 39. By the mean of a repeat, 31.
+    ['takes the mean of a call', [10], { aim: 100, copies: 10, budgetMs: 39 }, [10, 10, 10]],
     // 10 ms a call. After 3 calls: 30 spent + 10 mean = 40, not above 40, so go on.
     ['goes on at the budget', [10], { aim: 50, budgetMs: 40 }, [1, 1, 1, 1]],
     // Budget 39: after 3 calls 40 is one above.
@@ -475,6 +492,7 @@ for (const [rootName, root] of ROOTS) {
     const FILE_FAULTS = [
       ['that did not load', [], 'Cannot find module ./gone'],
       ['with all tests green', [assertion('adds')], 'afterAll broke'],
+      ['that did not finish', [assertion('adds', 'pending')], ''],
     ];
     for (const [name, results, message] of FILE_FAULTS) {
       it(`names a red file ${name}`, () => {
@@ -488,6 +506,21 @@ for (const [rootName, root] of ROOTS) {
       const got = read([green(A)]);
       assert.equal(got.length, 1);
       assertItem(got[0], [B]);
+    });
+
+    it('names the faults of files next to a red test', () => {
+      const C = 'src/c.test.ts';
+      const got = read(
+        [red(A, [failedAssertion('one', 'bad one')]), red(B, [], 'did not load')],
+        [A, B, C],
+      );
+      assert.equal(got.length, 3);
+      for (const words of [[A, 'one'], [B], [C]]) {
+        assert.ok(
+          got.some((item) => words.every((word) => item.test.includes(word))),
+          `${words} is missing`,
+        );
+      }
     });
 
     it('names every file of an empty report', () => {
@@ -605,21 +638,22 @@ describe('readBrowserReport', () => {
   });
 
   const red = (project) => browserTest('unexpected', 'bad', project);
-  const TWICE = [
-    ['two projects of one spec', [spec('a.spec.ts', 'opens', [red('chromium'), red('webkit')])]],
-    [
-      'two repeats of one spec',
-      [spec('a.spec.ts', 'opens', [red()]), spec('a.spec.ts', 'opens', [red()])],
-    ],
-  ];
-  for (const [name, specs] of TWICE) {
-    it(`counts both failures of ${name}`, () => {
-      const got = read(aWith(...specs));
-      assert.equal(got.length, 2);
-      for (const item of got) assertItem(item, [A, 'opens'], 'bad');
-      assert.equal(got[0].test, got[1].test);
-    });
-  }
+  const twice = (...projects) => {
+    const got = read(aWith(spec('a.spec.ts', 'opens', projects.map(red))));
+    assert.equal(got.length, 2);
+    for (const item of got) assertItem(item, [A, 'opens'], 'bad');
+    return got;
+  };
+
+  it('counts both failures of two projects of one spec', () => {
+    twice('chromium', 'webkit');
+  });
+
+  // Playwright writes repeats as one spec with a test for each repeat.
+  it('gives two repeats of one spec the same name, so that their times add up', () => {
+    const got = twice('chromium', 'chromium');
+    assert.equal(got[0].test, got[1].test);
+  });
 
   it('counts the one red project of a spec', () => {
     const tests = [browserTest('expected'), red('webkit')];
@@ -633,6 +667,24 @@ describe('readBrowserReport', () => {
     const got = read(browserReport([redOpens('a.spec.ts'), redOpens('flows/b.spec.ts')]));
     assert.equal(got.length, 2);
     assert.notEqual(got[0].test, got[1].test);
+  });
+
+  it('names an error and a missing file next to a red test', () => {
+    const redA = suite('a.spec.ts', [spec('a.spec.ts', 'opens', [browserTest('unexpected')])]);
+    const got = read(browserReport([redA], [{ message: 'global setup broke' }]));
+    assert.equal(got.length, 3);
+    assert.ok(
+      got.some((item) => item.test.includes(A) && item.test.includes('opens')),
+      'the red test is missing',
+    );
+    assert.ok(
+      got.some((item) => item.message.includes('global setup broke')),
+      'the error is missing',
+    );
+    assert.ok(
+      got.some((item) => item.test.includes(B)),
+      'the missing file is missing',
+    );
   });
 
   it('counts an error outside a test', () => {
