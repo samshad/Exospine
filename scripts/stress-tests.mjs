@@ -16,7 +16,7 @@ const HELPER_BUDGET_MS = 4 * 60_000;
 const UNIT_TEST = /^(src|servers)\/.*\.test\.tsx?$/;
 const BROWSER_TEST = /^e2e\/.*\.spec\.ts$/;
 const SCRIPT_TEST = /^scripts\/.*\.test\.mjs$/;
-const HELPER = /(^|\/)__tests__\/|^src\/test\/|^e2e\//;
+const HELPER = /(^|\/)(__tests__|testing)\/|^src\/test\/|^e2e\//;
 const CODE = /\.(ts|tsx|mjs)$/;
 const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g;
 
@@ -184,7 +184,7 @@ function runTool(args, env, reportPath, readReport) {
 async function runScriptTests(files) {
   const failures = [];
   for await (const { type, data } of runNodeTests({ files, concurrency: true })) {
-    if (type !== 'test:fail' || data.details.type === 'suite') continue;
+    if (type !== 'test:fail' || data.details.error?.failureType === 'subtestsFailed') continue;
     const file = data.file ? `${relative(process.cwd(), data.file).replaceAll('\\', '/')} > ` : '';
     failures.push({ test: file + data.name, message: String(data.details.error?.cause ?? '') });
   }
