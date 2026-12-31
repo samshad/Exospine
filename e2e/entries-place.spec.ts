@@ -53,6 +53,18 @@ async function expectSameRow(page: Page, row: Row, after: string): Promise<void>
     .toPass({ timeout: 5000 });
 }
 
+/** Until the page is idle and a little longer: a kept place has nothing left to wait for. */
+const settled = (page: Page) =>
+  page.evaluate('new Promise((done) => requestIdleCallback(() => setTimeout(done, 500)))');
+
+/** At the top, and not moved away again a moment later. */
+async function expectStaysAtTop(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: /Shop/ }).first()).toBeVisible();
+  await expect.poll(() => places(page)).toEqual([0, 0]);
+  await settled(page);
+  expect(await places(page)).toEqual([0, 0]);
+}
+
 async function openRow(page: Page, name: string): Promise<void> {
   await pressInPlace(page, page.getByRole('button', { name: new RegExp(`${name}\\b`) }));
   await expect(page.getByRole('dialog', { name: 'Edit entry' })).toBeVisible();
@@ -75,6 +87,8 @@ for (const [size, name] of [
     ] as const;
     for (const [how, close] of closings) {
       await tapTab(page, 'Entries');
+      // The jump to the top comes first, or it would undo the scroll.
+      await expect.poll(() => places(page)).toEqual([0, 0]);
       await scrollEntries(page, 60);
       const row = await middleRow(page);
       await openRow(page, row.name);
@@ -104,12 +118,15 @@ for (const [size, name] of [
     await page.goForward();
     await expectSameRow(page, row, 'Forward');
 
-    // A tap still opens the page at the top, also from another Workspace.
+    // A tap still opens the page at the top: on its own tab, and from another Workspace.
+    await pressInPlace(page, tab(page, 'Entries'));
+    await expectStaysAtTop(page);
+    // On a desktop only the list: the tabs are above the page and must stay on the screen.
+    await scrollEntries(page, size === DESKTOP ? 0 : 60);
     await pressInPlace(page, tab(page, 'Overview'));
     await expect(page).toHaveURL(/overview/);
     await tapTab(page, 'Entries');
-    await expect(page.getByRole('button', { name: /Shop/ }).first()).toBeVisible();
-    await expect.poll(() => places(page)).toEqual([0, 0]);
+    await expectStaysAtTop(page);
   });
 }
 
@@ -140,7 +157,8 @@ test('Entries stands at its end after its last Entries are deleted from their fo
     const dialog = page.getByRole('dialog');
     // For half a second after a delete, the app takes no new press on the same spot.
     await expect(async () => {
-      if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Delete' }).click();
+      if (await dialog.isVisible())
+        await dialog.getByRole('button', { name: 'Delete' }).click({ timeout: 700 });
       await expect(dialog).toBeHidden({ timeout: 700 });
     }).toPass();
     await expect(page.getByRole('button', { name: new RegExp(`${last.name}\\b`) })).toBeHidden();
@@ -193,8 +211,7 @@ test('Entries: the wheel at once after Reload wins over the kept place, and Clea
     })
     .toBeLessThan(60);
   const rested = Number(await listAt(page));
-  // The kept place has nothing left to wait for once the rows are in and the page is idle.
-  await page.evaluate('new Promise((done) => requestIdleCallback(() => setTimeout(done, 500)))');
+  await settled(page);
   expect(Math.abs(Number(await listAt(page)) - rested)).toBeLessThan(60);
 
   await page.getByRole('link', { name: 'Settings' }).click();

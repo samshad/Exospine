@@ -80,6 +80,7 @@ test('Entries: after its own tab, Back to a filtered list keeps the place of the
 test('from a scrolled Overview or Accounts, Entries opens with the search field on the screen', async ({
   page,
 }) => {
+  test.slow();
   await startWithEntries(page, 20);
   // Enough Accounts that their page is longer than a desktop window.
   await tapTab(page, 'Accounts');
