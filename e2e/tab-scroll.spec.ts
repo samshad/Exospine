@@ -123,13 +123,24 @@ test('Reports: after a tap on its tab, a month step does not move the page', asy
       .toBe(150);
   };
   await scrollTo150();
+  const panel = page.getByRole('tabpanel');
+  const shown = await panel.innerText();
+  const stepBack = async () => {
+    await previous.click();
+    await expect.poll(() => panel.innerText()).not.toBe(shown);
+    await expect(page.getByText(/Shop 1\b/).first()).toBeAttached();
+  };
+  // Known older fault, not tested here: the first visit to a month can jump to the top, tab tap or
+  // not, as the page is short while the month loads. So visit it once before the measured step.
+  await stepBack();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect.poll(() => panel.innerText()).toBe(shown);
+
+  await scrollTo150();
   await tapTab(page, 'Reports');
   await expect.poll(() => pageAt(page)).toBe(0);
 
   await scrollTo150();
-  const shown = await page.getByRole('tabpanel').innerText();
-  await previous.click();
-  await expect.poll(() => page.getByRole('tabpanel').innerText()).not.toBe(shown);
-  await expect(page.getByText(/Shop 1\b/).first()).toBeAttached();
+  await stepBack();
   expect(await pageAt(page)).toBe(150);
 });
