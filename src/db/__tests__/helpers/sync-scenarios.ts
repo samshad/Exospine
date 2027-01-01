@@ -6,7 +6,7 @@ import { deleteBundleStatements } from '../../repositories/recently-deleted-repo
 import { readUploadCopy } from '../../repositories/sync-state-repository';
 import type { Statement } from '../../client/db-client';
 import type { FakeDrive } from '../../testing/fake-drive';
-import { deviceFiles, entryIds, entryStatement } from './sync-data';
+import { deviceFiles, entryStatement } from './sync-data';
 import type { Device, World } from './sync-devices';
 
 /** `a` has `rent` in Drive; `b` has its own `tea` and is asked Combine or Replace. */
@@ -131,6 +131,3 @@ export const deviceEpochs = (drive: FakeDrive) =>
   }));
 
 export const noticeKinds = (device: Device) => device.status().notices.map((one) => one.kind);
-
-/** The Entry ids of both. */
-export const bothHave = async (a: Device, b: Device) => [await entryIds(a), await entryIds(b)];

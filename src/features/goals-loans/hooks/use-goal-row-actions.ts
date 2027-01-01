@@ -1,4 +1,4 @@
-import { deleteTexts, type RunRef, rowRuns, useRowActions } from '@/components/domain';
+import { deleteTexts, rowRuns, useRowActions } from '@/components/domain';
 import { heldRows } from '@/components/domain/held-rows';
 import { useSaveState } from '@/db';
 import { useArchiveGoal, useDeleteGoal, useUnarchiveGoal, useUndoDeleteGoal } from '@/db/goals';
@@ -17,9 +17,6 @@ import {
   unarchivedText,
 } from '../model/goal-messages';
 import type { GoalRowActions } from '../model/manage-goals';
-
-/** The Goal a run acts on: its id and the name the toasts show. */
-export type GoalRef = RunRef<GoalId>;
 
 /** The Archive, Unarchive and Delete runs with their Undo toasts, once for the Manage rows (and the editor). */
 export function useGoalRuns() {
