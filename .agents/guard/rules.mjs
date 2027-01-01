@@ -1,6 +1,6 @@
 // The rules every tool obeys: the single home of the protected paths and of each blocking rule.
 // A rule gets one tool call, in the shape `hook.mjs` makes of every tool's own payload:
-//   { kind: 'file' | 'shell' | 'prompt' | 'other', paths, command, subagent, isBossMan() }
+//   { kind: 'file' | 'shell' | 'prompt' | 'other', paths, command, subagent, isBossMan(), isBossManTranscript() }
 // and returns the reason for a refusal, or null. Adapters hold no rules; add a rule only here.
 
 const PROTECTED_EXACT = new Set([
@@ -19,8 +19,9 @@ const PROTECTED_EXACT = new Set([
   'scripts/contract-map-baseline.json',
   'scripts/contract-map.test.mjs',
   'scripts/worktree.ps1',
+  '.git/exospine-boss-man.json',
 ]);
-const PROTECTED_PREFIXES = ['.agents/', '.claude/', 'docs/agents/'];
+const PROTECTED_PREFIXES = ['.agents/', '.claude/', 'docs/agents/', '.git/hooks/'];
 const PROTECTED_HOOK_TEST = /^scripts\/[^/]*-hook[^/]*\.test\.mjs$/;
 const ANCHORS = [
   '/.agents/',
@@ -32,6 +33,7 @@ const ANCHORS = [
   '/AGENTS.md',
   '/CLAUDE.md',
   '/skills-lock.json',
+  '/.git/',
 ];
 
 export function isProtectedPath(rawPath) {
@@ -58,7 +60,7 @@ const SHELL_WRITE_OP =
 /** Redirects that write no file: `2>&1`, `>/dev/null`, `2>$null`. */
 const HARMLESS_REDIRECT = /\d?>&\d(?!\w)|[\d&*]?>>?\s*(?:\/dev\/null|\$null|NUL)(?![\w./\\-])/gi;
 const PROTECTED_SHELL_TOKEN =
-  /(?:^|[\s"'`=;(/\\])(?:\.agents\/[^\s"'`;)]*|\.claude\/[^\s"'`;)]*|docs\/agents\/[^\s"'`;)]*|docs\/DELIVERY\.md|docs\/release-checklist\.md|AGENTS\.md|CLAUDE\.md|skills-lock\.json|scripts\/(?:check-app-only(?:\.test)?\.mjs|check-trailers(?:\.test)?\.mjs|check-domain-contract-map\.mjs|contract-map(?:-(?:homes|shared)\.mjs|-baseline\.json|\.test\.mjs)|worktree\.ps1|[^/\s"'`]*-hook[^/\s"'`]*\.test\.mjs))(?=$|[\s"'`;)/\\])/;
+  /(?:^|[\s"'`=;(/\\])(?:\.git\/hooks\/[^\s"'`;)]*|\.git\/exospine-boss-man\.json|\.agents\/[^\s"'`;)]*|\.claude\/[^\s"'`;)]*|docs\/agents\/[^\s"'`;)]*|docs\/DELIVERY\.md|docs\/release-checklist\.md|AGENTS\.md|CLAUDE\.md|skills-lock\.json|scripts\/(?:check-app-only(?:\.test)?\.mjs|check-trailers(?:\.test)?\.mjs|check-domain-contract-map\.mjs|contract-map(?:-(?:homes|shared)\.mjs|-baseline\.json|\.test\.mjs)|worktree\.ps1|[^/\s"'`]*-hook[^/\s"'`]*\.test\.mjs))(?=$|[\s"'`;)/\\])/;
 
 function writesProtectedPath(command) {
   const text = command.replaceAll('\\', '/');
@@ -102,8 +104,31 @@ function bossmanStart(call) {
   );
 }
 
-// `git`, then any options (`-C <dir>`, `-c k=v`), then the `stash` subcommand.
-const GIT_STASH = /(^|[\s;&|(`])git(\s+-{1,2}[\w-]+(=\S+|\s+("[^"]*"|'[^']*'|[^\s-]\S*))?)*\s+stash\b/;
+// `git`, then any options (`-C <dir>`, `-c k=v`), then the subcommand.
+const git = (subcommand) =>
+  new RegExp(
+    `(^|[\\s;&|(\`])git(\\s+-{1,2}[\\w-]+(=\\S+|\\s+("[^"]*"|'[^']*'|[^\\s-]\\S*))?)*\\s+${subcommand}`,
+  );
+const GIT_STASH = git('stash\\b');
+const GIT_RECORD = git('(commit|push)\\b');
+const GIT_UNCHECKED = git(
+  '(\\w+\\b[^;&|\\n]*\\s--no-verify\\b|commit(\\s+-[\\w-]+)*\\s+-[a-z]*n[a-z]*(?=\\s|$))',
+);
+const HOOKS_PATH = /\bgit\b[^;&|\n]*\bcore\.hooksPath\b/i;
+
+/** Keeps the Git check (`git-check.mjs`) whole: nobody else skips it or borrows Boss Man's session id. */
+function gitCheck(call) {
+  if (process.env.EXOSPINE_WORKFLOW_OWNER === '1') return null;
+  if (call.subagent && GIT_RECORD.test(call.command) && call.isBossManTranscript()) {
+    return 'Workflow Governance Lock: a helper agent inside Boss Man does not commit or push. Report to Boss Man.';
+  }
+  const skips = GIT_UNCHECKED.test(call.command) || HOOKS_PATH.test(call.command);
+  if (!skips || call.isBossMan()) return null;
+  return (
+    'Workflow Governance Lock: only the Owner or Boss Man may skip or switch off the Git hooks. ' +
+    'Run the command without `--no-verify`, `-n` or `core.hooksPath`; if a hook fails, fix the cause.'
+  );
+}
 
 /** Stashes are shared by every worktree, so one agent's pop takes another agent's work. */
 function gitStash(call) {
@@ -175,7 +200,7 @@ function stuckPrompts(call) {
   );
 }
 
-const RULES = { workflowFiles, bossmanStart, gitStash, tscBuildMode, stuckPrompts };
+const RULES = { workflowFiles, gitCheck, bossmanStart, gitStash, tscBuildMode, stuckPrompts };
 
 /** The one decision: the first refusal among the named rules, or null to allow the call. */
 export function decide(call, names) {

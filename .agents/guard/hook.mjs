@@ -5,6 +5,7 @@
 //   refuses with `{"decision":"deny","reason":...}` and exit code 0.
 // A crash lets the call through, so a broken guard never locks the Owner or Boss Man out.
 import { readFileSync } from 'node:fs';
+import { registerBossMan } from './register.mjs';
 import { decide } from './rules.mjs';
 import { isBossManTranscript } from './session.mjs';
 
@@ -54,8 +55,13 @@ export function runHook(...rules) {
     agy = 'toolCall' in input;
     const call = agy ? agyCall(input) : claudeCall(input);
     let proof;
-    call.isBossMan = () => (proof ??= !call.subagent && isBossManTranscript(call.transcript));
+    call.isBossManTranscript = () => (proof ??= isBossManTranscript(call.transcript));
+    call.isBossMan = () => !call.subagent && call.isBossManTranscript();
     reason = decide(call, rules);
+    // Before the command runs, so that a `git commit` in it already finds the session registered.
+    if (!reason && call.kind === 'shell' && rules.includes('gitCheck') && call.isBossMan()) {
+      registerBossMan({ ...call, tool: agy ? 'agy' : 'claude' });
+    }
   } catch (error) {
     process.stderr.write(`Exospine guard failed and let this call through: ${error?.message}\n`);
   }
