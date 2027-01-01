@@ -2,7 +2,10 @@
 // Defense-in-depth enforcement of the Workflow Governance Lock (Owner + Boss Man ONLY).
 // Claude Code hooks do not run in Antigravity CLI and env vars can be spoofed in shell commands,
 // so git-diff auditing by lead-release-security and Boss Man remains the authoritative gate.
+// A session started with the `/bossman` command is Boss Man and passes (bossman-session.mjs);
+// EXOSPINE_WORKFLOW_OWNER=1, set before the start, is the spare key for an Owner session.
 import { readFileSync } from 'node:fs';
+import { isBossManSession } from './bossman-session.mjs';
 
 if (process.env.EXOSPINE_WORKFLOW_OWNER === '1') {
   process.exit(0);
@@ -65,12 +68,15 @@ export function isProtectedPath(rawPath) {
 const SHELL_WRITE_OP =
   /(>>?|Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Move-Item|Rename-Item|Copy-Item|\b(?:rm|mv|cp|tee|unlink|truncate)\b|\bsed\s+-i\b|\bgit\s+(?:rm|mv)\b|writeFile|rmSync|renameSync)/i;
 
+/** Redirects that write no file: `2>&1`, `>/dev/null`, `2>$null`. */
+const HARMLESS_REDIRECT = /\d?>&\d(?!\w)|[\d&*]?>>?\s*(?:\/dev\/null|\$null|NUL)(?![\w./\\-])/gi;
+
 const PROTECTED_SHELL_TOKEN =
   /(?:^|[\s"'`=;(/\\])(?:\.agents\/[^\s"'`;)]*|\.claude\/[^\s"'`;)]*|docs\/agents\/[^\s"'`;)]*|docs\/DELIVERY\.md|docs\/release-checklist\.md|AGENTS\.md|CLAUDE\.md|skills-lock\.json|scripts\/(?:check-app-only(?:\.test)?\.mjs|check-trailers(?:\.test)?\.mjs|check-domain-contract-map\.mjs|contract-map(?:-(?:homes|shared)\.mjs|-baseline\.json|\.test\.mjs)|worktree\.ps1|[^/\s"'`]*-hook[^/\s"'`]*\.test\.mjs))(?=$|[\s"'`;)/\\])/;
 
 export function isBlockedShellCommand(command) {
   const text = String(command ?? '').replaceAll('\\', '/');
-  if (!SHELL_WRITE_OP.test(text)) return false;
+  if (!SHELL_WRITE_OP.test(text.replace(HARMLESS_REDIRECT, ' '))) return false;
   return PROTECTED_SHELL_TOKEN.test(text);
 }
 
@@ -91,13 +97,13 @@ if (process.argv[1] && normalizePath(process.argv[1]).endsWith('/protect-workflo
 
   if (/^(Edit|Write|MultiEdit|NotebookEdit)$/i.test(toolName)) {
     for (const key of ['file_path', 'path', 'notebook_path']) {
-      if (toolInput[key] && isProtectedPath(toolInput[key])) {
+      if (toolInput[key] && isProtectedPath(toolInput[key]) && !isBossManSession(input)) {
         block(toolInput[key]);
       }
     }
   } else if (/^(Bash|PowerShell)$/i.test(toolName)) {
     const cmd = String(toolInput.command ?? '');
-    if (isBlockedShellCommand(cmd)) {
+    if (isBlockedShellCommand(cmd) && !isBossManSession(input)) {
       block(cmd.slice(0, 120));
     }
   }
