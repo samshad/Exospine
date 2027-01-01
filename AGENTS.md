@@ -41,10 +41,11 @@ edit, create, rename, move, or delete any file in these protected paths:
 
 Every Specialized Lead and every Worker is **strictly read-only** on all
 protected paths. Proposals from `/retro` or escalations are submitted in
-writing to Boss Man. In Claude Code, `.claude/hooks/protect-workflow-files.mjs`
-adds defense-in-depth; across all platforms (Claude Code and Antigravity CLI),
-`lead-release-security` and Boss Man audit `git diff` on every branch/PR and
-reject any unauthorized change to protected paths.
+writing to Boss Man. The shared guard in `.agents/guard/` refuses such changes in
+Claude Code and Antigravity CLI, and again in Git at every commit and push;
+never skip or switch off these hooks. They are defense-in-depth: on all
+platforms, `lead-release-security` and Boss Man still audit `git diff` on every
+branch/PR and reject any unauthorized change to protected paths.
 
 ## 3-Tier Hierarchy & Strict Tree
 
