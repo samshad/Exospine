@@ -56,7 +56,7 @@ const BOSS_FILE = transcript('boss-1', prompt('<command-name>/bossman</command-n
 const LEAD_FILE = transcript('lead-1', prompt('how does /bossman work?'));
 /** One shell call as the tool's hook sees it. */
 const hook = (payload) =>
-  must(run(OWNER, process.execPath, ['.claude/hooks/protect-workflow-files.mjs'], { input: JSON.stringify(payload) }));
+  must(run(OWNER, process.execPath, ['.agents/guard/claude.mjs'], { input: JSON.stringify(payload) }));
 const claudeShell = (session_id, transcript_path, extra) =>
   hook({ session_id, transcript_path, tool_name: 'Bash', tool_input: { command: 'git status' }, ...extra });
 
@@ -67,7 +67,7 @@ before(() => {
     must(git(OWNER, 'config', key, value));
   }
   must(git(OWNER, 'remote', 'add', 'origin', join(dir, 'origin.git')));
-  for (const part of ['.agents/guard', '.claude/hooks']) cpSync(join(ROOT, part), join(repo, part), { recursive: true });
+  cpSync(join(ROOT, '.agents/guard'), join(repo, '.agents/guard'), { recursive: true });
   // A hook the clone already had must keep working.
   writeFileSync(join(repo, '.git/hooks/pre-push'), '#!/bin/sh\ngrep -q refs/heads/forbidden && { echo old-hook; exit 1; }\nexit 0\n', { mode: 0o755 });
   const install = () => must(run(OWNER, process.execPath, ['.agents/guard/install-git-hooks.mjs']));

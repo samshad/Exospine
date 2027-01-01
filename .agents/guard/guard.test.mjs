@@ -103,7 +103,7 @@ describe('a helper agent inside a Claude Boss Man', () => {
   it('does not commit or push, for it carries the session id of Boss Man', () => {
     const file = transcript('claude', { type: 'user', message: { content: '<command-name>/bossman</command-name>' } });
     const status = (command, extra) =>
-      spawnSync(process.execPath, [join(GUARD, '../../.claude/hooks/protect-workflow-files.mjs')], {
+      spawnSync(process.execPath, [join(GUARD, 'claude.mjs')], {
         input: JSON.stringify({ transcript_path: file, tool_name: 'Bash', tool_input: { command }, ...extra }),
       }).status;
     assert.equal(status('git commit -m x', { agent_id: 'a1' }), 2);

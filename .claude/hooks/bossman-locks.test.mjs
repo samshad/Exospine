@@ -1,4 +1,4 @@
-// Tests for the two Boss Man locks: protect-workflow-files.mjs and guard-bossman-start.mjs
+// Tests for the two Boss Man locks in .agents/guard/claude.mjs
 // Run on dev with: node --test .claude/hooks/bossman-locks.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const HOOKS = dirname(fileURLToPath(import.meta.url));
+const HOOK = join(dirname(fileURLToPath(import.meta.url)), '../../.agents/guard/claude.mjs');
 const dir = mkdtempSync(join(tmpdir(), 'bossman-locks-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -48,18 +48,18 @@ const OTHER = {
   'a missing transcript': join(dir, 'none.jsonl'),
 };
 
-function run(hook, transcript, toolName, toolInput, extra = {}) {
+function run(transcript, toolName, toolInput, extra = {}) {
   const env = { ...process.env };
   delete env.EXOSPINE_WORKFLOW_OWNER;
   const payload = { transcript_path: transcript, tool_name: toolName, tool_input: toolInput, ...extra };
-  return spawnSync(process.execPath, [join(HOOKS, hook)], {
+  return spawnSync(process.execPath, [HOOK], {
     env,
     input: JSON.stringify(payload),
     encoding: 'utf8',
   });
 }
-const protect = (t, name, input, extra) => run('protect-workflow-files.mjs', t, name, input, extra).status;
-const guard = (t, cmd, extra) => run('guard-bossman-start.mjs', t, 'Bash', { command: cmd }, extra).status;
+const protect = (t, name, input, extra) => run(t, name, input, extra).status;
+const guard = (t, cmd, extra) => run(t, 'Bash', { command: cmd }, extra).status;
 
 const EDIT = { file_path: 'E:\\repo\\.agents\\workflow.config.json' };
 const HANDOFF =

@@ -1,17 +1,11 @@
-// Tests for .claude/hooks/tsc-build-mode.mjs, run with `node --test scripts`.
+// Tests for the rule tscBuildMode in .agents/guard/claude.mjs, run with `node --test scripts`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const HOOK = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '.claude',
-  'hooks',
-  'tsc-build-mode.mjs',
-);
+const HOOK = join(dirname(fileURLToPath(import.meta.url)), '..', '.agents', 'guard', 'claude.mjs');
 
 function run(command) {
   const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command } });

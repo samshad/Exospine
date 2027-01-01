@@ -1,4 +1,4 @@
-// Tests for .claude/hooks/protect-workflow-files.mjs
+// Tests for the workflow file lock in .agents/guard/claude.mjs
 // Run on dev with: node --test .claude/hooks/protect-workflow-files.test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'protect-workflow-files.mjs');
+const HOOK = join(dirname(fileURLToPath(import.meta.url)), '../../.agents/guard/claude.mjs');
 
 function runHook(payload, extraEnv = {}) {
   return new Promise((resolve) => {
@@ -25,7 +25,7 @@ function runHook(payload, extraEnv = {}) {
   });
 }
 
-describe('protect-workflow-files hook', () => {
+describe('workflow file lock in Claude Code', () => {
   it('blocks Edit/Write/MultiEdit on protected workflow paths', async () => {
     for (const path of [
       'E:\\repo\\AGENTS.md',
