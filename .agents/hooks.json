@@ -12,5 +12,19 @@
         ]
       }
     ]
+  },
+  "workflow-locks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./guard/agy.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
