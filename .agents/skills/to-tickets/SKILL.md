@@ -29,7 +29,7 @@ Break the work into **tracer bullet** tickets.
 
 - Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
 - A completed slice is demoable or verifiable on its own
-- Each slice is sized to fit in a single fresh context window
+- Each slice is sized to fit in a single fresh context window: one concern, within `taskSizing` in `.agents/workflow.config.json`, tests included
 - Any prefactoring should be done first
 - In this repo, ticket 1 is the **contract ticket** (`docs/DELIVERY.md` §2): everything the spec adds outside its own feature folder. Every other ticket is a vertical slice blocked by it
 - When the spec has a build plan in `docs/specs/`, each ticket is one of the plan's tickets, and points at its section
@@ -54,7 +54,7 @@ Ask the user:
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
 
-Iterate until the user approves the breakdown.
+Iterate until the user approves the breakdown. In this repo a Lead sends the breakdown to whoever started it. While the Owner is away, Boss Man answers and approves in their place (`bossman` skill, Away Mode).
 
 ### 5. Publish the tickets to the configured tracker
 

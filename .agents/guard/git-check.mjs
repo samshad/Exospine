@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isRegisteredBossMan } from './register.mjs';
-import { isProtectedPath } from './rules.mjs';
+import { isProtectedPath } from './protected.mjs';
 
 const SESSION_IDS = ['CLAUDE_CODE_SESSION_ID', 'ANTIGRAVITY_CONVERSATION_ID'];
 const AGENT_MARKS = [...SESSION_IDS, 'AI_AGENT', 'CLAUDECODE', 'ANTIGRAVITY_AGENT', 'OPENCODE'];
@@ -22,12 +22,17 @@ function mayChangeWorkflowFiles(env) {
 const gitPaths = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).split(/[\0\n]+/).filter(Boolean);
 
-function changedPaths(mode) {
+const refuse = (text) => {
+  process.stderr.write(text);
+  process.exit(3);
+};
+
+/** What a push sends: `<local ref> <local id> <remote ref> <remote id>` on each line. */
+const pushed = (input) => input.split('\n').map((line) => line.split(' ')).filter((parts) => parts.length >= 4);
+
+function changedPaths(mode, pushes) {
   if (mode === 'pre-commit') return gitPaths('diff', '--cached', '--name-only', '--no-renames', '-z');
-  const tips = readFileSync(0, 'utf8')
-    .split('\n')
-    .map((line) => line.split(' ')[1])
-    .filter((id) => id && /[^0]/.test(id));
+  const tips = pushes.map(([, id]) => id).filter((id) => /[^0]/.test(id));
   if (!tips.length) return [];
   // Of a merge, `--cc` lists only what the merge itself changed, not what it brought in.
   const log = ['log', '--cc', '--no-renames', '--name-only', '--format=', '-z'];
@@ -35,13 +40,16 @@ function changedPaths(mode) {
 }
 
 if (!mayChangeWorkflowFiles(process.env)) {
-  const found = [...new Set(changedPaths(process.argv[2]).filter(isProtectedPath))];
+  const pushes = process.argv[2] === 'pre-push' ? pushed(readFileSync(0, 'utf8')) : [];
+  if (pushes.some(([, , to]) => to === 'refs/heads/master')) {
+    refuse('Merge Lock (Git pre-push): nothing is pushed to `master`. Push your branch and open a pull request.\n');
+  }
+  const found = [...new Set(changedPaths(process.argv[2], pushes).filter(isProtectedPath))];
   if (found.length) {
-    process.stderr.write(
+    refuse(
       `Workflow Governance Lock (Git ${process.argv[2]}): only the Owner or Boss Man may change\n` +
         found.slice(0, 10).map((path) => `  ${path}\n`).join('') +
         'Take these files out, or send the proposal in writing to Boss Man.\n',
     );
-    process.exit(3);
   }
 }

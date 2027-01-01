@@ -5,11 +5,19 @@
 //   refuses with `{"decision":"deny","reason":...}` and exit code 0.
 // A crash lets the call through, so a broken guard never locks the Owner or Boss Man out.
 import { readFileSync } from 'node:fs';
+import { markStarted } from './orders.mjs';
 import { registerBossMan } from './register.mjs';
 import { decide } from './rules.mjs';
-import { isBossManTranscript } from './session.mjs';
+import { sessionRole } from './session.mjs';
+import { subBossManStarts } from './starts.mjs';
+import { FILE_TOOL, pathsOf } from './tools.mjs';
+import { remember } from './watch.mjs';
 
-const CLAUDE_FILE_TOOL = /^(Edit|Write|MultiEdit|NotebookEdit)$/i;
+/** Tools that start a helper agent inside the session itself. */
+const HELPER_TOOL = /^(Agent|Task|Workflow|invoke_subagent|define_subagent)$/;
+
+/** Claude Code tools that submit a text later by themselves, like `schedule` in Antigravity. */
+const TIMER_TOOL = /^(CronCreate|ScheduleWakeup)$/;
 
 const strings = (values) => values.filter((value) => typeof value === 'string' && value);
 
@@ -19,12 +27,14 @@ function claudeCall(input) {
     subagent: Boolean(input.agent_id),
     transcript: input.transcript_path,
     session: input.session_id,
+    folder: input.cwd,
+    powershell: input.tool_name === 'PowerShell',
     paths: [],
     command: '',
   };
-  if (CLAUDE_FILE_TOOL.test(input.tool_name ?? '')) {
-    return { ...call, kind: 'file', paths: strings([args.file_path, args.path, args.notebook_path]) };
-  }
+  if (FILE_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'file', paths: pathsOf(args) };
+  if (HELPER_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'helper' };
+  if (TIMER_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'prompt', command: String(args.prompt ?? '') };
   return { ...call, kind: 'shell', command: String(args.command ?? '') };
 }
 
@@ -35,15 +45,18 @@ function agyCall(input) {
     subagent: input.conversationId !== input.rootConversationId,
     transcript: input.transcriptPath,
     session: input.conversationId,
+    folder: args.Cwd,
+    powershell: process.platform === 'win32',
     paths: [],
     command: '',
   };
+  if (HELPER_TOOL.test(name)) return { ...call, kind: 'helper' };
   if (name === 'schedule') return { ...call, kind: 'prompt', command: String(args.Prompt ?? '') };
   // `run_command`, typing into a running command (`manage_task`), and `run_workflow` scripts.
   const shell = strings([args.CommandLine, args.Input, args.Script]);
   if (shell.length) return { ...call, kind: 'shell', command: shell.join('\n') };
   // Every tool with a path counts as a writer unless it is the reader, so a renamed tool stays shut.
-  const paths = name === 'read_file' ? [] : strings([args.Path]);
+  const paths = name === 'read_file' ? [] : pathsOf(args);
   return { ...call, kind: paths.length ? 'file' : 'other', paths };
 }
 
@@ -54,12 +67,16 @@ export function runHook(...rules) {
     const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
     agy = 'toolCall' in input;
     const call = agy ? agyCall(input) : claudeCall(input);
-    let proof;
-    call.isBossManTranscript = () => (proof ??= isBossManTranscript(call.transcript));
-    call.isBossMan = () => !call.subagent && call.isBossManTranscript();
+    let role;
+    const transcriptRole = () => (role === undefined ? (role = sessionRole(call.transcript)) : role);
+    call.isBossManTranscript = () => transcriptRole() === 'bossMan';
+    call.role = () => (call.subagent ? 'worker' : transcriptRole());
+    call.isBossMan = () => call.role() === 'bossMan';
     reason = decide(call, rules);
+    if (!reason && call.kind === 'shell' && !call.isBossMan()) remember(input.agent_id ?? call.session);
     // Before the command runs, so that a `git commit` in it already finds the session registered.
     if (!reason && call.kind === 'shell' && rules.includes('gitCheck') && call.isBossMan()) {
+      for (const { issue } of subBossManStarts(call.command, call)) if (issue) markStarted(issue);
       registerBossMan({ ...call, tool: agy ? 'agy' : 'claude' });
     }
   } catch (error) {

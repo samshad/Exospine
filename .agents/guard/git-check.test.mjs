@@ -132,6 +132,10 @@ describe('Git check at push', () => {
     must(git(BOSS, 'push', '-q', '--dry-run', 'origin', 'dev'));
     reset();
   });
+  it('refuses a Lead that pushes to master, which would be a merge', () => {
+    assert.match(git(LEAD, 'push', '-q', 'origin', 'spec/x:master').out, /Merge Lock/);
+    assert.ok(!git(OWNER, 'ls-remote', '--exit-code', 'origin', 'refs/heads/master').out.includes(git(OWNER, 'rev-parse', 'spec/x').out.trim()));
+  });
   it('lets a Lead sync master into dev, push it, and push a new branch', () => {
     must(git(LEAD, 'merge', '-q', '--no-ff', '-m', 'sync', 'spec/x'));
     must(git(LEAD, 'push', '-q', 'origin', 'dev'));

@@ -1,10 +1,11 @@
 {
-  "activeProfile": "low-cpu",
+  "activeProfile": "normal",
   "leadAndWorkerPlatform": "claude",
   "profiles": {
     "normal": {
+      "maxSubBossMen": 2,
       "maxConcurrentLeads": 3,
-      "maxTotalWorkers": 8,
+      "maxTotalWorkers": 9,
       "maxWorkersPerLead": {
         "architect": 3,
         "coreData": 3,
@@ -13,7 +14,20 @@
         "releaseSecurity": 2
       }
     },
+    "full-pc": {
+      "maxSubBossMen": 2,
+      "maxConcurrentLeads": null,
+      "maxTotalWorkers": null,
+      "maxWorkersPerLead": {
+        "architect": null,
+        "coreData": null,
+        "frontendUx": null,
+        "qaVerification": null,
+        "releaseSecurity": null
+      }
+    },
     "low-cpu": {
+      "maxSubBossMen": 0,
       "maxConcurrentLeads": 1,
       "maxTotalWorkers": 3,
       "maxWorkersPerLead": {
@@ -23,14 +37,34 @@
         "qaVerification": 2,
         "releaseSecurity": 1
       }
+    },
+    "gaming": {
+      "maxSubBossMen": 0,
+      "maxConcurrentLeads": 1,
+      "maxTotalWorkers": 1,
+      "maxWorkersPerLead": {
+        "architect": 1,
+        "coreData": 1,
+        "frontendUx": 1,
+        "qaVerification": 1,
+        "releaseSecurity": 1
+      }
     }
   },
   "throttleMode": "graceful-drain",
   "contextLimits": {
-    "warningStepsK": [120, 150, 180, 200, 230, 250, 300],
-    "bossMan": { "proactiveHandoffK": 200, "hardCapK": 250 },
-    "lead": { "proactiveHandoffK": 180, "hardCapK": 230 },
-    "worker": { "targetBudgetK": 120, "hardCapK": 200 }
+    "warningStepsK": [120, 150, 180, 200, 230, 250, 275, 300],
+    "bossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
+    "subBossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
+    "lead": { "proactiveHandoffK": 200, "hardCapK": 250 },
+    "worker": { "targetBudgetK": 150, "hardCapK": 200 },
+    "explorer": { "targetBudgetK": 300, "hardCapK": 350 }
+  },
+  "taskSizing": {
+    "targetChangedFiles": 10,
+    "maxChangedFiles": 20,
+    "maxReadFiles": 12,
+    "explorerMaxReadFiles": null
   },
   "retries": {
     "workerFixAttempts": 3,

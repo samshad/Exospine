@@ -4,6 +4,59 @@
     "pr": "",
     "sessionUrl": false
   },
+  "env": {
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
+  },
+  "includeGitInstructions": false,
+  "enableArtifact": false,
+  "disableBundledSkills": true,
+  "disableClaudeAiConnectors": true,
+  "enabledPlugins": {
+    "chrome-devtools-mcp@claude-plugins-official": false,
+    "browser-use@anthropic-plugin-directory": false
+  },
+  "deniedMcpServers": [
+    {
+      "serverName": "claude-artifacts"
+    },
+    {
+      "serverName": "claude-in-chrome"
+    },
+    {
+      "serverName": "claude-code-remote"
+    },
+    {
+      "serverName": "claude.ai Claude Docs"
+    }
+  ],
+  "skillOverrides": {
+    "archify": "off",
+    "archify-pr": "off",
+    "orca-computer-use": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off",
+    "codebase-design": "name-only",
+    "grill-with-docs": "name-only",
+    "grilling": "name-only",
+    "modern-web-guidance": "name-only",
+    "retro": "name-only",
+    "to-spec": "name-only",
+    "to-tickets": "name-only",
+    "writing-for-agents": "name-only"
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -16,7 +69,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Agent|Task|Workflow|CronCreate|ScheduleWakeup",
         "hooks": [
           {
             "type": "command",
@@ -30,7 +83,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-size.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/session-notices.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/session-notices.mjs\"",
             "timeout": 10
           }
         ]
@@ -58,6 +122,19 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(git status:*)"
+    ],
+    "deny": [
+      "Workflow",
+      "ReportFindings",
+      "ScheduleWakeup",
+      "ListAgents",
+      "NotebookEdit",
+      "RemoteTrigger",
+      "SavePlugin",
+      "SendToProject",
+      "SendToProjectContext",
+      "EnterWorktree",
+      "ExitWorktree"
     ]
   }
 }

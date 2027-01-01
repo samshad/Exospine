@@ -1,22 +1,18 @@
 # How Exospine Is Built
 
-The rules that let specialized Leads and Workers build at the same time without breaking the architecture or writing the same thing twice. [`ARCHITECTURE.md`](ARCHITECTURE.md) says how the code is shaped; [`ROADMAP.md`](ROADMAP.md) says what is built and in which order; this file says who owns what, and how a piece of work moves from an idea to `master`.
+Who owns what, and how work moves from an idea to `master`.
 
 ## 1. Specialized Leads & Exclusive Ownership
 
-Work is split across five Tier 2 Specialized Leads (Depth 1), coordinated by **Boss Man** (`/bossman`, Depth 0). Every folder, config, and artifact type has exactly **one** owner (zero overlap).
+Every folder, config and artifact type has exactly **one** owner.
 
 | Lead Skill | Exclusive Ownership | Typical Work |
 | --- | --- | --- |
 | **`lead-architect`** | `docs/specs/`, `docs/adr/`, `GLOSSARY.md`, `docs/ROADMAP.md` (on `dev` only; zero `src/` edits) | Grilling prep, Spec, Build Plan, Tickets, `plan-check`, post-merge ADRs/Glossary/contract map |
 | **`lead-core-data`** | `src/domain/`, `src/db/`, `src/shared/`, `servers/login/`, root app/build configs (`package.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json`, `wrangler.jsonc`, `.jscpd.json`, `scripts/*-baseline.json`) | Domain rules, schema & additive migrations, repositories, data hooks, shared non-UI helpers, stateless login server (reviewed by `lead-release-security`) |
 | **`lead-frontend-ux`** | `src/components/ui/`, `src/components/domain/`, `src/features/`, `src/app/`, CSS/Tailwind configs | UI component library, shared domain UI blocks, feature `hooks/model/components`, forms, charts, routing, 320px & a11y |
-| **`lead-qa-verification`** | `**/__tests__/`, `*.test.ts(x)`, `src/test/`, `e2e/`, `playwright.config.ts`, walk reports in `.tmp/` (**100% blind to impl**) | Spec-driven tests at the 3 public seams, Orca browser walks, full `npm run check` |
+| **`lead-qa-verification`** | `**/__tests__/`, `*.test.ts(x)`, `src/test/`, `e2e/`, `playwright.config.ts`, walk reports in `.tmp/` (**100% blind to impl**) | Spec-driven tests at the 3 public seams, headless browser walks, full `npm run check` |
 | **`lead-release-security`** | Release gate, PR lifecycle, worktree hygiene, `.github/workflows/**`, `public/_headers`, `public/privacy.html`, `public/robots.txt`, `scripts/headers.test.mjs` | `origin/master` sync, whole-branch Standards/Spec/Security/Drift reviews, PR open, post-merge `dev` sync |
-
-All protected workflow/governance files (`AGENTS.md`, `.agents/**`, `.claude/**`, `docs/DELIVERY.md`, `docs/agents/**`, etc.) are locked to the **Owner + Boss Man ONLY**.
-
-Two unrelated slices in different folders can run in parallel (up to the caps in `.agents/workflow.config.json`).
 
 ## 2. Contract first
 
@@ -66,10 +62,10 @@ Each spec in the roadmap has a **seed issue** on GitHub. Start **Boss Man** (`/b
 
 | Stage | Lead | Result |
 | --- | --- | --- |
-| 1. Plan & Tickets | `lead-architect` | `/grill-with-docs #N` (settling only items under "To settle", never reopening SRS defaults/ADRs), `/to-spec`, `docs/specs/<code>-build-plan.md` + independent `plan-check`, `/to-tickets #S` with blocking links |
+| 1. Plan & Tickets | `lead-architect` | `/grill-with-docs #N` (settling only items under "To settle", never reopening SRS defaults/ADRs), `/to-spec`, `docs/specs/<code>-build-plan.md` + independent `plan-check`, `/to-tickets #S` with blocking links. Questions and approvals go to the Owner through Boss Man; in Away Mode, Boss Man answers and approves |
 | 2. Core & Data | `lead-core-data` | Domain rules, migrations, repositories, hooks (zero tests), read-only `specialist` review + contract-diff Spec review, `--no-ff` merge into `spec/<slug>` |
 | 3. Frontend & UX | `lead-frontend-ux` | Shared UI blocks + feature screens (zero tests), read-only `specialist` review, `--no-ff` merge into `spec/<slug>` |
-| 4. Blind QA | `lead-qa-verification` | 100% blind spec tests at the 3 public seams, Orca browser walks (desktop, 360px, 320px), blind `specialist` audit, `--no-ff` merge, full `npm run check` green |
+| 4. Blind QA | `lead-qa-verification` | 100% blind spec tests at the 3 public seams, headless browser walks (desktop, 360px, 320px), blind `specialist` audit, `--no-ff` merge, full `npm run check` green |
 | 5. Release & PR | `lead-release-security` | `origin/master` sync, whole-branch Standards/Spec/Security/Drift reviews, trailer/app-only/protected-path checks, push `spec/<slug>`, open PR targeting `master` |
 | 6. Post-merge | `lead-release-security` → `lead-architect` | Remove worktrees/branches, merge `origin/master` → `dev`, check contract map, land drafted ADRs/Glossary/contract-map rows on `dev`, run `/retro` (proposals to Boss Man only) |
 
@@ -77,28 +73,38 @@ A seed is ready to start when every seed it is blocked by is closed. The seed is
 
 ## 7. Branches and pull requests
 
-- `master` holds only the app. Docs, ADRs, the contract map, rules and skills are commits on `dev`, without a pull request, and `dev` is never merged into `master` (`AGENTS.md`, "Two branches"). A pull request holds none of those files.
-- One `spec/<code>-<slug>` branch per spec, cut from `origin/master` when the spec starts. A spec with more than about eight tickets is split into two or three branches and pull requests, as M1 was.
-- One worktree per writing task under `.worktrees/`, branched from the `spec/` branch.
-- Nobody commits to `master`. Only the Owner, OpenBot PR Merger, or Boss Man under Away Mode (when zero Hard Red Lines trigger — see `AGENTS.md`) merges pull requests into `master`.
-- A pull request is ready only when its base is `master`, its branch contains the current `origin/master`, and `npm run check` (or the shorter check `AGENTS.md` allows) and CI passed on that tip. When another pull request merges into `master`, merge `master` into each open pull request again and re-run both before calling it ready.
+Basics and who merges: `AGENTS.md`, "Git".
 
-When a spec is split into stacked branches (the child cut from the base spec branch) and the base pull request squash-merges into `master`, bring the child up to date this way, with no hand conflict resolution:
+- One `spec/<code>-<slug>` branch per spec, cut from `origin/master` in `.worktrees/<slug>-int`. Above about eight tickets, split it into two or three branches and pull requests.
+- Every writing Worker has its own `.worktrees/<task-slug>`, branched from `spec/<slug>`. Read-only Workers share the worktree they look at. On Windows see [`agents/worktrees.md`](agents/worktrees.md) for the `node_modules` link, removal and sandbox.
+- After a `specialist`'s `PASS`, the owning Lead trial-merges in a detached worktree, merges `--no-ff` into `spec/<slug>`, and removes the task worktree.
+- A pull request is ready only when its base is `master`, it contains the current `origin/master`, and the full check (or a shorter one from §8) and CI passed on that tip. When another one merges, merge `master` in again and re-run both.
 
-Preconditions (after `git fetch`): (a) `git rev-parse origin/master^{tree}` equals `git rev-parse <base-branch-final-tip>^{tree}`; (b) `git merge-base --is-ancestor <base-branch-final-tip> HEAD` succeeds on the child. If (b) fails, first merge the base's final tip into the child, then continue. If (a) fails, `master` changed beyond the base pull request: stop and do a normal merge.
+**Stacked branches:** a child was cut from a base branch, and the base was squash-merged. After `git fetch`, check (a) `git rev-parse origin/master^{tree}` equals `git rev-parse <base-tip>^{tree}`, else do a normal merge instead; (b) `git merge-base --is-ancestor <base-tip> HEAD` succeeds on the child, else merge the base's final tip in first. Then:
 
-1. On the child branch, run `git merge -s ours origin/master` and commit with the `AGENTS.md` trailers.
-2. Confirm the child's tree is unchanged: `git rev-parse HEAD^{tree}` equals `git rev-parse HEAD^1^{tree}`.
-3. Run the full `npm run check`.
-4. Push.
+1. On the child: `git merge -s ours origin/master`, committed with the co-author lines.
+2. Check that `git rev-parse HEAD^{tree}` equals `git rev-parse HEAD^1^{tree}`.
+3. Run the full `npm run check`, then push.
 
-## 8. Done means
+## 8. Done and checked
 
 - `npm run check` passes with zero errors and zero warnings.
-- Every acceptance criterion is covered by a blind test at one of the three client seams (domain exports, the database client, or the rendered app) or, for server code, the server's public HTTP request handler seam with a fake upstream.
-- No new helper duplicates one in the contract map.
-- Screens use real buttons and links, labelled controls, keyboard access and theme tokens only. The M6 audit should find nothing structural.
-- `GLOSSARY.md`, the ADRs and the contract map are updated on `dev` when the work changed them, right after its pull request is merged, and `node scripts/check-domain-contract-map.mjs` passes there.
+- Every acceptance criterion has a blind test at a client seam (domain exports, database client, rendered app) or, for server code, at its public HTTP handler with a fake upstream.
+- No new helper repeats one in the contract map.
+- Screens use real buttons and links, labelled controls, keyboard access and theme tokens only.
+- Right after the merge, `GLOSSARY.md`, the ADRs and the contract map are updated on `dev`, and `node scripts/check-domain-contract-map.mjs` passes.
+
+**Shorter checks on a code branch** (add the co-author check once committed):
+
+- Only Markdown or workflow YAML changed: `npx prettier --check <changed>`, and parse the YAML.
+- Only the app version changed (`package.json`, `package-lock.json`, its sample in `src/db/__tests__/fixtures/format-1/`, Markdown): `npx vitest run src/db/__tests__/format-1-fixtures.test.ts` and `npx prettier --check` on the changed JSON and Markdown.
+
+**Checks on `dev`** (main checkout), whichever apply:
+
+- Docs, rules, skills: `npx prettier --check <changed>`, never on `docs/srs/`, `.agents/` or `.claude/hooks/`.
+- After each `origin/master` merge, or a change to `docs/ROADMAP.md` or `scripts/contract-map-*`: `node scripts/check-domain-contract-map.mjs`.
+- Changed hooks or scripts: their tests, with `node --test <file>`.
+- Once committed: `node scripts/check-trailers.mjs`, or with `.worktrees/<slug>` for a code branch. CI does not check co-authors.
 
 ## 9. Releases
 

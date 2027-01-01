@@ -1,78 +1,21 @@
-// The rules every tool obeys: the single home of the protected paths and of each blocking rule.
+// The rules every tool obeys: the single home of each blocking rule.
 // A rule gets one tool call, in the shape `hook.mjs` makes of every tool's own payload:
-//   { kind: 'file' | 'shell' | 'prompt' | 'other', paths, command, subagent, isBossMan(), isBossManTranscript() }
+//   { kind: 'file' | 'shell' | 'prompt' | 'helper' | 'other', paths, command, folder, powershell, subagent,
+//     role(), isBossMan(), isBossManTranscript() }
 // and returns the reason for a refusal, or null. Adapters hold no rules; add a rule only here.
-
-const PROTECTED_EXACT = new Set([
-  'AGENTS.md',
-  'CLAUDE.md',
-  'skills-lock.json',
-  'docs/DELIVERY.md',
-  'docs/release-checklist.md',
-  'scripts/check-app-only.mjs',
-  'scripts/check-app-only.test.mjs',
-  'scripts/check-trailers.mjs',
-  'scripts/check-trailers.test.mjs',
-  'scripts/check-domain-contract-map.mjs',
-  'scripts/contract-map-homes.mjs',
-  'scripts/contract-map-shared.mjs',
-  'scripts/contract-map-baseline.json',
-  'scripts/contract-map.test.mjs',
-  'scripts/worktree.ps1',
-  '.git/exospine-boss-man.json',
-]);
-const PROTECTED_PREFIXES = ['.agents/', '.claude/', 'docs/agents/', '.git/hooks/'];
-const PROTECTED_HOOK_TEST = /^scripts\/[^/]*-hook[^/]*\.test\.mjs$/;
-const ANCHORS = [
-  '/.agents/',
-  '/.claude/',
-  '/docs/agents/',
-  '/docs/DELIVERY.md',
-  '/docs/release-checklist.md',
-  '/scripts/',
-  '/AGENTS.md',
-  '/CLAUDE.md',
-  '/skills-lock.json',
-  '/.git/',
-];
-
-export function isProtectedPath(rawPath) {
-  const norm = String(rawPath ?? '')
-    .replaceAll('\\', '/')
-    .replace(/^\.\//, '');
-  if (!norm) return false;
-  // Strip any leading drive/repo prefix by checking both the full path and the part after known roots.
-  const candidates = [norm];
-  for (const anchor of ANCHORS) {
-    const idx = norm.lastIndexOf(anchor);
-    if (idx !== -1) candidates.push(norm.slice(idx + 1));
-  }
-  return candidates.some(
-    (p) =>
-      PROTECTED_EXACT.has(p) ||
-      PROTECTED_PREFIXES.some((prefix) => p.startsWith(prefix)) ||
-      PROTECTED_HOOK_TEST.test(p),
-  );
-}
-
-const SHELL_WRITE_OP =
-  /(>>?|Set-Content|Add-Content|Out-File|New-Item|Remove-Item|Move-Item|Rename-Item|Copy-Item|\b(?:rm|mv|cp|tee|unlink|truncate)\b|\bsed\s+-i\b|\bgit\s+(?:rm|mv)\b|writeFile|rmSync|renameSync)/i;
-/** Redirects that write no file: `2>&1`, `>/dev/null`, `2>$null`. */
-const HARMLESS_REDIRECT = /\d?>&\d(?!\w)|[\d&*]?>>?\s*(?:\/dev\/null|\$null|NUL)(?![\w./\\-])/gi;
-const PROTECTED_SHELL_TOKEN =
-  /(?:^|[\s"'`=;(/\\])(?:\.git\/hooks\/[^\s"'`;)]*|\.git\/exospine-boss-man\.json|\.agents\/[^\s"'`;)]*|\.claude\/[^\s"'`;)]*|docs\/agents\/[^\s"'`;)]*|docs\/DELIVERY\.md|docs\/release-checklist\.md|AGENTS\.md|CLAUDE\.md|skills-lock\.json|scripts\/(?:check-app-only(?:\.test)?\.mjs|check-trailers(?:\.test)?\.mjs|check-domain-contract-map\.mjs|contract-map(?:-(?:homes|shared)\.mjs|-baseline\.json|\.test\.mjs)|worktree\.ps1|[^/\s"'`]*-hook[^/\s"'`]*\.test\.mjs))(?=$|[\s"'`;)/\\])/;
-
-function writesProtectedPath(command) {
-  const text = command.replaceAll('\\', '/');
-  return SHELL_WRITE_OP.test(text.replace(HARMLESS_REDIRECT, ' ')) && PROTECTED_SHELL_TOKEN.test(text);
-}
+import { readConfig } from './config.mjs';
+import { subBossManRefusal } from './orders.mjs';
+import { coversProtected, isProtectedPath } from './protected.mjs';
+import { CHANGES_FOLDER, commandsIn, gitCall } from './shell.mjs';
+import { liftsCap, startsIn, startsOrchestrator, subBossManStarts } from './starts.mjs';
+import { writesIn } from './writes.mjs';
 
 /** Workflow Governance Lock. EXOSPINE_WORKFLOW_OWNER=1, set before the start, is the Owner's spare key. */
 function workflowFiles(call) {
   if (process.env.EXOSPINE_WORKFLOW_OWNER === '1') return null;
   let target = null;
   if (call.kind === 'file') target = call.paths.find(isProtectedPath) ?? null;
-  else if (call.kind === 'shell' && writesProtectedPath(call.command)) target = call.command.slice(0, 120);
+  else if (call.kind === 'shell') target = writesIn(call.command, call).find((path) => isProtectedPath(path) || coversProtected(path, call.folder)) ?? null;
   if (!target || call.isBossMan()) return null;
   return (
     `Workflow Governance Lock: "${target}" is protected (Owner + Boss Man ONLY). ` +
@@ -81,48 +24,118 @@ function workflowFiles(call) {
   );
 }
 
-// `/bossman` as a command word, not as part of a path such as `.agents/skills/bossman/SKILL.md`.
-const BOSSMAN = /(?<![\w.~-])\/{1,2}bossman(?![\w/-]|\.\w)/i;
-const ORCA_LAUNCH =
-  /\borca(?:\.exe|\.cmd)?["']?\s+(?:terminal\s+(?:create|send)|agent\s+launch|worktree\s+create|automations?\s+\w+)\b/i;
-const AGENT_LAUNCH =
-  /(?:^|[;&|(\n]|\bnpx\s|\bStart-Process\s)\s*(?:\w+=\S*\s+)*["']?(?:claude|agy)(?:\.exe|\.cmd)?["']?\s/i;
+/** A 'prompt' call is text the tool submits later by itself: the same as handing it to an agent. */
+const typedFor = (call) => (call.kind === 'prompt' ? `claude '${call.command.replaceAll("'", '')}'` : call.command);
 
 /**
  * Boss Man Start Lock. The Owner types `/bossman`, which is no tool call; a Boss Man launches
  * `/bossman resume` at a handoff. `disable-model-invocation` in the skill stops an agent from
  * loading it in its own session. A 'prompt' call is text the tool will submit later by itself.
+ * A Sub Boss Man hands over to Boss Man, who starts the next one.
  */
 function bossmanStart(call) {
-  const launches =
-    call.kind === 'prompt' || ORCA_LAUNCH.test(call.command) || AGENT_LAUNCH.test(call.command);
-  if (!launches || !BOSSMAN.test(call.command) || call.isBossMan()) return null;
+  const text = typedFor(call);
+  if (!startsOrchestrator(text, call)) return null;
+  if (call.isBossMan()) {
+    const starts = subBossManStarts(text, call);
+    const reason = starts.map((start) => subBossManRefusal(start, readConfig())).find(Boolean);
+    return reason ? `Boss Man Start Lock: ${reason}` : null;
+  }
   return (
-    'Boss Man Start Lock: only the Owner or a live Boss Man session may start a Boss Man. ' +
-    'Leads and Workers report to their own coordinator instead. ' +
-    'If the Owner wants a Boss Man, they type `/bossman` themselves.'
+    'Boss Man Start Lock: only the Owner or a live Boss Man session may start a Boss Man or a Sub Boss Man. ' +
+    'Everyone else writes a handoff file and tells whoever started them. ' +
+    'If the Owner wants one, they type `/bossman` or `/subbossman` themselves.'
   );
 }
 
-// `git`, then any options (`-C <dir>`, `-c k=v`), then the subcommand.
-const git = (subcommand) =>
-  new RegExp(
-    `(^|[\\s;&|(\`])git(\\s+-{1,2}[\\w-]+(=\\S+|\\s+("[^"]*"|'[^']*'|[^\\s-]\\S*))?)*\\s+${subcommand}`,
+/** Only the Owner lifts a context cap, by typing the command. No agent passes it on, Boss Man included. */
+function capLift(call) {
+  if (!liftsCap(typedFor(call), call)) return null;
+  return 'Context Cap Lock: only the Owner lifts a cap, by typing `/ignore-context-rule` in that session. Hand off instead.';
+}
+
+/** Who may start whom. A Boss Man's successor and Sub Boss Men belong to the Start Lock above. */
+const MAY_START = {
+  bossMan: ['lead'],
+  subBossMan: ['lead'],
+  lead: ['worker', 'explorer'],
+  worker: [],
+  explorer: [],
+};
+const STARTS_ONLY = {
+  bossMan: 'Boss Man starts only Leads, Sub Boss Men and its own successor.',
+  subBossMan: 'A Sub Boss Man starts only Leads.',
+  lead: 'A Lead starts only Workers, never another Lead.',
+  worker: 'Workers and helper agents start no other agent.',
+  explorer: 'Workers and helper agents start no other agent.',
+};
+
+/** Every start goes one step down the tree. A session without a role is the Owner's own: no limit. */
+function chainOfCommand(call) {
+  const starts = call.kind === 'shell' ? startsIn(call.command, call) : [];
+  if (call.kind !== 'helper' && !starts.length) return null;
+  const role = call.role();
+  if (!role) return null;
+  const allowed = MAY_START[role];
+  const refuse = (next) => `Chain of Command Lock: ${STARTS_ONLY[role]} ${next}`;
+  if (!allowed.length) return refuse('Report to your Lead and let it decide.');
+  // A helper agent inside the session is a worker, so only a Lead may use one.
+  if (call.kind === 'helper' && !allowed.includes('worker')) return refuse('A helper agent counts as a worker: give the task to a Lead.');
+  for (const start of starts) {
+    if (start.role === 'checked' || allowed.includes(start.role)) continue;
+    if (start.role) {
+      return refuse('To hand off, write the handoff file and tell whoever started you; they start the next one.');
+    }
+    // An agent in an empty tab has no role, and so the rights of the Owner. OPENBOT alone is meant so.
+    if (role === 'bossMan' && !start.prompted && start.title === 'OPENBOT') continue;
+    return refuse(
+      'This start names no known role. Begin the brief with `ROLE: <name>`; ' +
+        'with `--spec-file`, write the file first, in a command of its own.',
+    );
+  }
+  return null;
+}
+
+/** Worktrees hold no hooks, so an agent that starts inside one has no cap and no lock. */
+const IN_WORKTREE = /(?:^|[\\/])\.worktrees(?:[\\/]|$)|^new|^(?:branch|name|issue):/;
+
+/** An agent starts in the main checkout. */
+function startFolder(call) {
+  const starts = call.kind === 'shell' ? startsIn(call.command, call).filter(({ launches }) => launches) : [];
+  if (!starts.some(({ place }) => IN_WORKTREE.test(place ?? '')) || !call.role()) return null;
+  return (
+    'Start Folder Lock: start every agent in the main checkout, never inside `.worktrees/`: no hook works there. ' +
+    'Run the command from the main checkout, without `--worktree` or with `--worktree current`, and name the worktree to edit in the brief.'
   );
-const GIT_STASH = git('stash\\b');
-const GIT_RECORD = git('(commit|push)\\b');
-const GIT_UNCHECKED = git(
-  '(\\w+\\b[^;&|\\n]*\\s--no-verify\\b|commit(\\s+-[\\w-]+)*\\s+-[a-z]*n[a-z]*(?=\\s|$))',
-);
-const HOOKS_PATH = /\bgit\b[^;&|\n]*\bcore\.hooksPath\b/i;
+}
+
+/** Every Git command in the call, with all its words, also those before the verb. */
+const gitCalls = (call) =>
+  commandsIn(call.command, call).flatMap((command) => {
+    const git = gitCall(command);
+    return git ? [{ ...git, all: command.args }] : [];
+  });
+
+/** An option whose next word is a message or a file, not an option. */
+const TAKES_TEXT = /^(?:-[a-z]*[mF]|--message|--file)$/;
+/** `-n`, also as in `-an`; not the value joined to another option, as in `-uno` or `-mnews`. */
+const SHORT_NO_VERIFY = /^-[^-mFCctuS]*n/;
+
+function skipsHooks({ verb, args, all }) {
+  if (all.some((word) => /^core\.hooksPath\b/i.test(word))) return true;
+  return args.some((arg, i) => {
+    if (TAKES_TEXT.test(args[i - 1] ?? '')) return false;
+    return /^--no-v/.test(arg) || (verb === 'commit' && SHORT_NO_VERIFY.test(arg));
+  });
+}
 
 /** Keeps the Git check (`git-check.mjs`) whole: nobody else skips it or borrows Boss Man's session id. */
 function gitCheck(call) {
   if (process.env.EXOSPINE_WORKFLOW_OWNER === '1') return null;
-  if (call.subagent && GIT_RECORD.test(call.command) && call.isBossManTranscript()) {
+  if (call.subagent && gitCalls(call).some(({ verb }) => /^(?:commit|push)$/.test(verb)) && call.isBossManTranscript()) {
     return 'Workflow Governance Lock: a helper agent inside Boss Man does not commit or push. Report to Boss Man.';
   }
-  const skips = GIT_UNCHECKED.test(call.command) || HOOKS_PATH.test(call.command);
+  const skips = gitCalls(call).some(skipsHooks);
   if (!skips || call.isBossMan()) return null;
   return (
     'Workflow Governance Lock: only the Owner or Boss Man may skip or switch off the Git hooks. ' +
@@ -130,9 +143,34 @@ function gitCheck(call) {
   );
 }
 
+/** Options of `gh` that come before or between its words and take a value. */
+const GH_VALUE = /^(?:-R|--repo|--hostname)$/;
+const MERGE_URL = /\/pulls\/[^/\s]+\/merge\b|\/merges\b/;
+const MERGE_QUERY = /\b(?:mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\b/;
+const WRITES_TO_API = /^(?:-X|--method=|--request=|-Method)?(?:PUT|POST)$/i;
+
+function mergesPullRequest({ name, args }) {
+  const isHttp = /^(?:gh|curl|iwr|irm|invoke-webrequest|invoke-restmethod)$/.test(name);
+  if (!isHttp || args.includes('--help')) return false;
+  const words = args.filter((arg, i) => !/^-/.test(arg) && !GH_VALUE.test(args[i - 1] ?? ''));
+  if (name === 'gh' && words[0] === 'pr') return words[1] === 'merge' && !args.includes('--disable-auto');
+  if (name === 'gh' && words[0] !== 'api') return false;
+  return args.some((arg) => MERGE_QUERY.test(arg)) || (args.some((arg) => MERGE_URL.test(arg)) && args.some((arg) => WRITES_TO_API.test(arg)));
+}
+
+/** Of all agents only Boss Man merges. A session without a role is the Owner's own. */
+function mergeLock(call) {
+  if (!commandsIn(call.command, call).some(mergesPullRequest)) return null;
+  if (call.isBossMan() || !call.role()) return null;
+  return (
+    'Merge Lock: of all agents only Boss Man may merge a pull request. ' +
+    'Report that it is green (a Sub Boss Man sets `Status: PR GREEN`) and go on.'
+  );
+}
+
 /** Stashes are shared by every worktree, so one agent's pop takes another agent's work. */
 function gitStash(call) {
-  if (!GIT_STASH.test(call.command)) return null;
+  if (!gitCalls(call).some(({ verb, args }) => verb === 'stash' && !/^(?:list|show)$/.test(args[0]))) return null;
   return (
     'git stash is shared by every worktree here, so it is blocked. ' +
     'To run a test against the old code, check the files out with ' +
@@ -149,6 +187,7 @@ const ROOT_CONFIGS = new Set(['.', './', '.\\', 'tsconfig.json', './tsconfig.jso
 
 /** True when one tsc segment (its arguments up to the next separator) checks no file. */
 function checksNothing(args) {
+  if (/(^|\s)(-v|--version|-h|--help|--showConfig|--init)(?=\s|$)/.test(args)) return false;
   if (BUILD.test(args)) return false;
   const project = args.match(PROJECT);
   if (!project) return true;
@@ -167,30 +206,27 @@ function tscBuildMode(call) {
   );
 }
 
-const HEREDOC = /<<-?\s*['"]?[A-Za-z_]\w*['"]?/;
-const INLINE_SCRIPT = /(^|[\s;&|(])(python3?|py|node)(\.exe)?\s+(-\w+\s+)*(-c|-e|-p|--eval|--print)\b/;
-const DELETE = /(^|[\s;&|(])(rm|Remove-Item)(?=\s|$)/;
-const CD = /(^|[\s;&|(])(cd|Set-Location|pushd|Push-Location)(?=\s|$)/;
+const INTERPRETER = /^(?:python3?|py|node)$/;
+const INLINE_SCRIPT = /^(?:-c|-e|-p|--eval|--print)$/;
+const DELETES = new Set(['rm', 'remove-item']);
 
-/** Each delete segment: from `rm`/`Remove-Item` to the next command separator. */
-function deleteSegments(text) {
-  return [...text.matchAll(new RegExp(DELETE.source, 'g'))].map(
-    (match) => text.slice(match.index + match[0].length).split(/;|&&|\|\||\||\n/)[0],
-  );
-}
-
-function stuckShape(text) {
-  if (HEREDOC.test(text)) return 'a heredoc';
-  if (INLINE_SCRIPT.test(text) && text.includes('\n')) return 'a multi-line inline script';
-  if (!DELETE.test(text)) return null;
-  if (CD.test(text)) return 'a delete combined with a directory change';
-  if (deleteSegments(text).some((s) => /[*?$]/.test(s))) return 'a delete with a glob or a variable';
+function stuckShape(call) {
+  const commands = commandsIn(call.command, call);
+  if (commands.some(({ input }) => input)) return 'a heredoc';
+  const inline = ({ name, args }) =>
+    INTERPRETER.test(name) && args.some((arg, i) => INLINE_SCRIPT.test(args[i - 1] ?? '') && arg.includes('\n'));
+  if (commands.some(inline)) return 'a multi-line inline script';
+  const deletes = commands.filter(({ name }) => DELETES.has(name));
+  if (!deletes.length) return null;
+  if (commands.some(({ name }) => CHANGES_FOLDER.has(name))) return 'a delete combined with a directory change';
+  if (deletes.some(({ args }) => args.some((arg) => /[*?$]/.test(arg)))) return 'a delete with a glob or a variable';
   return null;
 }
 
 /** Claude Code only: the shell shapes it cannot parse wait for a person's "Yes". */
 function stuckPrompts(call) {
-  const found = stuckShape(call.command);
+  if (call.kind !== 'shell') return null;
+  const found = stuckShape(call);
   if (!found) return null;
   return (
     `This command has ${found}, which stops the run for a person's approval. ` +
@@ -200,13 +236,22 @@ function stuckPrompts(call) {
   );
 }
 
-const RULES = { workflowFiles, gitCheck, bossmanStart, gitStash, tscBuildMode, stuckPrompts };
+const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts };
 
-/** The one decision: the first refusal among the named rules, or null to allow the call. */
+/**
+ * The one decision: the first refusal among the named rules, or null to allow the call.
+ * A rule that crashes does not switch off the ones after it; the crash is thrown when none refuses.
+ */
 export function decide(call, names) {
+  let crash = null;
   for (const name of names) {
-    const reason = RULES[name](call);
-    if (reason) return reason;
+    try {
+      const reason = RULES[name](call);
+      if (reason) return reason;
+    } catch (error) {
+      crash ??= error;
+    }
   }
+  if (crash) throw crash;
   return null;
 }

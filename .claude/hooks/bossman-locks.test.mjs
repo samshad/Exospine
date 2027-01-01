@@ -121,12 +121,11 @@ describe('Boss Man start lock', () => {
       assert.equal(guard(BOSS['started by a handoff'], cmd, { agent_id: 'a1' }), 2, 'helper agent');
     });
   }
-  it('leaves normal Lead commands alone', () => {
+  it('leaves normal commands alone', () => {
     for (const cmd of [
       'cat .agents/skills/bossman/SKILL.md',
       'grep -rn "/bossman" docs',
       'orca orchestration send --to x --body "the /bossman rule is unclear"',
-      'orca orchestration worker-start --agent claude --spec-file .tmp/brief.md',
       'orca terminal send --terminal term_1 --text "read .agents/skills/bossman/SKILL.md"',
       'orca terminal create --title "BOSS MAN notes"',
       'git log -- .claude/skills/bossman',

@@ -1,5 +1,5 @@
-// PreToolUse hook of Claude Code (file tools, Bash, PowerShell), switched on in `.claude/settings.json`.
+// PreToolUse hook of Claude Code (file tools, shells, helper agents), switched on in `.claude/settings.json`.
 // Thin adapter: every rule lives in `rules.mjs`, once for every tool.
 import { runHook } from './hook.mjs';
 
-runHook('workflowFiles', 'gitCheck', 'bossmanStart', 'gitStash', 'stuckPrompts', 'tscBuildMode');
+runHook('workflowFiles', 'gitCheck', 'mergeLock', 'bossmanStart', 'capLift', 'chainOfCommand', 'startFolder', 'gitStash', 'stuckPrompts', 'tscBuildMode');

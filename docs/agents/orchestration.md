@@ -1,48 +1,61 @@
-# Orchestration, Model Routing & Context Handoffs
+# Orchestration — for Boss Men and Leads
 
-All concurrency caps, profiles (`normal` / `low-cpu`), throttle mode, context limits, retry caps, watchdog timers, Away Mode flags, and model/effort routing live in one single source of truth: [`.agents/workflow.config.json`](../../.agents/workflow.config.json).
+Who starts whom, the role line and the Worker rules stand in `AGENTS.md`. Every number and model stands in [`.agents/workflow.config.json`](../../.agents/workflow.config.json).
 
-## 1. Strict 3-Tier Orca Tree (Depth 0 → 1 → 2)
+## 1. Starting sessions
 
-- **Depth 0 — Boss Man (`/bossman`):** Runs on whichever platform the Owner starts (`claude` or `gemini`). Spawns **only** Tier 2 Specialized Leads via Orca orchestration. Never spawns leaf Workers directly.
-- **Depth 1 — 5 Specialized Leads:** `lead-architect`, `lead-core-data`, `lead-frontend-ux`, `lead-qa-verification` (100% blind), and `lead-release-security`. Each runs with `orchestration` + its single role skill. Spawns **only** Tier 3 leaf Workers. Never spawns another Lead and never commands a peer Lead directly — all cross-Lead handoffs and escalations route through Boss Man.
-- **Depth 2 — 5 Leaf Workers:** `explorer`, `implementer`, `test-writer`, `browser-walker`, and `specialist` (`.agents/agents/<name>/agent.md`). **Strictly leaf nodes:** zero nested subagent spawning. (Skills that spawn parallel subagents, such as `code-review`, may only be invoked by Depth-1 Leads.)
+- "Boss Man" in a Lead's rules means whoever started that Lead: Boss Man or a Sub Boss Man.
+- The guard reads the target from the `ROLE:` line and refuses a brief without one. With `--spec-file`, write the file first, in a command of its own. Never reuse a session for another role.
+- Start every Worker in the main checkout, never inside `.worktrees/` (no hooks there). The brief names the worktree to edit.
+- Skills that start helper agents, such as `code-review`, are for Leads only.
+- The Owner may start any session.
 
-## 2. Live Config Reload & Throttling
+## 2. Caps
 
-- **Boss Man** reads `.agents/workflow.config.json` on every Lead dispatch and every watchdog check.
-- **Every Lead** re-reads `.agents/workflow.config.json` right before every Worker spawn and obeys `maxConcurrentLeads`, `maxTotalWorkers`, `maxWorkersPerLead`, and `throttleMode`.
-- **`graceful-drain` (default):** when a cap is lowered live, in-flight Workers finish cleanly and no new Workers spawn until active count is below the new cap. `immediate-stop` is used only when the Owner explicitly requests an immediate halt.
+- Re-read the config before every start. Obey `maxConcurrentLeads`, `maxTotalWorkers`, `maxWorkersPerLead` and `throttleMode`. The guard only warns above a cap, so count yourself.
+- `null` means no cap. A missing or misspelt setting goes to the Owner, never replaced by a guess.
+- `graceful-drain`: after a cap is lowered, running Workers finish and none start until the count is below it. `immediate-stop` only when the Owner asks for it.
 
-## 3. Model & Effort Routing (from `.agents/workflow.config.json`)
+## 3. Platform and model
 
-- **Default Lead & Worker platform (`leadAndWorkerPlatform`):** Set in `.agents/workflow.config.json` (currently `"claude"`). Boss Man spawns all Tier 2 Leads and Leads spawn all Tier 3 Workers on that platform (regardless of which platform Boss Man itself runs on) unless the Owner explicitly overrides it.
+Start Leads and Workers on `leadAndWorkerPlatform`, unless the Owner says otherwise, with model and effort from `models.<platform>`: `bossManDefault` (also Sub Boss Man), `lead`, `workerSpecialist`, `workerImplementer`, `workerTestWriter`, `workerBrowserWalker`, `workerExplorer`.
 
-| Role                                           | Claude Code         | Antigravity CLI (`agy`) |
-| ---------------------------------------------- | ------------------- | ----------------------- |
-| Boss Man (handoff default)                     | `opus` (`medium`)   | `neon` (`medium`)       |
-| Specialized Leads (all 5)                      | `opus` (`medium`)   | `neon` (`medium`)       |
-| `specialist` (read-only verifier)              | `opus` (`medium`)   | `neon` (`medium`)       |
-| `implementer`, `test-writer`, `browser-walker` | `sonnet` (`medium`) | `helium` (`medium`)     |
-| `explorer` (read-only search)                  | `haiku` (`medium`)  | `helium` (`medium`)     |
+## 4. Worker size, retries, unfinished work
 
-## 4. Worker Sizing, Retries & WIP Commit Rule
+Split a brief before you start the Worker if it breaks one of these:
 
-- **Sizing:** never size a Worker by file count. Size by: (1) one cohesive goal, (2) zero open architectural decisions, and (3) **≤120k token target budget** (hard cap **`<200k`**).
-- **Retry caps:** a Worker stops and escalates to its Lead after **3 fix attempts** (`retries.workerFixAttempts: 3`). A Lead stops retrying and escalates to Boss Man after **2 separate Workers** fail the same task (`retries.leadEscalateAfterWorkerFails: 2`).
-- **WIP commit rule:** if a writing Worker stops early or hits its context cap, it commits on its task branch with message prefix `"Work in progress: ..."` naming what is incomplete/red, with all three `Co-authored-by:` trailers, and never claims a check passed that did not. A WIP branch is never merged until a later commit is green.
+1. **One concern**, with no design choice left open.
+2. **Files:** about `taskSizing.targetChangedFiles`, never above `maxChangedFiles`, tests included. Only exception: one mechanical change, such as a rename, and nothing else in that task.
+3. **Reading:** the brief lists exact files and sections, at most `taskSizing.maxReadFiles`. If more is needed, an `explorer` reads first and the Worker gets its handover file.
+4. **Tokens:** fits `contextLimits.worker.targetBudgetK`.
+5. **Tests:** one group of behaviour per `test-writer`. Shared test setup is its own task, merged first.
 
-## 5. Context Limits & Handoff Hygiene
+- **Explorer:** one for one large list, within `taskSizing.explorerMaxReadFiles` and `contextLimits.explorer`. It brings facts; the Lead judges.
+- **Fix rounds:** a Worker past `targetBudgetK` gets no more work; a fresh one fixes from the review report.
+- **Silent Worker:** look into it after `watchdog.workerStallTimeoutMinutes`; replace a dead one.
+- **Retries:** after `retries.leadEscalateAfterWorkerFails` Workers failed the same task, stop and escalate to whoever started you.
+- **Unfinished work:** commit it on the task branch as `Work in progress: ...`, naming what is missing or red, with the co-author lines. Never merge it until a later commit is green.
 
-| Tier | Proactive Handoff | Hard Cap | Who Starts Replacement |
-| --- | --- | --- | --- |
-| Boss Man (Depth 0) | `200k` tokens | `250k` tokens | Boss Man persists `.tmp/boss-man/state.md` and hands off to `/bossman resume` on the same platform using its default model (unless Owner specifies another); once setup is complete and no live workers remain on the old session, rename the new tab to `BOSS MAN` and close the old Boss Man session/tab |
-| Specialized Lead (Depth 1) | `180k` tokens | `230k` tokens | **Boss Man** (from Depth 0, so the replacement stays at Depth 1) |
-| Leaf Worker (Depth 2) | `120k` target | `200k` tokens | Owning Lead |
+## 5. Handoff
 
-### Orca Lead Handoff Protocol
+- At `proactiveHandoffK` of your `contextLimits` entry, start nothing new and hand off. Never reach `hardCapK`. A session without a role has the `bossMan` limits.
+- **Lead:** write one self-contained file in `.tmp/` with every standing rule, decision, open check and next step (no chain to older files), and send its path to whoever started you. They start the next Lead.
+- Before closing, the old Lead sends every live Worker and whoever started it the new Lead's handle. The new Lead first reads `orca orchestration inbox --terminal run:<run-id> --limit 20`.
+- The old tab stays open while a live Worker still reports to it.
 
-1. **Self-contained handoff file:** write one file in `.tmp/` carrying every standing rule, decision, open check, and next action (copied forward — never chain to older handoff files).
-2. **Old terminal stays open while Workers are live:** any Worker started by the old Lead routes its asks and `worker_done` back to the old terminal. Keep it open until live Workers finish or receive the new Lead's handle.
-3. **Notify & inbox read:** before closing, the old Lead sends every live Worker and Boss Man one line with the new Lead's terminal handle. The new Lead reads `orca orchestration inbox --terminal run:<run-id> --limit 20` first.
-4. **Close cleanly:** once zero Workers route to the old Lead terminal, Boss Man closes the old Lead tab.
+## 6. Closing sessions
+
+Close a session as soon as its report is read; a successor takes over this duty.
+
+| Finished session | Closed by | How |
+| --- | --- | --- |
+| Worker | Its Lead | `orca orchestration worker-release --dispatch <id>` |
+| Lead | Whoever started it, or their successor | `orca orchestration worker-release --dispatch <id>` |
+| Sub Boss Man at `DONE` or replaced, old Boss Man | Boss Man | `orca terminal close --terminal <handle>` |
+| Server, test browser, shell tab | Whoever opened it, before reporting | Stop the program, close the tab |
+
+- **First check:** report read, work committed or noted as dropped, no live session still reports to it.
+- `--keep-open` only for a follow-up that comes next.
+- **Dead or stuck:** save what is useful, `worker-stop`, `worker-release`, then start the replacement.
+- **Sweep** at every watchdog check and before your own report or handoff: compare `orca terminal list --environment local` and `orca orchestration worker-list` with the live work; close your leftovers, merged worktrees and branches. At the end only `BOSS MAN` and `OPENBOT` are open.
+- **Never close** `OPENBOT`, a tab the Owner opened, a working session, or one you cannot place: name that one to the Owner, or in the briefing while they are away.

@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-const GUARD = dirname(fileURLToPath(import.meta.url));
+import { testCopy } from './test-copy.mjs';
+
+const copy = testCopy();
+const GUARD = copy.guard;
 const dir = mkdtempSync(join(tmpdir(), 'agy-guard-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -33,6 +35,7 @@ const OTHER = {
   'a plain session': transcript('plain', said('fix the list')),
   'a mention': transcript('mention', said('Look at this text: /bossman resume')),
   'another command': transcript('other', said('/bossman-notes')),
+  'a Sub Boss Man': transcript('sub', said('/subbossman #12')),
   'an Orca worker': transcript('worker', said('You are a worker started by Orca, the IDE.'), said('/bossman')),
   'a message of another agent': transcript('message', { ...said('/bossman'), type: 'SYSTEM_MESSAGE', source: 'SYSTEM' }),
   'an input nobody typed': transcript('implicit', said('/bossman', { source: 'SYSTEM' })),
@@ -41,8 +44,7 @@ const OTHER = {
 
 /** The reason for a refusal, or null. The ids do not match the file name, so nothing is registered. */
 function agy(file, name, args, conversationId = 'root') {
-  const env = { ...process.env };
-  delete env.EXOSPINE_WORKFLOW_OWNER;
+  const { env } = copy;
   const payload = { conversationId, rootConversationId: 'root', transcriptPath: file, toolCall: { name, args } };
   const result = spawnSync(process.execPath, [join(GUARD, 'agy.mjs')], { env, input: JSON.stringify(payload), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
@@ -89,6 +91,9 @@ describe('the locks in Antigravity', () => {
       ['run_command', { CommandLine: 'Get-Content AGENTS.md 2>$null' }],
       ['run_command', { CommandLine: 'git commit -m "no news"' }],
       ['run_command', { CommandLine: 'git commit --amend --no-edit' }],
+      ['run_command', { CommandLine: 'git commit -uno -mnews' }],
+      ['run_command', { CommandLine: 'git stash list' }],
+      ['run_command', { CommandLine: 'npx tsc --version' }],
       ['run_command', { CommandLine: 'git push -n origin dev' }],
       ['schedule', { Prompt: 'check the build' }],
       ['ask_question', { questions: [] }],
@@ -96,6 +101,23 @@ describe('the locks in Antigravity', () => {
     ]) {
       assert.equal(agy(OTHER['a plain session'], tool, args), null, JSON.stringify(args));
     }
+  });
+});
+
+describe('starting a Sub Boss Man', () => {
+  const start = ['run_command', { CommandLine: 'orca terminal create --prompt "/subbossman resume x"' }];
+  it('is for Boss Man alone: a Sub Boss Man cannot start its own successor', () => {
+    assert.match(agy(BOSS.typed, ...start) ?? '', /to resume from/);
+    copy.order('x', 7, 'HANDOFF READY');
+    assert.equal(agy(BOSS.typed, ...start), null);
+    copy.config((config) => (config.activeProfile = 'normal'));
+    for (const issue of [1, 2, 3]) copy.order(`n${issue}`, issue);
+    const fresh = (issue) => agy(BOSS.typed, 'run_command', { CommandLine: `orca agent launch --agent claude --prompt "/subbossman #${issue}"` });
+    assert.equal(fresh(1), null);
+    assert.match(fresh(2) ?? '', /2 of at most 2/);
+    assert.match(agy(OTHER['a Sub Boss Man'], ...start) ?? '', /Start Lock/);
+    assert.match(agy(OTHER['a plain session'], ...start) ?? '', /Start Lock/);
+    assert.match(agy(OTHER['an Orca worker'], ...start) ?? '', /Start Lock/);
   });
 });
 

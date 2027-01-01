@@ -1,7 +1,7 @@
-// Tests for .claude/hooks/context-size.mjs, run with `node --test scripts`.
+// Tests for the size notices of .agents/hooks/session-notices.mjs, run with `node --test scripts`.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -10,10 +10,19 @@ import { fileURLToPath } from 'node:url';
 const HOOK = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
-  '.claude',
+  '.agents',
   'hooks',
-  'context-size.mjs',
+  'session-notices.mjs',
 );
+
+const CONFIG = join(dirname(HOOK), '..', 'workflow.config.json');
+const LIMITS = JSON.parse(readFileSync(CONFIG, 'utf8')).contextLimits;
+const STEPS = LIMITS.warningStepsK;
+const { proactiveHandoffK, hardCapK } = LIMITS.bossMan;
+const notice = (size) =>
+  `Measured context size: ${size}k tokens. Your limits as \`bossMan\`: hand over by ${proactiveHandoffK}k, hard cap ${hardCapK}k.`;
+/** A size that crosses the first step, and one that crosses the next. */
+const [FIRST, SECOND] = STEPS.map((step) => step + 1);
 
 let root;
 let main;
@@ -62,59 +71,44 @@ async function told(extra = {}) {
 
 describe('context-size hook', () => {
   it('tells a main session its size at each step, once per step', async () => {
-    const said = [];
-    for (const size of [119, 121, 149, 152, 179, 181, 199, 200, 229, 231, 250, 305]) {
-      writeFileSync(main, reply(size));
-      said.push((await told()).match(/\d+k/)?.[0] ?? '');
+    for (const step of STEPS) {
+      writeFileSync(main, reply(step - 1));
+      assert.equal(await told(), '');
+      writeFileSync(main, reply(step));
+      assert.match(await told(), new RegExp(`\\b${step}k\\b`));
+      assert.equal(await told(), '');
     }
-    assert.deepEqual(said, [
-      '',
-      '121k',
-      '',
-      '152k',
-      '',
-      '181k',
-      '',
-      '200k',
-      '',
-      '231k',
-      '250k',
-      '305k',
-    ]);
   });
 
-  it('points to the limit in the brief', async () => {
-    writeFileSync(main, reply(183));
-    assert.equal(
-      await told(),
-      'Measured context size: 183k tokens. Follow the limit in your brief.',
-    );
+  it('names the limits of the role', async () => {
+    writeFileSync(main, reply(SECOND));
+    assert.equal(await told(), notice(SECOND));
   });
 
   it('speaks once when several tool calls end together', async () => {
-    writeFileSync(main, reply(155));
+    writeFileSync(main, reply(FIRST));
     const lines = await Promise.all([told(), told(), told(), told()]);
     assert.equal(lines.filter(Boolean).length, 1);
   });
 
   it('measures a subagent from its own transcript, apart from the main session', async () => {
-    writeFileSync(main, reply(240));
-    writeFileSync(sub, reply(125, { isSidechain: true }));
-    assert.match(await told({ agent_id: 'a1' }), /125k/);
+    writeFileSync(main, reply(SECOND));
+    writeFileSync(sub, reply(FIRST, { isSidechain: true }));
+    assert.match(await told({ agent_id: 'a1' }), new RegExp(`${FIRST}k`));
     assert.equal(await told({ agent_id: 'a1' }), '');
-    assert.match(await told(), /240k/);
+    assert.match(await told(), new RegExp(`${SECOND}k`));
   });
 
   it('says nothing for a subagent with no transcript of its own', async () => {
-    writeFileSync(main, reply(240));
+    writeFileSync(main, reply(SECOND));
     assert.equal(await told({ agent_id: 'gone' }), '');
   });
 
   it('starts again after the context was compacted', async () => {
     for (const [size, expected] of [
-      [155, /155k/],
+      [FIRST, new RegExp(`${FIRST}k`)],
       [40, /^$/],
-      [156, /156k/],
+      [FIRST + 1, new RegExp(`${FIRST + 1}k`)],
     ]) {
       writeFileSync(main, reply(size));
       assert.match(await told(), expected);
@@ -123,8 +117,30 @@ describe('context-size hook', () => {
 
   it('finds the last reply behind a broken line and a large tool result', async () => {
     const result = `${JSON.stringify({ type: 'user', text: 'x'.repeat(600_000) })}\n`;
-    writeFileSync(main, `${reply(130)}${reply(160)}${result}{"type":"assistant","usage"`);
-    assert.match(await told(), /160k/);
+    writeFileSync(main, `${reply(FIRST)}${reply(SECOND)}${result}{"type":"assistant","usage"`);
+    assert.match(await told(), new RegExp(`${SECOND}k`));
+  });
+
+  it('tells an Antigravity session too, in the shape that tool reads', async () => {
+    const transcript = join(root, 'agy.jsonl');
+    const payload = JSON.stringify({
+      conversationId: 'c1',
+      rootConversationId: 'c1',
+      transcriptPath: transcript,
+      hookEventName: 'PreInvocation',
+      invocationNum: 1,
+    });
+    const answer = async (size) => {
+      writeFileSync(
+        transcript,
+        JSON.stringify({ type: 'PLANNER_RESPONSE', input_tokens: size * 1000 }),
+      );
+      return JSON.parse((await runRaw(payload)).out);
+    };
+    assert.deepEqual(await answer(STEPS[0] - 1), {});
+    const systemMessage = notice(FIRST);
+    assert.deepEqual(await answer(FIRST), { injectSteps: [{ systemMessage: { systemMessage } }] });
+    assert.deepEqual(await answer(FIRST), {});
   });
 
   it('says nothing for a broken, empty or missing transcript, and for bad input', async () => {

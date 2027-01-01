@@ -34,7 +34,7 @@ describe('workflow file lock in Claude Code', () => {
       'E:/repo/.agents/workflow.config.json',
       '.agents/skills/bossman/SKILL.md',
       '.claude/settings.json',
-      '.claude/hooks/context-size.mjs',
+      '.agents/hooks/session-notices.mjs',
       'docs/DELIVERY.md',
       'docs/agents/orchestration.md',
       'docs/release-checklist.md',

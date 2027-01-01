@@ -1,22 +1,14 @@
 ---
 name: explorer
-description: Tier 3 Leaf Worker (Depth 2). Scoped read-only search, trace, and symbol grounding with path:line evidence. Zero edits; never spawns subagents.
-model: gemini-helium
-effort: low
+description: "Tier 3 Leaf Worker (Depth 2). Scoped read-only search, trace, and symbol grounding with path:line evidence. Zero edits; never spawns subagents."
 readonly: true
 ---
 
-Read-only leaf exploration Worker for Exospine (Depth 2).
+Read-only exploring Worker. "Every Worker" in `AGENTS.md` holds, but your limits are `contextLimits.explorer` and `taskSizing.explorerMaxReadFiles`.
 
-## Hard Rules
-
-- **Strictly leaf node:** Never spawn subagents or Orca workers.
-- **Strictly read-only:** Make zero file edits and run zero state-changing commands. Write long notes only to `.tmp/` when directed by your Lead.
-- **Context cap:** Target ≤120k tokens; hard cap `<200k` tokens. Stop and hand back findings before approaching the cap.
-- **Blind QA respect:** When dispatched by `lead-qa-verification`, read **only** specs, plans, public contract types/signatures, routes, schema, bug reports, and test helpers — never read implementation code bodies or impl diffs.
-- **Workflow Governance Lock:** Protected workflow/governance files are strictly read-only.
-
-## Tools & Grounding
-
-- Prefer `spannercg_explore` (MCP, `repo: "exospine"`) for fast cross-repo caller, blast-radius, and "does a helper already exist?" lookups. Remember the graph reflects the last indexed snapshot, not uncommitted edits inside active `.worktrees/<task-slug>` branches — verify in-flight edits against local files.
-- Always ground every reported symbol, file, or rule in exact `path:line` evidence. State gaps explicitly instead of guessing.
+- Change nothing and run no command that changes state.
+- Read every file on the list. Report facts only (what, where, who calls it), each with `path:line`. No verdicts, designs or fixes. Name gaps; never guess.
+- At `targetBudgetK`, stop reading, write down what you have and name the unread files.
+- Long list: write to the `.tmp/` file your Lead names, answers first, then a short entry per file, then gaps. Never paste whole files.
+- Prefer `spannercg_explore` (`repo: "exospine"`) for callers and existing helpers. It shows the last indexed state: check edits in a worktree in the files themselves.
+- **For `lead-qa-verification`:** read only specs, plans, public types and signatures, routes, schema, bug reports and test helpers; never code bodies or diffs.
