@@ -1,5 +1,5 @@
 {
-  "activeProfile": "normal",
+  "activeProfile": "low-cpu",
   "leadAndWorkerPlatform": "claude",
   "profiles": {
     "normal": {
@@ -28,7 +28,7 @@
   "throttleMode": "graceful-drain",
   "contextLimits": {
     "warningStepsK": [120, 150, 180, 200, 230, 250, 300],
-    "bossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
+    "bossMan": { "proactiveHandoffK": 200, "hardCapK": 250 },
     "lead": { "proactiveHandoffK": 180, "hardCapK": 230 },
     "worker": { "targetBudgetK": 120, "hardCapK": 200 }
   },
@@ -37,7 +37,7 @@
     "leadEscalateAfterWorkerFails": 2
   },
   "watchdog": {
-    "checkIntervalMinutes": 25,
+    "checkIntervalMinutes": 30,
     "leadStallTimeoutMinutes": 20,
     "workerStallTimeoutMinutes": 15
   },
@@ -46,7 +46,7 @@
     "allowAutoMergeGreenPr": true,
     "allowNonMajorDecisions": true,
     "preApprovedPrs": [],
-    "queuedIssues": [702, 697, 693, 700],
+    "queuedIssues": [],
     "expiresAt": null
   },
   "models": {
