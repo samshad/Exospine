@@ -6,7 +6,7 @@ import type {
   BackupSavedTitleRow,
   BackupTaxRateRow,
 } from '../../../snapshot/backup-row-schemas';
-import type { BackupSavedReportRow, BackupTaxFilingRow } from '../../../snapshot/backup-schema';
+import type { BackupSavedReportRow } from '../../../snapshot/backup-schema';
 
 export function budgetRow(over: Partial<BackupBudgetRow> = {}): BackupBudgetRow {
   return {
@@ -142,22 +142,6 @@ export function savedReportRow(over: Partial<BackupSavedReportRow> = {}): Backup
     sort_order: 0,
     created_at: 100,
     updated_at: 100,
-    ...over,
-  };
-}
-
-export function taxFilingRow(over: Partial<BackupTaxFilingRow> = {}): BackupTaxFilingRow {
-  return {
-    id: 'tf-1',
-    period_start: '2026-01-01',
-    period_end: '2026-03-31',
-    filed_on: '2026-04-10',
-    tax_label: 'HST',
-    book_id: 'biz-1',
-    note: null,
-    created_at: 100,
-    updated_at: 100,
-    filed_figures: null,
     ...over,
   };
 }
