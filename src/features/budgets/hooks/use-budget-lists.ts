@@ -1,4 +1,4 @@
-import { deleteTexts, type RunRef, rowRuns } from '@/components/domain';
+import { deleteTexts, rowRuns } from '@/components/domain';
 import {
   useArchiveBudget,
   useBudgetTotalsList,
@@ -22,9 +22,6 @@ import {
   restoredText,
 } from '../model/budget-messages';
 import { unarchived } from '../model/plan-budgets';
-
-/** The Budget a run acts on: its id and the name the toasts show. */
-export type BudgetRef = RunRef<BudgetId>;
 
 /** The Archive, Restore and Delete runs with their Undo toasts, once for the editor and the Manage rows. */
 export function useBudgetRuns() {
