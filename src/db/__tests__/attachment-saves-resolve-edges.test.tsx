@@ -1,24 +1,15 @@
 /**
  * M5.5 build plan §6: Mark paid or Skip with Attachments on a bill settled elsewhere, on a
- * Transfer, called wrongly, and refused for good.
+ * Transfer, and refused for good. The wrong calls: `attachment-saves-resolve-throws`.
  */
-import {
-  DEFAULT_ACCOUNT_ID,
-  type EntryId,
-  loanStepOf,
-  RESOLUTION_FIELDS,
-  utcMillis,
-} from '@/domain';
+import { DEFAULT_ACCOUNT_ID, type EntryId, RESOLUTION_FIELDS, utcMillis } from '@/domain';
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { listAttachments } from '../repositories/attachments-repository';
 import { createEntryStatement } from '../repositories/entries-repository';
-import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { insertMarkerStatement } from '../repositories/marker-statements';
-import { listWaitingEntries } from '../repositories/schedule-queries';
 import { testTransfer } from '../testing/entry-fixture';
-import { testLoan } from '../testing/loan-fixture';
 import { openSaves } from './helpers/attachment-saves';
 import {
   groceries,
@@ -36,10 +27,9 @@ import {
   planOf,
   seedBill,
   stored,
-  WAITING,
 } from './helpers/attachment-saves-s3';
+import { ownerOf } from './helpers/attachment-saves-s1';
 import { createWorld } from './helpers/sync-devices';
-import { date, INSTALLMENTS } from './loan-action-setup';
 import { amountOf, day } from './schedule-fixtures';
 
 const world = createWorld();
@@ -118,71 +108,7 @@ describe('a scheduled Transfer paid from the editor', () => {
   });
 });
 
-describe('a call that must throw', () => {
-  const loan = createLoanStatements(
-    testLoan(INSTALLMENTS),
-    date('2026-12-01'),
-    (() => {
-      let n = 0;
-      return () => `s${String((n += 1))}` as EntryId;
-    })(),
-    utcMillis(1),
-  );
-
-  it.each(['with an Installment of a Loan', 'for a row that is not in the plan'] as const)(
-    '%s: an error, nothing written, the photo still on the form',
-    async (how) => {
-      const app = await openSaves(world, { seed: [seedBill, ...loan] });
-      const receipt = await app.upload('a.png');
-      const waiting = await listWaitingEntries(app.device.database.client, {
-        scope: { kind: 'all' },
-        dueBy: null,
-        kinds: null,
-        accountId: null,
-      });
-      const installment = waiting.find((row) => row.loanId !== null);
-      if (!installment) throw new Error('no Installment');
-      const step = loanStepOf(installment, day('2027-02-20'), null);
-      if (!step) throw new Error('no loan step');
-      const wrongRow = how === 'for a row that is not in the plan';
-      const before = await money(app.device);
-      const writes = app.device.disk.writes();
-
-      const error = await app.press(({ resolve }) =>
-        resolve.mutateAsync({
-          plans: [planOf([BILL])],
-          fields: RESOLUTION_FIELDS,
-          attachments: {
-            add: [receipt],
-            remove: [],
-            entryId: (wrongRow ? 'other' : 'e1') as EntryId,
-          },
-          ...(!wrongRow && {
-            loans: {
-              steps: [step],
-              today: day('2027-02-20'),
-              scope: { kind: 'all' },
-              dueBy: day('2027-02-20'),
-              originalDay: false,
-              eligible: () => true,
-            },
-          }),
-        }),
-      );
-
-      expect(error).toBeInstanceOf(Error);
-      expect(app.device.disk.writes()).toBe(writes);
-      expect(await money(app.device)).toEqual(before);
-      expect(before).toContain(WAITING);
-      expect(await links(app.device)).toEqual(linked());
-      expect(app.stateOf(receipt)).toBe('done');
-
-      // The same photo goes with a press that is right.
-      expect(await app.resolve(planOf([BILL]), 'e1', { add: [receipt] })).toBeNull();
-      expect(await links(app.device)).toEqual(linked('e1 a.png'));
-    },
-  );
-});
+const E9 = 'e9 posted 4500 outflow default 2026-12-05 -';
 
 describe('refused for good: the Account of the bill was deleted', () => {
   const waiting = 'e1 scheduled 1200 outflow sav 2026-12-05 -';
@@ -234,14 +160,18 @@ describe('refused for good: the Account of the bill was deleted', () => {
       expect(await links(app.device)).toEqual(linked('e1 old.pdf'));
       expect(await removed(app.device)).toEqual([]);
       expect(app.stateOf(receipt)).toBe('done');
+      await waitFor(() => {
+        expect(ownerOf(app, receipt)).toBe('editor');
+      });
       expect(trashed(app.drive)).toEqual([]);
 
       // On the form again: the next Save takes it.
       const next = groceries({ id: 'e9' as EntryId });
-      await waitFor(async () => {
-        expect(await app.saveNew(next, { add: [receipt] })).toBeNull();
-      });
+      expect(await app.saveNew(next, { add: [receipt] })).toBeNull();
       await app.settled();
+      expect(await money(app.device)).toEqual(
+        stored(['e1 scheduled 1200 outflow sav 2026-12-05 -', E9]),
+      );
       expect(await links(app.device)).toEqual(linked('e1 old.pdf', 'e9 a.png').sort());
     },
   );

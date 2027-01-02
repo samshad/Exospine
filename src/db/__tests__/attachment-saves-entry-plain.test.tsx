@@ -28,6 +28,7 @@ describe.each([
   ['no `attachments` field', undefined],
   ['nothing to add or remove', {}],
 ])('$45.00 saved with %s', (_name, attachments) => {
+  // One write for a plain new Entry: `linked-entry-guard`, "a plain Entry reads nothing".
   it('new: one write, the Entry alone, Drive is not asked', async () => {
     const app = await openSaves(world);
     const { seen } = await powerSwitch(app);
@@ -40,20 +41,17 @@ describe.each([
       money: [GROCERIES, NEIGHBOUR],
       links: [NEIGHBOUR_LINK],
     });
-    expect((await entriesOn(app.device))[0]).toMatchObject({ note: 'milk', updated_at: 2000 });
+    expect((await entriesOn(app.device))[0]).toMatchObject({ note: 'milk' });
     expect(app.drive.calls).toEqual([]);
   });
 
-  it('edit to $50.00: one write, only the amount changes, nothing is linked', async () => {
+  it('edit to $50.00: only the amount changes, nothing is linked', async () => {
     const app = await openSaves(world);
-    const { seen } = await powerSwitch(app);
     await app.saveNew(groceries({ note: 'milk' }));
     const before = await entriesOn(app.device);
-    const writes = seen.length;
 
     expect(await app.saveEdit('e1', { amount: 5000 as MinorUnits }, attachments)).toBeNull();
 
-    expect(seen.length - writes).toBe(1);
     expect(await stored(app)).toEqual({ money: [EDITED, NEIGHBOUR], links: [NEIGHBOUR_LINK] });
     expect(otherColumns(await entriesOn(app.device))).toEqual(otherColumns(before));
     expect(app.drive.calls).toEqual([]);

@@ -2,12 +2,15 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { type EntryId, RESOLUTION_FIELDS } from '@/domain';
+
 import { openSaves, type Saves } from './helpers/attachment-saves';
 import { links, money, removed, trashed } from './helpers/attachment-saves-rows';
 import {
   BILL,
   dues,
   linked,
+  NEXT,
   OLD_RECEIPT,
   planOf,
   PRESSES,
@@ -15,7 +18,8 @@ import {
   stored,
   WAITING,
 } from './helpers/attachment-saves-s3';
-import { createWorld } from './helpers/sync-devices';
+import { createWorld, tick } from './helpers/sync-devices';
+import { amountOf } from './schedule-fixtures';
 
 const world = createWorld();
 afterEach(() => {
@@ -81,6 +85,10 @@ describe.each(PRESSES)('%s of the bill of 12.00', (_, action, after) => {
     expect(await money(app.device)).toEqual(stored(after));
     expect(await links(app.device)).toEqual(linked());
     expect(await removed(app.device)).toEqual(['at-old']);
+    await app.settled();
+    // A trash request would follow the write at once; 200 ms is ample.
+    await tick(200);
+    quiet(app);
   });
 
   it('kept by storage, then sent: all together, once, with one next bill', async () => {
@@ -118,6 +126,29 @@ describe.each(PRESSES)('%s of the bill of 12.00', (_, action, after) => {
     await app.settled();
 
     expect(await money(app.device)).toEqual(stored(after));
+    expect(await links(app.device)).toEqual(linked('e1 a.png', 'e1 old.pdf'));
+    quiet(app);
+  });
+});
+
+describe('Mark paid of the bill of 12.00 with 15.00 typed in the editor', () => {
+  it('pays 15.00, leaves 12.00 on the next one, and links the photo once', async () => {
+    const app = await open();
+    const receipt = await app.upload('a.png');
+
+    const error = await app.press(({ resolve }) =>
+      resolve.mutateAsync({
+        plans: [planOf([BILL], 'pay', amountOf(1500))],
+        fields: [...RESOLUTION_FIELDS, 'amount'],
+        attachments: { add: [receipt], remove: [], entryId: 'e1' as EntryId },
+      }),
+    );
+
+    expect(error).toBeNull();
+    await app.settled();
+    expect(await money(app.device)).toEqual(
+      stored(['e1 posted 1500 outflow default 2026-12-10 -', NEXT]),
+    );
     expect(await links(app.device)).toEqual(linked('e1 a.png', 'e1 old.pdf'));
     quiet(app);
   });
