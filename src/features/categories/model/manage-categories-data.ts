@@ -20,5 +20,8 @@ export interface ManageCategoriesData {
   readonly status: LoadStatus;
   readonly retry: () => void;
   readonly list: CategoryList;
+  /** The main Categories of a long list whose Subcategories were opened. */
+  readonly opened: ReadonlySet<CategoryId>;
+  readonly open: (id: CategoryId) => void;
   readonly reorder: CategoryReorderData;
 }

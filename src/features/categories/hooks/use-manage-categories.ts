@@ -18,6 +18,7 @@ export function useManageCategories(): ManageCategoriesData {
   const list = useMemo(() => buildCategoryList(categories.data ?? []), [categories.data]);
   const [reordering, setReordering] = useState(false);
   const [held, setHeld] = useState<Held>(NONE);
+  const [opened, setOpened] = useState<ReadonlySet<CategoryId>>(new Set());
 
   const saved = {
     expense: list.expense.map((g) => g.category),
@@ -38,6 +39,10 @@ export function useManageCategories(): ManageCategoriesData {
   return {
     ...loadState([categories]),
     list,
+    opened,
+    open: (id) => {
+      setOpened((current) => new Set(current).add(id));
+    },
     reorder: {
       active: reordering,
       saving: write.isPending,
