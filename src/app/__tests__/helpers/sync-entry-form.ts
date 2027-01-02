@@ -13,9 +13,12 @@ export async function editor(name: 'New entry' | 'Edit entry') {
 }
 
 /** Today's rules: a changed form asks before it is left. */
-export async function discard(user: ReturnType<typeof userEvent.setup>) {
+export async function discard(
+  user: ReturnType<typeof userEvent.setup>,
+  answer: 'Discard' | 'Keep Editing' = 'Discard',
+) {
   const prompt = await screen.findByRole('dialog', { name: 'Discard changes?' }, SLOW);
-  await user.click(within(prompt).getByRole('button', { name: 'Discard' }));
+  await user.click(within(prompt).getByRole('button', { name: answer }));
 }
 
 export const shownValue = (field: HTMLElement) => (field as HTMLInputElement).value;
