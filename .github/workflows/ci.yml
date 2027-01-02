@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, next]
   # A push to master runs `light` and `tests` again, then `deploy` builds the same commit afresh on
   # GitHub and publishes it: master can move without a PR, and a PR's run may have seen an older
   # master. Only when GitHub proves that the PR's run tested exactly these files, all green, does
