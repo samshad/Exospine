@@ -7,6 +7,7 @@ import {
   type Loan,
   type LoanId,
   type LoanSums,
+  NO_CATEGORY_HELP,
   type TouchedField,
 } from '@/domain';
 import { useMemo, useState } from 'react';
@@ -77,6 +78,7 @@ export function LoanEditorHarness(options: HarnessOptions) {
     accounts: options.accounts ?? [],
     books: [],
     categories: options.categories ?? [],
+    help: NO_CATEGORY_HELP,
     counted: countedChoice(built.form, options.categories ?? []),
     suggestions: options.suggestions ?? { source: [], product: [] },
     today: TODAY,
