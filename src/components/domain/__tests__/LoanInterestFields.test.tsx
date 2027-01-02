@@ -109,8 +109,13 @@ function Host({
 
 const field = () => screen.getByRole('textbox', { name: FIELD });
 const picker = () => screen.queryByRole('group', { name: PICKER });
-/** The line under the field. The Category picker has status lines of its own (spec R8, R18). */
-const lineWith = (text: string) => screen.getByText(text, { selector: '[role="status"]' });
+/** The one status line that says something; the Category picker has empty ones (#967, R8, R18). */
+const statusLine = () => {
+  const lines = screen.getAllByRole('status').filter((line) => line.textContent !== '');
+  const [line] = lines;
+  if (!line || lines.length > 1) throw new Error(`${String(lines.length)} filled status lines`);
+  return line;
+};
 /** What every amount field says about itself, before its error. */
 const HINT = 'Use . for decimals';
 const follows = (a: Element, b: Element) =>
@@ -127,14 +132,14 @@ describe('LoanInterestFields', () => {
 
     await user.type(field(), '46.67');
 
-    expect(lineWith('$833.33 USD goes to the loan.')).toBe(line);
+    expect(statusLine()).toBe(line);
     expect(line).toHaveTextContent('$833.33 USD goes to the loan.');
   });
 
   it('draws the field, the line and then the Category picker, with its name and error', () => {
     render(<Host text="46.67" />);
     const group = screen.getByRole('group', { name: PICKER });
-    const line = lineWith('$833.33 USD goes to the loan.');
+    const line = statusLine();
 
     expect(follows(field(), line)).toBe(true);
     expect(follows(line, group)).toBe(true);
