@@ -6,23 +6,35 @@ import { describe, expect, it } from 'vitest';
 import { refreshLedger } from '../hooks/ledger-refresh';
 import { queryKeys } from '../hooks/query-keys';
 
-const A = 't-out' as EntryId;
-const B = 't-in' as EntryId;
+const OUT = 't-out' as EntryId;
+const IN = 't-in' as EntryId;
 
 describe('the key of the Attachment list', () => {
-  it('is the same for both orders of the ids', () => {
-    expect(queryKeys.entryAttachments([A, B])).toEqual(queryKeys.entryAttachments([B, A]));
+  it('names the Entry and its Transfer', () => {
+    expect(queryKeys.entryAttachments({ entryId: OUT, transferGroup: 'tg-1' })).toEqual([
+      'entries',
+      'attachments',
+      't-out',
+      'tg-1',
+    ]);
   });
 
-  it('differs for other ids', () => {
-    const both = queryKeys.entryAttachments([A, B]);
-    expect(queryKeys.entryAttachments([A])).not.toEqual(both);
-    expect(queryKeys.entryAttachments([A, 'e1' as EntryId])).not.toEqual(both);
+  it('differs for an Entry before and after it becomes a Transfer', () => {
+    const before = queryKeys.entryAttachments({ entryId: OUT, transferGroup: null });
+    const after = queryKeys.entryAttachments({ entryId: OUT, transferGroup: 'tg-1' });
+    expect(before).toEqual(['entries', 'attachments', 't-out', null]);
+    expect(before).not.toEqual(after);
+  });
+
+  it('differs for another Entry', () => {
+    expect(queryKeys.entryAttachments({ entryId: OUT, transferGroup: null })).not.toEqual(
+      queryKeys.entryAttachments({ entryId: IN, transferGroup: null }),
+    );
   });
 
   it('is refreshed with the Entry reads', async () => {
     const queries = new QueryClient();
-    const key = queryKeys.entryAttachments([A, B]);
+    const key = queryKeys.entryAttachments({ entryId: OUT, transferGroup: 'tg-1' });
     queries.setQueryData(key, []);
     queries.setQueryData(['not-a-ledger-read'], []);
     await refreshLedger(queries);
