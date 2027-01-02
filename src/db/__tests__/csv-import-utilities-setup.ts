@@ -5,7 +5,10 @@ import {
   utcMillis,
   type Category,
   type CategoryId,
+  type Entry,
+  type ImportPlan,
 } from '@/domain';
+import { expect } from 'vitest';
 
 import type { Statement } from '../client/db-client';
 import {
@@ -99,4 +102,60 @@ export async function seedAfter(seed: readonly Statement[], change: Change): Pro
   const utilities = all.find((c) => c.id === BUILT_IN);
   if (utilities === undefined) throw new Error('no built-in Utilities');
   return [...seed, ...change(utilities, all)];
+}
+
+export const makeCategory = (id: string, name: string, kind: 'expense' | 'income'): Category => ({
+  id: id as CategoryId,
+  name,
+  kind,
+  parentId: null,
+  colour: null,
+  icon: null,
+  emoji: null,
+  sortOrder: 90,
+  isArchived: false,
+});
+
+export const snapshot = (entry: Entry) => ({
+  categoryId: entry.categoryId,
+  subcategoryId: entry.subcategoryId,
+  amount: entry.amount,
+  direction: entry.direction,
+  occurredOn: entry.occurredOn,
+});
+
+export const expectNoNewCategories = (plan: ImportPlan) => {
+  expect(plan.newCategories).toEqual([]);
+  expect(plan.categoriesToCreate).toEqual([]);
+};
+
+export async function seedEntries(app: Awaited<ReturnType<typeof openApp>>, csv: string) {
+  const plan = app.planOf(csv);
+  await app.save(plan);
+  await app.knows(plan.entriesToSave.length);
+  const ids = (await app.stored()).map((s) => s.id);
+  const entries = await Promise.all(ids.map((id) => app.entry(id)));
+  return {
+    plan,
+    ids,
+    categories: await listCategories(app.client),
+    snapshots: entries.map(snapshot),
+  };
+}
+
+export async function expectUnchanged(
+  app: Awaited<ReturnType<typeof openApp>>,
+  ids: readonly string[],
+  before: ReturnType<typeof snapshot>[],
+) {
+  const after = await Promise.all(ids.map((id) => app.entry(id)));
+  expect(after.map(snapshot)).toEqual(before);
+}
+
+export async function addedLanded(
+  app: Awaited<ReturnType<typeof openApp>>,
+  beforeIds: readonly string[],
+) {
+  const addedIds = (await app.stored()).map((s) => s.id).filter((id) => !beforeIds.includes(id));
+  return landed(app, addedIds);
 }

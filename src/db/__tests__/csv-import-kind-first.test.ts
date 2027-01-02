@@ -3,19 +3,24 @@
  * (exact name in own Kind, then R35 built-in pair in own Kind, then exact name in other Kind,
  * then create new) across preview (`buildImportPlan`) and save (`useCsvImport`).
  */
-import {
-  utcMillis,
-  type Category,
-  type CategoryId,
-  type CurrencyCode,
-  type Entry,
-  type ImportPlan,
-} from '@/domain';
+import { utcMillis, type CurrencyCode } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import { createCategoryStatement, listCategories } from '../repositories/categories-repository';
 import { openApp } from './csv-import-setup';
-import { archived, BUILT_IN, FULL, landed, OLD, seedAfter } from './csv-import-utilities-setup';
+import {
+  addedLanded,
+  archived,
+  BUILT_IN,
+  expectNoNewCategories,
+  expectUnchanged,
+  FULL,
+  landed,
+  makeCategory,
+  OLD,
+  seedAfter,
+  seedEntries,
+} from './csv-import-utilities-setup';
 
 const CAD = 'CAD' as CurrencyCode;
 const HEAD = 'account,amount,currency,date,kind,category name,category_kind';
@@ -23,59 +28,6 @@ const HEAD = 'account,amount,currency,date,kind,category name,category_kind';
 const expenseRow = (name: string, amount = '-45.10', date = '2026-02-03') =>
   `Cash,${amount},CAD,${date},standard,${name},expense`;
 const incomeRow = (name: string) => `Cash,120.00,CAD,2026-02-04,standard,${name},income`;
-
-const makeCategory = (id: string, name: string, kind: 'expense' | 'income'): Category => ({
-  id: id as CategoryId,
-  name,
-  kind,
-  parentId: null,
-  colour: null,
-  icon: null,
-  emoji: null,
-  sortOrder: 90,
-  isArchived: false,
-});
-
-const snapshot = (entry: Entry) => ({
-  categoryId: entry.categoryId,
-  subcategoryId: entry.subcategoryId,
-  amount: entry.amount,
-  direction: entry.direction,
-  occurredOn: entry.occurredOn,
-});
-
-const expectNoNewCategories = (plan: ImportPlan) => {
-  expect(plan.newCategories).toEqual([]);
-  expect(plan.categoriesToCreate).toEqual([]);
-};
-
-async function seedEntries(app: Awaited<ReturnType<typeof openApp>>, csv: string) {
-  const plan = app.planOf(csv);
-  await app.save(plan);
-  await app.knows(plan.entriesToSave.length);
-  const ids = (await app.stored()).map((s) => s.id);
-  const entries = await Promise.all(ids.map((id) => app.entry(id)));
-  return {
-    plan,
-    ids,
-    categories: await listCategories(app.client),
-    snapshots: entries.map(snapshot),
-  };
-}
-
-async function expectUnchanged(
-  app: Awaited<ReturnType<typeof openApp>>,
-  ids: readonly string[],
-  before: ReturnType<typeof snapshot>[],
-) {
-  const after = await Promise.all(ids.map((id) => app.entry(id)));
-  expect(after.map(snapshot)).toEqual(before);
-}
-
-async function addedLanded(app: Awaited<ReturnType<typeof openApp>>, beforeIds: readonly string[]) {
-  const addedIds = (await app.stored()).map((s) => s.id).filter((id) => !beforeIds.includes(id));
-  return landed(app, addedIds);
-}
 
 describe('Issue #1035: same file with Expense and Income imported twice', () => {
   it.each([FULL, OLD])(
@@ -128,9 +80,9 @@ describe('Issue #1035: Income before Expense in the same file', () => {
       const app = await openApp(seed(CAD));
 
       const result = await seedEntries(app, file);
-      expect(result.plan.categoriesToCreate).toMatchObject([
-        { name: otherName, kind: 'income', parentId: null },
-      ]);
+      const newCat = [{ name: otherName, kind: 'income', parentId: null }];
+      expect(result.plan.newCategories).toMatchObject(newCat);
+      expect(result.plan.categoriesToCreate).toMatchObject(newCat);
       const after = await landed(app, result.ids);
       expect(after.count).toBe(size + 1);
       const inc = after.entries.find((e) => e.direction === 'inflow');
@@ -218,6 +170,7 @@ describe('Issue #1035: precedence edge cases', () => {
 
     const ids = (await app.stored()).map((s) => s.id);
     const after = await landed(app, ids);
+    expect(after.count).toBe(1);
     expect(after.entries).toMatchObject([
       { id: 'cat-salary', name: 'Salary', kind: 'income', amount: 500, direction: 'outflow' },
     ]);
