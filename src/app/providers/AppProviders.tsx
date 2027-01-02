@@ -2,7 +2,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { newQueryClient } from '@/db';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { useSecondPressGuard } from '@/shared/hooks/use-second-press-guard';
@@ -27,10 +26,8 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        {children}
-        <Toaster {...(wide ? {} : NARROW_TOASTS)} />
-      </TooltipProvider>
+      {children}
+      <Toaster {...(wide ? {} : NARROW_TOASTS)} />
     </QueryClientProvider>
   );
 }

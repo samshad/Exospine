@@ -14,7 +14,7 @@ interface MonthStepperProps {
   onPickMonth: (month: CivilDate) => void;
 }
 
-/** The month label (opens a month picker) and the two arrows. Needs a TooltipProvider above it. */
+/** The month label (opens a month picker) and the two arrows. */
 export function MonthStepper({ month, onPrevious, onNext, onPickMonth }: MonthStepperProps) {
   const [picking, setPicking] = useState(false);
   const label = formatMonthYear(month);

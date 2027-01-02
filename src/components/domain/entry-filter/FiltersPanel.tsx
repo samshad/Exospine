@@ -8,7 +8,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { startOnDialog } from '@/components/ui/start-on-dialog';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Account, Budget, Category, CurrencyCode, EntryFilter, Goal, Loan } from '@/domain';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { SIDE_PANEL_QUERY } from '@/shared/lib/layout-queries';
@@ -74,24 +74,22 @@ function PanelBody({
       <SheetHeader>
         <SheetTitle>Filters</SheetTitle>
         <SheetDescription>Narrow the entries by what they hold.</SheetDescription>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <SheetClose asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Close entry filters"
-                  className="absolute top-3 right-3"
-                >
-                  <XIcon />
-                </Button>
-              </SheetClose>
-            </TooltipTrigger>
-            <TooltipContent>Close entry filters</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <SheetClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Close entry filters"
+                className="absolute top-3 right-3"
+              >
+                <XIcon />
+              </Button>
+            </SheetClose>
+          </TooltipTrigger>
+          <TooltipContent>Close entry filters</TooltipContent>
+        </Tooltip>
       </SheetHeader>
       <div className="grid flex-1 content-start gap-4 overflow-y-auto px-4">
         <CategoriesSection draft={draft} onDraft={setDraft} categories={categories} />
