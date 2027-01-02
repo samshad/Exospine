@@ -16,11 +16,15 @@ export const NONE_FOR_PAYMENTS = 'There is no category for these payments yet. A
 export const NONE_FOR_FORGIVE = 'Add an Expense category first';
 export const INTEREST_FIELD = 'Interest or fees in this payment';
 
-const archiveAllBut = (...kept: string[]): Statement => ({
-  sql: `UPDATE categories SET is_archived = 1 WHERE kind = 'expense' AND parent_id IS NULL
-    AND id NOT IN (${kept.map(() => '?').join(', ')})`,
-  params: kept,
-});
+/** Archiving a main Category archives its Subcategories too (02 §4.5.3). */
+const archiveAllBut = (...kept: string[]): Statement => {
+  const marks = kept.map(() => '?').join(', ');
+  return {
+    sql: `UPDATE categories SET is_archived = 1 WHERE kind = 'expense'
+      AND id NOT IN (${marks}) AND (parent_id IS NULL OR parent_id NOT IN (${marks}))`,
+    params: [...kept, ...kept],
+  };
+};
 
 /** Every main Expense Category archived but Business Costs. */
 export const LONE = archiveAllBut(BUSINESS);
