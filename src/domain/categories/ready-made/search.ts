@@ -1,0 +1,106 @@
+import type { CategoryKind } from '../../entries/entry-facts';
+import type { Category, CategoryId } from '../category';
+import { type SearchRow, searchRows } from './search-rows';
+import { beginsWord, nearWord, plainText, sameWord, splitWords, type Word } from './words';
+
+export interface CategoryMatch {
+  readonly category: Category;
+  readonly parent: Category | null;
+}
+
+interface Found {
+  readonly row: SearchRow;
+  readonly score: number;
+}
+
+interface Step {
+  readonly slips: boolean;
+  readonly allWords: boolean;
+}
+
+/** How well one typed word matches one set of words: 3 the same, 2 begun, 1 with a slip. */
+function grade(word: Word, set: readonly Word[], mayBegin: boolean, slips: boolean): number {
+  if (set.some((other) => sameWord(word, other))) return 3;
+  if (mayBegin && set.some((other) => beginsWord(word, other))) return 2;
+  return slips && set.some((other) => nearWord(word, other)) ? 1 : 0;
+}
+
+/** The row's score, or null when it does not count in this step. */
+function scoreRow(row: SearchRow, typed: readonly Word[], step: Step): number | null {
+  let score = 0;
+  let met = 0;
+  let own = false;
+  for (const [index, word] of typed.entries()) {
+    const last = index === typed.length - 1;
+    const letter = word.typed.length === 1;
+    // A single letter alone is looked for only at the start of the name.
+    const alone = letter && typed.length === 1;
+    const name = grade(word, alone ? row.name.slice(0, 1) : row.name, last, step.slips);
+    const words = alone ? 0 : grade(word, row.words, last && !letter, step.slips);
+    const up = alone ? 0 : grade(word, row.up, last && !letter, step.slips);
+    const bonus = name > 0 && row.parent === null ? 1 : 0;
+    const best = Math.max(name * 12 + bonus, words * 8, up * 2);
+    if (best > 0) met += 1;
+    if (name > 0 || words > 0) own = true;
+    score += best;
+  }
+  if (!own || (step.allWords ? met < typed.length : met * 2 < typed.length)) return null;
+  const whole =
+    row.name.length === typed.length &&
+    row.name.every((word, index) => word.single === typed[index]?.single);
+  if (whole) score += 20;
+  if (row.name.every((word) => typed.some((other) => sameWord(word, other)))) score += 4;
+  return score;
+}
+
+const run = (rows: readonly SearchRow[], typed: readonly Word[], step: Step): Found[] =>
+  rows.flatMap((row) => {
+    const score = scoreRow(row, typed, step);
+    return score === null ? [] : [{ row, score }];
+  });
+
+const oneSpaced = (text: string): string => plainText(text).trim().replace(/\s+/g, ' ');
+
+/** The rows whose name holds the whole typed text, all with the same score. */
+function containing(rows: readonly SearchRow[], text: string): Found[] {
+  const part = oneSpaced(text);
+  return rows
+    .filter((row) => oneSpaced(row.category.name).includes(part))
+    .map((row) => ({ row, score: 0 }));
+}
+
+/** Highest score first, then main Categories, then the order of the list. */
+const ranked = (found: readonly Found[]): CategoryMatch[] =>
+  found
+    .toSorted(
+      (a, b) => b.score - a.score || Number(a.row.parent !== null) - Number(b.row.parent !== null),
+    )
+    .map(({ row }) => ({ category: row.category, parent: row.parent }));
+
+/**
+ * The Categories and Subcategories of `kind` that `text` finds, best first. Archived ones and the
+ * `hidden` main Categories with their Subcategories are never found.
+ */
+export function searchCategories(
+  categories: readonly Category[],
+  text: string,
+  options: { readonly kind: CategoryKind; readonly hidden: ReadonlySet<CategoryId> },
+): CategoryMatch[] {
+  const typed = splitWords(text);
+  if (typed.length === 0) return [];
+  const rows = searchRows(categories, options.kind, options.hidden);
+  // Where half of the words are enough, a single letter ("H&M") would find unrelated rows.
+  const longer = typed.filter((word) => word.typed.length > 1);
+  const steps = [
+    () => run(rows, typed, { slips: false, allWords: true }),
+    () => containing(rows, text),
+    () => run(rows, typed, { slips: true, allWords: true }),
+    () => run(rows, longer, { slips: false, allWords: false }),
+    () => run(rows, longer, { slips: true, allWords: false }),
+  ];
+  for (const step of steps) {
+    const found = step();
+    if (found.length > 0) return ranked(found);
+  }
+  return [];
+}
