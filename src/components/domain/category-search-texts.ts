@@ -14,6 +14,9 @@ export const otherKindMatchesText = (kind: CategoryKind): string => {
 
 export const showAllMatchesText = (count: number): string => `Show all ${String(count)} matches`;
 
+export const showAllSubcategoriesText = (count: number): string =>
+  `Show all ${String(count)} subcategories`;
+
 export const inCategoryText = (name: string): string => `in ${name}`;
 
 /** The whole text of the "Not sure" row; a main Category is named, since it says what is picked. */

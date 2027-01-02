@@ -124,9 +124,10 @@ export function createFormActions(input: FormActionsInput) {
     change({ accountId, bookId: next.bookId });
   };
 
-  const changeCategory = (categoryId: CategoryId) => {
-    const next = withCategory(form, { categoryId, subcategoryId: null });
-    change({ categoryId, subcategoryId: next.subcategoryId });
+  // A picked Subcategory is set even under the chosen Category; without one, that keeps its own.
+  const changeCategory = (categoryId: CategoryId, subcategoryId: CategoryId | null = null) => {
+    const kept = withCategory(form, { categoryId, subcategoryId }).subcategoryId;
+    change({ categoryId, subcategoryId: subcategoryId ?? kept });
   };
 
   const changeBook = (bookId: BookId) => {

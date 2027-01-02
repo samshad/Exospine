@@ -4,6 +4,7 @@ import type {
   Book,
   BookId,
   Category,
+  CategoryHelp,
   CategoryId,
   CategoryKind,
   CivilDate,
@@ -69,6 +70,8 @@ export interface EntryEditorData {
   copyBookNameOf: (accountId: AccountId) => string | null;
   accounts: readonly Account[];
   categories: readonly Category[];
+  /** What the Category choice knows of this person's use. */
+  help: CategoryHelp;
   books: readonly Book[];
   /** True when editing a stored Entry, so "Use original date" has something to restore. */
   canUseOriginalDate: boolean;
@@ -85,7 +88,7 @@ export interface EntryEditorData {
   /** Saved Titles that fit the title being typed. */
   titleSuggestions: readonly SavedTitle[];
   changeAccount: (accountId: AccountId) => void;
-  changeCategory: (categoryId: CategoryId) => void;
+  changeCategory: (categoryId: CategoryId, subcategoryId?: CategoryId | null) => void;
   changeBook: (bookId: BookId) => void;
   /** Sets the time to the device's current time. */
   editTime: () => void;
