@@ -112,7 +112,7 @@ app  ──►  features/<feature>  ──►  components/domain  ──►  com
 | `src/shared/` | Generic utilities, and texts and addresses used by several features; never a money rule | `shared` |
 | `src/db/` | SQLite worker, persistence, sync plumbing, query hooks | `db`, `domain`, `shared` |
 | `src/components/ui/` | Generic primitives; zero business or domain knowledge | `ui`, `shared` |
-| `src/components/domain/` | Domain presentation blocks (`MoneyAmount`, `BookPill`, …); pure UI, no data fetching. Also the home of device-bound domain helpers (`device-today.ts`, `currency-registry.ts`, `category-choices.ts`) | `domain-ui`, `ui`, `domain`, `shared` |
+| `src/components/domain/` | Domain presentation blocks (`MoneyAmount`, `BookPill`, …); pure UI, no data fetching. Also the home of device-bound domain helpers (`device-today.ts`, `currency-registry.ts`). Which Categories a picker shows first is a domain rule: `firstChoices` in `src/domain/categories/category-help.ts` | `domain-ui`, `ui`, `domain`, `shared` |
 | `src/features/<feature>/` | One isolated feature | `domain`, `db`, `shared`, `ui`, `domain-ui`, and its own folder |
 | `src/app/` | Shell, router, providers, page composition | Everything; features only through their `index.ts` |
 

@@ -99,6 +99,10 @@ _Avoid_: Group, tag
 The small set of **Categories** added when the **Main Currency** is first chosen. They are ordinary Categories the user may change or remove.
 _Avoid_: Default categories, built-in categories
 
+**Search Words**:
+Everyday words the app knows for common **Categories** and **Subcategories**, so that a search finds the user's own, such as "hydro" for Utilities. They are never shown as a name and never stored with the Category.
+_Avoid_: Tags, keywords, aliases
+
 **Category Merge**:
 Folding one **Category** into another of the same **Category Kind** and level: its **Entries** and **Saved Titles** move to the other Category, **Subcategories** with the same name join, the rest move under it, and the first Category is removed for good.
 _Avoid_: Transfer entries, combine
