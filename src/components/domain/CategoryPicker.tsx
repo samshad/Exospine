@@ -113,6 +113,15 @@ export function CategoryPicker({
       onChange(parent.id, null);
     }
   };
+  // A plain press on a main Category: the chosen one keeps its Subcategory.
+  const press = (category: Category): void => {
+    setNote(null);
+    onChange(category.id, category.id === value ? subcategoryId : null);
+  };
+  const closeMoreAfterPick = (): void => {
+    pickedInMore.current = true;
+    setMoreOpen(false);
+  };
   const search = { categories, kind, level, hidden, notSureKind: kind };
   const chosen = subcategoryId ?? value;
 
@@ -137,12 +146,16 @@ export function CategoryPicker({
                     key={category.id}
                     pressed={category.id === value}
                     onPick={() => {
-                      setNote(null);
-                      if (category.id === value && onClear !== undefined) onClear();
-                      else onChange(category.id, null);
+                      if (category.id === value && onClear !== undefined) {
+                        setNote(null);
+                        onClear();
+                      } else press(category);
                     }}
                   >
-                    <CategoryPictureMark category={category} />
+                    <CategoryPictureMark
+                      category={category}
+                      {...(category.id === value && { className: 'text-primary-foreground' })}
+                    />
                     {category.name}
                   </ChoiceChip>
                 ))}
@@ -180,8 +193,11 @@ export function CategoryPicker({
         value={chosen}
         onPick={(match) => {
           pick(match);
-          pickedInMore.current = true;
-          setMoreOpen(false);
+          closeMoreAfterPick();
+        }}
+        onPress={(category) => {
+          press(category);
+          closeMoreAfterPick();
         }}
         onCloseAutoFocus={(event) => {
           if (!pickedInMore.current) return;
