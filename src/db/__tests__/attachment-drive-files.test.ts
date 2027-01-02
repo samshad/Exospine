@@ -26,6 +26,10 @@ describe('attachment-drive: the folder', () => {
     const google = fakeGoogle(
       stored(gid('same-name'), { name: 'Exospine', mimeType: FOLDER_TYPE }),
       folderRow(gid('binned'), { trashed: true, createdTime: '2026-01-01T00:00:00.000Z' }),
+      folderRow(gid('other-mark'), {
+        appProperties: { folder: 'exports' },
+        createdTime: '2026-01-01T00:00:00.000Z',
+      }),
       folderRow(gid('renamed'), { name: 'Receipts' }),
     );
 
@@ -86,6 +90,17 @@ describe('attachment-drive: the folder', () => {
 
     expect(google.of('list')).toHaveLength(2);
     expect(google.store.get(gid('b'))).toMatchObject({ content: TEXT, parents: [gid('made-1')] });
+  });
+
+  it('moved to the trash between two uploads: the next file is not put in the trash', async () => {
+    const google = fakeGoogle(folderRow(gid('folder-1')));
+    expect(await upload(google, 'a')).toEqual(OK);
+    Object.assign(google.store.get(gid('folder-1')) ?? {}, { trashed: true });
+
+    expect(await upload(google, 'b')).toEqual(OK);
+
+    expect(google.store.get(gid('b'))).toMatchObject({ content: TEXT, parents: [gid('made-1')] });
+    expect(google.store.get(gid('made-1'))).toMatchObject({ trashed: false });
   });
 
   it('removed as the session is asked for: looked for once more, and the file goes in', async () => {

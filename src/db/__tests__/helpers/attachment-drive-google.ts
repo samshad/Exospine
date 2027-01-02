@@ -7,10 +7,11 @@ import { utcMillis } from '@/domain';
 
 import { createAttachmentDrive, type UploadFile } from '../../sync/attachment-drive';
 import { DRIVE_ORIGIN } from '../../sync/drive-request';
+import { FOLDER_TYPE, listed } from './attachment-drive-list';
 import { StandInXhr, type Answer } from './attachment-drive-xhr';
 
 export type { Answer };
-export const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+export { FOLDER_TYPE };
 export const TEXT = 'hello bytes'; // 11 bytes
 /** An id with the length and letters of a real Drive id. */
 export const gid = (name: string) => `1QaDrive_${name}`.padEnd(33, '0');
@@ -113,16 +114,7 @@ export function fakeGoogle(...files: Stored[]) {
     if (step === 'id') return { status: 200, body: { ids: [gid('drive-id-new')], space: 'drive' } };
     if (step === 'list') {
       const q = url.searchParams.get('q') ?? '';
-      const found = [...store.values()].filter(
-        (f) =>
-          !(/trashed\s*=\s*false/.test(q) && f.trashed) &&
-          !(q.includes('appProperties has') && f.appProperties.folder !== 'attachments') &&
-          !(q.includes(FOLDER_TYPE) && f.mimeType !== FOLDER_TYPE),
-      );
-      const order = url.searchParams.get('orderBy') ?? '';
-      if (order.startsWith('createdTime'))
-        found.sort((a, b) => a.createdTime.localeCompare(b.createdTime));
-      if (order.includes('desc')) found.reverse();
+      const found = listed(store.values(), q, url.searchParams.get('orderBy') ?? '');
       const files = found.map((f) => view(f, fields));
       return { status: 200, body: { files, incompleteSearch: false } };
     }

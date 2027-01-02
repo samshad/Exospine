@@ -9,6 +9,7 @@ import {
   LONG_ENOUGH,
   money,
   PAST_THE_LEASE,
+  receiptLines,
   receiptRows,
   sends,
   states,
@@ -30,11 +31,13 @@ describe.each(WAYS)('uploads beside $name', (way) => {
     const store = storeOf(device);
     const uploads = await fourUploads(store, drive);
     expect(await money(device)).toEqual(way.before);
+    expect(receiptLines(await receiptRows(device))).toEqual(way.receipts.before);
 
     await press();
     await device.quiet();
 
     expect(await money(device)).toEqual(way.after);
+    expect(receiptLines(await receiptRows(device))).toEqual(way.receipts.after);
     expect(states(store)).toEqual([]);
     expect(store.isReplacing()).toBe(false);
 
@@ -56,6 +59,7 @@ describe.each(WAYS)('uploads beside $name', (way) => {
     const entries = await money(device);
     const receipts = await receiptRows(device);
     expect(entries).toEqual(way.before);
+    expect(receiptLines(receipts)).toEqual(way.receipts.before);
 
     let held = false;
     let refuse: () => void = () => undefined;
@@ -91,6 +95,7 @@ describe.each(WAYS)('uploads beside $name', (way) => {
     expect(store.isReplacing()).toBe(false);
     expect(await money(device)).toEqual(entries);
     expect(await receiptRows(device)).toEqual(receipts);
+    expect(receiptLines(await receiptRows(device))).toEqual(way.receipts.before);
     expect(states(store).filter((line) => !line.startsWith('during.png'))).toEqual([
       'done.png done cutOff',
       'sending.png failed cutOff',

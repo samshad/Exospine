@@ -19,11 +19,13 @@ import {
   addHeld,
   fileNames,
   fourUploads,
+  KEPT,
   MINE,
   MONEY_SQL,
   moneyLines,
   OLD,
   PAST_THE_LEASE,
+  receiptLines,
   SEED,
   sends,
   states,
@@ -98,6 +100,7 @@ describe.each([
     const uploads = await fourUploads(store, drive);
     const before = await tab.stored();
     expect(before.money).toEqual([MINE, OLD]);
+    expect(receiptLines(before.receipts)).toEqual([KEPT]);
     const sent = sends(drive);
 
     await tab[press]();
@@ -118,6 +121,7 @@ describe.each([
     expect(fileNames(drive)).toEqual(['done.png']);
     expect(drive.calls).not.toContain('trash');
     expect(await tab.stored()).toEqual(before);
+    expect(receiptLines((await tab.stored()).receipts)).toEqual([KEPT]);
   });
 
   it('the same add and discard work before it', async () => {
