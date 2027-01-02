@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { firstChoices, type Category, type CategoryId } from '@/domain';
+import { category } from '../../__tests__/standard-entry-fixtures';
 import { FULL_LIST, id, OLD_TWELVE, withChanged } from '../ready-made/__tests__/people';
 
 const mains = (people: readonly Category[], kind: Category['kind'] = 'expense'): Category[] =>
@@ -38,7 +39,7 @@ const FIRST_EIGHT = [
 ];
 const FIRST_SEVEN = FIRST_EIGHT.slice(0, 7);
 
-/** One Entry each in the first seven of the list. */
+/** Three Entries in each of the first seven of the list. */
 const SEVEN_USED = {
   'cat-groceries': 3,
   'cat-dining-out': 3,
@@ -79,6 +80,18 @@ describe('the first choices of a person with the full list', () => {
     const counts = { 'cat-children': 1, 'cat-travel': 1, ...SEVEN_USED };
     expect(shown(EXPENSES, counts)).toEqual([...FIRST_SEVEN, 'Travel']);
     expect(shown(EXPENSES, { ...counts, 'cat-children': 2 })).toEqual([...FIRST_SEVEN, 'Children']);
+  });
+
+  it('follows the order the person gave their list, not the ready-made one (R13)', () => {
+    const first = [category('own-zoo', { name: 'Zoo club' }), row('cat-travel'), row('cat-pets')];
+    const moved = new Set(first.map((main) => main.id));
+    const theirs = [...first, ...EXPENSES.filter((main) => !moved.has(main.id))].map(
+      (main, sortOrder) => ({ ...main, sortOrder }),
+    );
+    const top = ['Zoo club', 'Travel', 'Pets', 'Groceries', 'Dining Out', 'Bills and Utilities'];
+
+    expect(shown(theirs)).toEqual([...top, 'Housing', 'Health']);
+    expect(shown(theirs, { 'cat-car': 3 })).toEqual([...top, 'Housing', 'Car']);
   });
 });
 

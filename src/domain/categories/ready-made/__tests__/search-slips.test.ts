@@ -2,21 +2,12 @@ import type { Category } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import { category } from '../../../__tests__/standard-entry-fixtures';
-import { searchCategories } from '../search';
-import { BUSINESS_COSTS_HIDDEN, FULL_LIST, labels, NOTHING_HIDDEN, OLD_TWELVE } from './people';
-
-const full = (text: string, people: readonly Category[] = FULL_LIST) =>
-  labels(searchCategories(people, text, { kind: 'expense', hidden: BUSINESS_COSTS_HIDDEN }));
-
-const old = (text: string, people: readonly Category[] = OLD_TWELVE) =>
-  labels(searchCategories(people, text, { kind: 'expense', hidden: NOTHING_HIDDEN }));
+import { findFull as full, findOld as old, FULL_LIST, HAIRCUT, OLD_TWELVE } from './people';
 
 const withOwn = (people: readonly Category[], name: string): Category[] => [
   ...people,
   category('cat-own', { name, sortOrder: 99 }),
 ];
-
-const HAIRCUT = 'Haircut and salon in Personal Care';
 
 describe('one slip in a word (R3.3)', () => {
   it.each([
@@ -79,6 +70,11 @@ describe('a word of the list is no slip, an own Category is still found (R11)', 
     const found = full(text, people);
     expect(found).toContain(exact);
     expect(found).not.toContain(own);
+  });
+
+  it('with the old 12, takes no word of the list for a slip in half a text: "pets downtown" (R3.5)', () => {
+    expect(old('pets downtown')).toEqual([]);
+    expect(old('pets downtown', withOwn(OLD_TWELVE, 'Petz'))).toEqual(['Petz']);
   });
 
   it('keeps the slip of the other word beside a word of the list: "pet groomng"', () => {
