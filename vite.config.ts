@@ -8,6 +8,7 @@ import { searchForWorkspaceRoot } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { buildCode } from './scripts/build-code.ts';
 import { mainModulesPlugin } from './scripts/main-modules-plugin.ts';
 
 // Storage constraint (SQLite Web Worker):
@@ -39,8 +40,17 @@ const { version } = JSON.parse(
   version: string;
 };
 
+// Only the deploy job sets the variable; every other build shows `dev`.
+const BUILD_CODE = buildCode(
+  fileURLToPath(new URL('.', import.meta.url)),
+  process.env.EXOSPINE_BUILD_CODE === 'commit',
+);
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_CODE__: JSON.stringify(BUILD_CODE),
+  },
   plugins: [
     react(),
     tailwindcss(),
