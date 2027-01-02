@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { APP_NAME } from '@/shared/lib/app-name';
 
 interface OnboardingPageProps {
   /** `first-run` shows "Get Started"; `review` (the /onboarding address) shows "Done". */
@@ -25,7 +26,7 @@ function AppIcon() {
   return (
     <svg
       role="img"
-      aria-label="Exospine"
+      aria-label={APP_NAME}
       viewBox="0 0 48 48"
       className="size-16 text-primary"
       fill="none"

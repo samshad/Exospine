@@ -7,24 +7,23 @@ import { newId } from '@/shared/lib/new-id';
 import type { DriveFile, DrivePort, DriveProperties, DriveResult } from './drive-port';
 import {
   createDriveRequest,
-  DRIVE_ORIGIN,
+  DRIVE_FILES as FILES,
+  DRIVE_UPLOAD as UPLOAD,
+  driveAddress,
   type DriveRequestDeps,
   type DriveSender,
+  FAILED,
+  JSON_HEADER,
+  JSON_TYPE,
   readJson,
   succeeded,
 } from './drive-request';
 
-const FILES = `${DRIVE_ORIGIN}/drive/v3/files`;
-const UPLOAD = `${DRIVE_ORIGIN}/upload/drive/v3/files`;
 const FILE_FIELDS = 'id,name,headRevisionId,createdTime,size,properties';
 const LIST_FIELDS = `nextPageToken,incompleteSearch,files(${FILE_FIELDS})`;
 const FOLDER = 'appDataFolder';
-const JSON_TYPE = 'application/json';
-const JSON_HEADER = `${JSON_TYPE}; charset=UTF-8`;
 /** Google's limit for an upload in one request. */
 const ONE_REQUEST_BYTES = 5 * 1024 * 1024;
-
-const FAILED = { fault: 'failed' } as const;
 
 function readProperties(value: unknown): DriveProperties {
   if (!isRecord(value)) return {};
@@ -90,17 +89,6 @@ async function list(drive: DriveSender): Promise<DriveResult<DriveFile[]>> {
   }
 }
 
-/** The address of a resumable upload, only when it is on Google's API host. */
-function sessionAddress(location: string | null): string | null {
-  if (location === null) return null;
-  try {
-    const url = new URL(location);
-    return url.origin === DRIVE_ORIGIN ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The file of a finished upload; asked for again when the answer lacks a field. */
 async function uploaded(drive: DriveSender, text: string): Promise<DriveResult<DriveFile>> {
   const body = readJson(text);
@@ -148,7 +136,7 @@ async function upload(
   const opened = await drive.send({ method, url, headers, body: about });
   if (!opened.ok) return opened;
   if (!succeeded(opened.value)) return err(drive.faultOf(opened.value));
-  const session = sessionAddress(opened.value.headers.get('Location'));
+  const session = driveAddress(opened.value.headers.get('Location'));
   if (session === null) return err(FAILED);
   const sent = await drive.send({ method: 'PUT', url: session, body: content });
   if (!sent.ok) return sent;

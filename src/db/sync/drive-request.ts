@@ -7,9 +7,14 @@ import { createTimeLimits } from '../session/time-limits';
 import type { DriveAccount, DriveError, DriveResult, DriveToken } from './drive-port';
 
 export const DRIVE_ORIGIN = 'https://www.googleapis.com';
+export const DRIVE_FILES = `${DRIVE_ORIGIN}/drive/v3/files`;
+export const DRIVE_UPLOAD = `${DRIVE_ORIGIN}/upload/drive/v3/files`;
+export const JSON_TYPE = 'application/json';
+export const JSON_HEADER = `${JSON_TYPE}; charset=UTF-8`;
+export const FAILED = { fault: 'failed' } as const;
 
 /** The longest wait for one answer, its body included. */
-const ANSWER_WAIT_MS = 60_000;
+export const ANSWER_WAIT_MS = 60_000;
 
 /** 403 reasons for a limit that passes with time. */
 const BUSY_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded'];
@@ -26,12 +31,52 @@ export interface DriveRequest {
   readonly url: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: BodyInit;
+  /** Ends the request when the caller gives up. */
+  readonly signal?: AbortSignal;
 }
 
 export interface DriveReply {
   readonly status: number;
   readonly headers: Headers;
   readonly text: string;
+}
+
+/**
+ * One request with its token, for a call that cannot use `send`'s own way. It asks `mayStart`
+ * with no await between that and sending, and answers 'refused' on a no; null is no answer.
+ */
+export type DriveExchange<R extends DriveReply> = (
+  bearer: string,
+  mayStart: () => boolean,
+) => Promise<R | 'refused' | null>;
+
+/** How every `fetch` to Drive is sent. */
+export function requestInit(
+  request: DriveRequest,
+  bearer: string,
+  signal: AbortSignal,
+): RequestInit {
+  return {
+    method: request.method,
+    headers: { ...request.headers, Authorization: `Bearer ${bearer}` },
+    body: request.body ?? null,
+    signal,
+    cache: 'no-store',
+    credentials: 'omit',
+    // A redirect could lead away from Google's API host.
+    redirect: 'error',
+  };
+}
+
+/** The address, only when it is on Google's API host. */
+export function driveAddress(address: string | null): string | null {
+  if (address === null) return null;
+  try {
+    const url = new URL(address);
+    return url.origin === DRIVE_ORIGIN ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The parsed JSON of an answer, or null when it is none. */
@@ -71,38 +116,35 @@ export function createDriveRequest(deps: DriveRequestDeps) {
   async function once(
     request: DriveRequest,
     bearer: string,
-    sameAccount: () => boolean,
+    mayStart: () => boolean,
   ): Promise<DriveReply | 'refused' | null> {
     const abort = new AbortController();
+    const giveUp = () => {
+      abort.abort();
+    };
+    request.signal?.addEventListener('abort', giveUp);
     const reply = await limits.within(ANSWER_WAIT_MS, async () => {
       // Looked at here, with no await before `fetch`: the account can change during any wait.
-      if (!sameAccount()) return 'refused';
-      const response = await fetchFrom(request.url, {
-        method: request.method,
-        headers: { ...request.headers, Authorization: `Bearer ${bearer}` },
-        body: request.body ?? null,
-        signal: abort.signal,
-        cache: 'no-store',
-        credentials: 'omit',
-        // A redirect could lead away from Google's API host.
-        redirect: 'error',
-      });
+      if (!mayStart()) return 'refused';
+      if (request.signal?.aborted) return null;
+      const response = await fetchFrom(request.url, requestInit(request, bearer, abort.signal));
       const { status, headers } = response;
       return { status, headers, text: await response.text() };
     });
+    request.signal?.removeEventListener('abort', giveUp);
     if (reply === null) abort.abort();
     return reply;
   }
 
   /** Any HTTP answer but a refused token, which is renewed once. */
-  async function send(
-    request: DriveRequest,
+  async function send<R extends DriveReply>(
+    exchange: DriveExchange<R>,
     sameAccount: () => boolean,
-  ): Promise<DriveResult<DriveReply>> {
+  ): Promise<DriveResult<R>> {
     try {
       let bearer = await token();
       for (let attempt = 0; bearer !== null && attempt < 2; attempt += 1) {
-        const reply = await once(request, bearer, sameAccount);
+        const reply = await exchange(bearer, sameAccount);
         if (reply === 'refused') break;
         if (reply === null) return err({ fault: 'offline' });
         if (reply.status !== 401) return ok(reply);
@@ -133,7 +175,12 @@ export function createDriveRequest(deps: DriveRequestDeps) {
     forCall() {
       const noted = account();
       const sameAccount = () => noted !== undefined && account() === noted;
-      return { send: (request: DriveRequest) => send(request, sameAccount), faultOf };
+      return {
+        send: (request: DriveRequest) =>
+          send((bearer, mayStart) => once(request, bearer, mayStart), sameAccount),
+        sendWith: <R extends DriveReply>(exchange: DriveExchange<R>) => send(exchange, sameAccount),
+        faultOf,
+      };
     },
   };
 }
