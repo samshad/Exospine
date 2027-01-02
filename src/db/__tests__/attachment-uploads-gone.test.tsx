@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHeldUploads } from '@/db';
 
 import { wrapperFor } from '../testing/query-wrapper';
-import { addOne, files, settle, until } from './attachment-uploads-owners-setup';
+import { add, addOne, files, settle, until } from './attachment-uploads-owners-setup';
 import { createWorld } from './helpers/sync-devices';
 import { listed, storeOf, untilListed, uploadDevice } from './helpers/sync-uploads';
+import { gatedDrive, untilStates } from './helpers/sync-uploads-sending';
 
 const world = createWorld();
 let pass: (ms: number) => Promise<unknown>;
@@ -107,5 +108,51 @@ describe('the editor is gone', () => {
     await pass(2);
 
     await discarded();
+  });
+});
+
+describe('the files of a form change', () => {
+  it('a second file is kept with the first; the one taken out goes after 2 s', async () => {
+    const { device, drive, id } = await pickedAndDone();
+    const form = renderHook(
+      ({ ids }) => {
+        useHeldUploads(ids);
+      },
+      { initialProps: { ids: [id] }, wrapper: wrapperFor(device.database) },
+    );
+    const second = addOne(device, 'b.png');
+    form.rerender({ ids: [id, second] });
+    await untilListed(device, ['a.png done', 'b.png done']);
+    await pass(60_000);
+    await settle();
+    expect(listed(device)).toEqual(['a.png done', 'b.png done']);
+    expect(files(drive)).toEqual(['a.png', 'b.png']);
+
+    form.rerender({ ids: [second] });
+    await pass(2001);
+    await until(() => drive.trashedFiles().length > 0);
+    await settle();
+
+    expect(listed(device)).toEqual(['b.png done']);
+    expect(files(drive)).toEqual(['a.png trashed', 'b.png']);
+  });
+});
+
+describe('the editor is gone while files still wait or are sent', () => {
+  it('after 2 s all are off the list and no file is left outside the trash', async () => {
+    const { drive, untilStarted, endAll } = gatedDrive();
+    const { device } = await uploadDevice(world, {}, drive);
+    vi.useFakeTimers();
+    add(device, 'a.png', 'b.png', 'c.png');
+    await untilStates(device, { 'a.png': 'sending', 'b.png': 'sending', 'c.png': 'waiting' });
+    await untilStarted('a.png', 'b.png');
+
+    await pass(2001);
+    endAll();
+    await until(() => drive.calls.includes('trash'));
+    await settle();
+
+    expect(listed(device)).toEqual([]);
+    expect(drive.files().filter((file) => !file.trashed)).toEqual([]);
   });
 });

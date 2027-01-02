@@ -120,6 +120,21 @@ describe('the save landed or was refused', () => {
     if (left.endsWith('trashed')) expect(listed(device)).toEqual([]);
   });
 
+  it('one refused, the other under way past 2 s: kept, and Discard does nothing', async () => {
+    const { device, drive, id } = await pickedAndDone();
+    const first = claim(device, id);
+    claim(device, id);
+    first.refused();
+    await pass(60_000);
+
+    storeOf(device).discard(id);
+    await settle();
+
+    expect(listed(device)).toEqual(['a.png done']);
+    expect(ownerOf(device, id)).toEqual(SAVING);
+    expect(files(drive)).toEqual(['a.png']);
+  });
+
   it('refused while the form is still open: it stays on the form', async () => {
     const { device, drive, id } = await pickedAndDone();
     storeOf(device).hold([id]);
@@ -176,6 +191,7 @@ describe('money', () => {
     await until(() => listed(device).every((line) => line.endsWith('done')));
     const before = await stored(device);
     expect(before.entries).toEqual(MONEY);
+    expect(before.waiting).toBe(0);
     const [dropped = '', landed = '', refused = ''] = ids;
 
     storeOf(device).discard(dropped);

@@ -51,6 +51,19 @@ describe('the order of sending', () => {
     expect(started).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
   });
 
+  it('discarding a file that is being sent lets the next one go', async () => {
+    const { device, started, untilStarted } = await gatedDevice();
+    const [a] = addHeld(device, 'a.png', 'b.png', 'c.png');
+    await untilStarted('a.png', 'b.png');
+    await aWhile();
+    expect(started).toEqual(['a.png', 'b.png']);
+
+    storeOf(device).discard(a?.id ?? '');
+
+    await untilStarted('a.png', 'b.png', 'c.png');
+    await untilStates(device, { 'b.png': 'sending', 'c.png': 'sending' });
+  });
+
   it('keeps the order of the picks across several picks', async () => {
     const { device, started, end } = await gatedDevice();
     addHeld(device, 'a.png');
