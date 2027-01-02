@@ -6,6 +6,7 @@ import {
 import {
   useAccounts,
   useCategories,
+  useCategoryHelp,
   useCycleStartDay,
   useMainCurrency,
   useSetCycleStartDay,
@@ -18,14 +19,16 @@ import {
   type BookScope,
   type CategoryId,
   DEFAULT_CYCLE_START_DAY,
+  hiddenCategories,
   isWithin,
   loanAsOf,
   mainCurrencyFirst,
   summaryBlocks,
   waitingRanges,
+  withoutHidden,
 } from '@/domain';
 import { usePageHistoryKey } from '@/shared/hooks/use-page-history-key';
-import { loadState } from '@/shared/lib/load-status';
+import { foldQueryStatus, retryFailed } from '@/shared/lib/load-status';
 import { toggled } from '@/shared/lib/list-sets';
 import type { PageAddress } from '@/shared/lib/modal-route';
 import { useSearchParams } from 'react-router';
@@ -35,6 +38,7 @@ import {
   blocksTooLarge,
   categoryChips,
   idsOfParam,
+  idsWhileClosed,
   knownIds,
   largestFilter,
   summaryFilter,
@@ -69,6 +73,7 @@ export function useSummary(
 
   const accounts = useAccounts();
   const categories = useCategories();
+  const helpRead = useCategoryHelp(today);
   const query = new URLSearchParams(search);
   const used = useUsedInRange(summaryFilter(period, [], []), scope);
   // Only a chosen id that has a chip counts: an open Account of another Book narrows nothing, so the
@@ -112,7 +117,8 @@ export function useSummary(
   };
 
   const main = useMainCurrency();
-  const base = loadState([totals, loans, used, accounts, categories, main]);
+  const reads = [totals, loans, used, accounts, categories, main];
+  const status = foldQueryStatus([...reads, { isError: false, isSuccess: helpRead.ready }]);
   const blocks = summaryBlocks(
     totals.data?.realized ?? [],
     totals.data?.overdue ?? [],
@@ -120,11 +126,21 @@ export function useSummary(
     narrowed ? null : (loans.data ?? []),
   );
   const download = useSummaryCsv(blocks, period, scope, narrowed);
+  const allCategories = categories.data ?? [];
+  const hidden = hiddenCategories(allCategories, helpRead.help, {
+    keep: categoryIds,
+    filter: true,
+  });
+  const usedCategories = used.data?.categoryIds ?? [];
+  const offered = categoryChips(withoutHidden(allCategories, hidden), usedCategories, categoryIds);
   return {
     ready: !cycle.isPending,
     picker,
     data: {
-      ...base,
+      status,
+      retry: () => {
+        retryFailed(reads);
+      },
       accounts: {
         chips: accountChips(accounts.data ?? [], scope, used.data?.accountIds ?? [], accountIds),
         chosen: accountIds,
@@ -136,8 +152,9 @@ export function useSummary(
         },
       },
       categories: {
-        chips: categoryChips(categories.data ?? [], used.data?.categoryIds ?? [], categoryIds),
+        chips: offered,
         chosen: categoryIds,
+        whileClosed: idsWhileClosed(offered, usedCategories, categoryIds),
         onToggle: (id) => {
           write(accountIds, toggled(categoryIds, id));
         },
