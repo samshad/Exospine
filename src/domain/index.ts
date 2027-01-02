@@ -55,6 +55,7 @@ export * from './categories/chart-colours';
 export * from './categories/category-choices';
 export * from './categories/category-delete-target';
 export * from './categories/category-guards';
+export * from './categories/category-help';
 export * from './categories/category-label';
 export * from './categories/category-id-rewrite';
 export * from './categories/category-merge';
