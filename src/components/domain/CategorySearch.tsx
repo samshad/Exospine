@@ -1,6 +1,7 @@
 import type { CategoryId } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
 import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
+import { cn } from 'cn';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -52,10 +53,18 @@ interface CategorySearchProps extends CategorySearchOptions {
   onPick: (match: CategoryMatch) => void;
   /** What stands below the field while it is empty. */
   whenEmpty: (notSure: CategoryMatch | null) => ReactNode;
+  /** For the list of results, e.g. to let it scroll. */
+  listClassName?: string;
 }
 
 /** The "Search categories" field with its results; the typed text stays in here. */
-export function CategorySearch({ value, onPick, whenEmpty, ...options }: CategorySearchProps) {
+export function CategorySearch({
+  value,
+  onPick,
+  whenEmpty,
+  listClassName,
+  ...options
+}: CategorySearchProps) {
   const [text, setText] = useState('');
   const [showsAll, setShowsAll] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -115,7 +124,7 @@ export function CategorySearch({ value, onPick, whenEmpty, ...options }: Categor
       {empty
         ? whenEmpty(notSure)
         : (matches.length > 0 || notSure) && (
-            <ul ref={list} className="rounded-md border">
+            <ul ref={list} className={cn('rounded-md border', listClassName)}>
               {shown.map((match) => (
                 <CategoryMatchRow
                   key={match.category.id}

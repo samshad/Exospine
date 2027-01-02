@@ -1,4 +1,4 @@
-import type { Category, CategoryId, CurrencyInfo } from '@/domain';
+import type { Category, CategoryHelp, CategoryId, CurrencyInfo } from '@/domain';
 import type { LoanInterestView } from '@/domain/loans/loan-interest-form';
 import {
   COUNT_AS_INTEREST_TEXT,
@@ -18,6 +18,7 @@ interface LoanInterestFieldsProps {
   text: string;
   currency: CurrencyInfo;
   categories: readonly Category[];
+  help: CategoryHelp;
   onTextChange: (text: string) => void;
   onCategoryChange: (id: CategoryId) => void;
   /** Called when focus leaves the interest field. */
@@ -36,6 +37,7 @@ export function LoanInterestFields({
   text,
   currency,
   categories,
+  help,
   onTextChange,
   onCategoryChange,
   onTouch,
@@ -62,6 +64,8 @@ export function LoanInterestFields({
           <CategoryPicker
             label={INTEREST_UNDER_LABEL}
             categories={categories}
+            help={help}
+            level="main"
             kind={category.kind}
             value={category.value}
             {...(category.error === null ? {} : { error: category.error })}

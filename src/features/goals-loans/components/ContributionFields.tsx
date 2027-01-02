@@ -11,6 +11,7 @@ import { SelectItem } from '@/components/ui/select';
 import {
   type CurrencyCode,
   INCOME_TEXT,
+  NO_CATEGORY_HELP,
   TRANSFER_FROM_TEXT,
   TRANSFER_TEXT,
   TRANSFER_TO_TEXT,
@@ -107,6 +108,8 @@ export function ContributionFields({
               categories={view.incomeCategories}
               kind="income"
               value={view.categoryId}
+              help={NO_CATEGORY_HELP}
+              level="main"
               onChange={(categoryId) => {
                 change({ categoryId });
               }}
