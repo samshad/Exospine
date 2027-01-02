@@ -84,6 +84,7 @@ function SearchedOptionList<T>({
     level: 'both',
     hidden: NOTHING_HIDDEN,
     notSureKind: null,
+    hasNotSureRow: false,
   });
   const { shown, found } = searchedMergeOptions(options, text, search.matches, searchIn);
 

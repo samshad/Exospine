@@ -30,6 +30,7 @@ export function SearchableList({
     level: 'both',
     hidden: NOTHING_HIDDEN,
     notSureKind: null,
+    hasNotSureRow: false,
     archived: true,
   });
   const found = text.trim() === '' ? null : new Set(matches.map((match) => match.category.id));

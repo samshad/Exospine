@@ -48,6 +48,7 @@ function WatchPanel({
     level: 'main',
     hidden: NONE_HIDDEN,
     notSureKind: null,
+    hasNotSureRow: false,
     archived: true,
   });
   const { shown, found } = searchedMains(options, search.matches, stays);
