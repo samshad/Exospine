@@ -57,7 +57,9 @@ function Footer({
 /** Focuses the first control in the box that Tab reaches. */
 function focusFirstTabStop(box: HTMLElement): void {
   for (const element of box.querySelectorAll<HTMLElement>('*')) {
-    if (element.tabIndex < 0 || element.matches(':disabled')) continue;
+    // The chosen tab counts too: the tabs get their `tabIndex` one render later.
+    const skipped = element.tabIndex < 0 && !element.matches('[role="tab"][aria-selected="true"]');
+    if (skipped || element.matches(':disabled')) continue;
     element.focus();
     // A hidden control does not take the focus.
     if (box.contains(document.activeElement)) return;
@@ -136,12 +138,12 @@ export function EditorFrame({
   const focusedFor = useRef(0);
   // A field that is off cannot take the focus, so the request waits until it is on.
   useEffect(() => {
-    if (off) return;
+    if (off || !ready) return;
     if (focusRequest && requested !== undefined && focusRequest.tick !== focusedFor.current) {
       focusedFor.current = focusRequest.tick;
       formRef.current?.querySelector<HTMLElement>(requested)?.focus();
     }
-  }, [focusRequest, requested, off]);
+  }, [focusRequest, requested, off, ready]);
 
   const slot = (name: SectionSlot): ReactNode =>
     frame.sections[name].map((s) => <s.View key={s.id} {...s.props} />);
@@ -158,6 +160,8 @@ export function EditorFrame({
         }}
         // Opened locked: a screen reader does not announce a line that was there from the start.
         onOpenAutoFocus={(event) => {
+          // Fields still to come: an Enter held since the opening presses no button meanwhile.
+          if (!ready) spendHeldKeys();
           if (!kept.kept || keptLine.current === null) return;
           event.preventDefault();
           keptLine.current.focus();
