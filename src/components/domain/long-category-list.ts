@@ -3,8 +3,9 @@ import { type CategoryId, countedLabel } from '@/domain';
 /** A list of Categories with more rows than this is long: Subcategories are closed, with a search. */
 export const LONG_LIST_ROWS = 30;
 
-export const showSubcategoriesText = (n: number) =>
-  `Show ${countedLabel(n, { singular: 'subcategory', plural: 'subcategories' })}`;
+export const SUBCATEGORIES_LABEL = { singular: 'subcategory', plural: 'subcategories' };
+
+export const showSubcategoriesText = (n: number) => `Show ${countedLabel(n, SUBCATEGORIES_LABEL)}`;
 
 interface Row {
   readonly id: CategoryId;

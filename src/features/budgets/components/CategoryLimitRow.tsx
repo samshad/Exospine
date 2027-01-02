@@ -1,3 +1,4 @@
+import { ShowSubcategoriesButton } from '@/components/domain/SearchableList';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react';
@@ -10,7 +11,6 @@ import {
   SUBCATEGORIES_TEXT,
 } from '../model/category-limits-text';
 import type { LimitCardModel, LimitRowModel } from '../model/category-limits-rows';
-import { ShowSubcategoriesButton } from './SearchableList';
 
 /** One tap target: the name over the limit text on a narrow screen, side by side on a wide one. */
 function LimitButton({
