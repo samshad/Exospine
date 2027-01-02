@@ -1,7 +1,7 @@
 import { useFormatting, useOpenedOnToday } from '@/components/domain';
 import { announceLatePayment } from '@/components/domain/announce-loan-payment';
 import { heldLoanActions } from '@/components/domain/held-loan-actions';
-import { useAccounts, useCategories, useSaveState } from '@/db';
+import { useAccounts, useCategories, useCategoryHelp, useSaveState } from '@/db';
 import { type PaymentResult, useLoan, useLoanEditorRows, usePayLoan } from '@/db/loans';
 import {
   type AccountId,
@@ -11,6 +11,7 @@ import {
   installmentPaid,
   type Loan,
   type MinorUnits,
+  NO_CATEGORY_HELP,
   paymentSide,
 } from '@/domain';
 import { leftText, refusalText } from '@/domain/loans/loan-pay-text';
@@ -53,7 +54,8 @@ export interface LoanActionWrite {
  * it is saved the dialog that pressed closes, and Save works again. A payment made in Scheduled or
  * in the Entry editor turns it off too. `needs` are further reads the write depends on: Save is off
  * until they have loaded. The interest field opens with `plannedInterest` and follows it until the
- * person types in it.
+ * person types in it. Only a payment passes `helpRead`, the use of Categories: a save would wait
+ * for a mounted read of it to run again.
  */
 export function useLoanActionDialog(
   mode: LoanActionMode,
@@ -62,6 +64,7 @@ export function useLoanActionDialog(
   write: (input: LoanActionWrite) => Promise<PaymentResult>,
   needs: readonly QueryFlags[] = [],
   plannedInterest: MinorUnits | null = null,
+  helpRead?: ReturnType<typeof useCategoryHelp>,
 ): LoanActionData {
   const { findCurrency, marks, settings } = useFormatting();
   const live = useLoan(loan.id);
@@ -84,7 +87,9 @@ export function useLoanActionDialog(
   // Only a payment asks for a Category, so only it waits for them.
   const asksCategory = mode === 'pay';
   const offeredFrom = asksCategory ? (categories.data ?? []) : [];
-  const base = foldQueryStatus([live, accounts, ...(asksCategory ? [categories] : []), ...needs]);
+  const asked = asksCategory ? [categories] : [];
+  const helped = helpRead === undefined ? [] : [{ isError: false, isSuccess: helpRead.ready }];
+  const base = foldQueryStatus([live, accounts, ...asked, ...helped, ...needs]);
   // A Loan that no longer exists cannot take an action.
   const status: LoadStatus = base === 'ready' && current === null ? 'error' : base;
   const opening = newLoanActionForm(
@@ -173,6 +178,7 @@ export function useLoanActionDialog(
     today,
     form,
     categories: offeredFrom,
+    help: helpRead?.help ?? NO_CATEGORY_HELP,
     view,
     saving: session.controls.saving,
     held,
@@ -205,6 +211,8 @@ export function useLoanPayment(loan: Loan, onClose: () => void): LoanActionData 
   const rows = useLoanEditorRows(loan.id);
   const waiting = rows.data?.waiting ?? [];
   const paying = installmentPaid(waiting);
+  const { today } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   return useLoanActionDialog(
     'pay',
     loan,
@@ -218,5 +226,6 @@ export function useLoanPayment(loan: Loan, onClose: () => void): LoanActionData 
       }),
     [rows],
     waiting.find((row) => row.id === paying)?.interest ?? null,
+    helpRead,
   );
 }

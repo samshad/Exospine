@@ -2,6 +2,7 @@ import {
   type Account,
   type Book,
   type Category,
+  type CategoryHelp,
   type CivilDate,
   type CurrencyCode,
   type CurrencyInfo,
@@ -253,6 +254,7 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly accounts: readonly Account[];
   readonly books: readonly Book[];
   readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   /** The Category kind a No-account Loan's payments count under, and whether one can be picked. */
   readonly counted: CountedChoice;
   /** Earlier values, for the suggestion pills under Source and Product. */
