@@ -26,7 +26,7 @@ Split a brief before you start the Worker if it breaks one of these:
 
 1. **One concern**, with no design choice left open.
 2. **Files:** about `taskSizing.targetChangedFiles`, never above `maxChangedFiles`, tests included. Only exception: one mechanical change, such as a rename, and nothing else in that task.
-3. **Reading:** the brief lists exact files and sections, at most `taskSizing.maxReadFiles`. If more is needed, an `explorer` reads first and the Worker gets its handover file.
+3. **Reading:** the brief lists exact files and sections, at most `taskSizing.maxReadFiles`. If more is needed, an `explorer` reads first and the Worker gets its handover file. For building and review briefs, the Lead looks the places up once, with `spannercg_explore` (`repo: "exospine"`; load it with ToolSearch if needed), and writes each as `path:line` with the helpers to reuse, so that no Worker searches for them again. Blind QA gets only what its role may read.
 4. **Tokens:** fits `contextLimits.worker.targetBudgetK`.
 5. **Tests:** one group of behaviour per `test-writer`. Shared test setup is its own task, merged first.
 
