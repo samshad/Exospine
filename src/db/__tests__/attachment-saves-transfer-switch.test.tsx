@@ -2,12 +2,8 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { type Entry, type EntryId, standardToTransfer, utcMillis } from '@/domain';
-
 import { isSwitchNotMade } from '../hooks/use-transfer-writes';
-import { createEntryStatement } from '../repositories/entries-repository';
-import type { EntryEditFields } from '../repositories/entry-columns';
-import { openSaves, type Saves } from './helpers/attachment-saves';
+import { openSaves } from './helpers/attachment-saves';
 import {
   groceries,
   links,
@@ -19,59 +15,19 @@ import {
   trashed,
 } from './helpers/attachment-saves-rows';
 import {
-  CASH,
   expectBackOnFormThenDropped,
   halvesAt,
   pickPhoto,
-  oldReceipt,
   shown,
-  TO_SAVINGS,
   transferHalves,
 } from './helpers/attachment-saves-s2';
-import { createWorld } from './helpers/sync-devices';
+import { openStandard, switchToTransfer } from './helpers/attachment-saves-r3';
+import { createWorld, tick } from './helpers/sync-devices';
 
 const world = createWorld();
 afterEach(() => {
   world.end();
 });
-
-const SWITCHED: EntryEditFields = ['accountId', 'categoryId', 'kind', 'transferGroup'];
-
-/** The Entry `e1` of $45.00 with two receipts, open to be switched. */
-const openStandard = (entry: Entry) =>
-  openSaves(world, {
-    seed: [createEntryStatement(entry), oldReceipt('old'), oldReceipt('gone')],
-  });
-
-/** Switches `entry` to Cash to Savings; one old receipt is removed and the photo added. */
-function switchIt(app: Saves, entry: Entry, photo: string) {
-  const made = standardToTransfer(entry, {
-    pairId: 'e2' as EntryId,
-    group: 'g1',
-    from: CASH,
-    to: TO_SAVINGS,
-    amount: { amount: entry.amount, currency: CASH.currency },
-    occurredOn: entry.occurredOn,
-    timeOfDay: null,
-    title: entry.title,
-    note: '',
-    books: [],
-    viewedBook: undefined,
-    now: utcMillis(Date.now()),
-  });
-  if (!made.ok) throw new Error('fixture');
-  const updated = made.value.find((half) => half.id === entry.id);
-  const created = made.value.find((half) => half.id !== entry.id);
-  if (!updated || !created) throw new Error('fixture');
-  return app.saveTransfer({
-    kind: 'convert',
-    updated,
-    created,
-    next: [],
-    fields: SWITCHED,
-    attachments: { add: [photo], remove: ['at-gone'] },
-  });
-}
 
 describe('a Standard Entry switched to a Transfer', () => {
   const OUT = groceries();
@@ -88,21 +44,30 @@ describe('a Standard Entry switched to a Transfer', () => {
     ['money in, photo up', IN, true, IN_HALVES, 'e2 a.png'],
     ['money in, photo going up', IN, false, IN_HALVES, 'e2 a.png'],
   ])('%s: on the out half, the old receipt still shown', async (_, entry, up, halves, link) => {
-    const app = await openStandard(entry);
+    const app = await openStandard(world, entry);
     const photo = await pickPhoto(app, up);
+    const writes = app.device.disk.writes();
+    const landed = ['e1 old.pdf', NEIGHBOUR_LINK];
+    const all = [link, ...landed].sort();
 
-    expect(await switchIt(app, entry, photo.id)).toBeNull();
+    expect(await switchToTransfer(app, entry, photo.id)).toBeNull();
 
+    expect(app.device.disk.writes() - writes).toBe(1);
+    // Read before the uploads settle: a finished photo is there with the save itself.
+    expect(await links(app.device)).toEqual(up ? all : landed);
     expect(await money(app.device)).toEqual([...halves, NEIGHBOUR]);
     photo.release();
     await app.settled();
+    // A wrong request to the trash goes out at once; 200 ms is ample.
+    await tick(200);
     expect(await money(app.device)).toEqual([...halves, NEIGHBOUR]);
-    expect(await links(app.device)).toEqual([link, 'e1 old.pdf', NEIGHBOUR_LINK].sort());
+    expect(await links(app.device)).toEqual(all);
     expect(await shown(app.device, 'e1', 'g1')).toEqual(['a.png', 'old.pdf']);
     expect(await shown(app.device, 'e2', 'g1')).toEqual(['a.png', 'old.pdf']);
     expect(await removed(app.device)).toEqual(['at-gone']);
     expect(app.messages()).toEqual([]);
     expect(trashed(app.drive)).toEqual([]);
+    expect(app.drive.calls).not.toContain('trash');
   });
 
   const UNPAID =
@@ -118,11 +83,11 @@ describe('a Standard Entry switched to a Transfer', () => {
   ])(
     'the Entry was %s meanwhile, case %#: no second half, no link, no removal',
     async (_, sql, left, up) => {
-      const app = await openStandard(OUT);
+      const app = await openStandard(world, OUT);
       const photo = await pickPhoto(app, up);
       await app.device.save('entry:meanwhile', [{ sql, params: [] }]);
 
-      expect(isSwitchNotMade(await switchIt(app, OUT, photo.id))).toBe(true);
+      expect(isSwitchNotMade(await switchToTransfer(app, OUT, photo.id))).toBe(true);
 
       await expectBackOnFormThenDropped(app, photo);
       expect(await money(app.device)).toEqual([...left, NEIGHBOUR]);
