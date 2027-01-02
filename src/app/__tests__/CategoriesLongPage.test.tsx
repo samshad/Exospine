@@ -215,7 +215,7 @@ describe('R33: the Categories page with a long list', () => {
     expect(links()).toEqual(OPENED_FOOD);
   });
 
-  it('after a reload has every group closed again and the search empty', async () => {
+  it('on a new visit has every group closed again and the search empty', async () => {
     const kept = keptStart(page31('t11'));
     const show = (historyKey: string) =>
       renderApp({ path: '/settings/categories', historyKey, start: kept.start });
