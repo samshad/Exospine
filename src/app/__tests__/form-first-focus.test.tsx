@@ -156,7 +156,7 @@ async function staysFocused(element: HTMLElement) {
 }
 
 describe.each(ROWS)('the first focus of $form (#987)', (row) => {
-  it(`is on "${row.focused}" when the count is there`, async () => {
+  it(`is on "${row.focused}" when the count is not held`, async () => {
     const { target } = await openRow(row, false);
 
     await staysFocused(await target());
