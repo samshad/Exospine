@@ -41,6 +41,7 @@ export function useSuggestedCategories(): SuggestedData {
   const [added, setAdded] = useState(false);
   const picked = pickedFrom(items, ticks);
   const count = picked.categoryIds.length + picked.subcategoryIds.length;
+  const shown = new Set([...picked.categoryIds, ...picked.subcategoryIds]);
 
   const saved = () => {
     setTicks(NO_TICKS);
@@ -78,12 +79,12 @@ export function useSuggestedCategories(): SuggestedData {
     ...load,
     ...byKind(items),
     nothingLeft: ready && hasNothingToTick(items),
-    ticks,
+    ticks: shown,
     toggleCategory: (item) => {
-      setTicks((current) => toggleCategory(current, item));
+      setTicks(toggleCategory(shown, item));
     },
     toggleSub: (item, subId) => {
-      setTicks((current) => toggleSub(current, item, subId));
+      setTicks(toggleSub(shown, item, subId));
     },
     addLabel: addText(picked.categoryIds.length, picked.subcategoryIds.length),
     addOff: !ready || count === 0 || write.isPending || save.kept,

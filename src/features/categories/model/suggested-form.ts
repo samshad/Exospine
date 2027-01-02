@@ -57,11 +57,13 @@ export function pickedFrom(items: readonly SuggestedCategory[], ticks: Suggested
   const categoryIds = items
     .filter((item) => item.status === 'new' && ticks.has(item.category.id))
     .map((item) => item.category.id);
-  const subcategoryIds = items.flatMap((item) =>
-    offeredSubs(item)
-      .map((sub) => sub.id)
-      .filter((id) => ticks.has(id)),
-  );
+  const subcategoryIds = items
+    .filter((item) => item.status !== 'new' || ticks.has(item.category.id))
+    .flatMap((item) =>
+      offeredSubs(item)
+        .map((sub) => sub.id)
+        .filter((id) => ticks.has(id)),
+    );
   return { categoryIds, subcategoryIds };
 }
 
