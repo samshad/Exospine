@@ -57,8 +57,8 @@ const FIRST_EIGHT = [
   'Other Expense',
 ];
 
-function open(seed = THREE) {
-  const app = openApp('/entries', seed);
+function open(seed = THREE, from?: string) {
+  const app = openApp('/entries', seed, from);
   const { user } = app;
   const stored = () =>
     app.query(`SELECT id, category_id AS category, subcategory_id AS sub FROM entries
@@ -164,6 +164,21 @@ describe('the choices of the bulk dialog', () => {
     expect(choice(second).shown()).toEqual([...FIRST_EIGHT.slice(0, 7), 'Pets']);
   });
 
+  it('drops the old Subcategory when another Category is tapped, also after a Reload (R6)', async () => {
+    const app = open();
+    const dialog = await app.change('Alpha');
+    await app.press(dialog, 'Health');
+    await app.press(dialog, 'Change');
+    const after = [row('a', 'cat-health', null), BRAVO, CHARLIE];
+    await app.saved(after);
+
+    app.reload('/entries/a');
+    const form = await entryForm('Edit entry');
+    expect(choice(form).chosen()).toEqual(['Health']);
+    expect(choice(form).chosenSubcategory()).toEqual(['No subcategory']);
+    expect(await app.stored()).toEqual(after);
+  });
+
   it('stores "Not sure" picked in "More" (R12)', async () => {
     const app = open();
     const dialog = await app.change('Alpha');
@@ -175,6 +190,21 @@ describe('the choices of the bulk dialog', () => {
 });
 
 describe('a bulk dialog that is left without "Change"', () => {
+  it('stores nothing when Back follows a picked match (R6)', async () => {
+    const app = open(THREE, '/');
+    const dialog = await app.change('Alpha', 'Bravo');
+    await app.pick(dialog, 'haircut', HAIRCUT);
+    expect(within(dialog).getByRole('button', { name: 'Change' })).toBeEnabled();
+    await app.back();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await app.stored()).toEqual(BEFORE);
+    app.reload('/entries');
+    await screen.findByRole('checkbox', { name: 'Select Alpha' });
+    expect(await app.stored()).toEqual(BEFORE);
+  });
+
   it('stores nothing when Cancel follows a picked match (R6)', async () => {
     const app = open();
     const dialog = await app.change('Alpha', 'Bravo');

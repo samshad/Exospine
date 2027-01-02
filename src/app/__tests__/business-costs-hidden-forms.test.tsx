@@ -66,7 +66,7 @@ const FORMS: readonly Form[] = [
     form: 'bulk change',
     path: '/entries',
     label: 'Category',
-    seed: () => entrySeed([testEntry({ title: 'Costco run' })]),
+    seed: (book) => entrySeed([testEntry({ title: 'Costco run', bookId: book })]),
     open: async (app) => {
       await app.user.click(await screen.findByRole('checkbox', { name: 'Select Costco run' }));
       await app.user.click(await screen.findByRole('button', { name: 'Category' }));
