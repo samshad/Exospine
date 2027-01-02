@@ -164,15 +164,22 @@ describe('the first choices while an Entry form stays open', () => {
     expect(choice(await entryForm()).shown()).toEqual(WITH_PETS);
   });
 
-  it('are worked out again after another Kind and back (R14)', async () => {
-    const { app, form, category } = await saveOnePetsEntry();
-    // As long as a person takes: the count of the saved Entry has arrived by then.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(category.shown().slice(0, 8)).toEqual(FIRST);
+  it('are those of the other Kind after a change of Kind, and the same again after going back (R14)', async () => {
+    const { app, form, category } = await newEntry([...FULL_PERSON, ...used('cat-pets', 1)]);
+    expect(category.shown()).toEqual(WITH_PETS);
 
     await app.user.click(within(form).getByRole('tab', { name: 'Income' }));
     await waitFor(() => {
-      expect(category.shown()).toContain('Salary');
+      expect(category.shown()).toEqual([
+        'Salary',
+        'Pension and Retirement',
+        'Government Benefits',
+        'Business Income',
+        'Savings and Investments',
+        'Rental Income',
+        'Family and Gifts',
+        'Other Income',
+      ]);
     });
     await app.user.click(within(form).getByRole('tab', { name: 'Expense' }));
 
