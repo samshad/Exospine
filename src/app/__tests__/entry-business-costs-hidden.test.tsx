@@ -95,7 +95,7 @@ describe('without a business Book', () => {
     expect(await searched(app.user, category, 'dentist')).toContain('Dentist, in Health');
   });
 
-  it('shows Business Costs again once a business Book is added (R22)', async () => {
+  it('shows Business Costs with an active business Book beside an archived one (R22)', async () => {
     const { app, form, category } = await newChoice([
       ...FULL_PERSON,
       ...WITH_STUDIO,

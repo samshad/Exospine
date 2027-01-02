@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { INCOME_FIRST } from './helpers/business-costs';
 import { type App, choice, onToday, openApp } from './helpers/category-picker';
 import {
   dialog,
@@ -65,6 +66,11 @@ const sides = [
     otherId: 'cat-other-income',
   },
 ];
+
+it('"Count as income" offers the Income Categories only (R13)', async () => {
+  const { form } = await openForgive('borrowed', 'Count as income');
+  expect(choice(form).shown()).toEqual(INCOME_FIRST);
+});
 
 describe.each(sides)('Forgive a $side Loan with "$count"', (one) => {
   it('a Subcategory found stores its main Category, also after a Reload (R18)', async () => {

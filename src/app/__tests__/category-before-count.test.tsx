@@ -61,8 +61,8 @@ interface Form {
   /** The Category ids of the rows that saving stores. */
   rows: string;
   stored: readonly string[];
-  /** Where the app shows the saved Entry, and what a person reads there. */
-  shownAt: string;
+  /** After a Reload: the saved Entry itself shows what was picked. */
+  expectShown: (app: App) => Promise<void>;
   save: (app: App, form: HTMLElement) => Promise<void>;
 }
 
@@ -108,7 +108,11 @@ const FORMS: readonly Form[] = [
     pick: 'Other Expense',
     rows: `SELECT category_id FROM entries WHERE id != 'p1' AND title NOT LIKE 'Used %'`,
     stored: ['cat-other-expense'],
-    shownAt: '/entries',
+    expectShown: async (app) => {
+      app.reload('/entries');
+      const tick = await screen.findByRole('checkbox', { name: 'Select Forgiven: Loan to Sam' });
+      expect(tick.parentElement).toHaveTextContent('No account · Other Expense');
+    },
     save: async (app, form) => {
       await app.user.click(within(form).getByRole('button', { name: 'Forgive remaining' }));
     },
@@ -154,7 +158,15 @@ const FORMS: readonly Form[] = [
     rows: `SELECT category_id FROM entries WHERE goal_id = 'g1'`,
     // The first one, due today, and the next occurrence.
     stored: ['cat-other-income', 'cat-other-income'],
-    shownAt: '/entries',
+    expectShown: async (app) => {
+      const [waiting] = await app.query(
+        "SELECT id FROM entries WHERE goal_id = 'g1' AND status = 'scheduled'",
+      );
+      app.reload(`/entries/${String(waiting?.id)}`);
+      const edit = await screen.findByRole('dialog', { name: 'Edit entry' });
+      await within(edit).findByRole('searchbox', { name: 'Search categories' });
+      expect(choice(edit).chosen()).toEqual(['Other Income']);
+    },
     save: async (app, form) => {
       await app.user.type(within(form).getByLabelText('Amount per contribution'), '50');
       await app.user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -204,10 +216,6 @@ describe.each(FORMS)('$form', (row) => {
       expect((await app.query(row.rows)).map((entry) => entry.category_id)).toEqual(row.stored);
     });
 
-    app.reload(row.shownAt);
-
-    await waitFor(() => {
-      expect(screen.getAllByText(row.pick, { exact: false }).length).toBeGreaterThan(0);
-    });
+    await row.expectShown(app);
   });
 });
