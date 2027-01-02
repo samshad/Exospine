@@ -86,7 +86,13 @@ describe('trimmedInstallments', () => {
     expect(without(rows, ['more'])).toEqual(['w-1-2027-01-10:25000']);
   });
 
-  const paysEach = () => planLoan({ installmentPaymentAmount: m(88000) });
+  const paysEach = (amount = 88000) =>
+    planLoan({
+      startMode: 'account',
+      accountId: 'a1' as never,
+      interestCategoryId: 'interest' as never,
+      installmentPaymentAmount: m(amount),
+    });
   const atEach = { amount: m(88000), loanInterestAmount: m(4667) };
   const TWELVE = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(
     (month) => `${month}-10`,
@@ -124,7 +130,7 @@ describe('trimmedInstallments', () => {
     ];
     expect(
       trimmedInstallments(
-        planLoan({ installmentCount: 12, installmentPaymentAmount: m(100000) }),
+        { ...paysEach(100000), installmentCount: 12 },
         rows,
         rows.filter((row) => row !== lowered),
       ),

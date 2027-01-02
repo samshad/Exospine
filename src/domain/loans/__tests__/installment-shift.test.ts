@@ -70,7 +70,9 @@ describe('the plan after a payment (plan 3.3)', () => {
     expect(loanParts(back.rows)).toBe(back.remaining);
     const after = pay(DOLLARS, back, 168000, 0);
     expect([after.delta, after.extra]).toEqual([-84667, 80000]);
-    expect(after.rows.map((row) => row.id)).toEqual(rows.slice(2, -1).map((row) => row.id));
+    // Installments 3 to 10 stay as they were; 12 is gone, so 11 is the last.
+    expect(after.rows.slice(0, -1)).toEqual(rows.slice(2, -2));
+    expect(after.rows.at(-1)?.id).toBe('i11');
     expect(shown(after.rows.at(-1))).toEqual([26000, 5997, 20003]);
     expect(after.remaining).toBe(686667);
     expect(loanParts(after.rows)).toBe(686667);
