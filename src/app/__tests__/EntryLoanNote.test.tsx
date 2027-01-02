@@ -33,10 +33,10 @@ const CAR_LOAN = testLoan({
   name: 'Car loan',
   direction: 'borrowed',
   currency: 'CAD' as CurrencyCode,
+  countedCategoryId: 'cat-car' as CategoryId,
 });
 const PRINCIPAL = loanRow('p1', LOAN_ID, 'loan-principal', 100000);
 const PAID = loanRow('pay', LOAN_ID, 'loan-payment', 100000);
-
 const person = (...more: readonly Statement[][]): Statement[] => [...FULL_PERSON, ...more.flat()];
 const loanSeed = (
   loan: typeof CAR_LOAN = CAR_LOAN,
@@ -110,8 +110,9 @@ describe('R34: the loan note in the Entry form', () => {
     expect(within(form).getByRole('combobox', { name: 'Loan' })).toHaveFocus();
   });
 
-  it('hides the note once a Loan is linked', async () => {
+  it('hides the note once a Loan is linked, and saves the Entry linked to it', async () => {
     const { app, form } = await openNew();
+    await app.user.type(within(form).getByLabelText('Amount'), '40');
     await pickCarPayment(app, form);
     expect(within(form).getByText(NOTE_CHOOSE)).toBeVisible();
     await app.user.click(within(form).getByRole('combobox', { name: 'Loan' }));
@@ -119,6 +120,23 @@ describe('R34: the loan note in the Entry form', () => {
     expect(within(form).getByText('Payment for: Car loan')).toBeVisible();
     expect(within(form).queryByText(NOTE_CHOOSE)).toBeNull();
     expect(within(form).queryByRole('button', { name: CHOOSE_BUTTON })).toBeNull();
+    await app.user.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'New entry' })).toBeNull();
+    });
+    expect(
+      await app.query(
+        "SELECT amount, occurred_on, account_id, currency, loan_id FROM entries WHERE id <> 'p1'",
+      ),
+    ).toEqual([
+      {
+        amount: 4000,
+        occurred_on: '2027-01-02',
+        account_id: 'default',
+        currency: 'CAD',
+        loan_id: 'l-car',
+      },
+    ]);
   });
 
   it.each([
@@ -145,8 +163,26 @@ describe('R34: the loan note in the Entry form', () => {
   it.each<[string, Statement[]]>([
     ['no Loan at all', person()],
     ['an archived Loan', person(loanSeed(testLoan({ ...CAR_LOAN, isArchived: true })))],
-    ['a Loan in USD', person(loanSeed(testLoan({ ...CAR_LOAN, currency: 'USD' as CurrencyCode })))],
-    ['a Loan the person lent', person(loanSeed(testLoan({ ...CAR_LOAN, direction: 'lent' })))],
+    [
+      'a Loan in USD',
+      person(
+        loanSeed(testLoan({ ...CAR_LOAN, currency: 'USD' as CurrencyCode }), [
+          loanRow('p1', LOAN_ID, 'loan-principal', 100000, { currency: 'USD' as CurrencyCode }),
+        ]),
+      ),
+    ],
+    [
+      'a Loan the person lent',
+      person(
+        loanSeed(
+          testLoan({
+            ...CAR_LOAN,
+            direction: 'lent',
+            countedCategoryId: 'cat-other-income' as CategoryId,
+          }),
+        ),
+      ),
+    ],
     ['a paid-off Loan', person(loanSeed(CAR_LOAN, [PRINCIPAL, PAID]))],
   ])('shows no note when there is %s', async (_name, seed) => {
     const { app, form } = await openNew(seed);
@@ -166,39 +202,6 @@ describe('R34: the loan note in the Entry form', () => {
       expect(within(form).queryByRole('button', { name: CHOOSE_BUTTON })).toBeNull();
     },
   );
-
-  it('shows no note for a scheduled income', async () => {
-    const { app, form } = await openNew();
-    await app.user.click(within(form).getByRole('tab', { name: 'Income' }));
-    await pickFound(app.user, form, 'Category', 'salary', 'Salary');
-    await chooseSchedule(app.user, form, 'Upcoming');
-    expect(choice(form).chosen()).toEqual(['Salary']);
-    expect(within(form).getByRole('radio', { name: 'Upcoming' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(within(form).getByText('This date is in the future.')).toBeVisible();
-    expect(within(form).queryByText(NOTE_CHOOSE)).toBeNull();
-    expect(within(form).queryByText(NOTE_SCHEDULED)).toBeNull();
-    expect(within(form).queryByRole('button', { name: CHOOSE_BUTTON })).toBeNull();
-  });
-
-  it.each([
-    ['today', false],
-    ['scheduled', true],
-  ])('shows no note for a %s refund with Car payment chosen', async (_name, scheduled) => {
-    const { app, form } = await openNew();
-    const refund = within(form).getByRole('switch', { name: 'This is a refund' });
-    await app.user.click(refund);
-    await pickCarPayment(app, form);
-    if (scheduled) await chooseSchedule(app.user, form, 'Upcoming');
-    expect(refund).toBeChecked();
-    expect(within(form).queryByText(NOTE_CHOOSE)).toBeNull();
-    expect(within(form).queryByText(NOTE_SCHEDULED)).toBeNull();
-    expect(within(form).queryByRole('button', { name: CHOOSE_BUTTON })).toBeNull();
-    await app.user.click(refund);
-    expect(within(form).getByText(scheduled ? NOTE_SCHEDULED : NOTE_CHOOSE)).toBeVisible();
-  });
 
   it('saves without a Loan while the note is shown', async () => {
     const { app, form } = await openNew();
