@@ -15,14 +15,16 @@ const OWN = categorySeed([testCategory({ id: 'own-not-sure' as CategoryId, name:
 
 describe('"Not sure" typed in the Saved Title editor', () => {
   it.each([
-    ['Health', 'Other Expense'],
-    ['Salary', 'Other Income'],
+    ['Health', 'not sure', 'Other Expense'],
+    ['Health', 'not su', 'Other Expense'],
+    ['Salary', 'not sure', 'Other Income'],
+    ['Salary', 'not su', 'Other Income'],
   ])(
-    'with %s chosen shows its row once, not counted, and picks %s (R8, R12)',
-    async (chosen, main) => {
+    'with %s chosen, "%s" shows its row once, not counted, and picks %s (R8, R12)',
+    async (chosen, text, main) => {
       const editor = await openEditor(NEW, FULL_PERSON);
       await editor.choose('Category', chosen);
-      await editor.search('not sure');
+      await editor.search(text);
 
       expect(editor.rows()).toEqual(['Not sure']);
       expect(editor.status()).toBe('No categories found');
@@ -32,16 +34,19 @@ describe('"Not sure" typed in the Saved Title editor', () => {
     },
   );
 
-  it('with no Category chosen shows no row, and other searches go on (R8, R12)', async () => {
-    const editor = await openEditor(NEW, FULL_PERSON);
-    await editor.search('not sure');
+  it.each(['not sure', 'not su'])(
+    'with no Category chosen, "%s" shows no row, and other searches go on (R8, R12)',
+    async (text) => {
+      const editor = await openEditor(NEW, FULL_PERSON);
+      await editor.search(text);
 
-    expect(editor.rows()).toEqual([]);
-    expect(editor.status()).toBe('No categories found');
+      expect(editor.rows()).toEqual([]);
+      expect(editor.status()).toBe('No categories found');
 
-    await editor.search('insurance');
-    expect(editor.rows().at(-1)).toBe('Show all 13 matches');
-  });
+      await editor.search('insurance');
+      expect(editor.rows().at(-1)).toBe('Show all 13 matches');
+    },
+  );
 
   it('with "Health" chosen puts the row after the match and counts the match only (R8, R12)', async () => {
     const editor = await openEditor(NEW, FULL_PERSON);
