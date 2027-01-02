@@ -1,4 +1,4 @@
-/** Business Costs on a long Category Limits page (#988, R22). */
+/** Business Costs on the Category Limits page (#988, R22). */
 import type { Statement } from '@/db';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,5 +88,11 @@ describe('Category limits: Business Costs (R22)', () => {
     await setLimit(app, 'Business Costs', '50');
 
     await waitStored(app, { 'cat-business-costs': 5000 });
+  });
+
+  it('has a row for the picked Subcategory too, behind the arrow (R22)', async () => {
+    const app = openLimits(FULL_PERSON, picked('cat-business-costs-advertising'));
+    await app.user.click(await screen.findByRole('button', { name: 'Expand subcategories' }));
+    expect(shown()).toContain('> Advertising: No limit');
   });
 });
