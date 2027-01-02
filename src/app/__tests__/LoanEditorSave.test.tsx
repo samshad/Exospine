@@ -24,7 +24,7 @@ describe('Loan editor create (stories 75, 76)', () => {
   it('opens New loan with the name focused and Save disabled', async () => {
     openLoanEditor('/plan/loans/new');
     expect(await dialog('New loan')).toBeVisible();
-    expect(screen.getByLabelText('Loan name')).toHaveFocus();
+    expect(await screen.findByLabelText('Loan name')).toHaveFocus();
     expect(save()).toBeDisabled();
     for (const name of ['Delete', 'Archive', 'Restore']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
