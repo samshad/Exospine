@@ -1,6 +1,13 @@
 import { GOAL_STOPPED_TEXT } from '@/components/domain/resolution-toast';
 import { totalAmountText, useFormatting, useOpenedOnToday } from '@/components/domain';
-import { newEntryId, useAccounts, useBooks, useCategories, useSaveState } from '@/db';
+import {
+  newEntryId,
+  useAccounts,
+  useBooks,
+  useCategories,
+  useCategoryHelp,
+  useSaveState,
+} from '@/db';
 import { useGoalSavedTotals, useSaveGoalContribution } from '@/db/goals';
 import {
   clampedMinorUnits,
@@ -49,6 +56,7 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
   const totals = useGoalSavedTotals(goal);
   const write = useSaveGoalContribution();
   const { today, openedOn } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   const [edits, setEdits] = useState<Partial<ContributionForm>>({});
   const session = useEditorSession(onClose, false);
   const { keep } = useKeptSave();
@@ -58,7 +66,13 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
   const info = findCurrency(goal.currency);
   const remaining = totals.data === undefined ? null : goalRemaining(goal, totals.data.saved);
   const left = remaining === null || isTooLarge(remaining) ? null : clampedMinorUnits(remaining);
-  const base = foldQueryStatus([accounts, categories, books, totals]);
+  const base = foldQueryStatus([
+    accounts,
+    categories,
+    books,
+    totals,
+    { isError: false, isSuccess: helpRead.ready },
+  ]);
   // A Saved too large to show cannot be planned against.
   const status: LoadStatus =
     base === 'ready' && remaining !== null && left === null ? 'error' : base;
@@ -104,6 +118,8 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
     today,
     form,
     view,
+    categories: categories.data ?? [],
+    help: helpRead.help,
     note:
       left === null
         ? null
