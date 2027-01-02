@@ -2,23 +2,29 @@ import { useCategories, useReorderCategories } from '@/db';
 import type { CategoryId } from '@/domain';
 import { REORDER_FAILED_TEXT } from '@/shared/lib/common-texts';
 import { loadState } from '@/shared/lib/load-status';
+import { backgroundKeyOf } from '@/shared/lib/modal-route';
 import { finishReorder, moveTo, orderedItems, sameOrder } from '@/shared/lib/reorder';
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
 
 import { buildCategoryList } from '../model/category-list';
 import type { ManageCategoriesData } from '../model/manage-categories-data';
+import { useOpenedCategories } from './opened-categories';
 
 type Held = Readonly<Record<'expense' | 'income', readonly CategoryId[] | null>>;
 const NONE: Held = { expense: null, income: null };
 
 /** Container for Manage Categories: the stored Categories, grouped, plus Reorder mode. */
-export function useManageCategories(): ManageCategoriesData {
+export function useManageCategories(background: boolean): ManageCategoriesData {
+  const location = useLocation();
+  const [opened, open] = useOpenedCategories(
+    background ? backgroundKeyOf(location.state) : location.key,
+  );
   const categories = useCategories();
   const write = useReorderCategories();
   const list = useMemo(() => buildCategoryList(categories.data ?? []), [categories.data]);
   const [reordering, setReordering] = useState(false);
   const [held, setHeld] = useState<Held>(NONE);
-  const [opened, setOpened] = useState<ReadonlySet<CategoryId>>(new Set());
 
   const saved = {
     expense: list.expense.map((g) => g.category),
@@ -40,9 +46,7 @@ export function useManageCategories(): ManageCategoriesData {
     ...loadState([categories]),
     list,
     opened,
-    open: (id) => {
-      setOpened((current) => new Set(current).add(id));
-    },
+    open,
     reorder: {
       active: reordering,
       saving: write.isPending,
