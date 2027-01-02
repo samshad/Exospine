@@ -87,6 +87,7 @@ export {
 export * from './hooks/use-save-category';
 export { useCategories } from './hooks/use-categories';
 export { useCategoryEntryFacts } from './hooks/use-category-entry-facts';
+export { useCategoryHelp } from './hooks/use-category-help';
 export {
   type MergeCategoryInput,
   type MergeCategoryResult,

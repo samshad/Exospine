@@ -36,3 +36,21 @@ export function categoryMergeTargets(
     .filter((candidate) => checkCategoryMerge(source, candidate, categories).ok)
     .map((category) => ({ category, label: mergeCategoryLabel(category, categories) }));
 }
+
+/**
+ * What a search of the targets looks in: the targets, with the Subcategories of a main one or the
+ * main Category of a Subcategory. Never `source`, nor what stands under it.
+ */
+export function categoryMergeSearchIn(
+  source: Category,
+  targets: readonly MergeTargetChoice[],
+  categories: readonly Category[],
+): Category[] {
+  const ids = new Set(targets.map(({ category }) => category.id));
+  const parents = new Set(targets.map(({ category }) => category.parentId));
+  return categories.filter((c) => {
+    if (ids.has(c.id)) return true;
+    if (isSubcategory(source)) return parents.has(c.id);
+    return c.parentId !== null && ids.has(c.parentId) && !c.isArchived;
+  });
+}

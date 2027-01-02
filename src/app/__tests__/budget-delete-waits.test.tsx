@@ -64,7 +64,7 @@ describe('a waiting Budget edit, then Delete from the Manage list', () => {
     const app = await keptEdit(async (running) => {
       const dialog = within(screen.getByRole('dialog', { name: at.form }));
       await running.user.click(dialog.getByRole('radio', { name: 'Only selected' }));
-      await running.user.click(dialog.getByRole('checkbox', { name: 'Health' }));
+      await running.user.click(await dialog.findByRole('checkbox', { name: 'Health' }));
     });
     await app.meanwhile([{ sql: "DELETE FROM categories WHERE name = 'Health'" }]);
     await pressDelete(app);

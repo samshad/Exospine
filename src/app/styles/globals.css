@@ -1,4 +1,14 @@
-@import 'tailwindcss';
+/* Class names are read from the app's own files only: one written in a test or a
+   document would change the CSS, and so show people "A new version is ready" for
+   nothing. The same folders stand in SHIPPED_PATHS of scripts/build-code.ts. */
+@import 'tailwindcss' source('../..');
+@source '../../../index.html';
+@source not '../../**/__tests__';
+@source not '../../**/*.test.ts';
+@source not '../../**/*.test.tsx';
+@source not '../../test';
+@source not '../../db/testing';
+@source not '../../db/dev';
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));

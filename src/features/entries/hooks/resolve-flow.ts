@@ -1,7 +1,7 @@
 import { announceResolution } from '@/components/domain';
 import { holdEntries } from '@/components/domain/held-entries';
 import { useResolve, useUndoResolution } from '@/db';
-import type { EntryEditField, ResolveInput } from '@/db';
+import type { ResolveInput } from '@/db';
 import {
   type CivilDate,
   type CurrencyInfo,
@@ -14,6 +14,7 @@ import {
   refusedText,
   resolvedText,
   RESOLUTION_FIELDS,
+  RESOLUTION_UNCHECKED_TEXT,
   SKIP_FAILED_TEXT,
   type ResolutionBlockContext,
   type ResolveAction,
@@ -28,7 +29,6 @@ import {
 } from '@/domain';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { newId } from '@/shared/lib/new-id';
-import { RefusedSaveError } from '@/shared/lib/refused-save';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { toast } from 'sonner';
 
@@ -39,13 +39,7 @@ import type { TransferFocusKey } from '../model/transfer-editor-data';
 import type { TransferForm } from '../model/transfer-form';
 import { editFields, ENTRY_CORE_FIELDS, TRANSFER_CORE_FIELDS } from './edit-fields';
 import { buildEntryRow, ENTRY_FOCUS_ORDER, type submitEntry } from './entry-submit';
-import {
-  type CheckStep,
-  checkAndBuild,
-  type SaveFlowState,
-  type SaveSections,
-  saveSections,
-} from './save-flow';
+import { type CheckStep, checkAndBuild, type SaveFlowState, saveSections } from './save-flow';
 import { type LoanResolve, payInstallmentFromEditor, useLoanResolve } from './resolve-loan';
 import { buildTransferHalves, TRANSFER_FOCUS_ORDER, type submitTransfer } from './transfer-submit';
 import type { SavingSession } from './use-saving-session';
@@ -61,13 +55,9 @@ interface ResolveDeps<Form, Focus extends string> {
   form: 'entry' | 'transfer';
   /** The saved row, or a Transfer's two halves From first. */
   stored: readonly Entry[];
-  sectionFields: readonly EntryEditField[];
   block: ResolutionBlockContext;
   currency: CurrencyInfo;
-  marks: NumberMarks;
-  /** The day the editor opened on: the Mark-paid date when the Date field is after it (story 22). */
-  openedOn: CivilDate;
-  ask: SaveSections['ask'];
+  shared: Shared;
   resolve: ReturnType<typeof useResolve>;
   undo: ReturnType<typeof useUndoResolution>;
   loan: LoanResolve;
@@ -102,7 +92,7 @@ async function resolveFromEditor<Form, Focus extends string>(
   if (
     action === 'pay' &&
     editedFirst !== undefined &&
-    payInstallmentFromEditor(deps, first, editedFirst)
+    payInstallmentFromEditor({ ...deps, openedOn: deps.shared.openedOn }, first, editedFirst)
   ) {
     return;
   }
@@ -110,10 +100,10 @@ async function resolveFromEditor<Form, Focus extends string>(
   const changed = amount !== first.amount;
   let fromNowOn = false;
   if (action === 'pay' && changed && repeatsInSeries(first) && nextDueDate(first) !== null) {
-    const answers = await deps.ask([
+    const answers = await deps.shared.questions.ask([
       {
         id: 'resolution',
-        question: amountQuestion(deps.form, formatAmount(amount, deps.currency, deps.marks)),
+        question: amountQuestion(deps.form, formatAmount(amount, deps.currency, deps.shared.marks)),
       },
     ]);
     // Closing the question writes nothing and keeps every edit.
@@ -123,7 +113,7 @@ async function resolveFromEditor<Form, Focus extends string>(
   // `planned` are the saved rows, so "Only this one" leaves their amounts for the next occurrence.
   const plan = planResolution(edited, {
     action,
-    paidOn: editorPaidOn(edited[0]?.occurredOn ?? first.occurredOn, deps.openedOn),
+    paidOn: editorPaidOn(edited[0]?.occurredOn ?? first.occurredOn, deps.shared.openedOn),
     amount: changed ? amount : null,
     fromNowOn,
     planned: stored,
@@ -131,30 +121,34 @@ async function resolveFromEditor<Form, Focus extends string>(
     now: utcMillis(deviceNow()),
     stamp: 'now',
   });
+  const attachments = deps.shared.sections.attachments();
   const input: ResolveInput = {
     plans: [plan],
     fields: editFields(
       deps.form === 'entry' ? ENTRY_CORE_FIELDS : TRANSFER_CORE_FIELDS,
-      deps.sectionFields,
+      deps.shared.sections.fields,
       RESOLUTION_FIELDS,
     ),
+    ...(attachments !== null && !isInstallment(first)
+      ? { attachments: { ...attachments, entryId: first.id } }
+      : {}),
   };
+  const failedText = action === 'pay' ? payFailedText(1, first.direction) : SKIP_FAILED_TEXT;
   session.run(
     () =>
       // Caught on the write alone: an error after it must not say that nothing was changed.
       holdEntries(stored, deps.resolve.mutateAsync(input)).catch((error: unknown) => {
-        // A Skip that failed in storage stays quiet; a refused one is never tried again, so it is said.
-        if (action === 'pay') toastIfNotKept(error, payFailedText(1, first.direction));
-        else if (error instanceof RefusedSaveError) toastIfNotKept(error, SKIP_FAILED_TEXT);
+        toastIfNotKept(error, failedText);
         throw error;
       }),
     (result) => {
-      announceResolution(resolutionOutcome(action, first.direction, result), (written) =>
-        deps.undo.mutateAsync([written]),
-      );
+      if (result.unchecked) toast.error(RESOLUTION_UNCHECKED_TEXT);
+      else
+        announceResolution(resolutionOutcome(action, first.direction, result), (written) =>
+          deps.undo.mutateAsync([written]),
+        );
     },
     (error) => {
-      const failedText = action === 'pay' ? payFailedText(1, first.direction) : SKIP_FAILED_TEXT;
       session.wait(error, {
         close: true,
         // A kept write gives back no result, so its toast has no Undo.
@@ -179,7 +173,7 @@ function rowsOf<Built>(
 /** What each editor adds to the shared resolution deps. */
 type Own<Form, Focus extends string> = Omit<
   ResolveDeps<Form, Focus>,
-  'resolve' | 'undo' | 'loan' | 'ask' | 'sectionFields' | 'marks' | 'openedOn'
+  'resolve' | 'undo' | 'loan' | 'shared'
 >;
 
 interface Shared {
@@ -199,19 +193,7 @@ function useResolveAction<Form, Focus extends string>(
   const loan = useLoanResolve(own?.stored[0] ?? null);
   if (own === null) return null;
   return (action) => {
-    void resolveFromEditor(
-      {
-        ...own,
-        sectionFields: shared.sections.fields,
-        marks: shared.marks,
-        openedOn: shared.openedOn,
-        ask: (list) => shared.questions.ask(list),
-        resolve,
-        undo,
-        loan,
-      },
-      action,
-    );
+    void resolveFromEditor({ ...own, shared, resolve, undo, loan }, action);
   };
 }
 

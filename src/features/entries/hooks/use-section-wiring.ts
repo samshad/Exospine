@@ -1,7 +1,16 @@
-import type { Account, CurrencyInfo, Entry } from '@/domain';
+import { useAttachmentUploads, useEntryAttachments, useHeldUploads, useSyncStatus } from '@/db';
+import {
+  type Account,
+  type CurrencyInfo,
+  type Entry,
+  type EntryId,
+  showsAttachments,
+} from '@/domain';
+import { SIGN_IN_OFFERED } from '@/shared/lib/sign-in-offered';
 import { useState } from 'react';
 
 import { filedSectionQuestion } from '../model/filed-question';
+import { attachmentsSliceOf, entryUploadsFor } from '../model/sections/attachments';
 import type { SectionId, SectionSlices } from '../model/sections/section-model';
 import type { OpenedEntries } from './use-held-before';
 import type { AskFiled } from './save-flow';
@@ -27,6 +36,8 @@ interface Options {
   opened: OpenedEntries;
   /** True while the editor holds an unsaved Duplicate copy. */
   isCopy: boolean;
+  /** Entry ids whose in-flight uploads belong to this editor (both halves on a Transfer). */
+  attachmentEntryIds?: readonly EntryId[];
 }
 
 /**
@@ -47,17 +58,48 @@ export function useSectionWiring<Focus extends string>({
   coreDirty,
   opened,
   isCopy,
+  attachmentEntryIds,
 }: Options) {
   const { startCtx, ctx } = lookups.contexts(currency, accountList);
+  const target =
+    startEntry !== null && !isCopy
+      ? { entryId: startEntry.id, transferGroup: startEntry.transferGroup }
+      : null;
+  const entryIds: readonly EntryId[] =
+    startEntry === null || isCopy ? [] : (attachmentEntryIds ?? [startEntry.id]);
+  const storedQuery = useEntryAttachments(target);
+  const { uploads } = useAttachmentUploads();
+  const syncStatus = useSyncStatus();
+  const stored = target === null ? [] : storedQuery.isSuccess ? storedQuery.data : undefined;
+  const entryUploads = entryUploadsFor(uploads, entryIds, stored);
+  const tied = syncStatus.ready && syncStatus.tie !== null;
+  const shownAttachments = showsAttachments({
+    offered: SIGN_IN_OFFERED,
+    tied,
+    stored: stored?.length ?? 0,
+  });
   const sections = useEditorSections({
     form,
     startEntry,
     carry,
     seed,
     startCtx: { ...startCtx, isCopy },
-    ctx,
+    ctx:
+      ctx === null
+        ? null
+        : {
+            ...ctx,
+            attachments: {
+              ...(stored === undefined ? {} : { stored }),
+              entryUploads,
+              shown: shownAttachments,
+              target,
+              entryIds,
+            },
+          },
     unpicked,
   });
+  useHeldUploads(attachmentsSliceOf(sections.slices.attachments).add);
   const asking = useSectionQuestions();
   const askFiled: AskFiled = (verb, before, after) => {
     const question = filedSectionQuestion(verb, { before, after }, lookups.filed);

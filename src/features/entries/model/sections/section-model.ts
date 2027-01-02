@@ -1,21 +1,25 @@
 import type {
   Account,
+  Attachment,
   BookId,
   BookKind,
   Budget,
   Category,
+  CategoryHelp,
   CategoryKind,
   CivilDate,
   CurrencyCode,
   CurrencyInfo,
   Direction,
   Entry,
+  EntryId,
   Goal,
   Loan,
   FormattingSettings,
   NumberMarks,
   TaxRateRecord,
   TotalAmount,
+  Upload,
 } from '@/domain';
 
 import type { EntryForm } from '../entry-form';
@@ -23,6 +27,7 @@ import type { TransferForm } from '../transfer-form';
 
 /** The ids of the registered sections, A to Z. */
 export const SECTION_IDS = [
+  'attachments',
   'budget',
   'equivalent',
   'goal',
@@ -74,6 +79,21 @@ export interface SectionLoan {
 /** The kinds of a loan row. */
 export type LoanRowKind = 'loan-principal' | 'loan-payment' | 'loan-forgiveness';
 
+/** Attachment uploads to link and stored Attachment ids to remove on Save. */
+export interface AttachmentChanges {
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+}
+
+/** What the Attachments section reads from the editor's lookups and upload store. */
+export interface SectionAttachmentsContext {
+  readonly stored?: readonly Attachment[];
+  readonly entryUploads: readonly Upload[];
+  readonly shown: boolean;
+  readonly target: { readonly entryId: EntryId; readonly transferGroup: string | null } | null;
+  readonly entryIds: readonly EntryId[];
+}
+
 /** What a section needs once the editor's lookups are known. */
 export interface SectionContext {
   currency: CurrencyInfo;
@@ -105,6 +125,8 @@ export interface SectionContext {
   scheduled?: boolean;
   /** Every Category, archived ones included; absent until they have loaded. */
   categories?: readonly Category[];
+  /** What a Category choice knows of this person's use. */
+  help?: CategoryHelp;
   /** The Kind of an Entry's Category (null when it has none); absent until the Categories have loaded. */
   categoryKind?: (entry: Pick<Entry, 'categoryId'>) => CategoryKind | null;
   /** Every Tax Rate, archived ones included; absent until they have loaded. */
@@ -113,6 +135,8 @@ export interface SectionContext {
   taxEnabled?: boolean;
   /** The kind of a Book (null when unknown); absent until the Books have loaded. */
   bookKind?: (bookId: BookId) => BookKind | null;
+  /** The Attachments state for this Entry or Transfer; absent until wired. */
+  attachments?: SectionAttachmentsContext;
 }
 
 /** A section's field errors, keyed by field. */
@@ -183,12 +207,16 @@ export interface SectionModel<
    * same transaction, after the patch; a refused request saves nothing. Entry form only.
    */
   writes?(slice: Slice, built: Entry, stored: Entry | null, ctx: SectionContext): readonly Write[];
+  /** Attachment uploads to link and stored Attachments to remove with the Entry or Transfer save. */
+  attachments?(slice: Slice): AttachmentChanges | null;
   react?(slice: Slice, before: SectionCore, after: SectionCore, ctx: SectionContext): Slice;
   /** The slice after Save & add another; none means `start(null, …)`. */
   next?(slice: Slice): Slice;
   question?(slice: Slice, core: SectionCore, stored: Entry | null): SectionQuestion<Answer> | null;
   /** One line shown under More options (moreOptions sections only). */
-  summary?(slice: Slice): string | null;
+  summary?(slice: Slice, ctx: SectionContext): string | null;
+  /** Whether the section renders at all; absent means visible. */
+  visible?(ctx: SectionContext): boolean;
   /** A note the editor shows under its banner while the slice holds something to tell. */
   notice?(slice: Slice, ctx: SectionContext): string | null;
   /** The full text of the row 2 chip ("Budget: <name>", "Contributing to: <goal>") while the slice holds a link. */

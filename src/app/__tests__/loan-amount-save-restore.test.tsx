@@ -13,6 +13,7 @@ import {
   stored,
 } from './helpers/loan-amount-save-setup';
 import { paid } from './helpers/loan-edit-app';
+import { pressDelete } from './helpers/press-delete';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -62,7 +63,7 @@ describe('row 14: a payment of 6,000 is deleted, then the amount is corrected', 
     ]);
     await app.go('/entries/pay-1');
     const editor = await screen.findByRole('dialog', { name: 'Edit entry' });
-    await app.user.click(await within(editor).findByRole('button', { name: 'Delete' }));
+    await pressDelete(app.user, editor);
     await app.settle();
     expect(await payments(app)).toEqual([]);
 

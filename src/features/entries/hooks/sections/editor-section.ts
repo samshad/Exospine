@@ -2,7 +2,7 @@ import type { EntryEditField } from '@/db';
 import type { LoanWriteRequest } from '@/domain';
 import type { ReactNode } from 'react';
 
-import type { SectionViewProps } from '../../components/sections/section-view';
+import type { SectionViewProps, SlotSections } from '../../components/sections/section-view';
 import type { Entry } from '@/domain';
 import type {
   AnySectionModel,
@@ -36,3 +36,26 @@ export function section<
 ): AnyEditorSection {
   return { ...model, View };
 }
+
+type SectionView = (props: SectionViewProps<unknown>) => ReturnType<AnyEditorSection['View']>;
+const views = new WeakMap<AnyEditorSection, SectionView>();
+
+/**
+ * One View component per section, made once: a new component each render would remount the
+ * section's View, and a text input in it would lose its focus on every keystroke.
+ */
+export function stableView(item: AnyEditorSection): SectionView {
+  const known = views.get(item);
+  if (known !== undefined) return known;
+  const made: SectionView = (props) => item.View(props);
+  views.set(item, made);
+  return made;
+}
+
+export const NO_SECTIONS: SlotSections = {
+  context: [],
+  afterAmount: [],
+  details: [],
+  moreOptions: [],
+  beforeFooter: [],
+};

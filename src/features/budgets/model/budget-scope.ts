@@ -13,6 +13,8 @@ import {
 } from '@/domain';
 import { sameMembers } from '@/shared/lib/list-sets';
 
+import type { CategoryGroup } from './long-category-list';
+
 /** Which Categories count: every one, only the picked ones, or every one but the picked ones. */
 export type ScopeMode = 'all' | 'only' | 'except';
 
@@ -83,6 +85,16 @@ export function categoryRows(
       depth: 1 as const,
     })),
   ]);
+}
+
+/** The rows as groups: each main Category with the Subcategories that follow it. */
+export function categoryGroups(rows: readonly CategoryRow[]): CategoryGroup<Category>[] {
+  const groups: { main: Category; subs: Category[] }[] = [];
+  for (const { category, depth } of rows) {
+    if (depth === 0) groups.push({ main: category, subs: [] });
+    else groups.at(-1)?.subs.push(category);
+  }
+  return groups;
 }
 
 /** Open Accounts of the currency, and a closed one only while it is chosen. */

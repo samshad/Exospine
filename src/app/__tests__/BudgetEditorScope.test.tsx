@@ -42,6 +42,8 @@ function setup(path: string, extra = [FOOD]) {
 const NOTHING = 'Nothing picked yet: every category counts.';
 const scope = () => screen.getByRole('radiogroup', { name: 'Categories' });
 const box = (name: string) => screen.getByRole('checkbox', { name });
+/** The Categories come once their use and spending are read (#984). */
+const listed = (name: string) => screen.findByRole('checkbox', { name });
 
 describe('Budget editor categories (stories 24, 25)', () => {
   it('starts on All with no list, and Only selected shows the note and this Side only (story 24)', async () => {
@@ -51,12 +53,12 @@ describe('Budget editor categories (stories 24, 25)', () => {
     expect(screen.queryByText(NOTHING)).toBeNull();
     await user.click(within(scope()).getByRole('radio', { name: 'Only selected' }));
     expect(screen.getByText(NOTHING)).toBeVisible();
-    expect(box('Groceries')).not.toBeChecked();
+    expect(await listed('Groceries')).not.toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'Salary' })).toBeNull();
     await user.click(box('Groceries'));
     expect(screen.queryByText(NOTHING)).toBeNull();
     await user.click(within(scope()).getByRole('radio', { name: 'All except' }));
-    expect(box('Groceries')).toBeChecked();
+    expect(await listed('Groceries')).toBeChecked();
   });
 
   it('lists the Income categories on an Income budget (story 24)', async () => {
@@ -64,7 +66,7 @@ describe('Budget editor categories (stories 24, 25)', () => {
     await screen.findByRole('dialog', { name: 'New budget' });
     await user.click(screen.getByRole('radio', { name: 'Income' }));
     await user.click(within(scope()).getByRole('radio', { name: 'All except' }));
-    expect(box('Salary')).toBeVisible();
+    expect(await listed('Salary')).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: 'Groceries' })).toBeNull();
   });
 
@@ -75,7 +77,7 @@ describe('Budget editor categories (stories 24, 25)', () => {
     await user.type(screen.getByLabelText('Budget name'), 'Fuel');
     await user.type(screen.getByLabelText('Amount'), '90');
     await user.click(within(scope()).getByRole('radio', { name: 'Only selected' }));
-    await user.click(box('Transport'));
+    await user.click(await listed('Transport'));
     await user.click(screen.getByRole('button', { name: /^Save$/ }));
     // The Manage page draws again as the editor closes, so look the row up afresh each try.
     await waitFor(() => {
@@ -91,7 +93,7 @@ describe('Budget editor categories (stories 24, 25)', () => {
     setup('/plan/budgets/only/edit', [saved]);
     await screen.findByRole('dialog', { name: 'Edit budget' });
     expect(within(scope()).getByRole('radio', { name: 'Only selected' })).toBeChecked();
-    expect(box('Groceries')).toBeChecked();
+    expect(await listed('Groceries')).toBeChecked();
   });
 
   it('offers the currencies of the accounts as pills and warns only on a saved Budget (story 25)', async () => {

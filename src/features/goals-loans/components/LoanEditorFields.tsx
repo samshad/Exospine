@@ -101,6 +101,9 @@ function LoanCountedFields({ data }: { data: LoanEditorData }) {
               kind={kind}
               {...errorProp(errors.category)}
               value={form.countedCategoryId}
+              help={data.help}
+              keep={data.openedCategoryIds}
+              level="main"
               onChange={(countedCategoryId) => {
                 change({ countedCategoryId });
               }}

@@ -68,20 +68,9 @@ export function useTransferEditor(options: TransferEditorOptions): {
   frame: EditorSectionFrame;
 } {
   const lookups = useEntryLookups(undefined);
-  const { registry, marks, accounts, mainCurrency, primaryAccount, accountList } = lookups;
-  const {
-    onClose,
-    onAddedAnother,
-    viewedBook: scope,
-    fromParam,
-    seed,
-    prefill,
-    onLeave,
-    half,
-    convertFrom,
-    duplicateOf,
-    onDuplicate,
-  } = options;
+  const { registry, marks, accounts, mainCurrency, primaryAccount, accountList, today, openedOn } =
+    lookups;
+  const { viewedBook: scope, fromParam, seed, prefill, half, convertFrom, duplicateOf } = options;
   const books = useBooks();
   const saveTransfer = useSaveTransfer();
   const group = half?.transferGroup ?? null;
@@ -96,7 +85,6 @@ export function useTransferEditor(options: TransferEditorOptions): {
   // jscpd:ignore-end
   const bookList = useMemo(() => books.data ?? [], [books.data]);
   const viewedBookValue = viewedBookOf(scope, bookList);
-  const { today, openedOn } = lookups;
 
   // The other half of a saved Transfer: null when it is missing or points the same way.
   const pair = half === undefined ? undefined : otherHalf(half, halvesQuery.data ?? []);
@@ -143,10 +131,13 @@ export function useTransferEditor(options: TransferEditorOptions): {
       currency: ownCurrency,
       accountList,
       unpicked: from === undefined,
-      onClose,
+      onClose: options.onClose,
       coreDirty: isTransferDirty(form, { ...start, ...baseline }),
       opened,
       isCopy: duplicateOf !== undefined,
+      attachmentEntryIds: (storedHalves ?? (half ? [half] : convertFrom ? [convertFrom] : [])).map(
+        (row) => row.id,
+      ),
     });
   const extraQuery = group === null ? primaryAccount : halvesQuery;
   const queries = [accounts, books, mainCurrency, extraQuery, ...lookups.filedFor(convertFrom)];
@@ -201,7 +192,13 @@ export function useTransferEditor(options: TransferEditorOptions): {
     sections,
     questions,
     stored: half ?? convertFrom ?? null,
-    flow: { setErrors, setEdits, setBaseline, requestFocus, onAddedAnother },
+    flow: {
+      setErrors,
+      setEdits,
+      setBaseline,
+      requestFocus,
+      onAddedAnother: options.onAddedAnother,
+    },
     setIds,
   };
   const submit = (addAnother: boolean) => {
@@ -241,7 +238,7 @@ export function useTransferEditor(options: TransferEditorOptions): {
     switchMode: (mode) => {
       if (session.locked()) return;
       const shared = { accounts: accountList, books: bookList, viewedBook: viewedBookValue };
-      onLeave({
+      options.onLeave({
         core:
           convertFrom === undefined
             ? entryCarryFromTransfer(form, mode, shared)
@@ -254,9 +251,9 @@ export function useTransferEditor(options: TransferEditorOptions): {
     },
     dirty,
     duplicate: () => {
-      if (session.locked() || storedHalves === null || !onDuplicate) return;
+      if (session.locked() || storedHalves === null || !options.onDuplicate) return;
       const draft = duplicateDraft(storedHalves, accountList, today);
-      if (draft !== null) onDuplicate(draft);
+      if (draft !== null) options.onDuplicate(draft);
     },
     saveAndAddAnother: () => {
       submit(true);

@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
+import { pressDelete } from './helpers/press-delete';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -91,7 +92,7 @@ it('is locked with its banner: no amount to change, no Save, nothing stored', as
 it('is deleted without moving an Installment or an amount', async () => {
   const { user, stored } = open();
   const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
-  await user.click(await within(dialog).findByRole('button', { name: 'Delete' }));
+  await pressDelete(user, dialog);
   expect(await screen.findByText('Entry deleted')).toBeVisible();
   expect(await stored()).toEqual({ rows: [...INSTALLMENTS, 'start posted 100000'], loan: AMOUNTS });
 });

@@ -155,8 +155,8 @@ export function EntryEditor(props: EntryEditorProps) {
 const noCarry = () => undefined;
 
 function TaxSettlementEditor({ entry, onClose }: { entry: Entry; onClose: () => void }) {
-  const data = useTaxSettlementEditor(entry, onClose);
-  return <TaxSettlementEditorView data={data} direction={entry.direction} />;
+  const { data, frame } = useTaxSettlementEditor(entry, onClose);
+  return <TaxSettlementEditorView data={data} frame={frame} direction={entry.direction} />;
 }
 
 function StandardEditor({
