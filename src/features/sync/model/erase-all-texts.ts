@@ -7,6 +7,8 @@ import { CHECKING_TEXT, type SignInStatus } from './sign-in-view';
 export const ERASE_ALL_TEXT = 'Erase All Data';
 export const ERASE_ALL_HINT = 'Erase your Google Drive data and this device';
 export const ERASE_ALL_BACKUP_TEXT = 'Download a Backup';
+export const ERASE_ALL_ATTACHMENTS_STAY_TEXT =
+  'Your attachments stay in the Exospine folder in your Google Drive.';
 
 const FAILED_TEXT = "Couldn't erase your data. Try again.";
 const SIGN_IN_TO_ERASE_TEXT = 'Sign in with Google to erase your data.';

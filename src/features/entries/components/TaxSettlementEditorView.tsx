@@ -9,6 +9,7 @@ import { EditorFooter } from './EditorFooter';
 import { EditorFrame } from './EditorFrame';
 import { EntryTimeField } from './EntryTimeField';
 import { EquivalentField } from './EquivalentField';
+import type { EditorSectionFrame } from './sections/section-view';
 
 const FOCUS_TARGETS = {
   amount: '#entry-amount',
@@ -17,15 +18,16 @@ const FOCUS_TARGETS = {
   equivalent: '#entry-equivalent-amount',
 };
 
-const NONE = { context: [], afterAmount: [], details: [], moreOptions: [], beforeFooter: [] };
 const unused = () => undefined;
 
 /** "Edit entry" for a tax payment or refund: no Category, tax, Book or repeat (#706). */
 export function TaxSettlementEditorView({
   data,
+  frame,
   direction,
 }: {
   data: TaxSettlementEditorData;
+  frame: EditorSectionFrame;
   direction: 'inflow' | 'outflow';
 }) {
   const { form, view, currency, errors, change } = data;
@@ -37,7 +39,7 @@ export function TaxSettlementEditorView({
       mode={{ tabs: null, text: view.modeText }}
       {...frameProps(data)}
       focusTargets={FOCUS_TARGETS}
-      frame={{ sections: NONE, question: null }}
+      frame={frame}
       footer={(returnFocus) => (
         <EditorFooter
           readOnly={view.readOnly}

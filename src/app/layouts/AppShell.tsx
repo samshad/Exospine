@@ -29,7 +29,14 @@ const BackupReminderBanner = lazyNamed(
   () => import('./BackupReminderBanner'),
   'BackupReminderBanner',
 );
-const UNDER_SAVES = [SyncBanner, AutoPayRunner, CountedBalanceBanner, BackupReminderBanner];
+const AttachmentLinker = lazyNamed(() => import('./AttachmentLinker'), 'AttachmentLinker');
+const UNDER_SAVES = [
+  SyncBanner,
+  AutoPayRunner,
+  CountedBalanceBanner,
+  BackupReminderBanner,
+  AttachmentLinker,
+];
 
 /** The frame around every Workspace: bars, a banner slot and the current page. */
 export function AppShell() {

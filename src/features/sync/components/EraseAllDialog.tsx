@@ -13,7 +13,12 @@ import { DownloadIcon } from 'lucide-react';
 import { useId } from 'react';
 
 import type { EraseAllState } from '../model/erase-all-state';
-import { ERASE_ALL_BACKUP_TEXT, ERASE_ALL_HINT, ERASE_ALL_TEXT } from '../model/erase-all-texts';
+import {
+  ERASE_ALL_ATTACHMENTS_STAY_TEXT,
+  ERASE_ALL_BACKUP_TEXT,
+  ERASE_ALL_HINT,
+  ERASE_ALL_TEXT,
+} from '../model/erase-all-texts';
 
 /** The Erase All Data box: it needs ERASE typed, and says what goes and what stays. */
 export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
@@ -38,6 +43,7 @@ export function EraseAllDialog({ box }: { readonly box: EraseAllState }) {
                 Your other devices keep their data and stop syncing until you choose what to do
                 there.
               </p>
+              <p>{ERASE_ALL_ATTACHMENTS_STAY_TEXT}</p>
             </div>
             {/* Not off with `blocked`: the download needs only this device. */}
             <OwnPressButton
