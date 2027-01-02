@@ -14,13 +14,8 @@ const entries = (count: number) =>
   Array.from({ length: count }, (_, i) => entryRow({ id: `e-${String(i)}` }));
 const gone = (rows: readonly { id: string }[], table = 'categories') =>
   rows.map((row) => markerRow(table, row.id, 200));
-const goneFile = (device: string, rows: Rows, count = 0) =>
-  namedFile(
-    device,
-    withData({
-      delete_markers: [...gone(rows), ...gone(entries(count), 'entries')],
-    }),
-  );
+const goneFile = (device: string, rows: Rows) =>
+  namedFile(device, withData({ delete_markers: gone(rows) }));
 
 function brake(local: Partial<BackupData>, ...others: Partial<BackupData>[]) {
   const here = withData(local);
@@ -140,7 +135,7 @@ describe('R37: one that was changed counts like anything else, also when it was 
   const five = subs.slice(0, 5);
   /** Archived and restored: every value is the shipped one again, only the time is later. */
   const here = ready.map((row) =>
-    five.some((sub) => sub.id === row.id) ? { ...row, updated_at: 150 } : row,
+    five.some((sub) => sub.id === row.id) ? { ...row, updated_at: 101 } : row,
   );
 
   it('5 archived and restored, then deleted elsewhere unused: Sync stops and says 5', () => {
@@ -148,6 +143,29 @@ describe('R37: one that was changed counts like anything else, also when it was 
       count: 5,
       device: 'Phone',
     });
+  });
+});
+
+describe('R37, plan §7: changed Kind, or one of the old 12 renamed', () => {
+  it('a Category and its 7 Subcategories switched to the other Kind, then deleted: stops with 8', () => {
+    const main = ready.find((row) => row.id === 'cat-groceries');
+    const whole = ready.filter((row) => row.id === main?.id || row.parent_id === main?.id);
+    const switched = ready.map((row) =>
+      whole.includes(row) ? { ...row, kind: 'income' as const } : row,
+    );
+    expect(main?.kind).toBe('expense');
+    expect(brake({ categories: switched }, { delete_markers: gone(whole) })).toEqual({
+      count: 8,
+      device: 'Phone',
+    });
+  });
+
+  it('5 of the old 12, in their first form, renamed and then deleted elsewhere: stops with 5', () => {
+    const renamed = starterRows().map((row, i) =>
+      i < 5 ? { ...row, name: `${row.name} at home` } : row,
+    );
+    const deleted = { delete_markers: gone(renamed.slice(0, 5)) };
+    expect(brake({ categories: renamed }, deleted)).toEqual({ count: 5, device: 'Phone' });
   });
 });
 
@@ -171,5 +189,14 @@ describe("R37, plan §7: a person's own Subcategory under a ready-made Category"
       count: 6,
       device: 'Phone',
     });
+  });
+
+  it('3 untouched Categories, one Subcategory of each renamed, all deleted: stops with 6', () => {
+    const first = mains.map((main) => theirs.find((sub) => sub.parent_id === main.id));
+    const here = ready.map((row) =>
+      first.includes(row) ? { ...row, name: `${row.name} at home` } : row,
+    );
+    const deleted = { delete_markers: gone([...mains, ...theirs]) };
+    expect(brake({ categories: here }, deleted)).toEqual({ count: 6, device: 'Phone' });
   });
 });

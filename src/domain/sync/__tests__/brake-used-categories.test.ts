@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { EMPTY_REPORT_FILTER } from '../../reports/report-filter';
-import type { BackupData } from '../../snapshot/backup-schema';
+import { CUSTOM_REPORT_STATE_VERSION, DEFAULT_VIEW_SETTINGS } from '../../reports/report-state';
+import type { BackupCategoryRow, BackupData } from '../../snapshot/backup-schema';
 import { checkBrake } from '../brake';
 import { mergeData } from '../merge';
 import { namedFile, withData } from './helpers/files';
@@ -45,6 +46,11 @@ const uses: [string, Partial<BackupData>, number][] = [
   ],
   ['a Budget', { budgets: [budgetRow({ included_category_ids: JSON.stringify(ids) })] }, 5],
   [
+    'a Budget that leaves them out',
+    { budgets: [budgetRow({ excluded_category_ids: JSON.stringify(ids) })] },
+    5,
+  ],
+  [
     // The Budget names nothing itself; only its 5 Limits do.
     'a Category Limit',
     {
@@ -56,6 +62,11 @@ const uses: [string, Partial<BackupData>, number][] = [
   [
     'a Loan',
     { loans: ids.map((id, i) => loanRow({ ...each('l', i), counted_category_id: id })) },
+    5,
+  ],
+  [
+    "a Loan's interest",
+    { loans: ids.map((id, i) => loanRow({ ...each('li', i), interest_category_id: id })) },
     5,
   ],
   [
@@ -72,7 +83,11 @@ const uses: [string, Partial<BackupData>, number][] = [
     {
       saved_reports: [
         savedReportRow({
-          filter: JSON.stringify({ ...EMPTY_REPORT_FILTER, categoryIds: ids }),
+          filter: JSON.stringify({
+            version: CUSTOM_REPORT_STATE_VERSION,
+            filter: { ...EMPTY_REPORT_FILTER, categoryIds: ids },
+            view: DEFAULT_VIEW_SETTINGS,
+          }),
         }),
       ],
     },
@@ -88,7 +103,8 @@ const uses: [string, Partial<BackupData>, number][] = [
           item_id: `old-${String(i)}`,
           category_ids: JSON.stringify([id]),
           rows_json: JSON.stringify({
-            entries: [entryRow({ id: `old-${String(i)}`, category_id: id })],
+            type: 'entry',
+            rows: [entryRow({ id: `old-${String(i)}`, category_id: id })],
           }),
         }),
       ),
@@ -106,7 +122,8 @@ function brake(local: Partial<BackupData>, others: Partial<BackupData>[]) {
 describe('R37, plan §7: what counts as use of a ready-made Category', () => {
   const phone = { delete_markers: deleted };
 
-  it('5 Categories nobody used are deleted: Sync goes on', () => {
+  it('5 Categories named only by their own Subcategories, which go too: Sync goes on', () => {
+    expect(theirSubs.length).toBeGreaterThan(0);
     expect(brake({ categories: ready }, [phone])).toBeNull();
   });
 
@@ -121,6 +138,19 @@ describe('R37, plan §7: what counts as use of a ready-made Category', () => {
       expect(brake({ categories: ready }, [phone, use])).toEqual(expected);
     });
   });
+});
+
+/** A Category as the app writes it into a Recently Deleted copy. */
+const appForm = (row: BackupCategoryRow) => ({
+  id: row.id,
+  name: row.name,
+  kind: row.kind,
+  parentId: row.parent_id,
+  colour: row.colour,
+  icon: row.icon,
+  emoji: row.emoji,
+  sortOrder: row.sort_order,
+  isArchived: row.is_archived === 1,
 });
 
 describe('R37, plan §7: what is no use', () => {
@@ -139,13 +169,14 @@ describe('R37, plan §7: what is no use', () => {
       account_ids: '[]',
       book_ids: '[]',
       category_ids: JSON.stringify(rows.map((row) => row.id)),
-      rows_json: JSON.stringify({ categories: rows }),
+      rows_json: JSON.stringify({
+        type: 'category',
+        category: appForm(main),
+        subcategories: rows.slice(1).map(appForm),
+        savedTitles: [],
+        limits: [],
+      }),
     });
-  });
-
-  it('a Category named only by its own Subcategories, which go too: Sync goes on', () => {
-    expect(theirSubs.length).toBeGreaterThan(0);
-    expect(brake({ categories: ready }, [{ delete_markers: deleted }])).toBeNull();
   });
 
   it('the deleted copy in Recently Deleted from the other Device: Sync goes on', () => {
