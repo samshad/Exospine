@@ -1,5 +1,5 @@
 {
-  "activeProfile": "normal",
+  "activeProfile": "low-cpu",
   "leadAndWorkerPlatform": "claude",
   "profiles": {
     "normal": {
@@ -72,7 +72,7 @@
     "workerStallTimeoutMinutes": 15
   },
   "awayMode": {
-    "enabled": true,
+    "enabled": false,
     "allowAutoMergeGreenPr": true,
     "allowNonMajorDecisions": true,
     "preApprovedPrs": [1005],
