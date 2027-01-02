@@ -86,6 +86,22 @@ export async function entriesWithAttachments(
   return new Set(rows.map((row) => row.entry_id));
 }
 
+/** Which of `ids` have a row or a Delete Marker: what became of them is decided. */
+export async function attachmentsSettled(
+  client: ReadClient,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const json = JSON.stringify(ids);
+  const rows = await client.query<{ id: string }>(
+    `SELECT id FROM entry_attachments WHERE id IN (SELECT value FROM json_each(?))
+      UNION SELECT row_id AS id FROM delete_markers
+      WHERE table_name = 'entry_attachments' AND row_id IN (SELECT value FROM json_each(?))`,
+    [json, json],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 /*
  * The conditions of a link and an unlink. `of` is SQL that gives the Entry's id: a `?` or a column.
  * An Entry's halves are the Entry itself and, for a Transfer, the other one.
