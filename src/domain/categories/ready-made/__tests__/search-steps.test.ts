@@ -2,7 +2,7 @@ import type { CategoryKind } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import { category } from '../../../__tests__/standard-entry-fixtures';
-import { findFull, FULL_LIST, HAIRCUT, labels, search } from './people';
+import { findFull, FULL_LIST, HAIRCUT, id, labels, search } from './people';
 
 /** What a person without a business Book sees, sorted where the spec fixes no order. */
 const find = (text: string, kind: CategoryKind = 'expense') =>
@@ -172,6 +172,21 @@ describe('short and odd texts (R3)', () => {
     expect(clothes).toContain('Clothes in Clothing');
     expect(find('H&M')).toEqual([]);
     expect(find('H&M clothes')).toEqual(clothes);
+  });
+
+  it.each([
+    ['Category', null, 'H&M'],
+    ['Subcategory', 'cat-clothing', 'H&M in Clothing'],
+  ])('finds the person\'s own %s "H&M" by "H&M" and by "h" (R3)', (_level, parentId, label) => {
+    const own = category('own-shop', {
+      name: 'H&M',
+      parentId: parentId === null ? null : id(parentId),
+      sortOrder: 99,
+    });
+    const people = [...FULL_LIST, own];
+    expect(findFull('H&M', people)).toEqual([label]);
+    expect(findFull('h&m', people)).toEqual([label]);
+    expect(findFull('h', people)).toContain(label);
   });
 
   it.each(['', '   ', '&', '- ! ?'])('takes the text "%s" without failing', (text) => {

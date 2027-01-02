@@ -151,6 +151,12 @@ describe('the Category that leads the Entry form', () => {
     expect(lead(FULL_LIST)).toMatchObject({ id: 'cat-business-costs', name: 'Business Costs' });
   });
 
+  it('is Business Costs for an old Entry in an archived business Book only if on offer (R23)', () => {
+    const stored = offered('without it', { keep: [id('cat-business-costs')] });
+    expect(lead(stored)).toMatchObject({ id: 'cat-business-costs' });
+    expect(lead(offered('without it'))).toBeNull();
+  });
+
   it('is none for Income (R23)', () => {
     expect(lead(FULL_LIST, 'income')).toBeNull();
   });
