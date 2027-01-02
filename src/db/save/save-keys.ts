@@ -88,7 +88,7 @@ export type SaveKey =
 export const saveKeys = {
   preference: (key: string): SaveKey => `preference:${key}`,
   mainCurrency: 'setting:mainCurrency',
-  /** Confirm also writes Cash and Starter Categories, so Set must not replace it. */
+  /** Confirm also writes Cash and the ready-made Categories, so Set must not replace it. */
   confirmMainCurrency: 'setting:mainCurrency:confirm',
   entry: (id: EntryId): SaveKey => `entry:${id}`,
   transfer: (group: string): SaveKey => `transfer:${group}`,
