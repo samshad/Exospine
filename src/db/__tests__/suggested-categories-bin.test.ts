@@ -6,6 +6,7 @@ import {
   buildDeleteBundle,
   type BudgetId,
   type CategoryId,
+  DEFAULT_ACCOUNT_ID,
   type DeleteTarget,
   type EntryId,
   type LoanId,
@@ -19,39 +20,16 @@ import { useUndoGroup } from '../hooks/use-delete-writes';
 import { useRestoreItem } from '../hooks/use-restore-writes';
 import { listCategories } from '../repositories/categories-repository';
 import {
-  deleteCategoryStatements,
-  getCategoryDeleteTarget,
-} from '../repositories/category-delete-repository';
-import {
   deleteBundleStatements,
   listAllBinItems,
 } from '../repositories/recently-deleted-repository';
-import { planRestoreItem } from '../repositories/recently-deleted-restore';
-import { listSavedTitles } from '../repositories/saved-titles-repository';
-import { planAddSuggestedCategories } from '../repositories/suggested-categories-repository';
 import type { Database } from '../startup/start-database';
-import { openBinDatabase, writeBin } from '../testing/bin-fixture';
+import { writeBin } from '../testing/bin-fixture';
 import { testBudget } from '../testing/budget-fixture';
 import { testEntry } from '../testing/entry-fixture';
-import { testLoan } from '../testing/loan-fixture';
+import { loanRow, testLoan } from '../testing/loan-fixture';
 import { wrapperFor } from '../testing/query-wrapper';
-
-const PETS = 'cat-pets' as CategoryId;
-const VET = 'cat-pets-vet' as CategoryId;
-
-const pickOf = (id: CategoryId) => ({
-  hasBusinessBook: false,
-  categoryIds: id === PETS ? [PETS] : [],
-  subcategoryIds: id === VET ? [VET] : [],
-  customSubIds: id === VET ? { [VET]: 'own-vet' as CategoryId } : {},
-});
-
-/** A person with no Categories yet, so that everything ready-made is offered. */
-async function openEmpty() {
-  const database = await openBinDatabase();
-  await writeBin(database, [{ sql: 'DELETE FROM categories', params: [] }]);
-  return database;
-}
+import { openEmpty, PETS, pickOf, VET } from './suggested-categories-bin-setup';
 
 const named = async (database: Database) =>
   (await listCategories(database.client)).map((c) => `${c.id} ${c.name}`).sort();
@@ -186,8 +164,16 @@ describe('R32, plan §8: something deleted that names Pets still blocks its dele
       what: 'a deleted Loan',
       target: {
         type: 'loan',
-        loan: testLoan({ id: 'l1' as LoanId, interestCategoryId: PETS }),
-        entries: [],
+        loan: testLoan({
+          id: 'l1' as LoanId,
+          direction: 'borrowed',
+          startMode: 'account',
+          accountId: DEFAULT_ACCOUNT_ID,
+          interestCategoryId: PETS,
+        }),
+        entries: [
+          loanRow('l1-start', 'l1' as LoanId, 'loan-principal', 100000, { direction: 'inflow' }),
+        ],
       },
     },
   ])('keeps Pets, added again, because of $what', async ({ target }) => {
@@ -207,42 +193,5 @@ describe('R32, plan §8: something deleted that names Pets still blocks its dele
       usage: { deletedItems: 1 },
     });
     expect(await named(database)).toEqual(['cat-pets Pets']);
-  });
-});
-
-describe('R32, plan §8 "Stamp": a Device whose clock is behind', () => {
-  const add = async ({ client }: Database, id: CategoryId, at: number) =>
-    (await planAddSuggestedCategories(client, pickOf(id), utcMillis(at))).statements;
-  const remove = async (database: Database, id: CategoryId, at: number) => {
-    const all = await listCategories(database.client);
-    const category = all.find((c) => c.id === id);
-    if (!category) throw new Error(`no category ${id}`);
-    const titles = await listSavedTitles(database.client);
-    const target = await getCategoryDeleteTarget(database.client, category, all, titles);
-    await writeBin(database, deleteCategoryStatements(target, utcMillis(at), `g${String(at)}`));
-  };
-  const times = async ({ client }: Database, id: CategoryId) =>
-    (
-      await client.query<{ created_at: number; updated_at: number }>(
-        `SELECT created_at, updated_at FROM categories WHERE id = '${id}'`,
-      )
-    )[0];
-
-  it.each([
-    { what: 'Pets', id: PETS },
-    { what: 'Vet', id: VET },
-  ])('keeps $what, added or restored, changed after its newest delete', async ({ id }) => {
-    const database = await openEmpty();
-    if (id === VET) await writeBin(database, await add(database, PETS, 1000));
-    await writeBin(database, await add(database, id, 2000));
-    await remove(database, id, 9000);
-    await writeBin(database, await add(database, id, 5000));
-    expect(await times(database, id)).toEqual({ created_at: 5000, updated_at: 9001 });
-
-    await remove(database, id, 20000);
-    const plan = await planRestoreItem(database.client, `g9000:${id}`, utcMillis(5000));
-    await writeBin(database, plan.statements);
-
-    expect((await times(database, id))?.updated_at).toBeGreaterThan(20000);
   });
 });
