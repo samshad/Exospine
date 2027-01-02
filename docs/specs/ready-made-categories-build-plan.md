@@ -88,7 +88,7 @@ Estimates, not measured. Each ticket reports the number that `npm run build:stri
 4. Equal score: main before Subcategory, then the order of the list.
 5. Words are found by id, else by the same name (`nameKey`) and Kind under the same kind of parent. So a person's own "Pets" finds "vet".
 6. Words of a ready-made Subcategory the person lacks count for its Category. Words of a ready-made Category they lack count for its stand-in (R11), else for nothing.
-7. Archived ones are never found.
+7. Archived ones are never found, except in the filter of the Custom report: that list shows them under "Archived", so there they are found by name too (an option, off everywhere else).
 
 **Loading.** About 41 kB with words, 9 kB compressed, in a chunk of its own. New `src/components/domain/use-category-search.ts` (built in F1a) loads it when a picker mounts. Until it is there, or when loading fails, the field works on names alone, as today, and the next typed letter tries again. Offline it comes from the precache like every other chunk.
 
