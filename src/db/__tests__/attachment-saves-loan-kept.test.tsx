@@ -29,7 +29,11 @@ afterEach(() => {
 const NOT_ADDED = 'The attachment was not added, because your change to the entry was not saved.';
 
 /** `e1` as somebody else left it, at $120.00, and its Loan side as the payment of $45.00 made it. */
-const THEIRS = { posted: [paymentAt(12000), PRINCIPAL, NEIGHBOUR], waiting: 95500 };
+const THEIRS = {
+  posted: [paymentAt(12000), PRINCIPAL, NEIGHBOUR],
+  waiting: 95500,
+  payments: ['e1'],
+};
 
 /** Finished photos on the open form of `e1`; `leave` leaves the form. */
 async function addPhotos(app: Saves, names: readonly string[]) {

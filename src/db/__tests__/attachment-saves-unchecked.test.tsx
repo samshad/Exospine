@@ -16,7 +16,7 @@ import { openSaves, type Saves } from './helpers/attachment-saves';
 import { links, money, NEIGHBOUR, NEIGHBOUR_LINK, trashed } from './helpers/attachment-saves-rows';
 import { breakReadsFromWrite } from './helpers/attachment-saves-r2';
 import { createWorld, tick } from './helpers/sync-devices';
-import { date, INSTALLMENTS, LOAN, waitingAmounts } from './loan-action-setup';
+import { date, INSTALLMENTS, LOAN, loanRows, waitingAmounts } from './loan-action-setup';
 
 const world = createWorld();
 afterEach(() => {
@@ -56,7 +56,10 @@ const savePayment = (app: Saves, add: string[]) => {
   );
 };
 
-/** The payment and the neighbour as stored, once each, and what the Installments still wait for. */
+/**
+ * The payment and the neighbour as stored, once each, what the Installments still wait for, and that
+ * the payment belongs to the Loan.
+ */
 async function expectPaidOnce(app: Saves) {
   const rows = await money(app.device);
   expect(rows.filter((row) => /^(e1|other) /.test(row))).toEqual([
@@ -65,6 +68,10 @@ async function expectPaidOnce(app: Saves) {
   ]);
   const waiting = await waitingAmounts(app.device.database.client as DbClient);
   expect(waiting.reduce((sum, one) => sum + one, 0)).toBe(95500);
+  const payments = (await loanRows(app.device.database.client as DbClient)).filter(
+    (row) => row.kind === 'loan-payment' && row.status === 'posted',
+  );
+  expect(payments.map((row) => row.id)).toEqual(['e1']);
 }
 
 describe('a $45.00 payment saved with a finished photo, and reads fail from the save on', () => {
