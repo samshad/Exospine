@@ -6,8 +6,6 @@ import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
-import { memoryStart } from './render-app';
-
 export const PATH = '/settings/categories/suggested';
 export const NOTHING_LEFT = 'You already have every suggested category.';
 
@@ -28,6 +26,8 @@ export const own = (id: string, name: string, over: Partial<Category> = {}): Cat
   testCategory({ id: id as CategoryId, name, sortOrder: 50, ...over });
 
 export const owned = (...categories: Category[]): Statement[] => categorySeed(categories);
+
+export const OWN_PETS = owned(own('x-pets', 'Pets'));
 
 export const box = (name: string) => screen.getByRole('checkbox', { name });
 export const noBox = (name: string) => screen.queryByRole('checkbox', { name });
@@ -78,13 +78,6 @@ export async function listed(kind: 'Expense' | 'Income') {
   return within(section)
     .getAllByRole('link')
     .map((link) => link.textContent);
-}
-
-/** One database for every render, as one Device keeps its own across a reload. */
-export function device(seed: readonly Statement[]) {
-  const base = memoryStart(seed);
-  let opened: ReturnType<typeof base> | undefined;
-  return () => (opened ??= base());
 }
 
 /** 3 ready-made Categories with 14 Subcategories (all of Insurance but "Other insurance"). */

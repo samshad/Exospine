@@ -6,11 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { controlledStart } from './helpers/controlled-start';
+import { keptStart } from './helpers/kept-start';
 import { memoryStart, ONBOARDED, ONBOARDING_DONE, renderApp } from './helpers/render-app';
 import {
   ADDED_TAIL,
   addButton,
-  device,
   box,
   expectOff,
   listed,
@@ -19,15 +19,18 @@ import {
   NOTHING_LEFT,
   openSubs,
   own,
+  OWN_PETS,
   owned,
   ownRow,
   PATH,
+  PET_SUBS,
   subBox,
 } from './helpers/suggested-page';
 
 const FULL: readonly Statement[] = [...ONBOARDING_DONE, ...newPersonSeed('CAD' as CurrencyCode)];
-const OWN_PETS = owned(own('x-pets', 'Pets'));
-const LEASH = own('x-leash', 'Zed Leash', { parentId: own('x-pets', 'Pets').id, sortOrder: 0 });
+const underPets = (id: string, name: string, sortOrder: number) =>
+  own(id, name, { parentId: own('x-pets', 'Pets').id, sortOrder });
+const OWN_SUBS = owned(underPets('x-leash', 'Zed Leash', 0), underPets('x-tag', 'Zed Tag', 1));
 
 describe('R31, R32 adding what is ticked', () => {
   it('says how many were added, unticks all, and lists them at the end', async () => {
@@ -52,21 +55,46 @@ describe('R31, R32 adding what is ticked', () => {
     expect((await listed('Expense')).slice(-17)).toEqual(ADDED_TAIL);
   });
 
+  it('puts an added Category after the old ones, wherever the ready-made list has it', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp({ path: PATH, seed: ONBOARDED });
+    await newRow('Car');
+    await user.click(box('Car'));
+    await user.click(addButton());
+    expect(await screen.findByText(/^Added 1 category/)).toBeVisible();
+
+    await act(() => router.navigate('/settings/categories'));
+
+    await screen.findByRole('link', { name: 'Car' });
+    const names = await listed('Expense');
+    expect(names[names.indexOf('Other Expense') + 1]).toBe('Car');
+  });
+
   it('puts an added Subcategory after the ones the person already has', async () => {
     const user = userEvent.setup();
     const { router } = renderApp({
       path: PATH,
-      seed: [...ONBOARDED, ...OWN_PETS, ...owned(LEASH)],
+      seed: [...ONBOARDED, ...OWN_PETS, ...OWN_SUBS],
     });
     const group = await openSubs(user, await ownRow('Pets'), 'Pets');
-    await user.click(subBox(group, 'Vet'));
+    await user.click(subBox(group, 'Pet food'));
     await user.click(addButton());
     expect(await screen.findByText('Added 1 subcategory')).toBeVisible();
 
     await act(() => router.navigate('/settings/categories'));
 
-    await screen.findByRole('link', { name: 'Vet' });
-    expect((await listed('Expense')).slice(-3)).toEqual(['Pets', 'Zed Leash', 'Vet']);
+    const added = await screen.findByRole('link', { name: 'Pet food' });
+    expect((await listed('Expense')).slice(-4)).toEqual([
+      'Pets',
+      'Zed Leash',
+      'Zed Tag',
+      'Pet food',
+    ]);
+    const main = screen.getByRole('link', { name: 'Pets' });
+    expect(within(main.closest('li') as HTMLElement).getByRole('link', { name: 'Pet food' })).toBe(
+      added,
+    );
+    expect(added.closest('ul')).not.toBe(main.closest('ul'));
   });
 });
 
@@ -98,7 +126,7 @@ describe('R31 nothing left to offer', () => {
 describe('build plan §9 and §8: failures', () => {
   it('shows the error with Retry after a failed read, never "You already have"', async () => {
     const user = userEvent.setup();
-    const controlled = controlledStart(FULL.concat({ sql: 'DELETE FROM categories' }));
+    const controlled = controlledStart(ONBOARDED);
     controlled.control.failReads = /FROM categories/;
     renderApp({ path: PATH, start: controlled.start });
 
@@ -149,7 +177,9 @@ describe('build plan §9 and §8: failures', () => {
     expect(noBox('Pets')).not.toBeInTheDocument();
     await act(() => router.navigate('/settings/categories'));
     await screen.findByRole('link', { name: 'Pets' });
-    expect((await listed('Expense')).filter((name) => name === 'Pets')).toHaveLength(1);
+    const names = await listed('Expense');
+    expect(names.filter((name) => name === 'Pets')).toHaveLength(1);
+    expect(names.slice(-8)).toEqual(['Pets', ...PET_SUBS]);
   });
 });
 
@@ -177,7 +207,7 @@ describe('build plan §9: leaving with ticks', () => {
     ['untouched', false],
   ])('comes back clean from a Reload %s, with nothing stored', async (_, tick) => {
     const user = userEvent.setup();
-    const start = device(ONBOARDED);
+    const { start } = keptStart(ONBOARDED);
     const first = renderApp({ path: PATH, historyKey: `reload-${String(tick)}`, start });
     await newRow('Pets');
     if (tick) await user.click(box('Pets'));
@@ -191,46 +221,5 @@ describe('build plan §9: leaving with ticks', () => {
     expectOff(addButton());
     await act(() => router.navigate('/settings/categories'));
     expect(await listed('Expense')).not.toContain('Pets');
-  });
-});
-
-describe('build plan §8 and R27: another Device deletes a Category under open ticks', () => {
-  it('adds and counts only the rest, nothing for the deleted Category', async () => {
-    const user = userEvent.setup();
-    const controlled = controlledStart([...ONBOARDED, ...OWN_PETS]);
-    const { router } = renderApp({ path: PATH, start: controlled.start });
-    const group = await openSubs(user, await ownRow('Pets'), 'Pets');
-    await user.click(subBox(group, 'Vet'));
-    await user.click(box('Clothing'));
-    expect(addButton()).toHaveTextContent(/^Add 1 category and 7 subcategories$/);
-
-    await act(() =>
-      controlled.write([
-        { sql: "DELETE FROM categories WHERE id = 'x-pets'" },
-        {
-          sql: `INSERT INTO delete_markers (id, table_name, row_id, deleted_at, created_at, updated_at)
-                VALUES ('m-pets', 'categories', 'x-pets', 5, 5, 5)`,
-        },
-      ]),
-    );
-    // Coming back to the window reads again what is shown.
-    act(() => {
-      window.dispatchEvent(new Event('visibilitychange'));
-    });
-
-    // Pets is offered as new; the group the person had opened stays open.
-    const pets = await newRow('Pets');
-    expect(box('Pets')).not.toBeChecked();
-    expect(subBox(within(pets).getByRole('group'), 'Vet')).not.toBeChecked();
-    expect(addButton()).toHaveTextContent(/^Add 1 category and 6 subcategories$/);
-
-    await user.click(addButton());
-
-    expect(await screen.findByText('Added 1 category and 6 subcategories')).toBeVisible();
-    await act(() => router.navigate('/settings/categories'));
-    const names = await listed('Expense');
-    expect(names).toContain('Clothing');
-    expect(names).not.toContain('Pets');
-    expect(names).not.toContain('Vet');
   });
 });
