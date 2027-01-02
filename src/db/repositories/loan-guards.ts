@@ -66,11 +66,14 @@ export const entryStandsAs = ({
   params: [id, createdAt, amount, loanInterestAmount],
 });
 
-/** The Entry is there, whatever its stamp. */
-export const entryExists = (id: EntryId): SqlFragment => ({
-  sql: 'EXISTS (SELECT 1 FROM entries WHERE id = ?)',
-  params: [id],
+/** The Entry is there, whatever its stamp. `of` is SQL that gives its id: a `?` or a column. */
+export const entryExistsFor = (of: SqlFragment): SqlFragment => ({
+  sql: `EXISTS (SELECT 1 FROM entries WHERE id = ${of.sql})`,
+  params: of.params,
 });
+
+/** {@link entryExistsFor} a known id. */
+export const entryExists = (id: EntryId): SqlFragment => entryExistsFor({ sql: '?', params: [id] });
 
 /** The Entry was written: it is there, or was and has its Delete Marker. */
 export const entryLanded = (id: EntryId): SqlFragment => ({

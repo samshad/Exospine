@@ -10,6 +10,7 @@ import {
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { gated } from './guarded-delete-statements';
+import { entryExistsFor } from './loan-guards';
 import { guardedMarkerStatement, markerStands } from './marker-statements';
 import { placeholders, SET_STAMP, type SqlFragment, wherePart } from './sql-fragment';
 import { ATTACHMENT_COLUMNS } from './table-columns';
@@ -77,11 +78,6 @@ const halvesWhere = (of: string) =>
   `FROM entries e JOIN entries h ON h.id = e.id OR h.transfer_group = e.transfer_group
     WHERE e.id = ${of}`;
 
-const entryStored = (of: SqlFragment): SqlFragment => ({
-  sql: `EXISTS (SELECT 1 FROM entries WHERE id = ${of.sql})`,
-  params: of.params,
-});
-
 /** An Account row that is missing counts as open. */
 const noHalfOnClosedAccount = (of: SqlFragment): SqlFragment => ({
   sql: `NOT EXISTS (SELECT 1 ${halvesWhere(of.sql)}
@@ -109,7 +105,7 @@ export function linkAttachmentStatement(attachment: Attachment): Statement {
         WHERE table_name = 'entry_attachments' AND row_id = ?)`,
       params: [id],
     },
-    entryStored(entry),
+    entryExistsFor(entry),
     noHalfOnClosedAccount(entry),
     roomForOneMore(entry),
   );
@@ -137,7 +133,7 @@ export function linkAttachmentStatement(attachment: Attachment): Statement {
  */
 export function unlinkAttachmentStatements(id: string, stamp: UtcMillis): Statement[] {
   const entry: SqlFragment = { sql: 'entry_attachments.entry_id', params: [] };
-  const removable = wherePart(entryStored(entry), noHalfOnClosedAccount(entry));
+  const removable = wherePart(entryExistsFor(entry), noHalfOnClosedAccount(entry));
   const marker = deleteMarker(
     'attachment',
     { table: 'entry_attachments', id, updatedAt: stamp },
