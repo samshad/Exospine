@@ -1,6 +1,6 @@
 /** "Not sure" and "More" in the Entry form, for a person without a business Book (#987). */
 import type { Statement } from '@/db';
-import { within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -203,6 +203,23 @@ describe('"More" in the Entry form', () => {
     const row = await saveOne(app, form);
     expect(row).toMatchObject({ category_id: 'cat-pets', subcategory_id: null });
     expect((await reopened(app, row.id)).chosen()).toEqual(['Pets']);
+  });
+
+  it('empties its search on Escape and closes alone on the next one (R10, R15)', async () => {
+    const { app, form } = await newEntry(FULL_PERSON);
+    const more = await openMore(app.user, form);
+    const field = within(more).getByRole('searchbox', { name: 'Search categories' });
+    await app.user.type(field, 'haircut');
+
+    await app.user.keyboard('{Escape}');
+    expect(field).toHaveValue('');
+    expect(more).toBeInTheDocument();
+
+    await app.user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(more).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog', { name: 'New entry' })).toBeInTheDocument();
   });
 
   it('has the same search, and saves a Subcategory found in it (R6, R15)', async () => {
