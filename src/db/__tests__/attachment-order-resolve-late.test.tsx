@@ -102,20 +102,21 @@ const PRESSES = [
   {
     press: 'Mark paid',
     paidOn: '2026-12-10',
+    answer: expect.anything() as unknown,
     prepare: ({ app, hooks }: Setup) => markPaid(app, hooks),
   },
   {
     press: 'Auto-pay',
     paidOn: '2026-12-05',
+    answer: { paid: 1, goalStops: 0 },
     prepare: ({ hooks }: Setup) =>
       Promise.resolve(() => hooks.current.run.mutateAsync({ today: day('2026-12-10') })),
   },
 ];
 
 const LINKS = [
-  // Auto-pay beside a held write is left out: it pays nothing there (QA3 R2 report).
-  { state: 'its write is held', arrive: linkHeld, presses: PRESSES.slice(0, 1) },
-  { state: 'storage keeps it', arrive: linkKept, presses: PRESSES },
+  { state: 'its write is held', arrive: linkHeld },
+  { state: 'storage keeps it', arrive: linkKept },
 ];
 
 async function expectLinkedOnce(app: Saves) {
@@ -127,21 +128,23 @@ async function expectLinkedOnce(app: Saves) {
   expect(app.drive.calls).not.toContain('trash');
 }
 
-describe.each(LINKS)('the late link of a bill, while $state', ({ arrive, presses }) => {
-  it.each(presses)(
+describe.each(LINKS)('the late link of a bill, while $state', ({ arrive }) => {
+  it.each(PRESSES)(
     '$press makes one payment and one next',
-    async ({ paidOn, prepare }) => {
+    async ({ paidOn, answer, prepare }) => {
       const setup = await billWithUpload();
       const work = await prepare(setup);
       const goOn = await arrive(setup);
       expect(await links(setup.app.device)).toEqual([NEIGHBOUR_LINK]);
 
       let failed: unknown = null;
+      let said: unknown = null;
       let pressed: Promise<unknown> = Promise.resolve();
       await act(async () => {
-        pressed = work().catch((reason: unknown) => {
-          failed = reason;
-        });
+        pressed = work().then(
+          (value) => (said = value),
+          (reason: unknown) => (failed = reason),
+        );
         await pause();
       });
       await act(goOn);
@@ -149,6 +152,7 @@ describe.each(LINKS)('the late link of a bill, while $state', ({ arrive, presses
       await expectLinkedOnce(setup.app);
 
       expect(failed).toBeNull();
+      expect(said).toEqual(answer);
       expect(await stored(setup.app)).toEqual(withNeighbour(line('e1', 'posted', paidOn), NEXT));
     },
     20_000,
