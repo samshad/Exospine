@@ -1,9 +1,10 @@
 import type { Migration } from './migrate';
+import { syncTriggers } from './sync-triggers';
 
 /**
  * The 16 synced tables as they are at this migration, each with the key of a row's item. Written
- * out here because a migration never changes: a later table needs triggers of its own, and so does
- * a table that a later migration makes anew, since dropping a table drops its triggers. A Transfer
+ * out here because a migration never changes: a later migration calls `syncTriggers` for a new
+ * table, and again for a table it makes anew, since dropping a table drops its triggers. A Transfer
  * is one item, so its halves go by their group.
  */
 const ITEMS: readonly (readonly [string, (row: string) => string])[] = [
@@ -26,28 +27,6 @@ const ITEMS: readonly (readonly [string, (row: string) => string])[] = [
 ];
 
 /**
- * Raises `seq` and notes the item as changed, with `auto` 0. No `OR REPLACE` or `OR IGNORE`:
- * inside a trigger the conflict rule of the outer statement wins.
- */
-function note(table: string, item: string, when = '1'): string {
-  return `
-    UPDATE sync_state SET value = CAST(value AS INTEGER) + 1 WHERE key = 'seq' AND ${when};
-    INSERT INTO sync_state (key, value) SELECT 'seq', '1'
-      WHERE NOT EXISTS (SELECT 1 FROM sync_state WHERE key = 'seq') AND ${when};
-    DELETE FROM sync_changes WHERE table_name = '${table}' AND item_key = ${item} AND ${when};
-    INSERT INTO sync_changes (table_name, item_key, seq, auto)
-      SELECT '${table}', ${item}, CAST(value AS INTEGER), 0 FROM sync_state
-      WHERE key = 'seq' AND ${when};`;
-}
-
-function trigger(table: string, event: 'INSERT' | 'UPDATE' | 'DELETE', body: string): string {
-  return `CREATE TRIGGER sync_${table}_${event.toLowerCase()} AFTER ${event} ON ${table}
-    WHEN EXISTS (SELECT 1 FROM sync_state WHERE key = 'recording')
-    BEGIN${body}
-    END`;
-}
-
-/**
  * What waits for upload. Both tables stay on the Device. The triggers act only while
  * `sync_state` holds `recording`, so a Device that never joined Sync stores nothing. A change of an
  * item's key marks the old item and the new one.
@@ -66,14 +45,6 @@ export const migration0520SyncState: Migration = {
       auto INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (table_name, item_key)
     )`,
-    ...ITEMS.flatMap(([table, item]) => [
-      trigger(table, 'INSERT', note(table, item('NEW'))),
-      trigger(
-        table,
-        'UPDATE',
-        note(table, item('OLD'), `${item('OLD')} IS NOT ${item('NEW')}`) + note(table, item('NEW')),
-      ),
-      trigger(table, 'DELETE', note(table, item('OLD'))),
-    ]),
+    ...ITEMS.flatMap(([table, item]) => syncTriggers(table, item)),
   ],
 };

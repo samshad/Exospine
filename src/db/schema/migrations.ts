@@ -15,6 +15,7 @@ import { migration0440TaxFilings } from './0440-tax-filings';
 import { migration0441TaxFilingFigures } from './0441-tax-filing-figures';
 import { migration0442EntryTaxFiling } from './0442-entry-tax-filing';
 import { migration0520SyncState } from './0520-sync-state';
+import { migration0550EntryAttachments } from './0550-entry-attachments';
 import type { Migration } from './migrate';
 
 /** Every migration the app knows. One line each, append only, sorted A to Z by id. */
@@ -36,4 +37,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0441TaxFilingFigures,
   migration0442EntryTaxFiling,
   migration0520SyncState,
+  migration0550EntryAttachments,
 ];

@@ -99,11 +99,14 @@ export const FORGET_DRIVE_NOTES: readonly Statement[] = [
   FORGET_SEEN_FILES,
 ];
 
-/** The changed items a person knows of: markers and Recently Deleted copies are not counted. */
+/**
+ * The changed items a person knows of: markers and Recently Deleted copies are not counted, nor
+ * are Attachments, whose Entry is stamped with them.
+ */
 export async function countWaiting(client: ReadClient): Promise<number> {
   const rows = await client.query<{ n: number }>(
     `SELECT COUNT(*) AS n FROM sync_changes
-     WHERE table_name NOT IN ('delete_markers', 'recently_deleted')`,
+     WHERE table_name NOT IN ('delete_markers', 'recently_deleted', 'entry_attachments')`,
   );
   return rows[0]?.n ?? 0;
 }
