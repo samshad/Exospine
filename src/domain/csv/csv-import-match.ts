@@ -182,12 +182,15 @@ export function resolveCategoriesForRows(
     const nk = nameKey(catName);
     const rowKind: CategoryKind =
       r.categoryKind ?? (r.direction === 'inflow' ? 'income' : 'expense');
+    const builtIn = UTILITIES_NAMES.includes(nk) ? utilities : undefined;
     let main =
       existingCategories.find(
         (c) => c.parentId === null && c.kind === rowKind && nameKey(c.name) === nk,
       ) ??
-      (UTILITIES_NAMES.includes(nk) && rowKind === 'expense' ? utilities : undefined) ??
+      (rowKind === 'expense' ? builtIn : undefined) ??
       existingCategories.find((c) => c.parentId === null && nameKey(c.name) === nk) ??
+      // Money in without a Kind in the file may be a refund of a bill.
+      ((r.categoryKind ?? fileKinds.get(nk)) !== 'income' ? builtIn : undefined) ??
       createdMain.get(nk);
 
     if (!main) {
