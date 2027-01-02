@@ -21,6 +21,8 @@ export interface CategoryLimitsData extends LoadState {
   readonly categories: readonly Category[];
   /** The Subcategories with spending in the current period. */
   readonly spent: ReadonlySet<CategoryId>;
+  /** Limits removed since the page opened: their rows stay until it is left. */
+  readonly removed: ReadonlySet<CategoryId>;
   readonly mode: LimitMode;
   readonly converting: boolean;
   readonly expanded: ReadonlySet<CategoryId>;

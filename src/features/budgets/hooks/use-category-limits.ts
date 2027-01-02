@@ -91,6 +91,7 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
   const { failedSinceIdle, unsavedCount } = useSaveState();
   const [expanded, setExpanded] = useState<ReadonlySet<CategoryId>>(new Set());
   const [editingId, setEditingId] = useState<CategoryId | null>(null);
+  const [removed, setRemoved] = useState<ReadonlySet<CategoryId>>(new Set());
   const session = useEditorSession(() => {
     setEditingId(null);
   }, false);
@@ -107,7 +108,10 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
     totalAmountText(amount, currency, { settings }),
   );
   const limited = limits?.map((limit) => limit.categoryId) ?? [];
-  const hidden = hiddenCategories(categories, help, { keep: limited, filter: true });
+  const hidden = hiddenCategories(categories, help, {
+    keep: [...limited, ...removed],
+    filter: true,
+  });
   const model =
     ready && budget !== null && limits !== undefined
       ? limitsPage(budget, limits, categories, format, hidden)
@@ -127,6 +131,7 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
     if (budget === null || editing?.limit === undefined || isHeld()) return;
     const { limit, category: target } = editing;
     const under = { limitMode: mode, currency: budget.currency };
+    setRemoved((ids) => new Set(ids).add(target.id));
     runUndoable(session.run, {
       write: async () => {
         await remove.mutateAsync({ budgetId: budget.id, categoryId: target.id });
@@ -187,6 +192,7 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
     model,
     categories,
     spent,
+    removed,
     mode,
     converting: convert.isPending,
     expanded,

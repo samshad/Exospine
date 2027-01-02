@@ -16,8 +16,9 @@ import {
 } from '../model/category-limits-text';
 import type { AllocatedModel, LimitCardModel } from '../model/category-limits-rows';
 import { isLongList, longList } from '../model/long-category-list';
-import { CategoryLimitRow, SearchableList } from './CategoryLimitRow';
+import { CategoryLimitRow } from './CategoryLimitRow';
 import { LimitDialog } from './LimitDialog';
+import { SearchableList } from './SearchableList';
 
 /** "Allocated · sum / target" over a bar that turns to the over band, with a badge, when the limits pass the Budget. */
 function AllocatedBar({ allocated }: { allocated: AllocatedModel }) {
@@ -52,6 +53,7 @@ function LimitCards({
   const stay = new Set([
     ...cards.flatMap(({ subs }) => subs.filter((sub) => sub.hasLimit).map((sub) => sub.id)),
     ...data.spent,
+    ...data.removed,
   ]);
   const cardsFor = (found: ReadonlySet<CategoryId> | null) =>
     long

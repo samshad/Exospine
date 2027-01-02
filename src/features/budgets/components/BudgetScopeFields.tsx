@@ -13,7 +13,7 @@ import {
   SCOPE_MODES,
 } from '../model/budget-scope';
 import { isLongList, longList } from '../model/long-category-list';
-import { SearchableList, ShowSubcategoriesButton } from './CategoryLimitRow';
+import { SearchableList, ShowSubcategoriesButton } from './SearchableList';
 
 /** One labelled checkbox row of a pick list. */
 export function CheckRow({
