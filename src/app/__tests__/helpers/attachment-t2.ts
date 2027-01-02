@@ -1,9 +1,6 @@
 /** Small steps for the tests of Attachments on Entries of every kind, beside the shared setup. */
 import { screen, waitFor, within } from '@testing-library/react';
 
-import { DEFAULT_ACCOUNT_ID } from '@/domain';
-
-import { SAVINGS } from '../../../db/__tests__/helpers/attachment-saves-rows';
 import {
   type AttachmentScreen,
   openMoreOptions,
@@ -12,9 +9,6 @@ import {
   section,
 } from './attachment-screen';
 import { SLOW } from './sync-screen';
-
-export const CASH_ID: string = DEFAULT_ACCOUNT_ID;
-export const SAVINGS_ID: string = SAVINGS;
 
 export const closed = (accountId: string) => ({
   sql: 'UPDATE accounts SET is_closed = 1 WHERE id = ?',

@@ -35,18 +35,21 @@ describe('Attachments in the summary of More options', () => {
     },
   );
 
-  it('counts the files picked and not saved yet', async () => {
-    const app = await openAttachments(world, 'entry');
+  it.each(['newEntry', 'entry'] as const)(
+    'counts the files picked on %s and not saved yet',
+    async (editor) => {
+      const app = await openAttachments(world, editor);
 
-    await pick(app.user, 'File', { name: 'one.png' });
-    await uploaded(app, 'one.png');
-    expect(await shutSummary(app)).toEqual(['1 attachment']);
+      await pick(app.user, 'File', { name: 'one.png' });
+      await uploaded(app, 'one.png');
+      expect(await shutSummary(app)).toEqual(['1 attachment']);
 
-    await reopenMore(app);
-    await pick(app.user, 'File', { name: 'two.png' });
-    await uploaded(app, 'two.png');
-    expect(await shutSummary(app)).toEqual(['2 attachments']);
-  });
+      await reopenMore(app);
+      await pick(app.user, 'File', { name: 'two.png' });
+      await uploaded(app, 'two.png');
+      expect(await shutSummary(app)).toEqual(['2 attachments']);
+    },
+  );
 
   it('counts the stored files less the removals not saved yet', async () => {
     const app = await openAttachments(world, 'entry', {
