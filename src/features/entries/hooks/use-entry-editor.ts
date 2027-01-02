@@ -138,9 +138,8 @@ export function useEntryEditor(options: EntryEditorOptions): {
     onConverting: options.onConverting ?? (() => undefined),
   });
 
-  // The Account an Entry already sits on stays choosable even once closed (02 §4.4).
-  const pickerAccounts = openStoredAccount(accountList, shownRow);
-  const own = [accounts, categories, books, mainCurrency, editing ? storedQuery : primaryAccount];
+  const opened = editing ? storedQuery : primaryAccount;
+  const own = [accounts, categories, books, mainCurrency, opened, lookups.helpQuery];
   // A Goal from the address is judged by its currency: no save before it is read.
   const queries = [...own, ...lookups.taxQueries, ...lookups.goalQueriesFor(opening?.goal)];
   const status = editorStatus(foldQueryStatus(queries), currency !== null);
@@ -232,8 +231,10 @@ export function useEntryEditor(options: EntryEditorOptions): {
     dirty,
     copyTargets: targets,
     defaultCopyTarget: defaultCopyTarget(targets),
-    accounts: pickerAccounts,
+    // The Account an Entry already sits on stays choosable even once closed (02 §4.4).
+    accounts: openStoredAccount(accountList, shownRow),
     categories: categoryList,
+    help: lookups.help,
     books: bookList,
     canUseOriginalDate: stored !== null,
     accountMissing: missing,

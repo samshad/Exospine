@@ -5,6 +5,7 @@ import {
   useBooks,
   useBudgets,
   useCategories,
+  useCategoryHelp,
   useFinancedStartIds,
   useGoals,
   useLoans,
@@ -22,6 +23,7 @@ import {
   bookKindOf,
   type Budget,
   type Category,
+  type CategoryHelp,
   type AccountId,
   type CivilDate,
   type CurrencyCode,
@@ -77,6 +79,7 @@ export function sectionContexts(input: {
   binnedLoanIds?: ReadonlySet<string> | undefined;
   /** Undefined until loaded. */
   categories?: readonly Category[] | undefined;
+  help?: CategoryHelp | undefined;
   /** Every Tax Rate, archived ones included; undefined until loaded. */
   taxRates?: readonly TaxRateRecord[] | undefined;
   /** Whether the Tax switch is on; undefined until loaded. */
@@ -108,6 +111,7 @@ export function sectionContexts(input: {
       ...(input.categories === undefined
         ? {}
         : { categories: input.categories, categoryKind: kindOf(input.categories) }),
+      ...(input.help === undefined ? {} : { help: input.help }),
       ...(input.taxRates === undefined ? {} : { taxRates: input.taxRates }),
       ...(input.taxEnabled === undefined ? {} : { taxEnabled: input.taxEnabled }),
       ...(input.books === undefined ? {} : { bookKind: bookKindOf(input.books) }),
@@ -123,6 +127,7 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
   const accounts = useAccounts();
   const budgets = useBudgets();
   const categories = useCategories();
+  const helpRead = useCategoryHelp(today);
   const openGoals = useGoals();
   const archivedGoals = useArchivedGoals();
   const goals = useMemo(
@@ -189,6 +194,9 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
     marks,
     today,
     openedOn,
+    help: helpRead.help,
+    /** What an editor with a Category choice waits for; a failed read is no error. */
+    helpQuery: { isError: false, isSuccess: helpRead.ready },
     accounts,
     mainCurrency,
     primaryAccount,
@@ -232,6 +240,7 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
         loans,
         binnedLoanIds,
         categories: categories.data,
+        help: helpRead.help,
         taxRates: taxRates.data,
         taxEnabled: taxEnabled.data,
         books: books.data,

@@ -1,6 +1,6 @@
 import { BookPicker, CategoryPicker } from '@/components/domain';
 import { Switch } from '@/components/ui/switch';
-import { NO_CATEGORY_HELP, subcategoryChoices } from '@/domain';
+import { subcategoryChoices } from '@/domain';
 import type { ReactNode } from 'react';
 
 import type { EntryEditorData } from '../model/entry-editor-data';
@@ -34,11 +34,11 @@ export function EntryExtraFields({
                 categories={data.categories}
                 kind={form.mode}
                 value={form.categoryId}
-                help={NO_CATEGORY_HELP}
+                subcategoryId={form.subcategoryId}
+                bookId={form.bookId}
+                help={data.help}
                 level="both"
-                onChange={(id) => {
-                  data.changeCategory(id);
-                }}
+                onChange={data.changeCategory}
                 {...(errors.category === undefined ? {} : { error: errors.category })}
               />
             </div>
