@@ -4,6 +4,7 @@
  * the app's "server state" equivalent; see docs/ARCHITECTURE.md.
  */
 export type { DbError, SqlValue, Statement } from './client/db-client';
+export * from './attachments';
 export * from './budgets';
 export * from './goals';
 export * from './loans';
