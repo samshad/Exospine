@@ -19,8 +19,8 @@ function singular(word: string): string {
   // "buses" and "bonuses", but not "houses".
   if (/^(bus|gas|.+[nprt]us)es$/.test(word)) return word.slice(0, -2);
   if (word.length > 4 && /(ss|x|ch|sh)es$/.test(word)) return word.slice(0, -2);
-  if (/^(bus|gas|.+[nprt]us|.*ss)$/.test(word)) return word;
-  return word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word;
+  if (/^(bus|gas|gis|irs|.+[nprt]us|.*ss)$/.test(word)) return word;
+  return word.length > 2 && word.endsWith('s') ? word.slice(0, -1) : word;
 }
 
 /** The words of a text; the small words count only when there is nothing else. */
@@ -34,8 +34,8 @@ export function splitWords(text: string): Word[] {
 
 export const sameWord = (a: Word, b: Word): boolean => a.single === b.single;
 
-export const beginsWord = (start: Word, word: Word): boolean =>
-  word.typed.startsWith(start.typed) || word.single.startsWith(start.single);
+/** Only what was typed begins a word: the singular "pet" of "pets" must not begin "petrol". */
+export const beginsWord = (start: Word, word: Word): boolean => word.typed.startsWith(start.typed);
 
 /** One letter added, left out or changed, or two neighbours swapped, in words of four or more. */
 function isOneSlip(a: string, b: string): boolean {

@@ -89,12 +89,14 @@ export function searchCategories(
   const typed = splitWords(text);
   if (typed.length === 0) return [];
   const rows = searchRows(categories, options.kind, options.hidden);
+  // Where half of the words are enough, a single letter ("H&M") would find unrelated rows.
+  const longer = typed.filter((word) => word.typed.length > 1);
   const steps = [
     () => run(rows, typed, { slips: false, allWords: true }),
     () => containing(rows, text),
     () => run(rows, typed, { slips: true, allWords: true }),
-    () => run(rows, typed, { slips: false, allWords: false }),
-    () => run(rows, typed, { slips: true, allWords: false }),
+    () => run(rows, longer, { slips: false, allWords: false }),
+    () => run(rows, longer, { slips: true, allWords: false }),
   ];
   for (const step of steps) {
     const found = step();
