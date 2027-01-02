@@ -53,6 +53,10 @@ export function unusedAsShipped(
   const unname = (data: Parameters<typeof namedCategories>[0]): void => {
     for (const id of namedCategories(data)) unused.delete(id);
   };
+  // A live Category with a marker was deleted and put back by a person; restoring makes its two stamps equal again.
+  for (const marker of local.delete_markers) {
+    if (marker.table_name === 'categories') unused.delete(marker.row_id);
+  }
   // All but Categories and their copies is read once; those two can free each other.
   for (const source of sources) {
     for (const row of source.categories) if (!isAsShipped(row)) unused.delete(row.id);

@@ -28,7 +28,7 @@ const FORMS = shippedForms();
 
 /** True when the row is a ready-made Category exactly as one shipped form of it, never stamped since. */
 export function isAsShipped(row: BackupCategoryRow): boolean {
-  // One added from Suggested Categories can stand in its shipped place; only its later stamp shows a person added it.
+  // An added one can stand in its shipped place; its later stamp shows it, until deleted and restored.
   if (row.updated_at !== row.created_at) return false;
   if (row.colour !== null || row.emoji !== null || row.is_archived !== 0) return false;
   return (FORMS.get(row.id) ?? []).some(
