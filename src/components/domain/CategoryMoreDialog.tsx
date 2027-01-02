@@ -36,7 +36,7 @@ export function CategoryMoreDialog({
   onPick,
   onPress,
   onCloseAutoFocus,
-}:CategoryMoreDialogProps) {
+}: CategoryMoreDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
