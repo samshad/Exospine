@@ -1,4 +1,4 @@
-import { totalAmountText, useFormatting } from '@/components/domain';
+import { totalAmountText, useDeviceToday, useFormatting } from '@/components/domain';
 import { heldRows } from '@/components/domain/held-rows';
 import { useCategories, useSaveState } from '@/db';
 import { useBudget, useConvertAllLimits, useRemoveLimit, useUpsertLimit } from '@/db/budgets';
@@ -8,6 +8,7 @@ import {
   type BudgetLimit,
   type Category,
   type CategoryId,
+  hiddenCategories,
   type LimitMode,
   parseLimitInput,
 } from '@/domain';
@@ -15,7 +16,7 @@ import { useEditorSession } from '@/shared/hooks/use-editor-session';
 import { useHoldsAny } from '@/shared/hooks/use-held-saves';
 import { SAVED_TEXT } from '@/shared/lib/common-texts';
 import { toggledInSet } from '@/shared/lib/list-sets';
-import { loadState } from '@/shared/lib/load-status';
+import { foldQueryStatus, loadState } from '@/shared/lib/load-status';
 import { toastIfNotKept, UncheckedSaveError } from '@/shared/lib/retrying-save';
 import { runUndoable } from '@/shared/lib/archive-toggle';
 import { PAGE_UNCHECKED_TEXT } from '@/shared/lib/unchecked-text';
@@ -26,6 +27,8 @@ import { saveFailedText } from '../model/budget-messages';
 import type { CategoryLimitsData } from '../model/category-limits-data';
 import { limitEditing, limitsFormat, limitsPage } from '../model/category-limits-rows';
 import { LIMITS_CONVERT_FAILED_TEXT, limitRemovedText } from '../model/category-limits-text';
+
+import { useCategoryListHelp } from './use-category-list-help';
 
 const NO_CATEGORIES: readonly Category[] = [];
 
@@ -88,6 +91,7 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
   const { failedSinceIdle, unsavedCount } = useSaveState();
   const [expanded, setExpanded] = useState<ReadonlySet<CategoryId>>(new Set());
   const [editingId, setEditingId] = useState<CategoryId | null>(null);
+  const [removed, setRemoved] = useState<ReadonlySet<CategoryId>>(new Set());
   const session = useEditorSession(() => {
     setEditingId(null);
   }, false);
@@ -96,12 +100,22 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
   const budget = loaded?.budget ?? null;
   const limits = loaded?.limits;
   const categories = categoriesQuery.data ?? NO_CATEGORIES;
+  const today = useDeviceToday();
+  // Off until the Budget is read: `ready` would latch without its spending.
+  const { ready, help, spent } = useCategoryListHelp(budget, today, budget !== null);
   const info = budget === null ? null : findCurrency(budget.currency);
   const format = limitsFormat(info, marks, (amount, currency) =>
     totalAmountText(amount, currency, { settings }),
   );
+  const limited = limits?.map((limit) => limit.categoryId) ?? [];
+  const hidden = hiddenCategories(categories, help, {
+    keep: [...limited, ...removed],
+    filter: true,
+  });
   const model =
-    budget !== null && limits !== undefined ? limitsPage(budget, limits, categories, format) : null;
+    ready && budget !== null && limits !== undefined
+      ? limitsPage(budget, limits, categories, format, hidden)
+      : null;
   const mode = budget?.limitMode ?? 'fixed';
   const editing = limitEditing(categories, limits, editingId, mode, info, marks);
   // Asked at the press too, which can come before the button is drawn off.
@@ -117,6 +131,7 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
     if (budget === null || editing?.limit === undefined || isHeld()) return;
     const { limit, category: target } = editing;
     const under = { limitMode: mode, currency: budget.currency };
+    setRemoved((ids) => new Set(ids).add(target.id));
     runUndoable(session.run, {
       write: async () => {
         await remove.mutateAsync({ budgetId: budget.id, categoryId: target.id });
@@ -171,9 +186,13 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
 
   return {
     ...loadState([query, categoriesQuery]),
+    status: foldQueryStatus([query, categoriesQuery, { isError: false, isSuccess: ready }]),
     budget,
     gone: query.isSuccess && loaded === null,
     model,
+    categories,
+    spent,
+    removed,
     mode,
     converting: convert.isPending,
     expanded,
