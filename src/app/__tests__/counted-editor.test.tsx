@@ -75,7 +75,8 @@ it('"Undo" within the 5 seconds takes the strip away', async () => {
   const app = await openCountedApp('/entries', SEED);
   await app.user.click(await screen.findByRole('button', { name: /chq-old/ }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Edit entry' }));
-  await app.user.click(await dialog.findByRole('button', { name: 'Delete' }));
+  await dialog.findByLabelText('Amount');
+  await app.user.click(dialog.getByRole('button', { name: 'Delete' }));
   await app.strip(words('Chequing', WAS, '$2,390.17 CAD'));
   await app.user.click(screen.getByRole('button', { name: 'Undo' }));
   await app.noStrip();

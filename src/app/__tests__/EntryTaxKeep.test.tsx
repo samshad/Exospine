@@ -215,6 +215,7 @@ describe('A taxed Entry deleted and restored, and its rate (stories 84, 30, 31)'
       tax_is_manual: 0,
     };
     await waitFor(async () => {
+      expect(dialog).not.toBeInTheDocument();
       expect(await rows()).toEqual([columns(saved)]);
     });
     const refuse = async (usedBy: string) => {
@@ -231,7 +232,9 @@ describe('A taxed Entry deleted and restored, and its rate (stories 84, 30, 31)'
     await refuse('1 entry');
     await act(() => router.navigate('/entries'));
     await user.click(await screen.findByText('Groceries'));
-    await user.click(btn(await screen.findByRole('dialog', { name: 'Edit entry' }), 'Delete'));
+    const editor = await screen.findByRole('dialog', { name: 'Edit entry' });
+    await within(editor).findByLabelText('Amount');
+    await user.click(btn(editor, 'Delete'));
     await waitFor(async () => {
       expect(await rows()).toEqual([]);
     });
