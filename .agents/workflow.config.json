@@ -75,7 +75,7 @@
     "enabled": true,
     "allowAutoMergeGreenPr": true,
     "allowNonMajorDecisions": true,
-    "preApprovedPrs": [],
+    "preApprovedPrs": [1005],
     "queuedIssues": [970, 969, 967, 36, 34, 885, 35, 852],
     "expiresAt": null
   },
