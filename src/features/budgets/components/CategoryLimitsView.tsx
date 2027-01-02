@@ -1,5 +1,6 @@
 import { LoadError, ProgressMeter, usePercentLabel } from '@/components/domain';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import type { CategoryId } from '@/domain';
 import { cn } from 'cn';
 import { Loader2Icon } from 'lucide-react';
 
@@ -13,8 +14,9 @@ import {
   LIMIT_MODES,
   NO_SCOPE_TEXT,
 } from '../model/category-limits-text';
-import type { AllocatedModel } from '../model/category-limits-rows';
-import { CategoryLimitRow } from './CategoryLimitRow';
+import type { AllocatedModel, LimitCardModel } from '../model/category-limits-rows';
+import { isLongList, longList } from '../model/long-category-list';
+import { CategoryLimitRow, SearchableList } from './CategoryLimitRow';
 import { LimitDialog } from './LimitDialog';
 
 /** "Allocated · sum / target" over a bar that turns to the over band, with a badge, when the limits pass the Budget. */
@@ -32,6 +34,60 @@ function AllocatedBar({ allocated }: { allocated: AllocatedModel }) {
         name={ALLOCATED_BAR_LABEL}
       />
     </div>
+  );
+}
+
+const NOTHING_PICKED: ReadonlySet<never> = new Set();
+
+/** One card per Category. A long list has a search, and its Subcategories start closed. */
+function LimitCards({
+  cards,
+  data,
+}: {
+  cards: readonly LimitCardModel[];
+  data: CategoryLimitsData;
+}) {
+  const long = isLongList(cards);
+  const ids = new Set(cards.flatMap(({ main, subs }) => [main.id, ...subs.map((sub) => sub.id)]));
+  const stay = new Set([
+    ...cards.flatMap(({ subs }) => subs.filter((sub) => sub.hasLimit).map((sub) => sub.id)),
+    ...data.spent,
+  ]);
+  const cardsFor = (found: ReadonlySet<CategoryId> | null) =>
+    long
+      ? longList(cards, { stay, opened: data.expanded, found }, NOTHING_PICKED).flatMap(
+          ({ main, subs, closed }) => {
+            const card = cards.find((candidate) => candidate.main.id === main.id);
+            if (card === undefined) return [];
+            const firstId = card.subs.find((sub) => !subs.includes(sub))?.id;
+            return [{ card: { ...card, subs }, closed: { count: closed, firstId } }];
+          },
+        )
+      : cards.map((card) => ({ card, closed: undefined }));
+
+  const list = (drawn: ReturnType<typeof cardsFor>) =>
+    drawn.length > 0 && (
+      <ul className="flex flex-col gap-2">
+        {drawn.map(({ card, closed }) => (
+          <CategoryLimitRow
+            key={card.main.id}
+            card={card}
+            open={data.expanded.has(card.main.id)}
+            closed={closed}
+            onToggle={data.onToggle}
+            onEdit={data.onEdit}
+          />
+        ))}
+      </ul>
+    );
+
+  return (
+    <SearchableList
+      long={long}
+      categories={data.categories.filter((category) => ids.has(category.id))}
+    >
+      {(found) => list(cardsFor(found))}
+    </SearchableList>
   );
 }
 
@@ -76,17 +132,7 @@ export function CategoryLimitsView({ data }: { data: CategoryLimitsData }) {
           {model.cards.length === 0 ? (
             <p className="text-sm text-muted-foreground">{NO_SCOPE_TEXT}</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {model.cards.map((card) => (
-                <CategoryLimitRow
-                  key={card.main.id}
-                  card={card}
-                  open={data.expanded.has(card.main.id)}
-                  onToggle={data.onToggle}
-                  onEdit={data.onEdit}
-                />
-              ))}
-            </ul>
+            <LimitCards cards={model.cards} data={data} />
           )}
         </>
       )}

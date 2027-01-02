@@ -17,6 +17,10 @@ export interface CategoryLimitsData extends LoadState {
   readonly budget: Budget | null;
   readonly gone: boolean;
   readonly model: LimitsPageModel | null;
+  /** All of them, archived ones too. */
+  readonly categories: readonly Category[];
+  /** The Subcategories with spending in the current period. */
+  readonly spent: ReadonlySet<CategoryId>;
   readonly mode: LimitMode;
   readonly converting: boolean;
   readonly expanded: ReadonlySet<CategoryId>;
