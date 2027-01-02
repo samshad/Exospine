@@ -1,0 +1,95 @@
+import { type Category, utcMillis, type UtcMillis } from '@/domain';
+import {
+  planSuggestedCategories,
+  type SuggestedCategoriesPick,
+} from '@/domain/categories/ready-made/suggestions';
+
+import type { ReadClient, Statement } from '../client/db-client';
+import { endOfGroup, listCategories } from './categories-repository';
+import { CATEGORY_COLUMNS } from './table-columns';
+
+export interface AddSuggestedCategoriesResult {
+  readonly categoriesAdded: number;
+  readonly subcategoriesAdded: number;
+}
+
+interface MarkerRow extends Record<string, string | number | null> {
+  row_id: string;
+  deleted_at: number;
+}
+
+function insertSuggestedStatement(
+  category: Category,
+  createdAt: UtcMillis,
+  updatedAt: UtcMillis,
+): Statement {
+  const order = endOfGroup(category.parentId, category.kind, null);
+  return {
+    sql: `INSERT INTO categories (${CATEGORY_COLUMNS.join(', ')})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ${order.sql}, 0, ?, ?)
+      ON CONFLICT(id) DO NOTHING`,
+    params: [
+      category.id,
+      category.name,
+      category.kind,
+      category.parentId,
+      category.colour,
+      category.icon,
+      category.emoji,
+      ...order.params,
+      createdAt,
+      updatedAt,
+    ],
+  };
+}
+
+/**
+ * Recomputes what is still missing against live Categories, then builds the statements to insert
+ * Categories first and Subcategories second. Each row is stamped one above `now` and above its
+ * newest Delete Marker so a Device no longer counts as untouched and a first join keeps the pick.
+ */
+export async function planAddSuggestedCategories(
+  client: ReadClient,
+  input: SuggestedCategoriesPick,
+  now: UtcMillis,
+): Promise<{
+  readonly statements: Statement[];
+  readonly result: AddSuggestedCategoriesResult;
+}> {
+  const [categories, markerRows] = await Promise.all([
+    listCategories(client),
+    client.query<MarkerRow>(
+      `SELECT row_id, MAX(deleted_at) AS deleted_at
+        FROM delete_markers
+        WHERE table_name = 'categories'
+        GROUP BY row_id`,
+    ),
+  ]);
+
+  const newestMarker = new Map<string, number>(
+    markerRows.map((row) => [row.row_id, row.deleted_at]),
+  );
+  const planned = planSuggestedCategories(categories, input);
+
+  const stampFor = (id: string): UtcMillis => {
+    const deletedAt = newestMarker.get(id);
+    return utcMillis(Math.max(now + 1, (deletedAt ?? -1) + 1));
+  };
+
+  const statements: Statement[] = [
+    ...planned.categories.map((category) =>
+      insertSuggestedStatement(category, now, stampFor(category.id)),
+    ),
+    ...planned.subcategories.map((subcategory) =>
+      insertSuggestedStatement(subcategory, now, stampFor(subcategory.id)),
+    ),
+  ];
+
+  return {
+    statements,
+    result: {
+      categoriesAdded: planned.categories.length,
+      subcategoriesAdded: planned.subcategories.length,
+    },
+  };
+}
