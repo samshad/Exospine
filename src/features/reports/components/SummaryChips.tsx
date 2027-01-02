@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import type { AccountId, CategoryId } from '@/domain';
 import { ACCOUNTS_TEXT, ALL_CATEGORIES_TEXT } from '@/shared/lib/common-texts';
+import { spendHeldKeys } from '@/shared/lib/second-press';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -29,14 +30,16 @@ function Chips<Id extends string>({
   const [opened, setOpened] = useState(false);
   const ids = opened ? null : (row.whileClosed ?? null);
   const shown = ids === null ? row.chips : row.chips.filter((chip) => ids.includes(chip.id));
-  // The chip unpicked in the closed row: the address changes later, and only then is it gone.
+  // The unpicked chip: the address changes later, and only then is it gone.
   const unpicked = useRef<Id | null>(null);
   useEffect(() => {
     const id = unpicked.current;
     if (id === null || row.chosen.includes(id)) return;
     unpicked.current = null;
-    // "All" is the first button of the row.
-    if (!shown.some((chip) => chip.id === id)) group.current?.querySelector('button')?.focus();
+    if (shown.some((chip) => chip.id === id)) return;
+    // A key still held must not press "All", the first button of the row.
+    spendHeldKeys();
+    group.current?.querySelector('button')?.focus();
   });
 
   const showAll = (): void => {
@@ -44,6 +47,8 @@ function Chips<Id extends string>({
     flushSync(() => {
       setOpened(true);
     });
+    // A key still held must not press the chip that gets the focus.
+    spendHeldKeys();
     // "All" stands before the chips.
     group.current?.querySelectorAll('button')[firstNew + 1]?.focus();
   };
@@ -70,7 +75,7 @@ function Chips<Id extends string>({
             variant={pressed ? 'default' : 'outline'}
             aria-pressed={pressed}
             onClick={() => {
-              unpicked.current = pressed && ids !== null ? chip.id : null;
+              unpicked.current = pressed ? chip.id : null;
               row.onToggle(chip.id);
             }}
           >

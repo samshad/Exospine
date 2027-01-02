@@ -31,6 +31,7 @@ import { usePageHistoryKey } from '@/shared/hooks/use-page-history-key';
 import { foldQueryStatus, retryFailed } from '@/shared/lib/load-status';
 import { toggled } from '@/shared/lib/list-sets';
 import type { PageAddress } from '@/shared/lib/modal-route';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import {
@@ -76,6 +77,13 @@ export function useSummary(
   const helpRead = useCategoryHelp(today);
   const query = new URLSearchParams(search);
   const used = useUsedInRange(summaryFilter(period, [], []), scope);
+  // While a new period or Book is read, the Category chips keep the last answer, so the row stays.
+  const [lastUsed, setLastUsed] = useState(used.data);
+  if (used.data !== undefined && used.data !== lastUsed) setLastUsed(used.data);
+  // Latched: only the first load waits for the chips, so the row never empties again.
+  const answered = (used.data !== undefined || used.isError) && helpRead.ready;
+  const [wasAnswered, setWasAnswered] = useState(answered);
+  if (answered && !wasAnswered) setWasAnswered(true);
   // Only a chosen id that has a chip counts: an open Account of another Book narrows nothing, so the
   // figures and the chips always agree. A chosen closed Account or archived Category keeps its chip.
   const wantedAccounts = idsOfParam(query.get('accounts'));
@@ -131,8 +139,11 @@ export function useSummary(
     keep: categoryIds,
     filter: true,
   });
-  const usedCategories = used.data?.categoryIds ?? [];
-  const offered = categoryChips(withoutHidden(allCategories, hidden), usedCategories, categoryIds);
+  const usedCategories = (used.data ?? (used.isError ? undefined : lastUsed))?.categoryIds ?? [];
+  const offered =
+    wasAnswered || answered
+      ? categoryChips(withoutHidden(allCategories, hidden), usedCategories, categoryIds)
+      : [];
   return {
     ready: !cycle.isPending,
     picker,
