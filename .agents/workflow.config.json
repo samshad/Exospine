@@ -1,6 +1,6 @@
 {
   "activeProfile": "low-cpu",
-  "leadAndWorkerPlatform": "claude",
+  "leadAndWorkerPlatform": "gemini",
   "profiles": {
     "normal": {
       "maxSubBossMen": 2,
