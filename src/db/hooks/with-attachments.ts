@@ -2,8 +2,6 @@
  * A save that takes Attachments along, in its own transaction. A receipt never costs anyone an
  * Entry: an upload that is not ready is left out and linked later.
  */
-import { isDriveFileId } from '@/domain/attachments/attachment';
-import type { Upload } from '@/domain/attachments/upload';
 import type { UtcMillis } from '@/domain/dates/instant';
 import type { EntryId } from '@/domain/entries/entry';
 import {
@@ -22,6 +20,7 @@ import { getEntry } from '../repositories/entries-repository';
 import type { Database } from '../startup/start-database';
 import { type UploadClaim, uploadsOf } from '../sync/attachment-uploads';
 import { readUntilItWorks } from './read-until-it-works';
+import { attachmentOf, isSendable, type Sendable } from './upload-row';
 
 export interface AttachmentChange {
   /** Ids of uploads. */
@@ -36,27 +35,6 @@ interface Target {
   /** The Entry to look for instead: a switched Entry stays stored, so this one tells of the write. */
   readonly writtenWith?: EntryId;
 }
-
-type Sendable = Upload & { readonly driveFileId: string };
-
-const isSendable = (upload: Upload): upload is Sendable =>
-  upload.state.kind === 'done' && upload.driveFileId !== null && isDriveFileId(upload.driveFileId);
-
-const linkOf = (
-  { id, driveFileId, name, mediaType, size, createdAt }: Sendable,
-  entryId: EntryId,
-  now: UtcMillis,
-) =>
-  linkAttachmentStatement({
-    id,
-    entryId,
-    driveFileId,
-    fileName: name,
-    mediaType,
-    size,
-    createdAt,
-    updatedAt: now,
-  });
 
 /** What a kept save came to. `unchecked`: sent, but its check keeps failing. */
 function endOfKept({ settled, unchecked }: RetryingSaveError) {
@@ -128,7 +106,7 @@ export async function saveWithAttachments<T>(
     going ??= ready();
     return [
       ...change.remove.flatMap((id) => unlinkAttachmentStatements(id, now)),
-      ...going.map((upload) => linkOf(upload, on.entryId, now)),
+      ...going.map((upload) => linkAttachmentStatement(attachmentOf(upload, on.entryId, now))),
     ];
   };
   try {

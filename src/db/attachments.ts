@@ -7,5 +7,6 @@ export {
   useHeldUploads,
 } from './hooks/use-attachment-uploads';
 export { useEntryAttachments } from './hooks/use-entry-attachments';
+export { type LateLinkMessage, type LateLinkView, useLateLink } from './hooks/use-late-link';
 export type { PickedFile } from './sync/attachment-uploads';
 export type { DriveError, DriveFault, DriveResult } from './sync/drive-port';

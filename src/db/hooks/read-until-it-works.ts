@@ -1,6 +1,6 @@
 import { RETRY_MS } from '../save/save-tracker';
 
-const FIRST_WAIT_MS = 2000;
+export const FIRST_WAIT_MS = 2000;
 
 /**
  * Runs `read` until it works: again after 2 s, then with a growing pause of up to `RETRY_MS`. No

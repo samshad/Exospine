@@ -37,7 +37,9 @@ export interface AttachmentUploads {
   /** A lease: while one is out, the uploads are kept. Returns the way to give it back. */
   hold(ids: readonly string[]): () => void;
   claim(ids: readonly string[], entryId: EntryId): UploadClaim;
-  /** For a stored Entry's upload that no row names: the caller has read that. */
+  /** True while a save that names it has not ended. */
+  isClaimed(id: string): boolean;
+  /** For a stored Entry's upload: the caller has read what became of it. Nothing while claimed. */
   finish(id: string, file: 'keep' | 'trash'): void;
   /** A write that replaces all rows is under way: link nothing until it is known how it ended. */
   isReplacing(): boolean;
@@ -266,9 +268,10 @@ function createUploads(database: Database): AttachmentUploads {
     discard,
     hold,
     claim,
+    isClaimed: (id) => (items.get(id)?.claims ?? 0) > 0,
     finish(id, file) {
       const item = items.get(id);
-      if (item?.upload.owner.kind !== 'entry' || replacing > 0) return;
+      if (item?.upload.owner.kind !== 'entry' || item.claims > 0 || replacing > 0) return;
       drop(item, file === 'trash');
     },
     isReplacing: () => replacing > 0,

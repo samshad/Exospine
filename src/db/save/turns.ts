@@ -7,9 +7,12 @@ type Copies = ReadonlyMap<SaveKey, readonly Statement[]>;
  * A changed Account or Goal goes after all else that waits: its currency changes only while nothing
  * uses it, and what was typed meanwhile is in the old currency. So does a Kind switch or a level
  * move: it is checked against the filed returns with every Entry that waited (#738). A limit mode
- * switch too, so that it never lands ahead of a limit pressed before it (#700).
+ * switch too, so that it never lands ahead of a limit pressed before it (#700). A late link of an
+ * Attachment goes last too, since it stamps its Entry and must not land ahead of a write that has
+ * read the old stamp (#922).
  */
 const goesLast = (key: SaveKey): boolean =>
+  key.startsWith('attachment:') ||
   key.startsWith('account-update:') ||
   key.startsWith('goal-update:') ||
   key.startsWith('budget-limit-mode:') ||
