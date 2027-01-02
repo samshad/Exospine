@@ -2,9 +2,10 @@ import { type CivilDate, directionFor, type Entry } from '@/domain';
 import type { LoanWriteRequest, ResolveAction } from '@/domain';
 import { useState } from 'react';
 
-import type { SectionViewProps, SlotSections } from '../components/sections/section-view';
+import type { SlotSections } from '../components/sections/section-view';
 import type { EditorView } from '../model/entry-editor-mode';
 import type {
+  AttachmentChanges,
   SectionAnswers,
   SectionContext,
   SectionCore,
@@ -17,7 +18,7 @@ import type {
 import { unpickedCurrency } from '../model/sections/goal';
 import { sectionsForForm } from '../model/sections/section-run';
 import { uniqueFields } from './edit-fields';
-import type { AnyEditorSection } from './sections/editor-section';
+import { type AnyEditorSection, NO_SECTIONS, stableView } from './sections/editor-section';
 import { EDITOR_SECTIONS } from './sections/registry';
 
 interface Options {
@@ -31,29 +32,6 @@ interface Options {
   /** No Account is picked, so a new form takes its currency from the Goal link. */
   unpicked: boolean;
 }
-
-type SectionView = (props: SectionViewProps<unknown>) => ReturnType<AnyEditorSection['View']>;
-const views = new WeakMap<AnyEditorSection, SectionView>();
-
-/**
- * One View component per section, made once: a new component each render would remount the
- * section's View, and a text input in it would lose its focus on every keystroke.
- */
-function stableView(item: AnyEditorSection): SectionView {
-  const known = views.get(item);
-  if (known !== undefined) return known;
-  const made: SectionView = (props) => item.View(props);
-  views.set(item, made);
-  return made;
-}
-
-const NO_SECTIONS: SlotSections = {
-  context: [],
-  afterAmount: [],
-  details: [],
-  moreOptions: [],
-  beforeFooter: [],
-};
 
 /** The sections' state beside the core form: edits, where they started, and their errors. */
 export function useEditorSections(options: Options) {
@@ -148,6 +126,15 @@ export function useEditorSections(options: Options) {
       ? []
       : list.flatMap((item) => item.writes?.(sliceOf(item), built, stored, ctx) ?? []);
 
+  /** Attachment uploads to link and stored Attachments to remove with the save. */
+  const attachments = (): AttachmentChanges | null => {
+    for (const item of list) {
+      const change = item.attachments?.(sliceOf(item)) ?? null;
+      if (change !== null) return change;
+    }
+    return null;
+  };
+
   const questions = (
     core: SectionCore,
     stored: Entry | null,
@@ -202,14 +189,14 @@ export function useEditorSections(options: Options) {
     if (ctx === null) return NO_SECTIONS;
     const inSlot = (slot: AnyEditorSection['slot']) =>
       list
-        .filter((item) => item.slot === slot)
+        .filter((item) => item.slot === slot && item.visible?.(ctx) !== false)
         .map((item) => {
           const slice = sliceOf(item);
           const [firstError] = Object.keys(errors[item.id] ?? {});
           return {
             id: item.id,
             focusTarget: item.errorTargets?.[firstError ?? ''] ?? item.focusTarget,
-            summary: item.summary?.(slice) ?? null,
+            summary: item.summary?.(slice, ctx) ?? null,
             View: stableView(item),
             props: {
               slice,
@@ -251,6 +238,7 @@ export function useEditorSections(options: Options) {
     validate,
     patches,
     writes,
+    attachments,
     questions,
     next,
     restart,

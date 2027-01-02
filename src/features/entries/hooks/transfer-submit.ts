@@ -79,6 +79,8 @@ interface ToWrite {
 
 function writeOf(deps: TransferSubmitDeps, { halves, next, extra }: ToWrite): TransferWrite {
   const { convert } = deps;
+  const attachments = deps.sections.attachments();
+  const attached = attachments === null ? {} : { attachments };
   if (convert !== null) {
     // The half with the Entry's id is updated in place; the other is new.
     const [updated, created] = halves[0].id === convert.id ? halves : [halves[1], halves[0]];
@@ -88,14 +90,16 @@ function writeOf(deps: TransferSubmitDeps, { halves, next, extra }: ToWrite): Tr
       created,
       next,
       fields: editFields(TRANSFER_CORE_FIELDS, deps.sections.fields, CONVERT_CLEARS, extra),
+      ...attached,
     };
   }
-  if (deps.halves === null) return { kind: 'create', halves, next };
+  if (deps.halves === null) return { kind: 'create', halves, next, ...attached };
   return {
     kind: 'edit',
     halves,
     next,
     fields: editFields(TRANSFER_CORE_FIELDS, deps.sections.fields, extra),
+    ...attached,
   };
 }
 
