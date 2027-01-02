@@ -21,7 +21,8 @@ const TWO_BOOKS = [
   ...bookSeed([SHOP]),
   ...entrySeed([dec('Paint', '2026-12-04', { bookId: SHOP.id, amount: 4500 as MinorUnits })]),
 ];
-const ENTRY_READS = /FROM entries/;
+/** Not the count of the used Categories, which the Filters panel waits for (#982). */
+const ENTRY_READS = /^(?![\s\S]*GROUP BY category_id)[\s\S]*FROM entries/;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -42,7 +43,7 @@ function open(path: string, seed: readonly Statement[]) {
 
 type Control = ReturnType<typeof open>['control'];
 
-/** Holds every later read of Entries; call the returned function to let them run. */
+/** Holds every later read of Entries for the report; call the returned function to let them run. */
 function holdReads(control: Control): () => Promise<void> {
   let letGo = (): void => undefined;
   const until = new Promise<void>((resolve) => {
