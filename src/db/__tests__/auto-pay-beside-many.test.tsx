@@ -24,7 +24,7 @@ import {
   withNeighbour,
 } from './helpers/auto-pay-beside';
 import { date, INSTALLMENTS } from './loan-action-setup';
-import { amountOf, bill, day } from './schedule-fixtures';
+import { amountOf, bill } from './schedule-fixtures';
 
 const rent = (dueOn = '2026-12-05', over: Partial<Entry> = {}) =>
   bill('e1', dueOn, { title: 'Bill', amount: amountOf(4500), ...over });
@@ -119,8 +119,8 @@ describe('a run with one bill held back', () => {
     );
     const app = await openBeside([rent('2027-01-05')], loan);
     const loanRows = async () =>
-      app.database.client.query<{ status: string; amount: number; occurred_on: string }>(
-        `SELECT status, amount, occurred_on FROM entries
+      app.database.client.query<Record<string, string | number | null>>(
+        `SELECT status, amount, direction, account_id, occurred_on FROM entries
          WHERE loan_id = 'loan-1' AND kind = 'loan-payment' ORDER BY occurred_on`,
       );
     const answer = await app.beside(app.edit('e1', { title: 'Rent' }), '2027-01-20');
@@ -128,15 +128,17 @@ describe('a run with one bill held back', () => {
     expect(app.writes.length).toBeGreaterThan(1);
     expect(app.writes[1]).toContain(waits('Rent', 4500, '2027-01-05'));
     expect(answer).toEqual({ paid: 2, goalStops: 0 });
-    // 1000.00 lent in four Installments of 250.00 from 10 Jan 2027: only the first is due.
+    // 1000.00 lent from no Account (02 §4.8: payments are Inflow, without an Account) in four
+    // Installments of 250.00 from 10 Jan 2027: only the first is due.
     const installments = ['01-10 posted', '02-10 scheduled', '03-10 scheduled', '04-10 scheduled'];
     const expected = installments.map((one) => {
       const [on, status] = one.split(' ');
-      return { status, amount: 25000, occurred_on: `2027-${String(on)}` };
+      const occurred_on = `2027-${String(on)}`;
+      return { status, amount: 25000, direction: 'inflow', account_id: null, occurred_on };
     });
     expect(await loanRows()).toEqual(expected);
     const stored = await app.money();
-    expect(stored.filter((row) => / 4500 /.test(row))).toEqual([
+    expect(stored.filter((row) => row.includes(' 4500 '))).toEqual([
       paid('Rent', 4500, '2027-01-05'),
       waits('Rent', 4500, '2027-02-05'),
     ]);

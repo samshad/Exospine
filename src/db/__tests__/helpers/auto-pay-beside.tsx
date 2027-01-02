@@ -33,8 +33,11 @@ export const line = (
   status: 'posted' | 'scheduled',
   amount: number,
   date: string,
-  { account = 'default', direction = 'outflow', due = date as string | null } = {},
-) => `${title} ${status} ${String(amount)} ${direction} ${account} ${date} ${due ?? '-'}`;
+  options: { account?: string; direction?: string; due?: string | null } = {},
+) => {
+  const { account = 'default', direction = 'outflow', due = date } = options;
+  return `${title} ${status} ${String(amount)} ${direction} ${account} ${date} ${due ?? '-'}`;
+};
 
 export const NEIGHBOUR_LINE = line('Other', 'posted', 777, '2026-11-03', { due: null });
 
@@ -75,7 +78,7 @@ export async function openBeside(rows: readonly Entry[], more: readonly Statemen
           writes.push(await money());
         }
       },
-    } as DbClient;
+    };
   });
 
   /** Every stored Entry as `line` writes it, sorted. Read past the log. */
@@ -106,7 +109,6 @@ export async function openBeside(rows: readonly Entry[], more: readonly Statemen
   });
   watching = true;
 
-  const run = () => result.current.run.mutateAsync({ today: TODAY });
   const runOn = (today: string) => result.current.run.mutateAsync({ today: day(today) });
 
   /** An edit as the form sends it: the changed fields of one Entry, stamped now. */
@@ -130,7 +132,7 @@ export async function openBeside(rows: readonly Entry[], more: readonly Statemen
 
   /**
    * Starts `write` and holds it in storage, then starts the run, then lets the write go. Gives the
-   * run's answer, and what was stored before the write was let go.
+   * run's answer.
    */
   async function beside(write: () => Promise<unknown>, today: string = TODAY) {
     let open: () => void = () => undefined;
@@ -150,7 +152,7 @@ export async function openBeside(rows: readonly Entry[], more: readonly Statemen
       });
     });
     reads = 0;
-    let answer: ReturnType<typeof run> | undefined;
+    let answer: ReturnType<typeof runOn> | undefined;
     await act(async () => {
       answer = runOn(today);
       await pause();
