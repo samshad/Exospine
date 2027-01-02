@@ -30,6 +30,7 @@ export function LoanInterestCategoryField({ data }: { data: LoanEditorData }) {
       kind={kind}
       value={form.interestCategoryId}
       help={data.help}
+      keep={data.openedCategoryIds}
       level="main"
       {...(error === undefined ? {} : { error })}
       onChange={(interestCategoryId) => {

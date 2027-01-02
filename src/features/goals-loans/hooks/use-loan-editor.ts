@@ -38,6 +38,7 @@ import {
   isLoanFormDirty,
   loanFormCategories,
   newLoanForm,
+  openedCategoryIds,
   pinStartRow,
   withLockedStart,
 } from '../model/loan-form';
@@ -206,6 +207,7 @@ export function useLoanEditor(
     books: pickableBooks(allBooks, stored?.bookId ?? null),
     categories: allCategories,
     offered,
+    openedCategoryIds: openedCategoryIds(start),
     help: helpRead.help,
     counted: countedChoice(built.form, offered),
     suggestions: {
