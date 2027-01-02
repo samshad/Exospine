@@ -43,6 +43,7 @@ export interface ForgiveContext {
   /** What is left, as money text (`totalAmountText`). */
   readonly amountText: string;
   readonly settled: boolean;
+  /** Those the form offers (`formCategories`). */
   readonly categories: readonly Category[];
 }
 

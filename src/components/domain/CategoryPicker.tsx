@@ -5,10 +5,10 @@ import {
   type CategoryId,
   type CategoryKind,
   firstChoices,
+  formCategories,
   hiddenCategories,
   leadCategory,
   mainCategoryChoices,
-  withoutHidden,
 } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
 import { spendHeldKeys } from '@/shared/lib/second-press';
@@ -40,7 +40,11 @@ interface CategoryPickerProps {
   label?: string;
   /** When given, pressing the chosen chip again clears the choice; More never does. */
   onClear?: () => void;
+  /** Stay on offer besides the value: a new picker does not know what the form opened with. */
+  keep?: readonly (CategoryId | null)[];
 }
+
+const NO_KEPT: readonly CategoryId[] = [];
 
 /** What the "only the main category" line speaks of. */
 interface MainKeptNote {
@@ -62,6 +66,7 @@ export function CategoryPicker({
   error,
   label = 'Category',
   onClear,
+  keep = NO_KEPT,
 }: CategoryPickerProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [note, setNote] = useState<MainKeptNote | null>(null);
@@ -75,10 +80,14 @@ export function CategoryPicker({
   const errorId = useId();
 
   const hidden = useMemo(() => {
-    const keep = [value, subcategoryId, ...stored].filter((id) => id !== null);
-    return hiddenCategories(categories, help, { keep, filter: false });
-  }, [categories, help, value, subcategoryId, stored]);
-  const pickable = mainCategoryChoices(withoutHidden(categories, hidden), kind, value);
+    const kept = [value, subcategoryId, ...stored, ...keep].filter((id) => id !== null);
+    return hiddenCategories(categories, help, { keep: kept, filter: false });
+  }, [categories, help, value, subcategoryId, stored, keep]);
+  const pickable = mainCategoryChoices(
+    formCategories(categories, help, [value, subcategoryId, ...stored, ...keep]),
+    kind,
+    value,
+  );
   const lead = leadCategory(pickable, kind, bookId);
   const chips = firstChoices(pickable, value, { recent, lead });
 
