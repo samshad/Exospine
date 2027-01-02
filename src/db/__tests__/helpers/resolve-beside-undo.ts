@@ -152,11 +152,13 @@ export function readsFailAfterWrite(app: Saves, times: number) {
   const writes = watchWrites(app, () => {
     restore = failReads(client, 'entries', times);
     const broken = client.query.bind(client);
-    client.query = (sql, params) =>
-      broken(sql, params).catch((reason: unknown) => {
+    const counted = <T>(answer: Promise<T>) => {
+      answer.catch(() => {
         failed += 1;
-        throw reason;
       });
+      return answer;
+    };
+    client.query = (sql, params) => counted(broken(sql, params));
     return Promise.resolve();
   });
   return {
