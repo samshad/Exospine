@@ -148,8 +148,8 @@ export const DEMO_ENTRIES: readonly Entry[] = [
     on: '2026-12-06',
     amount: 12_900,
     title: 'Vet check-up',
-    category: 'demo-cat-pets',
-    sub: 'demo-sub-vet',
+    category: 'cat-pets',
+    sub: 'cat-pets-vet',
   }),
   out({
     id: 'demo-e09',
@@ -157,8 +157,8 @@ export const DEMO_ENTRIES: readonly Entry[] = [
     on: '2026-12-07',
     amount: 5_499,
     title: 'Dog food',
-    category: 'demo-cat-pets',
-    sub: 'demo-sub-food',
+    category: 'cat-pets',
+    sub: 'cat-pets-pet-food',
   }),
   inn({
     id: 'demo-e10',

@@ -1,6 +1,6 @@
 import type { BackupCategoryRow } from '../../snapshot/backup-row-schemas';
 import { STARTER_CATEGORIES } from '../starter-categories';
-import { READY_MADE } from './list';
+import { SHIPPED_ROWS } from './shipped-rows';
 
 /** What a shipped form says; colour and emoji are empty and it is not archived in all of them. */
 type Form = Pick<BackupCategoryRow, 'name' | 'kind' | 'parent_id' | 'icon' | 'sort_order'>;
@@ -10,13 +10,7 @@ function shippedForms(): ReadonlyMap<string, readonly Form[]> {
   const add = (id: string, form: Form): void => {
     forms.set(id, [...(forms.get(id) ?? []), form]);
   };
-  const places = { expense: 0, income: 0 };
-  for (const { id, name, kind, icon, subs } of READY_MADE) {
-    add(id, { name, kind, parent_id: null, icon, sort_order: places[kind]++ });
-    subs.forEach((sub, place) => {
-      add(sub.id, { name: sub.name, kind, parent_id: id, icon: null, sort_order: place });
-    });
-  }
+  for (const { id, ...form } of SHIPPED_ROWS) add(id, form);
   // The first form of the 12, as a first install stored it.
   for (const { id, name, kind, sortOrder } of STARTER_CATEGORIES) {
     add(id, { name, kind, parent_id: null, icon: null, sort_order: sortOrder });
