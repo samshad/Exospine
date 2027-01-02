@@ -169,10 +169,12 @@ export function resolveCategoriesForRows(
   const createdSub = new Map<string, Category>();
   const categoryByRow = new Map<number, { category: Category; subcategory: Category | null }>();
   let nextSort = existingCategories.reduce((m, c) => Math.max(m, c.sortOrder + 1), 1);
-
   const utilities = existingCategories.find(
     (c) =>
-      c.id === 'cat-utilities' && c.parentId === null && UTILITIES_NAMES.includes(nameKey(c.name)),
+      c.id === 'cat-utilities' &&
+      c.kind === 'expense' &&
+      c.parentId === null &&
+      UTILITIES_NAMES.includes(nameKey(c.name)),
   );
 
   for (const r of standardRows) {
@@ -198,7 +200,7 @@ export function resolveCategoriesForRows(
       main = {
         id,
         name: catName,
-        kind: fileKind ?? 'expense',
+        kind: r.categoryKind ?? fileKind ?? 'expense',
         parentId: null,
         colour: r.categoryColour,
         icon: r.categoryIcon || null,
