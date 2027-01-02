@@ -1,5 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { dbSourcePath } from '@/test/db-source-path';
 
 /**
  * Filed-part rule (ADR 0046): a write through `useReadThenWrite` or `useUndoDelete` that changes a
@@ -117,7 +118,7 @@ function declarations(source: ts.SourceFile): (readonly [string, ts.Node])[] {
 
 function writesIn(path: string, text: string): Write[] {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const file = path.replace('../', 'src/db/');
+  const file = dbSourcePath(path);
   return declarations(source).flatMap(([hook, declaration]) => {
     const found: Write[] = [];
     const visit = (node: ts.Node): void => {
