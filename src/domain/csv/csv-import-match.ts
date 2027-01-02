@@ -133,6 +133,9 @@ export function resolveBooksForRows(
   return { bookByRow, booksToCreate: [...createdByName.values()] };
 }
 
+// `cat-utilities` before and after the full list: a file may use either name.
+const UTILITIES_NAMES = ['utilities', 'bills and utilities'];
+
 export interface ResolvedCategories {
   readonly categoryByRow: ReadonlyMap<number, { category: Category; subcategory: Category | null }>;
   readonly newCategories: readonly Category[];
@@ -167,6 +170,11 @@ export function resolveCategoriesForRows(
   const categoryByRow = new Map<number, { category: Category; subcategory: Category | null }>();
   let nextSort = existingCategories.reduce((m, c) => Math.max(m, c.sortOrder + 1), 1);
 
+  const utilities = existingCategories.find(
+    (c) =>
+      c.id === 'cat-utilities' && c.parentId === null && UTILITIES_NAMES.includes(nameKey(c.name)),
+  );
+
   for (const r of standardRows) {
     const catName = effectiveCatName(r);
     const nk = nameKey(catName);
@@ -178,6 +186,9 @@ export function resolveCategoriesForRows(
           (r.categoryKind === null || c.kind === r.categoryKind),
       ) ??
       existingCategories.find((c) => c.parentId === null && nameKey(c.name) === nk) ??
+      (UTILITIES_NAMES.includes(nk) && (r.categoryKind ?? fileKinds.get(nk)) !== 'income'
+        ? utilities
+        : undefined) ??
       createdMain.get(nk);
 
     if (!main) {
