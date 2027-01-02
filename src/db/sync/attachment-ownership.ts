@@ -65,7 +65,11 @@ export function createOwnership({ items, change, commit, discard }: OwnershipDep
       ended = true;
       for (const item of claimed.filter(kept)) {
         item.claims -= 1;
-        if (item.upload.owner.kind === 'entry') continue;
+        if (item.upload.owner.kind === 'entry') {
+          // Told although nothing else changed: the end of the last claim is waited for.
+          if (item.claims === 0) change(item, {});
+          continue;
+        }
         if (landed) change(item, { owner: { kind: 'entry', entryId } });
         else if (item.claims === 0) {
           change(item, { owner: { kind: 'editor' } });
