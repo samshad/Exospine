@@ -136,7 +136,8 @@ describe('the Entry form: a main Category tapped in the search (R6)', () => {
 });
 
 describe('the bulk change dialog (R6)', () => {
-  it('6: stores the main Category alone after a Subcategory was picked first', async () => {
+  /** Alpha is ticked, and Haircut and salon is picked for it in the dialog. */
+  async function bulkWithHaircut() {
     const alpha = testEntry({
       id: 'a' as EntryId,
       title: 'Alpha',
@@ -151,15 +152,31 @@ describe('the bulk change dialog (R6)', () => {
     await pick(app, dialog, 'haircut', HAIRCUT);
     expect(choice(dialog).field()).toHaveValue('');
     expect(choice(dialog).chosen()).toEqual(['Personal Care']);
+    const changedTo = async (sub: string | null) => {
+      await app.user.click(within(dialog).getByRole('button', { name: 'Change' }));
+      await waitFor(async () => {
+        expect(
+          await app.query("SELECT category_id, subcategory_id FROM entries WHERE id = 'a'"),
+        ).toEqual([{ category_id: CARE, subcategory_id: sub }]);
+      });
+    };
+    return { app, dialog, changedTo };
+  }
+
+  it('6: stores the main Category alone after a Subcategory was picked first', async () => {
+    const { app, dialog, changedTo } = await bulkWithHaircut();
 
     await pick(app, dialog, 'personal care', 'Personal Care');
-    await app.user.click(within(dialog).getByRole('button', { name: 'Change' }));
 
-    await waitFor(async () => {
-      expect(
-        await app.query("SELECT category_id, subcategory_id FROM entries WHERE id = 'a'"),
-      ).toEqual([{ category_id: CARE, subcategory_id: null }]);
-    });
+    await changedTo(null);
+  });
+
+  it('8: a press on the chosen chip keeps the Subcategory', async () => {
+    const { app, dialog, changedTo } = await bulkWithHaircut();
+
+    await app.user.click(choice(dialog).button('Personal Care'));
+
+    await changedTo(HAIRCUT_ID);
   });
 });
 
