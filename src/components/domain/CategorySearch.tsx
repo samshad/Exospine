@@ -1,14 +1,13 @@
 import type { CategoryId } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
-import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
 import { spendHeldKeys } from '@/shared/lib/second-press';
 import { cn } from 'cn';
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
 import { CategoryPictureMark } from './CategoryIcon';
+import { CategorySearchField } from './CategorySearchField';
 import { inCategoryText, notSureRowText, showAllMatchesText } from './category-search-texts';
 import { type CategorySearchOptions, useCategorySearch } from './use-category-search';
 
@@ -68,11 +67,9 @@ export function CategorySearch({
 }: CategorySearchProps) {
   const [text, setText] = useState('');
   const [showsAll, setShowsAll] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const { matches, notSure, status } = useCategorySearch(text, options);
   const empty = text.trim() === '';
-  const hasText = text !== '';
   const shown = showsAll ? matches : matches.slice(0, FIRST_MATCHES);
 
   const changeText = (next: string): void => {
@@ -84,44 +81,9 @@ export function CategorySearch({
     onPick(match);
   };
 
-  // Enter must not save the form around the field.
-  const holdEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-  };
-
-  // Radix closes a dialog from a capture listener on `document`, so only `window` is early enough.
-  useEffect(() => {
-    if (!hasText) return;
-    const onEscape = (event: globalThis.KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.target !== field.current || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setText('');
-      setShowsAll(false);
-    };
-    window.addEventListener('keydown', onEscape, { capture: true });
-    return () => {
-      window.removeEventListener('keydown', onEscape, { capture: true });
-    };
-  }, [hasText]);
-
   return (
     <div className="min-w-0 space-y-2">
-      <Input
-        ref={field}
-        type="search"
-        aria-label={SEARCH_CATEGORIES_TEXT}
-        placeholder={SEARCH_CATEGORIES_TEXT}
-        autoComplete="off"
-        value={text}
-        onChange={(event) => {
-          changeText(event.target.value);
-        }}
-        onKeyDown={holdEnter}
-      />
-      <p role="status" className="text-sm wrap-anywhere text-muted-foreground empty:m-0">
-        {status}
-      </p>
+      <CategorySearchField text={text} onText={changeText} status={status} />
       {empty
         ? whenEmpty(notSure)
         : (matches.length > 0 || notSure) && (
