@@ -16,6 +16,7 @@ import {
   openLimits,
   row,
   search,
+  setLimit,
   showButton,
   shown,
   spent,
@@ -33,7 +34,9 @@ describe('Category limits: a Subcategory whose limit is removed (R20)', () => {
   it.each(['with Remove limit', 'by typing 0'])(
     'stays in its place with the focus when removed %s, and Undo gives the amount back (R20)',
     async (way) => {
-      const app = openLimits(FULL_PERSON, ...limits({ 'cat-car-tires': 4321, 'cat-pets': 1000 }));
+      // Gas or fuel and Tolls stand above and below Tires.
+      const others = { 'cat-car-gas-or-fuel': 100, 'cat-car-tolls': 200, 'cat-pets': 1000 };
+      const app = openLimits(FULL_PERSON, ...limits({ ...others, 'cat-car-tires': 4321 }));
       await loaded();
       const remove = async () => {
         const dialog = await openLimit(app, 'Tires');
@@ -44,9 +47,15 @@ describe('Category limits: a Subcategory whose limit is removed (R20)', () => {
         } else {
           await app.user.click(dialog.getByRole('button', { name: 'Remove limit' }));
         }
-        await waitStored(app, { 'cat-pets': 1000 });
+        await waitStored(app, others);
       };
-      const stays = ['Car: No limit', 'Tires: No limit'];
+      const car = (...tires: string[]) => [
+        'Car: No limit',
+        'Gas or fuel: $1.00 CAD',
+        ...tires,
+        'Tolls: $2.00 CAD',
+      ];
+      const stays = car('Tires: No limit');
 
       await remove();
       await waitFor(() => {
@@ -60,16 +69,16 @@ describe('Category limits: a Subcategory whose limit is removed (R20)', () => {
       expect(cardRows('Car')).toEqual(stays);
 
       await app.user.click(await screen.findByRole('button', { name: 'Undo' }));
-      await waitStored(app, { 'cat-car-tires': 4321, 'cat-pets': 1000 });
+      await waitStored(app, { ...others, 'cat-car-tires': 4321 });
       await waitFor(() => {
-        expect(cardRows('Car')).toEqual(['Car: No limit', 'Tires: $43.21 CAD']);
+        expect(cardRows('Car')).toEqual(car('Tires: $43.21 CAD'));
       });
 
       await remove();
       await leaveAndComeBack(app);
-      expect(cardRows('Car')).toEqual(['Car: No limit']);
-      expect(showButton('Car')).toHaveTextContent('Show 13 subcategories');
-      expect(await storedLimits(app)).toEqual({ 'cat-pets': 1000 });
+      expect(cardRows('Car')).toEqual(car());
+      expect(showButton('Car')).toHaveTextContent('Show 11 subcategories');
+      expect(await storedLimits(app)).toEqual(others);
     },
   );
 });
@@ -154,7 +163,7 @@ describe('Category limits: when the list is long (R20)', () => {
 });
 
 describe('Category limits: the button that shows Subcategories (R20)', () => {
-  it('brings the rows it names, focuses the first new one and stores nothing (R20)', async () => {
+  it('brings the rows it names, focuses the first new one, stores nothing, and a limit set there stays (R20)', async () => {
     const before = {
       'cat-pets-pet-food': 500,
       'cat-insurance-life-insurance': 100,
@@ -182,5 +191,11 @@ describe('Category limits: the button that shows Subcategories (R20)', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await storedLimits(app)).toEqual(before);
+
+    await setLimit(app, 'Grooming', '45.60');
+    await waitStored(app, { ...before, 'cat-pets-grooming': 4560 });
+    app.reload();
+    await loaded();
+    expect(row('Grooming')).toHaveTextContent('$45.60 CAD');
   });
 });

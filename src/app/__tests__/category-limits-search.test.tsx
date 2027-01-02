@@ -124,6 +124,7 @@ describe('Category limits: a limit typed for a Category found by the search (R20
     expect(allocated()).toHaveClass('text-destructive');
     expect(screen.getAllByText(warning)).toHaveLength(1);
 
+    expect(shown()).toContain('Pets: $300.00 CAD');
     // Vet alone is under the limit of Pets, so the warning also counts Pet food.
     await search(app, 'veterinary');
     expect(allocated()).toHaveTextContent(total);

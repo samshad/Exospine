@@ -116,6 +116,16 @@ describe('The button "Show ... subcategories" of a Budget (R20)', () => {
     expect(editor.ticked()).toEqual([]);
   });
 
+  it('brings a row whose tick is stored and counted, and no other (R20)', async () => {
+    const app = await openNew(FULL, 'Only selected');
+    expect(editor.rows()).not.toContain('Dentist');
+    await app.user.click(editor.showUnder('Health'));
+    await toggle(app, 'Dentist');
+    await save(app);
+    expect(await stored(app)).toMatchObject(picks('Only selected', 'cat-health-dentist'));
+    await spentStays(app, '$256.00 CAD');
+  });
+
   it('says "Show 1 subcategory" for one and puts the focus on it (R20)', async () => {
     const app = await openNew(rowsPerson(7, ['Lonely bus']), 'Only selected');
     const button = editor.showUnder('Transport');

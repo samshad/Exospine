@@ -1,4 +1,5 @@
 /** Picking in the searched list of a Budget's Categories (R20, #988). */
+import { entrySeed } from '@/db/testing';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,7 @@ import {
   picks,
   rowsPerson,
   save,
+  spending,
   spentStays,
   stored,
   toggle,
@@ -68,20 +70,28 @@ describe('Budget Categories chosen through the search (R20)', () => {
   });
 
   it('a row unticked during a search stays in its place and is not saved (R20)', async () => {
+    // No Entry of Bakery in this period: a row with spending would show in any case.
     const app = await openStored([
-      ...FULL,
+      ...FULL_PERSON,
+      ...entrySeed([
+        spending(800, 'cat-utilities', ELECTRICITY),
+        spending(1600, 'cat-utilities', 'cat-utilities-internet'),
+      ]),
       trip({ includedCategoryIds: categoryIds(ELECTRICITY, BAKERY) }),
     ]);
     await listShown();
     await type(app, 'hydro');
     const before = editor.rows();
     expect(editor.ticked()).toEqual(['Bakery', 'Electricity']);
-    await toggle(app, 'Electricity');
+    await toggle(app, 'Bakery');
     expect(editor.rows()).toEqual(before);
-    expect(editor.box('Electricity')).not.toBeChecked();
+    expect(editor.box('Bakery')).not.toBeChecked();
+    await type(app, '');
+    expect(editor.rows()).toContain('Bakery');
+    expect(editor.rows()).not.toContain('Supermarket'); // the group is still closed
     await save(app);
-    expect(await stored(app)).toMatchObject(picks('Only selected', BAKERY));
-    await spentStays(app, '$32.00 CAD');
+    expect(await stored(app)).toMatchObject(picks('Only selected', ELECTRICITY));
+    await spentStays(app, '$8.00 CAD');
   });
 });
 
