@@ -2,9 +2,10 @@
  * The section "Attachments" of an open editor, as a person finds and presses it. Open the editor
  * with `attachment-screen.ts`, which also gives these on.
  */
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 
+import { discard } from './sync-entry-form';
 import { SLOW } from './sync-screen';
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -44,7 +45,11 @@ function rowAround(found: HTMLElement) {
 export const row = (name: string) => rowAround(inSection().getByText(name));
 export const findRow = async (name: string) =>
   rowAround(await inSection().findByText(name, {}, SLOW));
-export const queryRow = (name: string) => inSection().queryByText(name)?.closest('li') ?? null;
+/** `null` only when the name stands nowhere in the section; outside a row it throws. */
+export const queryRow = (name: string) => {
+  const found = inSection().queryByText(name);
+  return found && rowAround(found);
+};
 
 const button = (name: string | RegExp) => inSection().queryByRole('button', { name });
 
@@ -56,6 +61,17 @@ export const removeOf = (name: string) => button(`Remove ${name}`);
 export const tryAgainOf = (name: string) =>
   within(row(name)).queryByRole('button', { name: 'Try again' });
 export const progressOf = (name: string) => inSection().queryByRole('progressbar', { name });
+
+/* Pressing: `user.click` on a shut button does nothing and says nothing. */
+
+const isShut = (element: Element) =>
+  element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true';
+
+async function press(user: User, target: HTMLElement | null, name: string) {
+  if (!target) throw new Error(`no button "${name}" (test)`);
+  if (isShut(target)) throw new Error(`the button "${name}" is shut (test)`);
+  await user.click(target);
+}
 
 /* Picking. */
 
@@ -79,19 +95,34 @@ export function fileOf({ name, type = 'image/png', size = 8 }: PickedSpec) {
 }
 
 /**
- * "Add attachment" (when it still stands), then "File" or "Photo", then the files. The user must be
- * set up with `applyAccept: false`, as `openAttachments` does, so that a wrong kind arrives too.
- * A photo is one file, and the app gives it its own name.
+ * "Add attachment" (when it still stands), then "File" or "Photo", then the files. Waits for the
+ * first of these buttons to open, and throws when the press does not reach the file field. The user
+ * must be set up with `applyAccept: false`, as `openAttachments` does, so that a wrong kind arrives
+ * too. A photo is one file, and the app gives it its own name.
  */
 export async function pick(user: User, how: 'File' | 'Photo', ...specs: PickedSpec[]) {
+  const howButton = how === 'File' ? fileButton : photoButton;
+  await waitFor(() => {
+    const first = addButton() ?? howButton();
+    if (!first || isShut(first)) throw new Error('"Add attachment" is not open (test)');
+  }, SLOW);
   const add = addButton();
-  if (add) await user.click(add);
-  const press = how === 'File' ? fileButton() : photoButton();
-  if (!press) throw new Error(`no button "${how}" (test)`);
-  await user.click(press);
+  if (add) await press(user, add, 'Add attachment');
+
+  const clicked = new Set<EventTarget | null>();
+  const note = (event: Event) => clicked.add(event.target);
+  document.addEventListener('click', note, true);
+  try {
+    await press(user, howButton(), how);
+  } finally {
+    document.removeEventListener('click', note, true);
+  }
+
   const fields = [...section().querySelectorAll<HTMLInputElement>('input[type="file"]')];
   const field = fields.find((each) => each.hasAttribute('capture') === (how === 'Photo'));
   if (!field) throw new Error(`no file field for "${how}" (test)`);
+  if (!clicked.has(field)) throw new Error(`"${how}" did not reach its file field (test)`);
+  if (isShut(field)) throw new Error(`the file field for "${how}" is shut (test)`);
   const files = specs.map(fileOf);
   await user.upload(field, field.multiple ? files : files.slice(0, 1));
 }
@@ -99,7 +130,7 @@ export async function pick(user: User, how: 'File' | 'Photo', ...specs: PickedSp
 /* Saving and leaving. */
 
 export const save = (user: User) =>
-  user.click(within(editorDialog()).getByRole('button', { name: 'Save' }));
+  press(user, within(editorDialog()).getByRole('button', { name: 'Save' }), 'Save');
 
 export const cancel = (user: User) =>
   user.click(within(editorDialog()).getByRole('button', { name: 'Cancel' }));
@@ -112,7 +143,5 @@ export const goBack = (router: { navigate: (to: number) => Promise<void> }) =>
 
 export const discardQuestion = () => screen.queryByRole('dialog', { name: 'Discard changes?' });
 
-export async function answerDiscard(user: User, answer: 'Discard' | 'Keep Editing') {
-  const question = await screen.findByRole('dialog', { name: 'Discard changes?' }, SLOW);
-  await user.click(within(question).getByRole('button', { name: answer }));
-}
+export const answerDiscard = (user: User, answer: 'Discard' | 'Keep Editing') =>
+  discard(user, answer);

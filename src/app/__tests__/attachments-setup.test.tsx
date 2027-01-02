@@ -1,5 +1,5 @@
 /** Proves the shared setup of the Attachment screens (#36 story 16; plan section 6). */
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
@@ -7,11 +7,13 @@ import {
   type Editor,
   endAttachments,
   openAttachments,
+  openOf,
   pick,
   progressOf,
   queryRow,
-  row,
+  removeOf,
   save,
+  section,
 } from './helpers/attachment-screen';
 
 const world = createWorld();
@@ -25,7 +27,9 @@ describe('Attachments, the shared setup', () => {
     async (editor) => {
       await openAttachments(world, editor, { stored: [{ name: 'receipt.pdf' }] });
 
-      expect(row('receipt.pdf').textContent).toContain('receipt.pdf');
+      expect(within(section()).getAllByRole('listitem')).toHaveLength(1);
+      expect(removeOf('receipt.pdf')).not.toBeNull();
+      expect(openOf('receipt.pdf')).not.toBeNull();
     },
   );
 
@@ -44,7 +48,10 @@ describe('Attachments, the shared setup', () => {
       expect((await app.read()).links).toEqual(['e1 till.png', 'other other.pdf']);
     });
     const { entries, trashed } = await app.read();
-    expect(entries).toContain('e1 posted 4500 outflow default 2026-12-05 -');
+    expect(entries).toEqual([
+      'e1 posted 4500 outflow default 2026-12-05 -',
+      'other posted 777 outflow default 2026-11-03 -',
+    ]);
     expect(trashed).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@
  *
  *   const made = await attachmentDevice(world, 'entry', { stored });
  *   made.device.login.answerRefresh(...);
- *   const app = await openAttachments(made, 'entry');
+ *   const app = await openAttachments(made, 'entry');     // no `stored`, `more` or Device options
  *   const second = await uploadDevice(world, {}, made.drive);   // joins; same fake Drive
  */
 import { onlineManager } from '@tanstack/react-query';
@@ -20,44 +20,27 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
-import type { Statement } from '@/db';
-import { entrySeed, testTransfer } from '@/db/testing';
-import type { FakeAttachmentDrive } from '@/db/testing/fake-attachment-drive';
-import { type CategoryId, DEFAULT_ACCOUNT_ID, type EntryId, type UtcMillis } from '@/domain';
 import type { SyncNotice } from '@/domain/sync/status';
 
 import {
-  groceries,
   links,
   money,
   removed,
-  SAVINGS,
-  seedOf,
   trashed,
 } from '../../../db/__tests__/helpers/attachment-saves-rows';
-import { storedAttachment } from '../../../db/__tests__/helpers/attachments';
-import type { Device, DeviceOptions, World } from '../../../db/__tests__/helpers/sync-devices';
-import { uploadDevice } from '../../../db/__tests__/helpers/sync-uploads';
-import { createEntryStatement } from '../../../db/repositories/entries-repository';
-import { addButton, openMoreOptions, row, section } from './attachment-section';
-import { ONBOARDED } from './render-app';
+import type { Device, World } from '../../../db/__tests__/helpers/sync-devices';
+import {
+  attachmentDevice,
+  type DeviceWith,
+  type Editor,
+  type Made,
+  OWNER,
+} from './attachment-seed';
+import { openMoreOptions, row, section } from './attachment-section';
 import { openApp, type OpenOptions, SLOW } from './sync-screen';
-import { taxSeed } from './tax-entry-seed';
-import { q3 } from './tax-filing-screen';
-import { account } from './tax-payment';
-import { payment } from './tax-payment-editor';
 
 export * from './attachment-section';
-
-export type Editor = 'entry' | 'transfer' | 'taxPayment' | 'newEntry';
-
-/** The stored Entry that a stored Attachment belongs to, unless it names another. */
-export const OWNER: Record<Editor, string> = {
-  entry: 'e1',
-  transfer: 'g1-out',
-  taxPayment: 'tax-1',
-  newEntry: 'e1',
-};
+export * from './attachment-seed';
 
 const PATHS: Record<Editor, string> = {
   entry: '/entries/e1',
@@ -66,108 +49,54 @@ const PATHS: Record<Editor, string> = {
   newEntry: '/entries/new',
 };
 
-export interface StoredFile {
-  readonly name: string;
-  /** Default `application/pdf`. */
-  readonly mediaType?: string;
-  /** Default 2048, as the row says. The file in Drive is a few bytes. */
-  readonly size?: number;
-  readonly entryId?: string;
-  /** False: only the row is stored. Default: the file is in the fake Drive too. */
-  readonly inDrive?: boolean;
-}
-
-/** The ids of the stored row `name`, and of its file in Drive. */
-export const rowIdOf = (name: string) => `at-${name}`;
-export const driveIdOf = (name: string) => `drive-file-${name.replace(/[^A-Za-z0-9_-]/g, '-')}`;
-
-/**
- * `entry`, `newEntry`: the $45.00 "Groceries" `e1`, beside `other` with `other.pdf`. `transfer`:
- * those too, and $45.00 from Cash to Savings (`g1-out`, `g1-in`). `taxPayment`: Tax on and `tax-1`.
- */
-function seedFor(editor: Editor): Statement[] {
-  if (editor === 'taxPayment') {
-    const seed = taxSeed(q3(), account('second', 'Savings'), ...entrySeed([payment()]));
-    // A Device of the harness has the onboarded rows itself.
-    return seed.slice(ONBOARDED.length);
-  }
-  const halves =
-    editor === 'transfer'
-      ? testTransfer('g1', DEFAULT_ACCOUNT_ID, SAVINGS, {
-          amount: groceries().amount,
-          occurredOn: groceries().occurredOn,
-        }).map(createEntryStatement)
-      : [];
-  // A Standard Entry without a Category cannot be saved in the editor.
-  const entry = groceries({ categoryId: 'cat-groceries' as CategoryId });
-  return seedOf([createEntryStatement(entry), ...halves]);
-}
-
-export interface DeviceWith extends Omit<DeviceOptions, 'seed' | 'attachmentDrive'> {
-  readonly stored?: readonly StoredFile[];
-  /** Saved after the editor's own rows. */
-  readonly more?: readonly Statement[];
-}
-
-export interface Made {
-  readonly device: Device;
-  readonly drive: FakeAttachmentDrive;
-}
-
-/**
- * A Device that holds what `editor` opens. Stored files are listed in the order given. Putting one
- * into the fake Drive is an `upload` in `drive.calls`.
- */
-export async function attachmentDevice(
-  world: World,
-  editor: Editor,
-  { stored = [], more = [], ...options }: DeviceWith = {},
-): Promise<Made> {
-  const rows = stored.map((file, index) => ({
-    id: rowIdOf(file.name),
-    entryId: (file.entryId ?? OWNER[editor]) as EntryId,
-    driveFileId: driveIdOf(file.name),
-    fileName: file.name,
-    mediaType: file.mediaType ?? 'application/pdf',
-    size: file.size ?? 2048,
-    createdAt: (1000 + index) as UtcMillis,
-    updatedAt: (1000 + index) as UtcMillis,
-  }));
-  const made = await uploadDevice(world, {
-    ...options,
-    seed: [...seedFor(editor), ...more, ...rows.map(storedAttachment)],
+/** The names of the stored rows that `editor` lists; a Transfer lists those of both halves. */
+async function listedOn(device: Device, editor: Editor) {
+  if (editor === 'newEntry') return [];
+  const owners = editor === 'transfer' ? [OWNER.transfer, 'g1-in'] : [OWNER[editor]];
+  return (await links(device)).flatMap((line) => {
+    const owner = owners.find((id) => line.startsWith(`${id} `));
+    return owner ? [line.slice(owner.length + 1)] : [];
   });
-  for (const [index, file] of rows.entries()) {
-    if (stored[index]?.inDrive === false) continue;
-    const blob = new Blob(['stored'], { type: file.mediaType });
-    const result = await made.drive.upload(
-      { ...file, name: file.fileName, blob },
-      () => undefined,
-      new AbortController().signal,
-    );
-    if (!result.ok) throw new Error(`${file.fileName} is not in the fake Drive (test)`);
-  }
-  return made;
 }
 
 export type ScreenOptions = OpenOptions &
   DeviceWith & {
     /** In place of the editor's own path. */
     readonly path?: string;
+    /** False: this editor is expected to have no section "Attachments". */
+    readonly section?: boolean;
   };
 
+/** What a Device made before still takes. */
+const FOR_THE_SCREEN = ['notices', 'before', 'from', 'unread', 'path', 'section'];
+
 /**
- * Opens `editor` with More options open and its stored list read. Behind it in history is
- * `/entries`, unless `from` says otherwise. Give a `World`, or a Device made before: then `stored`
- * only says which rows to wait for, and `more` and the Device options count no more.
+ * Opens `editor` with More options open, the heading of the section there and a row for each file
+ * that the Device stores for it; `reload` waits for the same. It does not wait for "Add
+ * attachment". Give a `World`, or a Device made before: that one takes no `stored`, `more` or
+ * Device options. Behind it in history is `/entries`, unless `from` says otherwise.
  */
 export async function openAttachments(
   on: World | Made,
   editor: Editor,
   options: ScreenOptions = {},
 ) {
-  const { notices, before, from = '/entries', unread, path = PATHS[editor], ...rest } = options;
-  const made = 'end' in on ? await attachmentDevice(on, editor, rest) : on;
+  const {
+    notices,
+    before,
+    from = '/entries',
+    unread,
+    path = PATHS[editor],
+    section: expected = true,
+  } = options;
+  const forDevice = Object.fromEntries(
+    Object.entries(options).filter(([key]) => !FOR_THE_SCREEN.includes(key)),
+  ) as DeviceWith;
+  if (!('end' in on) && Object.keys(forDevice).length > 0) {
+    const names = Object.keys(forDevice).join(', ');
+    throw new Error(`${names}: give this to attachmentDevice, the Device is made already (test)`);
+  }
+  const made = 'end' in on ? await attachmentDevice(on, editor, forDevice) : on;
   const { device, drive } = made;
   const user = userEvent.setup({ applyAccept: false });
   const app = await openApp(device, path, {
@@ -177,15 +106,19 @@ export async function openAttachments(
     ...(unread !== undefined && { unread }),
   });
 
-  const listed = (options.stored ?? []).filter(
-    (file) => editor !== 'newEntry' && (file.entryId ?? OWNER[editor]) === OWNER[editor],
-  );
-  await openMoreOptions(user);
-  await waitFor(() => {
-    section();
-    for (const file of listed) row(file.name);
-    if (listed.length === 0 && !addButton()) throw new Error('no "Add attachment" yet (test)');
-  }, SLOW);
+  async function ready() {
+    if (!expected) {
+      await user.click(await screen.findByRole('button', { name: /More options/ }, SLOW));
+      return;
+    }
+    await openMoreOptions(user);
+    const names = await listedOn(device, editor);
+    await waitFor(() => {
+      section();
+      for (const name of names) row(name);
+    }, SLOW);
+  }
+  await ready();
 
   return {
     calls: app.calls,
@@ -209,10 +142,10 @@ export async function openAttachments(
       removed: await removed(device),
       trashed: trashed(drive),
     }),
-    /** Reload on the same path, which must still show an editor. */
+    /** Reload on the same path, which must still show an editor, and wait as at opening. */
     async reload() {
       await app.reload();
-      await openMoreOptions(user);
+      await ready();
     },
     /** As the browser says it; the login and the fake Drive for Attachments lose the net too. */
     goOffline() {
