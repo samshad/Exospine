@@ -186,7 +186,7 @@ describe('Budget detail (stories 48 to 55, 61)', () => {
     open({ ...FOOD, kind: 'manual' });
     await user.click(await screen.findByRole('link', { name: 'New Entry' }));
     expect(await screen.findByRole('dialog')).toBeVisible();
-    expect(screen.getByRole('combobox', { name: /Budget/ })).toHaveTextContent('Food');
+    expect(await screen.findByRole('combobox', { name: /Budget/ })).toHaveTextContent('Food');
   });
 
   it('opens New Entry from an Automatic Budget with no Budget link (03 s2.5.3)', async () => {
