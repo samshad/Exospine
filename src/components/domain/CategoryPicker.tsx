@@ -11,6 +11,7 @@ import {
   withoutHidden,
 } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
+import { spendHeldKeys } from '@/shared/lib/second-press';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../ui/button';
@@ -88,7 +89,10 @@ export function CategoryPicker({
     chipGroup.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? null;
   // After the commit: by then the results are gone and the chip is drawn.
   useEffect(() => {
-    if (focusRequest > 0) chosenChip()?.focus();
+    if (focusRequest === 0) return;
+    // A key still held must not press the chip: that can clear the choice or its Subcategory.
+    spendHeldKeys();
+    chosenChip()?.focus();
   }, [focusRequest]);
 
   const pick = ({ category, parent }: CategoryMatch): void => {

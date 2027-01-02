@@ -1,6 +1,7 @@
 import type { CategoryId } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
 import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
+import { spendHeldKeys } from '@/shared/lib/second-press';
 import { cn } from 'cn';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -143,6 +144,8 @@ export function CategorySearch({
                       flushSync(() => {
                         setShowsAll(true);
                       });
+                      // A key still held must not pick the match that gets the focus.
+                      spendHeldKeys();
                       Array.from(list.current?.querySelectorAll('button') ?? [])
                         .at(FIRST_MATCHES)
                         ?.focus();

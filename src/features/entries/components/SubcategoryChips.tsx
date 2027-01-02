@@ -3,6 +3,7 @@ import { ChoiceChip } from '@/components/domain/ChoiceChip';
 import { Button } from '@/components/ui/button';
 import type { Category, CategoryId } from '@/domain';
 import { NO_SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
+import { spendHeldKeys } from '@/shared/lib/second-press';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -41,6 +42,8 @@ export function SubcategoryChips({
     flushSync(() => {
       setOpenedFor(parentId);
     });
+    // A key still held must not pick the chip that gets the focus.
+    spendHeldKeys();
     // "No subcategory" stands before the choices.
     group.current?.querySelectorAll('button')[firstNew + 1]?.focus();
   };
