@@ -142,7 +142,10 @@ export function CategoryPicker({
                       else onChange(category.id, null);
                     }}
                   >
-                    <CategoryPictureMark category={category} />
+                    <CategoryPictureMark
+                      category={category}
+                      {...(category.id === value && { className: 'text-primary-foreground' })}
+                    />
                     {category.name}
                   </ChoiceChip>
                 ))}
