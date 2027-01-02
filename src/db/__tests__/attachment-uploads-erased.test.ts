@@ -3,13 +3,14 @@
 import { afterEach, expect, it } from 'vitest';
 
 import { createWorld } from './helpers/sync-devices';
-import { uploadDevice } from './helpers/sync-uploads';
+import { storeOf, uploadDevice } from './helpers/sync-uploads';
 import {
   addHeld,
   aWhile,
   gatedDrive,
   stateByName,
   untilStates,
+  uploadNamed,
 } from './helpers/sync-uploads-sending';
 import { noticeKinds } from './helpers/sync-scenarios';
 
@@ -54,13 +55,15 @@ it('what waits or is being sent ends failed, and what is done stays done', async
   expect(drive.trashedFiles()).toEqual([]);
 });
 
-it('a new file does not start while the notice stands, and does after Start Again', async () => {
+it('no new file and no Try again starts while the notice stands; a new file does after Start Again', async () => {
   const { b, drive, started, endAll, end } = await erasedWhileSending();
   endAll();
 
   addHeld(b, 'while.png');
+  storeOf(b).retry(uploadNamed(b, 'x.png').id);
   await aWhile();
   expect(started).not.toContain('while.png');
+  expect(started).toEqual(['done.png', 'x.png', 'y.png']);
   expect(['waiting', expect.stringMatching(/^failed /)]).toContainEqual(
     stateByName(b)['while.png'],
   );

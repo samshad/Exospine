@@ -15,6 +15,11 @@ export function gatedDrive() {
   drive.upload = async (file, onProgress, signal) => {
     started.push(file.name);
     await new Promise<void>((open) => {
+      // A real Drive answers a request that was aborted before it was made.
+      if (signal.aborted) {
+        open();
+        return;
+      }
       gates.set(file.name, open);
       signal.addEventListener('abort', () => {
         open();

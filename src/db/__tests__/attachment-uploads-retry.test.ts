@@ -3,12 +3,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FAKE_REFRESH_ANSWER } from '../testing/fake-login-port';
+import { RENT } from './attachment-uploads-owners-setup';
 import { createWorld, OTHER_PERSON } from './helpers/sync-devices';
 import { storeOf, uploadDevice } from './helpers/sync-uploads';
 import {
   addHeld,
   aWhile,
   gatedDrive,
+  stateByName,
   untilStates,
   uploadNamed,
 } from './helpers/sync-uploads-sending';
@@ -87,6 +89,29 @@ describe('Try again', () => {
     });
     expect(started).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
     expect(drive.files()).toHaveLength(4);
+  });
+});
+
+describe('Try again on a failed file that a save names', () => {
+  it('does nothing, while the save is under way and after it has landed', async () => {
+    const { device, drive } = await uploadDevice(world);
+    drive.failNext('upload', 'full');
+    const [upload] = addHeld(device, 'a.png');
+    const id = upload?.id ?? '';
+    await untilStates(device, { 'a.png': 'failed full' });
+    const save = storeOf(device).claim([id], RENT);
+    const asked = [...drive.calls];
+    const retried = async () => {
+      storeOf(device).retry(id);
+      await aWhile();
+      expect(stateByName(device)).toEqual({ 'a.png': 'failed full' });
+      expect(drive.calls).toEqual(asked);
+      expect(drive.files()).toEqual([]);
+    };
+
+    await retried();
+    save.landed();
+    await retried();
   });
 });
 
