@@ -24,6 +24,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { toast } from 'sonner';
 
 import { saveFailedText } from '../model/budget-messages';
+import { pickedCategories } from '../model/budget-scope';
 import type { CategoryLimitsData } from '../model/category-limits-data';
 import { limitEditing, limitsFormat, limitsPage } from '../model/category-limits-rows';
 import { LIMITS_CONVERT_FAILED_TEXT, limitRemovedText } from '../model/category-limits-text';
@@ -108,8 +109,9 @@ export function useCategoryLimits(budgetId: BudgetId): CategoryLimitsData {
     totalAmountText(amount, currency, { settings }),
   );
   const limited = limits?.map((limit) => limit.categoryId) ?? [];
+  const picked = budget === null ? [] : pickedCategories(budget);
   const hidden = hiddenCategories(categories, help, {
-    keep: [...limited, ...removed],
+    keep: [...picked, ...limited, ...removed],
     filter: true,
   });
   const model =
