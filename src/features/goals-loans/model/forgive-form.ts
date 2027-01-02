@@ -1,5 +1,6 @@
 import {
   type Category,
+  type CategoryHelp,
   type CategoryId,
   type CategoryKind,
   type Loan,
@@ -42,6 +43,7 @@ export interface ForgiveContext {
   /** What is left, as money text (`totalAmountText`). */
   readonly amountText: string;
   readonly settled: boolean;
+  /** Those the form offers (`formCategories`). */
   readonly categories: readonly Category[];
 }
 
@@ -53,7 +55,6 @@ export interface ForgiveView {
   readonly kind: CategoryKind;
   readonly countLabel: string;
   readonly counting: ForgiveCounting;
-  readonly categories: readonly Category[];
   readonly categoryId: CategoryId | null;
   /** Set when counting and the Loan's Category kind has none; Submit stays off. */
   readonly noCategory: string | null;
@@ -78,7 +79,6 @@ export function forgiveView(form: ForgiveForm, ctx: ForgiveContext): ForgiveView
     kind,
     countLabel: countOptionLabel(kind),
     counting: form.counting,
-    categories: choices,
     categoryId,
     noCategory: counting && choices.length === 0 ? noCategoryText(kind) : null,
     canSubmit: !ctx.settled && (!counting || categoryId !== null),
@@ -98,6 +98,9 @@ export interface ForgiveData extends KeptState {
   readonly loadFailed: boolean;
   readonly form: ForgiveForm;
   readonly view: ForgiveView | null;
+  /** All of them, as read, for the picker. */
+  readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   readonly saving: boolean;
   /** The save error box text, or null. */
   readonly error: string | null;

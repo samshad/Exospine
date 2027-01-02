@@ -33,6 +33,7 @@ export { DiscardDialog } from './DiscardDialog';
 export { EditorDialog } from './EditorDialog';
 export { EntryFilterBar } from './entry-filter/EntryFilterBar';
 export { FiltersPanel } from './entry-filter/FiltersPanel';
+export { searchedMains } from './entry-filter/panel-draft';
 export { EntryRow } from './EntryRow';
 export {
   buildFormattingValue,
@@ -88,3 +89,4 @@ export { UnsavedOrderGuard } from './UnsavedOrderGuard';
 export { type EditorDeleteConfig, useEditorDelete } from './use-editor-delete';
 export { useHeldOrder } from './use-held-order';
 export { useLoadMoreSentinel } from './use-load-more-sentinel';
+export { useSearchText } from './use-search-text';

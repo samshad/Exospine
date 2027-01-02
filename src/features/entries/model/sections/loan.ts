@@ -7,6 +7,7 @@ import {
   type Entry,
   evaluateAmountExpression,
   formatAmount,
+  formCategories,
   isLoanKind,
   type LoanWriteRequest,
   type MinorUnits,
@@ -15,6 +16,7 @@ import {
   loanPartOf,
   paymentCap,
   paymentCategoryFor,
+  NO_CATEGORY_HELP,
 } from '@/domain';
 import { loanInterestView, type LoanInterestView } from '@/domain/loans/loan-interest-form';
 import { loanChipText } from '@/shared/lib/chip-text';
@@ -145,7 +147,9 @@ export function interestViewOf(
     interestText: slice.interestText,
     chosenId: slice.interestCategoryId,
     left,
-    categories,
+    categories: formCategories(categories, ctx.help ?? NO_CATEGORY_HELP, [
+      slice.interestCategoryId,
+    ]),
     info,
     marks,
     settings,

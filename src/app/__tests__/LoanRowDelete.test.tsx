@@ -3,11 +3,12 @@ import { entrySeed, testEntry } from '@/db/testing';
 import { writeBin } from '@/db/testing/bin-fixture';
 import { loanRow, loanStatement, testLoan } from '@/db/testing/loan-fixture';
 import { type Entry, type LoanId } from '@/domain';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStart, ONBOARDED, renderApp } from './helpers/render-app';
+import { pressDelete } from './helpers/press-delete';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -147,7 +148,7 @@ describe('Undo of a deleted payment that no longer fits its Loan', () => {
   it('says why after a delete from the editor too', async () => {
     const { user, ids, record } = open('/entries/old', [START, PAYMENT]);
     const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
-    await user.click(await within(dialog).findByRole('button', { name: 'Delete' }));
+    await pressDelete(user, dialog);
     const undo = await screen.findByRole('button', { name: 'Undo' });
     await record(loanRow('new', CAR, 'loan-payment', 90000));
     await user.click(undo);
@@ -164,7 +165,7 @@ describe('Deleting a lend or borrow-more row (a wrong amount is fixed by deletin
   it('deletes from the editor, then Undo brings it back', async () => {
     const { user, ids, bin } = open('/entries/m1');
     const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
-    await user.click(await within(dialog).findByRole('button', { name: 'Delete' }));
+    await pressDelete(user, dialog);
     expect(await screen.findByText('Entry deleted')).toBeVisible();
     expect(await ids()).toEqual([]);
     expect(await bin()).toEqual([{ item_type: 'entry' }]);

@@ -1,9 +1,17 @@
 import { GOAL_STOPPED_TEXT } from '@/components/domain/resolution-toast';
 import { totalAmountText, useFormatting, useOpenedOnToday } from '@/components/domain';
-import { newEntryId, useAccounts, useBooks, useCategories, useSaveState } from '@/db';
+import {
+  newEntryId,
+  useAccounts,
+  useBooks,
+  useCategories,
+  useCategoryHelp,
+  useSaveState,
+} from '@/db';
 import { useGoalSavedTotals, useSaveGoalContribution } from '@/db/goals';
 import {
   clampedMinorUnits,
+  formCategories,
   type Goal,
   type GoalId,
   goalRemaining,
@@ -49,6 +57,7 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
   const totals = useGoalSavedTotals(goal);
   const write = useSaveGoalContribution();
   const { today, openedOn } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   const [edits, setEdits] = useState<Partial<ContributionForm>>({});
   const session = useEditorSession(onClose, false);
   const { keep } = useKeptSave();
@@ -68,7 +77,7 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
       ? contributionView(form, {
           currency: goal.currency,
           accounts: accounts.data ?? [],
-          categories: categories.data ?? [],
+          categories: formCategories(categories.data ?? [], helpRead.help, [form.categoryId]),
           info,
           marks,
           remaining: left,
@@ -104,6 +113,8 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
     today,
     form,
     view,
+    categories: categories.data ?? [],
+    help: helpRead.help,
     note:
       left === null
         ? null

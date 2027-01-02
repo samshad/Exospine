@@ -12,6 +12,7 @@ import {
   type BookScope,
   categoryPathLabel,
   type Category,
+  type CategoryHelp,
   civilDateParts,
   type CivilDate,
   EMPTY_FILTER,
@@ -219,6 +220,7 @@ export interface LedgerPanel {
   /** The panel choices in force (ids that no longer exist dropped). */
   readonly filter: EntryFilter;
   readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   readonly budgets: readonly Budget[];
   readonly goals: readonly Goal[];
   readonly loans: readonly Loan[];

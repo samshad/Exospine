@@ -1,3 +1,4 @@
+import { NO_CATEGORY_HELP } from '@/domain';
 import { useState } from 'react';
 
 import { LoanSection } from '../../components/sections/LoanSection';
@@ -39,6 +40,7 @@ export function LoanSectionView(props: SectionViewProps<LoanSlice>) {
               text: slice.interestText,
               currency: ctx.currencyByCode(one.loan.currency),
               categories: ctx.categories,
+              help: ctx.help ?? NO_CATEGORY_HELP,
               onTextChange: (interestText) => {
                 props.setSlice({ ...slice, interestText });
               },

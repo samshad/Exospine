@@ -74,9 +74,12 @@ export function BulkCategoryDialog({ data }: { data: BulkCategoryDialogData }) {
               categories={categories}
               kind={kind}
               value={categoryId}
-              onChange={(id) => {
+              subcategoryId={subcategoryId}
+              help={data.help}
+              level="both"
+              onChange={(id, sub) => {
                 setCategoryId(id);
-                setSubcategoryId(null);
+                setSubcategoryId(sub);
               }}
             />
             <SubcategoryChips

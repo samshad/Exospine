@@ -27,6 +27,7 @@ interface AmountInputProps {
   marks?: NumberMarks;
   error?: string;
   inputRef?: Ref<HTMLInputElement>;
+  autoFocus?: boolean;
 }
 
 /** Where the cursor belongs in the rewritten text: behind the characters before it that stayed. */
@@ -50,6 +51,7 @@ export function AmountInput({
   marks: marksProp,
   error,
   inputRef,
+  autoFocus = false,
 }: AmountInputProps) {
   const { marks: contextMarks } = useFormatting();
   const marks = marksProp ?? contextMarks;
@@ -87,6 +89,7 @@ export function AmountInput({
         <Input
           id={id}
           ref={inputRef}
+          autoFocus={autoFocus}
           inputMode="decimal"
           autoComplete="off"
           value={value}

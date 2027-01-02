@@ -35,7 +35,9 @@ async function addEntry({ user }: App, title: string) {
 
 async function openRow({ press }: App, title: string) {
   await press(new RegExp(`^${title}`));
-  return screen.findByRole('dialog', { name: 'Edit entry' });
+  const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
+  await within(dialog).findByLabelText('Amount');
+  return dialog;
 }
 
 describe('A searched list after a change', () => {

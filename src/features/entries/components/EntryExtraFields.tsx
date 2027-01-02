@@ -34,6 +34,10 @@ export function EntryExtraFields({
                 categories={data.categories}
                 kind={form.mode}
                 value={form.categoryId}
+                subcategoryId={form.subcategoryId}
+                bookId={form.bookId}
+                help={data.help}
+                level="both"
                 onChange={data.changeCategory}
                 {...(errors.category === undefined ? {} : { error: errors.category })}
               />

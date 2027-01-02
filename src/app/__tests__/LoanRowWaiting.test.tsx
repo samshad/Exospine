@@ -76,10 +76,12 @@ describe('Deleting a waiting loan record row from the editor', () => {
   ] as const)('%s: binned, the amounts stay, Undo brings it back', async (_, rows, left) => {
     const { user, stored } = open(rows);
     const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
-    const remove = await within(dialog).findByRole('button', { name: 'Delete' });
     expect(
-      within(dialog).getByText("This loan entry is never paid. Delete it if you don't need it."),
+      await within(dialog).findByText(
+        "This loan entry is never paid. Delete it if you don't need it.",
+      ),
     ).toBeVisible();
+    const remove = within(dialog).getByRole('button', { name: 'Delete' });
     const before = await stored();
     expect(before.loan).toBe(AMOUNTS);
     await user.click(remove);

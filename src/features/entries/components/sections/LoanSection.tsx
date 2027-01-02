@@ -1,5 +1,5 @@
 import { LoanInterestFields, OverLeftButton } from '@/components/domain/LoanInterestFields';
-import type { Category, CategoryId, CurrencyInfo } from '@/domain';
+import type { Category, CategoryHelp, CategoryId, CurrencyInfo } from '@/domain';
 import type { LoanInterestView } from '@/domain/loans/loan-interest-form';
 import { NO_LOAN_TEXT } from '@/shared/lib/chip-text';
 import { useRef } from 'react';
@@ -13,6 +13,7 @@ interface LoanInterest {
   text: string;
   currency: CurrencyInfo;
   categories: readonly Category[];
+  help: CategoryHelp;
   onTextChange: (text: string) => void;
   onCategoryChange: (id: CategoryId) => void;
   onTouch: () => void;

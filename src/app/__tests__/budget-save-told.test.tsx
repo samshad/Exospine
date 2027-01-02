@@ -69,7 +69,8 @@ async function openEditor(accounts: typeof ACCOUNTS = [], picked = [PETS, VET]) 
     ...app,
     dialog,
     dollars: () => app.user.click(dialog.getByRole('radio', { name: 'USD' })),
-    takeOutVet: () => app.user.click(dialog.getByRole('checkbox', { name: 'Zed Vet' })),
+    takeOutVet: async () =>
+      app.user.click(await dialog.findByRole('checkbox', { name: 'Zed Vet' })),
     save: () => app.user.click(dialog.getByRole('button', { name: 'Save' })),
     stored: () => app.query('SELECT name, included_category_ids AS ids FROM budgets'),
   };
@@ -157,7 +158,7 @@ it.each([
 ])('from "All" to "Only selected" with a gone Category: %s', async (_name, picks, kept) => {
   const app = await openEditor([], []);
   await app.user.click(app.dialog.getByRole('radio', { name: 'Only selected' }));
-  for (const name of picks) await app.user.click(app.dialog.getByRole('checkbox', { name }));
+  for (const name of picks) await app.user.click(await app.dialog.findByRole('checkbox', { name }));
   if (kept) {
     app.refuse();
     await app.save();
@@ -181,7 +182,7 @@ it.each([
   ['kept', true],
 ])('an old form of a Budget that counts all by now, with a gone pick: %s', async (_name, kept) => {
   const app = await openEditor([], [VET]);
-  await app.user.click(app.dialog.getByRole('checkbox', { name: 'Zed Pets' }));
+  await app.user.click(await app.dialog.findByRole('checkbox', { name: 'Zed Pets' }));
   if (kept) {
     app.refuse();
     await app.save();

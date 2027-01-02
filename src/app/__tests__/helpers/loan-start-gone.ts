@@ -26,6 +26,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
 
 import { account } from './bin-app';
+import { pressDelete } from './press-delete';
 import { memoryStart, ONBOARDED, renderApp } from './render-app';
 
 export const START_GONE_TEXT =
@@ -134,7 +135,7 @@ export type App = Awaited<ReturnType<typeof openStored>>;
 export async function deleteInEntries(app: App, id: string) {
   await app.go(`/entries/${id}`);
   const editor = await screen.findByRole('dialog', { name: 'Edit entry' });
-  await app.user.click(await within(editor).findByRole('button', { name: 'Delete' }));
+  await pressDelete(app.user, editor);
   await app.settle();
 }
 

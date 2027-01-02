@@ -101,6 +101,20 @@ export function categoryChips(
   ].map((c) => ({ id: c.id, label: c.name, closed: false }));
 }
 
+/** With more Category chips than this, only the used and the chosen ones show until asked for. */
+const MOST_CATEGORY_CHIPS = 12;
+
+/** The ids of the Category chips that show while the row is closed; null: the row does not close. */
+export function idsWhileClosed(
+  chips: readonly SummaryChip<CategoryId>[],
+  used: readonly CategoryId[],
+  chosen: readonly CategoryId[],
+): CategoryId[] | null {
+  if (chips.length <= MOST_CATEGORY_CHIPS) return null;
+  const ids = chips.map((chip) => chip.id).filter((id) => used.includes(id) || chosen.includes(id));
+  return ids.length < chips.length ? ids : null;
+}
+
 /** The filter Summary reads: the period's days and the chosen chips; none chosen means every one. */
 export function summaryFilter(
   period: Period,
@@ -142,6 +156,8 @@ export function largestFilter(filter: EntryFilter, blocks: readonly SummaryBlock
 export interface ChipRow<Id extends string> {
   readonly chips: readonly SummaryChip<Id>[];
   readonly chosen: readonly Id[];
+  /** The ids that show until the person asks for all; null or absent: every chip shows. */
+  readonly whileClosed?: readonly Id[] | null;
   readonly onToggle: (id: Id) => void;
   readonly onClear: () => void;
 }
