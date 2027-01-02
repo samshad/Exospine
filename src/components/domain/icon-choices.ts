@@ -9,7 +9,7 @@ export interface CategoryIconChoice {
 
 /** The icons a Category can wear, each with the plain name it suggests. */
 export const CATEGORY_ICONS: readonly CategoryIconChoice[] = [
-  { name: 'ShoppingCart', suggestion: 'Groceries' },
+  { name: ICON_NAMES.shoppingCart, suggestion: 'Groceries' },
   { name: ICON_NAMES.utensils, suggestion: 'Dining Out' },
   { name: 'Coffee', suggestion: 'Coffee' },
   { name: 'Car', suggestion: 'Transport' },
@@ -17,8 +17,8 @@ export const CATEGORY_ICONS: readonly CategoryIconChoice[] = [
   { name: ICON_NAMES.house, suggestion: 'Housing' },
   { name: ICON_NAMES.zap, suggestion: 'Utilities' },
   { name: 'Smartphone', suggestion: 'Mobile & Internet' },
-  { name: 'HeartPulse', suggestion: 'Health' },
-  { name: 'ShoppingBag', suggestion: 'Shopping' },
+  { name: ICON_NAMES.heartPulse, suggestion: 'Health' },
+  { name: ICON_NAMES.shoppingBag, suggestion: 'Shopping' },
   { name: 'Shirt', suggestion: 'Clothing' },
   { name: ICON_NAMES.film, suggestion: 'Entertainment' },
   { name: 'Plane', suggestion: 'Travel' },
@@ -32,6 +32,17 @@ export const CATEGORY_ICONS: readonly CategoryIconChoice[] = [
   { name: 'PiggyBank', suggestion: 'Savings' },
   { name: ICON_NAMES.wallet, suggestion: 'Salary' },
   { name: 'Briefcase', suggestion: 'Office' },
+  { name: 'Hammer', suggestion: 'House and Garden' },
+  { name: 'Scissors', suggestion: 'Haircut' },
+  { name: ICON_NAMES.bus, suggestion: 'Public Transport' },
+  { name: 'Dumbbell', suggestion: 'Hobbies and Sports' },
+  { name: 'Umbrella', suggestion: 'Insurance' },
+  { name: 'Armchair', suggestion: 'Pension and Retirement' },
+  { name: 'HandCoins', suggestion: 'Government Benefits' },
+  { name: ICON_NAMES.store, suggestion: 'Shop' },
+  { name: 'KeyRound', suggestion: 'Rental Income' },
+  { name: 'Users', suggestion: 'Family' },
+  { name: ICON_NAMES.circlePlus, suggestion: 'Extra Income' },
   { name: ICON_NAMES.tag, suggestion: 'Other' },
 ];
 

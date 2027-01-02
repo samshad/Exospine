@@ -15,7 +15,6 @@ import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
 export const WATCH_TITLE = 'Watch categories';
 export const WATCHED_CARD_TITLE = 'Watched categories';
 export const WATCH_SEARCH_LABEL = SEARCH_CATEGORIES_TEXT;
-export const WATCH_NONE_FOUND_TEXT = 'No categories found';
 export const WATCH_CLEAR_TEXT = 'Clear';
 export const WATCH_DONE_TEXT = 'Done';
 export const WATCH_CLOSE_TEXT = 'Close';
