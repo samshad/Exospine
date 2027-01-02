@@ -2,13 +2,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { AccountId } from '@/domain';
 import { PACKAGE_VERSION } from '@/test/package-version';
 import { seedSaved } from '@/test/seed-saved';
 import { describe, expect, it } from 'vitest';
 
+import type { Statement } from '../client/db-client';
 import { saveKeys } from '../save/save-keys';
 import { buildBackupSnapshot } from '../snapshot/export-snapshot';
 import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
+import { accountStatement, testAccount } from '../testing';
 import { openReadyDatabase } from './snapshot-backup-restore-setup';
 
 type Database = Awaited<ReturnType<typeof openReadyDatabase>>;
@@ -20,22 +23,18 @@ const OLD_BACKUP = JSON.parse(
 const accountNames = (db: Database) =>
   db.client.query<{ name: string }>('SELECT name FROM accounts ORDER BY name');
 
-const run = (db: Database, sql: string) =>
-  seedSaved(db.tracker.write(saveKeys.backupRestore, [{ sql }]));
+const run = (db: Database, statement: Statement) =>
+  seedSaved(db.tracker.write(saveKeys.backupRestore, [statement]));
 
 const addAccount = (db: Database, id: string, name: string) =>
-  run(
-    db,
-    `INSERT INTO accounts (id, name, account_type, currency, sort_order, is_default, is_closed, created_at, updated_at)
-     VALUES ('${id}', '${name}', 'cash', 'USD', 0, 0, 0, 100, 100)`,
-  );
+  run(db, accountStatement(testAccount({ id: id as AccountId, name })));
 
 /** A Backup that holds the Account Cash, and a Device that since holds Wallet instead. */
 async function backupAndChangedDevice() {
   const db = await openReadyDatabase();
   await addAccount(db, 'acc-1', 'Cash');
   const backup = await buildBackupSnapshot(db.client, { exportedAt: 1_700_000_000_000 });
-  await run(db, 'DELETE FROM accounts');
+  await run(db, { sql: 'DELETE FROM accounts' });
   await addAccount(db, 'acc-2', 'Wallet');
   return { db, backup };
 }
