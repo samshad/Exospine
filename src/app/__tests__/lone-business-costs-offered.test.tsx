@@ -107,12 +107,25 @@ describe.each(STORED)('$form stored with Business Costs, the others active', (ro
   it('still offers it after another pick and "Where did the money go?" there and back (R22)', async () => {
     const { app, form } = await openStored(row);
     await app.user.click(choice(form, row.label).button('Health'));
+    expect(choice(form, row.label).chosen()).toEqual(['Health']);
     await thereAndBack(app, form, row.label);
+    expect(choice(form, row.label).chosen()).not.toContain('Business Costs');
     expect(await inMore(app.user, form)).toContain('Business Costs');
     await pickInMore(app.user, form, 'Business Costs');
     expect(choice(form, row.label).chosen()).toEqual(['Business Costs']);
     const again = await renameAndReload(app, form, row.column);
     expect(choice(again, row.label).chosen()).toEqual(['Business Costs']);
+  });
+});
+
+// The interest Category only: it is the one a second press clears.
+describe.each(STORED.slice(1))('$form stored with Business Costs, pressed again', (row) => {
+  it('is cleared and still offered (R22)', async () => {
+    const { app, form } = await openStored(row, LONE);
+    await app.user.click(choice(form, row.label).button('Business Costs'));
+    expect(choice(form, row.label).chosen()).toEqual([]);
+    expect(choice(form, row.label).shown()).toEqual(['Business Costs']);
+    expect(within(form).queryByText(NONE_FOR_PAYMENTS)).toBeNull();
   });
 });
 
@@ -150,8 +163,9 @@ const OFFERED: readonly Offered[] = [
     submit: 'Forgive remaining',
     sql: ADDED,
     reloaded: async (app) => {
-      app.reload();
-      expect(await screen.findByText('2 entries')).toBeVisible();
+      app.reload('/entries');
+      const tick = await screen.findByRole('checkbox', { name: 'Select Forgiven: Loan to Sam' });
+      expect(tick.parentElement).toHaveTextContent('No account · Business Costs');
     },
   },
 ];
