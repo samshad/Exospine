@@ -1,4 +1,4 @@
-import { APP_VERSION } from '@/shared/lib/app-version';
+import { VERSION_AND_BUILD } from '@/shared/lib/app-version';
 import { copyText } from '@/shared/lib/copy-text';
 import { deviceNowIso } from '@/shared/lib/device-clock';
 
@@ -18,7 +18,7 @@ export function detailsText(
   at: { now: string; address: string; userAgent: string },
 ): string {
   return [
-    `Exospine ${APP_VERSION}`,
+    `Exospine ${VERSION_AND_BUILD}`,
     `Time: ${at.now}`,
     `Page: ${at.address}`,
     `Browser: ${at.userAgent}`,
