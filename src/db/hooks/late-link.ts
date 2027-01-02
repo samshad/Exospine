@@ -25,8 +25,18 @@ import { getEntry, getTransferHalves } from '../repositories/entries-repository'
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
+import { isSyncAction } from '../sync/write-gate';
 import { noteOwnWrite } from './own-entry-writes';
 import { attachmentOf, type Sendable } from './upload-row';
+
+const LATE_LINK = 'late-link';
+
+/** Whether a mutation that may write is under way, a waiting one too; a late link is not one. */
+export const isOtherWriteUnderWay = (queryClient: QueryClient): boolean =>
+  queryClient.isMutating({
+    predicate: ({ options: { mutationKey } }) =>
+      mutationKey?.[0] !== LATE_LINK && !isSyncAction(mutationKey),
+  }) > 0;
 
 /** The Entry, or both halves of its Transfer; none when it is not stored. */
 async function halvesOf(client: ReadClient, entryId: EntryId): Promise<readonly Entry[]> {
@@ -63,14 +73,11 @@ export interface LinkSend {
   readonly entryId: EntryId;
   /** Asked right before the write, with no `await` in between. */
   readonly allowed: () => boolean;
-  /** Asked at the same moment: may a link that adds nothing count as refused? */
-  readonly quiet: () => boolean;
 }
 
 export interface LinkSent {
   /** The storage did not take it, so a missing row is no refusal: send it again. */
   readonly failed: boolean;
-  readonly quiet: boolean;
 }
 
 /**
@@ -80,7 +87,6 @@ export interface LinkSent {
 export async function sendLink(send: LinkSend): Promise<LinkSent | null> {
   const { database, queryClient, upload, entryId } = send;
   const { client, tracker } = database;
-  let quiet = false;
   const write = async () => {
     const halves = await halvesOf(client, entryId);
     if (!send.allowed()) return false;
@@ -89,7 +95,6 @@ export async function sendLink(send: LinkSend): Promise<LinkSent | null> {
       // Press 0: older than every press of Save, so it never counts as a later one.
       noteOwnWrite(client, id, { press: 0, base: updatedAt, stamp: nextStamp(now, updatedAt) });
     }
-    quiet = send.quiet();
     await saveThroughTracker(tracker, saveKeys.attachment(upload.id), [
       linkAttachmentStatement(attachmentOf(upload, entryId, now)),
       stampEntryStatement(entryId, now),
@@ -98,14 +103,14 @@ export async function sendLink(send: LinkSend): Promise<LinkSent | null> {
   };
   const mutation = queryClient
     .getMutationCache()
-    .build(queryClient, { mutationKey: ['late-link', upload.id], mutationFn: write });
+    .build(queryClient, { mutationKey: [LATE_LINK, upload.id], mutationFn: write });
   try {
     const sent = await mutation.execute(undefined);
-    return sent ? { failed: false, quiet } : null;
+    return sent ? { failed: false } : null;
   } catch (error) {
-    if (error instanceof RefusedWriteError) return { failed: false, quiet };
+    if (error instanceof RefusedWriteError) return { failed: false };
     // Kept by the tracker: nothing is decided before it says what became of it.
-    if (isRetryingSave(error)) return { failed: !(await error.settled), quiet };
-    return { failed: true, quiet };
+    if (isRetryingSave(error)) return { failed: !(await error.settled) };
+    return { failed: true };
   }
 }
