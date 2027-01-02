@@ -60,3 +60,12 @@ Close a session as soon as its report is read; a successor takes over this duty.
 - **Dead or stuck:** save what is useful, `worker-stop`, `worker-release`, then start the replacement.
 - **Sweep** at every watchdog check and before your own report or handoff: compare `orca terminal list --environment local` and `orca orchestration worker-list` with the live work; close your leftovers, merged worktrees and branches. At the end only `BOSS MAN` and `OPENBOT` are open.
 - **Never close** `OPENBOT`, a tab the Owner opened, a working session, or one you cannot place: name that one to the Owner, or in the briefing while they are away.
+
+## 7. Messages
+
+Every message makes the receiver read its whole context again, so send few and put everything in them.
+
+- **Write up only for:** a question you cannot answer from the spec, a fault in the app or a risk to data, something another Lead waits for, a handoff, `worker_done`. Nothing else: no progress, no "merged", no "started", no thanks.
+- **Collect:** small news goes into your report or handoff file, and several questions into one message with your recommendation for each.
+- **Waiting:** a message wakes you by itself. Do not poll with `check`, `inbox`, `terminal read` or `sleep`; look only at the times set in `watchdog`.
+- **Briefs** ask for no other messages than these.
