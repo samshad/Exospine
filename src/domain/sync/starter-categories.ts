@@ -81,7 +81,10 @@ export function settleStarters(local: BackupData, drive: readonly DeviceFile[]):
     if (row.parent_id === null) continue;
     const settled = settleRow(row);
     settledSubs.set(row.id, settled);
-    if (settled !== null) used.add(row.parent_id);
+    const subDeletedAt = markers.newest('categories', row.id);
+    if (settled !== null && (subDeletedAt < 0 || settled.updated_at > subDeletedAt)) {
+      used.add(row.parent_id);
+    }
   }
 
   const categories = local.categories.flatMap((row) => {
