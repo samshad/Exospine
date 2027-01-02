@@ -62,6 +62,7 @@ export function CategorySearch({ value, onPick, whenEmpty, ...options }: Categor
   const list = useRef<HTMLUListElement>(null);
   const { matches, notSure, status } = useCategorySearch(text, options);
   const empty = text.trim() === '';
+  const hasText = text !== '';
   const shown = showsAll ? matches : matches.slice(0, FIRST_MATCHES);
 
   const changeText = (next: string): void => {
@@ -80,7 +81,7 @@ export function CategorySearch({ value, onPick, whenEmpty, ...options }: Categor
 
   // Radix closes a dialog from a capture listener on `document`, so only `window` is early enough.
   useEffect(() => {
-    if (empty) return;
+    if (!hasText) return;
     const onEscape = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.target !== field.current || event.isComposing) return;
       event.preventDefault();
@@ -92,7 +93,7 @@ export function CategorySearch({ value, onPick, whenEmpty, ...options }: Categor
     return () => {
       window.removeEventListener('keydown', onEscape, { capture: true });
     };
-  }, [empty]);
+  }, [hasText]);
 
   return (
     <div className="min-w-0 space-y-2">
