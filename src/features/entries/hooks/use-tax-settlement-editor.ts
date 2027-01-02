@@ -6,6 +6,7 @@ import { deviceNow, deviceNowMinutes } from '@/shared/lib/device-clock';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import { useState } from 'react';
 
+import type { EditorSectionFrame } from '../components/sections/section-view';
 import { openStoredAccount, timeOfDayFromMinutes } from '../model/entry-form-edits';
 import { equivalentSection } from '../model/sections/equivalent';
 import { editorView } from '../model/entry-editor-mode';
@@ -26,6 +27,7 @@ import { useDeleteEntryAction } from './use-delete-action';
 import { useEntryLookups } from './use-entry-lookups';
 import { useOpenedEntry } from './use-held-before';
 import { useSavingSession } from './use-saving-session';
+import { useTaxSettlementAttachments } from './use-tax-settlement-attachments';
 
 /** A tax payment has no section and is on no return, so a save asks nothing (#706). */
 const NO_SECTIONS: SaveSections = {
@@ -41,7 +43,7 @@ const NO_SECTIONS: SaveSections = {
 export function useTaxSettlementEditor(
   opened: Entry,
   onClose: () => void,
-): TaxSettlementEditorData {
+): { data: TaxSettlementEditorData; frame: EditorSectionFrame } {
   const { query, loaded } = useOpenedEntry(opened.id);
   const stored = loaded ?? opened;
   const lookups = useEntryLookups(stored.currency);
@@ -64,13 +66,16 @@ export function useTaxSettlementEditor(
   // The Account it sits on stays shown even once closed.
   const pickerAccounts = openStoredAccount(accountList, stored);
   const view = editorView(stored, accountList, undefined);
+  const { ctx } = lookups.contexts(currency, pickerAccounts);
+  const attachmentsState = useTaxSettlementAttachments({ stored, view, ctx });
   const dirty =
-    start !== null &&
-    Object.entries(edits).some(([key, value]) =>
-      key === 'equivalent'
-        ? equivalentSection.dirty(value as SettlementForm['equivalent'], start.equivalent)
-        : start[key as keyof SettlementForm] !== value,
-    );
+    (start !== null &&
+      Object.entries(edits).some(([key, value]) =>
+        key === 'equivalent'
+          ? equivalentSection.dirty(value as SettlementForm['equivalent'], start.equivalent)
+          : start[key as keyof SettlementForm] !== value,
+      )) ||
+    attachmentsState.dirty;
   const session = useSavingSession(onClose, dirty, { ids: [stored.id], readAgain: query.refetch });
   const change = (patch: Partial<SettlementForm>) => {
     if (!session.locked()) setEdits((current) => ({ ...current, ...patch }));
@@ -115,12 +120,14 @@ export function useTaxSettlementEditor(
         // The write takes its own fields only; these are not read for a tax payment.
         // The filing is held while the edit waits, so its window offers no old amount (#706).
         write: (entry) => {
+          const attachments = attachmentsState.changes();
           const write = saveEntry.mutateAsync({
             entry,
             next: [],
             learned: null,
             isNew: false,
             fields: ENTRY_CORE_FIELDS,
+            ...(attachments === null ? {} : { attachments }),
           });
           return holdPaymentsOf([stored], write, readPaid);
         },
@@ -147,30 +154,33 @@ export function useTaxSettlementEditor(
   );
 
   return {
-    /** Deleted meanwhile, as of a Standard Entry that is gone. */
-    loadFailed:
-      status === 'error' || (query.isSuccess && query.data === null && !session.shown.saving),
-    ready: status === 'ready',
-    view,
-    form,
-    currency,
-    accounts: pickerAccounts,
-    today,
-    errors,
-    focusRequest,
-    equivalent:
-      stored.equivalentAmount === null || currency === null
-        ? null
-        : { choices: lookups.choices, mainCurrency: mainCurrency.data ?? currency.code },
-    change,
-    editTime: () => {
-      change({ timeOfDay: timeOfDayFromMinutes(deviceNowMinutes()) });
+    data: {
+      /** Deleted meanwhile, as of a Standard Entry that is gone. */
+      loadFailed:
+        status === 'error' || (query.isSuccess && query.data === null && !session.shown.saving),
+      ready: status === 'ready',
+      view,
+      form,
+      currency,
+      accounts: pickerAccounts,
+      today,
+      errors,
+      focusRequest,
+      equivalent:
+        stored.equivalentAmount === null || currency === null
+          ? null
+          : { choices: lookups.choices, mainCurrency: mainCurrency.data ?? currency.code },
+      change,
+      editTime: () => {
+        change({ timeOfDay: timeOfDayFromMinutes(deviceNowMinutes()) });
+      },
+      restoreOriginalDate: () => {
+        change({ occurredOn: stored.occurredOn, timeOfDay: stored.timeOfDay });
+      },
+      save,
+      delete: remove,
+      ...session.shown,
     },
-    restoreOriginalDate: () => {
-      change({ occurredOn: stored.occurredOn, timeOfDay: stored.timeOfDay });
-    },
-    save,
-    delete: remove,
-    ...session.shown,
+    frame: attachmentsState.frameFor(session.locked),
   };
 }
