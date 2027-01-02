@@ -24,4 +24,6 @@ export interface Upload {
   readonly createdAt: UtcMillis;
   readonly state: UploadState;
   readonly owner: UploadOwner;
+  /** A Clear or Restore that did not go through broke it off: its file is never moved to the trash. */
+  readonly cutOff?: true;
 }

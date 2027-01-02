@@ -6,6 +6,7 @@ import { saveKeys } from '../save/save-keys';
 import type { SaveTracker } from '../save/save-tracker';
 import { saveThroughTracker } from '../save/save-write';
 import { HOME_BOOK_SQL } from '../schema/home-book';
+import { replacingData } from './data-watch';
 
 /**
  * Every synced table (Budgets, Category Limits, Goals and Loans included) plus the local-only
@@ -42,7 +43,9 @@ export function clearDeviceStatements(): readonly Statement[] {
  * stays.
  */
 export async function clearThisDevice(tracker: SaveTracker): Promise<void> {
-  await saveThroughTracker(tracker, saveKeys.deviceClear, clearDeviceStatements());
+  await replacingData(tracker, () =>
+    saveThroughTracker(tracker, saveKeys.deviceClear, clearDeviceStatements()),
+  );
   if (tracker.getState().unsavedCount === 0) tracker.reset();
   else tracker.dismissLost();
 }
