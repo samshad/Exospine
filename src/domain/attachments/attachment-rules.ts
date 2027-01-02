@@ -27,7 +27,7 @@ function endingStart(name: string): number {
 
 function mediaTypeOf(name: string, type: string): string | null {
   if (type === '') {
-    return ENDING_TYPES.get(name.slice(name.lastIndexOf('.') + 1).toLowerCase()) ?? null;
+    return ENDING_TYPES.get(name.slice(endingStart(name) + 1).toLowerCase()) ?? null;
   }
   const allowed = type.startsWith('image/') || type === 'application/pdf';
   return allowed && type.length <= ATTACHMENT_LIMITS.mediaTypeMax ? type : null;
