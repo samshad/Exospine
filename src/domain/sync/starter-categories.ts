@@ -65,7 +65,7 @@ export function settleStarters(local: BackupData, drive: readonly DeviceFile[]):
 
   const settleRow = (row: BackupCategoryRow): BackupCategoryRow | null => {
     if (!isCandidate(row)) {
-      return !STARTER_IDS.has(row.id) && keptParents.has(row.id) ? stampAboveMarker(row) : row;
+      return !onDrive.has(row.id) && keptParents.has(row.id) ? stampAboveMarker(row) : row;
     }
     const isUsed = used.has(row.id);
     const changed = row.updated_at !== row.created_at;
