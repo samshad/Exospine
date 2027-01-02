@@ -53,11 +53,7 @@ export function useSavedTitleEditor(onClose: () => void, editId?: string): Saved
   const stored =
     parsedId?.ok === true ? (rules.find((rule) => rule.id === parsedId.value) ?? null) : null;
   const loadFailed = editing && (parsedId?.ok !== true || (titles.isSuccess && stored === null));
-  const status: SavedTitleEditorData['status'] = foldQueryStatus([
-    titles,
-    categories,
-    { isError: false, isSuccess: helpRead.ready },
-  ]);
+  const status: SavedTitleEditorData['status'] = foldQueryStatus([titles, categories]);
 
   const start = stored === null ? EMPTY_FORM : formFromSavedTitle(stored);
   const form: SavedTitleForm = { ...start, ...edits };
