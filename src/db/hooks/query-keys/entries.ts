@@ -28,6 +28,14 @@ export const entryKeys = {
   entriesUsed: (filter: EntryFilter, scope: BookScope) =>
     ['entries', 'used', filter, scope] as const,
   transferHalves: (group: string) => ['entries', 'transfer', group] as const,
+  /** Both are named: an Entry that becomes a Transfer, or stops being one, reads again. */
+  entryAttachments: ({
+    entryId,
+    transferGroup,
+  }: {
+    readonly entryId: EntryId;
+    readonly transferGroup: string | null;
+  }) => ['entries', 'attachments', entryId, transferGroup] as const,
   entriesAny: ['entries', 'any'] as const,
   entriesMonthTotals: (range: DateRange, scope: BookScope) =>
     ['entries', 'month-totals', range, scope] as const,

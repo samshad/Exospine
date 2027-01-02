@@ -1,4 +1,5 @@
 import type { Account } from '../accounts/account';
+import type { Attachment } from '../attachments';
 import type { Book } from '../books/book';
 import type { Category } from '../categories/category';
 import type { Entry } from '../entries/entry';
@@ -7,6 +8,7 @@ import { currencyLookup, type CurrencyRegistry, ISO_REGISTRY } from '../money/cu
 import type { MinorUnits } from '../money/money';
 import { formatTaxRate } from '../tax/tax-rate';
 import { formatCsvAmount } from './csv-amount';
+import { formatAttachmentsCell } from './csv-attachments';
 import { CSV_V1_HEADERS } from './csv-columns';
 import { formatCsvTime } from './csv-date';
 import { goalIdWriter } from './csv-goal-link';
@@ -20,6 +22,8 @@ export interface CsvExportRow {
   readonly book: Book | null;
   /** The cost before tax of a row whose amount never counts (`taxReportCsvRows`); else unset. */
   readonly preTaxCost?: MinorUnits;
+  /** The rows stored on this Entry itself. */
+  readonly attachments?: readonly Attachment[];
 }
 
 function formatColour(colour: number | null | undefined): string {
@@ -91,7 +95,7 @@ function rowToCells(
     entry.seriesId ?? '',
     entry.seriesOn ?? '',
     entry.seriesDay !== null ? String(entry.seriesDay) : '',
-    '',
+    formatAttachmentsCell(row.attachments ?? []),
     entry.loanInterestAmount !== null ? formatCsvAmount(entry.loanInterestAmount, currency) : '',
   ];
 }

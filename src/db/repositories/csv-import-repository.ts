@@ -14,6 +14,7 @@ import {
 
 import type { ReadClient, Statement } from '../client/db-client';
 import { createAccountStatements } from './accounts-repository';
+import { importAttachmentStatement } from './attachments-repository';
 import { createBookStatement } from './books-repository';
 import { createCategoryStatement } from './categories-repository';
 import { createEntryStatement } from './entries-repository';
@@ -113,7 +114,7 @@ export async function listSavedEntryFacts(client: ReadClient): Promise<SavedEntr
 
 /**
  * Builds one atomic batch for CSV import: Books -> Accounts -> parent Categories ->
- * Subcategories -> Entries in file order, skipping any existing Entry ids.
+ * Subcategories -> Entries in file order -> their Attachments, skipping any existing Entry ids.
  */
 export function buildCsvImportStatements(
   plan: ImportPlan,
@@ -133,6 +134,9 @@ export function buildCsvImportStatements(
   const entries = plan.entriesToSave
     .filter((entry) => !existingEntryIds?.has(entry.id))
     .map((entry) => createEntryStatement(entry));
+  const attachments = plan.attachmentsToSave
+    .filter((attachment) => !existingEntryIds?.has(attachment.entryId))
+    .map(importAttachmentStatement);
 
-  return [...books, ...accounts, ...parentCategories, ...subcategories, ...entries];
+  return [...books, ...accounts, ...parentCategories, ...subcategories, ...entries, ...attachments];
 }

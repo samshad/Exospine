@@ -22,7 +22,7 @@ export function updateTransferStatements(
 }
 
 /** The converted Entry is this switch's half now. */
-const isSwitched = ({ id, transferGroup }: Entry): SqlFragment => ({
+export const isSwitched = ({ id, transferGroup }: Entry): SqlFragment => ({
   sql: 'EXISTS (SELECT 1 FROM entries WHERE id = ? AND transfer_group = ?)',
   params: [id, transferGroup],
 });

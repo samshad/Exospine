@@ -1,4 +1,5 @@
 import type { EntryId, UtcMillis } from '@/domain';
+import { ATTACHMENT_LIMITS } from '@/domain/attachments/attachment';
 
 import type { ReadClient } from '../client/db-client';
 import { onBackupRestored } from './backup-restored';
@@ -11,7 +12,8 @@ interface OwnWrite {
   readonly stamp: number;
 }
 
-const MAX_WRITES = 32;
+// 32 edits, and one late link for each Attachment of an Entry: a chain cut short loses own stamps.
+const MAX_WRITES = 32 + ATTACHMENT_LIMITS.perEntryMax;
 const MAX_ENTRIES = 500;
 
 /**

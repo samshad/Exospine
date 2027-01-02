@@ -10,6 +10,11 @@ import type {
   ScheduleKind,
 } from '@/domain';
 
+import type { ReadClient } from '../client/db-client';
+import { listAccounts } from '../repositories/accounts-repository';
+import { listBooks } from '../repositories/books-repository';
+import { listCategories } from '../repositories/categories-repository';
+import { listWaitingEntries } from '../repositories/schedule-queries';
 import type { OnHeldBack } from './pay-installment';
 
 /** How a run of Installments stopped before its end. */
@@ -65,4 +70,15 @@ export interface InstallmentResult {
   readonly unchecked: boolean;
   /** The run ended at an error; `undos` holds what it wrote before. */
   readonly stopped?: RunStop;
+}
+
+/** The waiting rows a run's Installment passes read, with what says which of them are blocked. */
+export async function readRun(client: ReadClient, { scope, dueBy }: InstallmentRun) {
+  const [waiting, accounts, books, categories] = await Promise.all([
+    listWaitingEntries(client, { scope, dueBy, kinds: null, accountId: null }),
+    listAccounts(client),
+    listBooks(client),
+    listCategories(client),
+  ]);
+  return { waiting, accounts, books, categories };
 }

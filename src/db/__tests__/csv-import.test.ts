@@ -127,6 +127,7 @@ function samplePlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
     accountsToCreate: [account],
     categoriesToCreate: [subCat, parentCat], // intentionally out of order to test parent-first sorting
     entriesToSave: [entry1, entry2],
+    attachmentsToSave: [],
     accountMappings: [],
     newCategories: [subCat, parentCat],
     newBooks: [book],

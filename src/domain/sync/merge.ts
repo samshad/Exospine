@@ -62,6 +62,7 @@ function byTable(pick: TableRows): BackupData {
     tax_rates: pick('tax_rates', (data) => data.tax_rates),
     saved_reports: pick('saved_reports', (data) => data.saved_reports),
     tax_filings: pick('tax_filings', (data) => data.tax_filings),
+    entry_attachments: pick('entry_attachments', (data) => data.entry_attachments),
   };
 }
 

@@ -244,6 +244,7 @@ export function materializePlan(base: PlanBase, overrides: ImportOverrides): Imp
     accountsToCreate: used.accounts,
     categoriesToCreate: used.categories,
     entriesToSave,
+    attachmentsToSave: [],
     accountMappings,
     newCategories: used.categories,
     newBooks: used.books,

@@ -106,7 +106,7 @@ interface Step {
   readonly after: SqlFragment;
 }
 
-const atStamp = (id: EntryId, stamp: UtcMillis): SqlFragment => ({
+export const atStamp = (id: EntryId, stamp: UtcMillis): SqlFragment => ({
   sql: 'EXISTS (SELECT 1 FROM entries WHERE id = ? AND ? = updated_at)',
   params: [id, stamp],
 });

@@ -1,8 +1,9 @@
-import type { Entry } from '@/domain';
+import type { Entry, UtcMillis } from '@/domain';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 
 import type { DbError, ReadClient, Statement } from '../client/db-client';
 import type { EntryEditFields } from '../repositories/entry-columns';
+import { gated } from '../repositories/guarded-delete-statements';
 import {
   insertNextOnceStatement,
   settleSave,
@@ -12,18 +13,23 @@ import {
   convertToTransferStatements,
   createTransferStatements,
   insertSwitchedNextStatement,
+  isSwitched,
   updateTransferStatements,
 } from '../repositories/transfer-statements';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import { useDatabase } from './database-context';
 import { LEDGER_REFRESH } from './ledger-refresh';
+import type { AttachmentChange } from './with-attachments';
 import { writeSwitch } from './write-switch';
 
 export { isSwitchNotMade } from './write-switch';
 
 /** One Transfer write: both new halves, both edited halves, or a Standard Entry turned into a Transfer. */
-export type TransferWrite =
+export type TransferWrite = {
+  /** Uploads to link and Attachments to remove, in the same write. Absent or empty: none. */
+  readonly attachments?: AttachmentChange;
+} & (
   | {
       readonly kind: 'create';
       readonly halves: readonly [Entry, Entry];
@@ -43,7 +49,8 @@ export type TransferWrite =
       readonly created: Entry;
       readonly next: readonly Entry[];
       readonly fields: EntryEditFields;
-    };
+    }
+);
 
 function statementsOf(write: TransferWrite): Statement[] {
   switch (write.kind) {
@@ -83,6 +90,17 @@ const groupOf = (write: TransferWrite): string => {
   return first.transferGroup ?? first.id;
 };
 
+/** Where the Attachments of a write go: on the From half. */
+function targetOf(write: TransferWrite) {
+  if (write.kind !== 'convert') {
+    return { entryId: write.halves[0].id, isNew: write.kind === 'create' };
+  }
+  const { updated, created } = write;
+  const out = updated.direction === 'outflow' ? updated : created;
+  // The switched Entry stays stored when the switch is held back, so the new half is looked for.
+  return { entryId: out.id, isNew: true, writtenWith: created.id };
+}
+
 /**
  * Writes both halves of a Transfer in a single batch, then refreshes lists and balances. A switch
  * that wrote nothing is rejected, see `writeSwitch`.
@@ -92,15 +110,36 @@ export function useSaveTransfer(): UseMutationResult<void, DbError, TransferWrit
   const queryClient = useQueryClient();
   const refresh = () =>
     Promise.all(LEDGER_REFRESH.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  /** `attachedAt` gives the statements of the Attachments, which go last in the write. */
+  const save = async (
+    given: TransferWrite,
+    attachedAt?: (now: UtcMillis) => readonly Statement[],
+  ) => {
+    const write = await settled(database.client, given);
+    const key = saveKeys.transfer(groupOf(write));
+    if (write.kind !== 'convert') {
+      const attached = attachedAt?.(write.halves[0].updatedAt) ?? [];
+      await saveThroughTracker(database.tracker, key, [...statementsOf(write), ...attached]);
+      return;
+    }
+    // A switch that writes nothing writes no Attachment either.
+    const switched = isSwitched(write.updated);
+    const attached = attachedAt?.(write.updated.updatedAt) ?? [];
+    const statements = [
+      ...statementsOf(write),
+      ...attached.map((statement) => gated(statement, switched)),
+    ];
+    await writeSwitch(database, key, statements, write.created.id, refresh);
+  };
   return useMutation({
     mutationFn: async (given: TransferWrite) => {
-      const write = await settled(database.client, given);
-      const key = saveKeys.transfer(groupOf(write));
-      if (write.kind !== 'convert') {
-        await saveThroughTracker(database.tracker, key, statementsOf(write));
-        return;
-      }
-      await writeSwitch(database, key, statementsOf(write), write.created.id, refresh);
+      const { attachments } = given;
+      if (!attachments?.add.length && !attachments?.remove.length) return save(given);
+      // Loaded before anything is read or written, and only for a save with Attachments.
+      const { saveWithAttachments } = await import('./with-attachments');
+      return saveWithAttachments(database, attachments, targetOf(given), (attachedAt) =>
+        save(given, attachedAt),
+      );
     },
     onSuccess: refresh,
   });

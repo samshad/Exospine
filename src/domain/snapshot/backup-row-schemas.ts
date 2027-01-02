@@ -1,3 +1,4 @@
+import type { BackupEntryAttachmentRow } from './entry-attachment-row-spec';
 import type { BackupSavedReportRow } from './saved-report-row-spec';
 import type { BackupTaxFilingRow } from './tax-filing-row-spec';
 
@@ -254,4 +255,5 @@ export interface BackupData {
   readonly tax_rates: readonly BackupTaxRateRow[];
   readonly saved_reports: readonly BackupSavedReportRow[];
   readonly tax_filings: readonly BackupTaxFilingRow[];
+  readonly entry_attachments: readonly BackupEntryAttachmentRow[];
 }

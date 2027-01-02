@@ -1,4 +1,5 @@
 import {
+  RESOLUTION_UNCHECKED_TEXT,
   type ResolutionOutcome,
   type ResolutionUndo,
   seriesStoppedAtGoal,
@@ -20,9 +21,10 @@ export const GOAL_STOPPED_TEXT = 'Goal reached: no more contributions scheduled.
  */
 export function announceResolution(
   outcome: ResolutionOutcome,
-  runUndo: (
-    undo: ResolutionUndo,
-  ) => Promise<{ readonly refused: readonly { readonly reason: UndoRefusal }[] }>,
+  runUndo: (undo: ResolutionUndo) => Promise<{
+    readonly refused: readonly { readonly reason: UndoRefusal }[];
+    readonly unchecked?: true;
+  }>,
 ): void {
   if (outcome.kind === 'gone') return;
   if (outcome.kind === 'settled') {
@@ -36,6 +38,10 @@ export function announceResolution(
     failedMessage: outcome.failedText,
     undo: async () => {
       const done = await holdUndone([outcome.undo], runUndo(outcome.undo));
+      if (done.unchecked) {
+        toast.error(RESOLUTION_UNCHECKED_TEXT);
+        return;
+      }
       const [refused] = done.refused;
       if (refused !== undefined) toast(undoRefusedText(refused.reason));
     },
