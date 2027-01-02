@@ -8,7 +8,7 @@ import { useManageCategories } from './hooks/use-manage-categories';
  * skips the guard: the router holds one blocker, and the dialog owns it.
  */
 export function ManageCategoriesPage({ background = false }: { background?: boolean }) {
-  const page = useManageCategories();
+  const page = useManageCategories(background);
   return (
     <>
       <ManageCategoriesView page={page} />

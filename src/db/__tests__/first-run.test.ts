@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { DEFAULT_ACCOUNT_ID, STARTER_CATEGORIES, utcMillis, type CurrencyCode } from '@/domain';
+import { DEFAULT_ACCOUNT_ID, utcMillis, type CurrencyCode } from '@/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DbClient } from '../client/db-client';
@@ -107,22 +107,28 @@ describe('Main Currency and the Default Account', () => {
     ]);
   });
 
-  it('confirming also saves the twelve Starter Categories, in saved order', async () => {
+  it('R24: a new person has 30 Categories and 242 Subcategories, in saved order', async () => {
     await open();
     await client.transaction(confirmMainCurrencyStatements(BDT, utcMillis(1000)));
     const categories = await listCategories(client);
-    expect(categories).toHaveLength(12);
-    expect(categories.map((c) => c.id).sort()).toEqual(STARTER_CATEGORIES.map((c) => c.id).sort());
+    const main = categories.filter((c) => c.parentId === null);
+    expect(categories).toHaveLength(272);
+    expect(main.filter((c) => c.kind === 'expense')).toHaveLength(22);
+    expect(main.filter((c) => c.kind === 'income')).toHaveLength(8);
+    expect(categories.filter((c) => c.parentId !== null)).toHaveLength(242);
+    const names = main.map((c) => c.name);
+    expect(names).toContain('Bills and Utilities');
+    expect(names).not.toContain('Utilities');
     const orders = categories.map((c) => c.sortOrder);
     expect(orders).toEqual([...orders].sort((a, b) => a - b));
-    expect(categories[0]).toMatchObject({ kind: 'expense', parentId: null, isArchived: false });
+    expect(main[0]).toMatchObject({ kind: 'expense', parentId: null, isArchived: false });
   });
 
   it('confirming twice never doubles the Categories', async () => {
     await open();
     await client.transaction(confirmMainCurrencyStatements(BDT, utcMillis(1000)));
     await client.transaction(confirmMainCurrencyStatements(CAD, utcMillis(2000)));
-    expect(await listCategories(client)).toHaveLength(12);
+    expect(await listCategories(client)).toHaveLength(272);
   });
 
   it('skips a category row with an unknown kind', async () => {

@@ -1,4 +1,6 @@
 import { LoadError, ProgressMeter, usePercentLabel } from '@/components/domain';
+import { isLongList, longList } from '@/components/domain/long-category-list';
+import { SearchableList } from '@/components/domain/SearchableList';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import type { CategoryId } from '@/domain';
 import { cn } from 'cn';
@@ -15,10 +17,8 @@ import {
   NO_SCOPE_TEXT,
 } from '../model/category-limits-text';
 import type { AllocatedModel, LimitCardModel } from '../model/category-limits-rows';
-import { isLongList, longList } from '../model/long-category-list';
 import { CategoryLimitRow } from './CategoryLimitRow';
 import { LimitDialog } from './LimitDialog';
-import { SearchableList } from './SearchableList';
 
 /** "Allocated · sum / target" over a bar that turns to the over band, with a badge, when the limits pass the Budget. */
 function AllocatedBar({ allocated }: { allocated: AllocatedModel }) {

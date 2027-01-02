@@ -213,6 +213,20 @@ function withoutReplaced(local: BackupData, files: readonly NamedFile[]): Backup
   };
 }
 
+// An older file of a second Device still has a deleted row, which must not count as being on Drive.
+function withoutDeletedCategories(files: readonly NamedFile[]): NamedFile[] {
+  const markers = collectMarkers(files.map((file) => file.data));
+  return files.map((file) => ({
+    ...file,
+    data: {
+      ...file.data,
+      categories: file.data.categories.filter(
+        (row) => row.updated_at > markers.newest('categories', row.id),
+      ),
+    },
+  }));
+}
+
 /**
  * Combine: a Device with data joins Drive. The result is what to write over `local`, and its
  * `data` is what to upload. `here` is this Device's name. `movedDefaultTo`: the id this Device's
@@ -225,7 +239,8 @@ export function joinData(
   now: UtcMillis,
 ): (MergeResult & { readonly movedDefaultTo: string | null }) | CurrencyClash {
   const moved = keepOtherDefault(local, drive, now);
-  const prepared = settleStarters(withoutReplaced(moved.data, drive), drive);
+  const live = withoutDeletedCategories(drive);
+  const prepared = settleStarters(withoutReplaced(moved.data, live), live);
   const plan = mergeData(prepared, drive, new Set());
   const settled = settleCurrencies(prepared, plan, [{ device: here, data: local }, ...drive]);
   if ('kind' in settled) return settled;

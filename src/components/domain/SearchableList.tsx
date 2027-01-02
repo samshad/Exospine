@@ -1,12 +1,11 @@
 import { CategorySearchField } from '@/components/domain/CategorySearchField';
+import { showSubcategoriesText } from '@/components/domain/long-category-list';
 import { useCategorySearch } from '@/components/domain/use-category-search';
 import { Button } from '@/components/ui/button';
 import type { Category, CategoryId } from '@/domain';
 import { spendHeldKeys } from '@/shared/lib/second-press';
 import { type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
-
-import { showSubcategoriesText } from '../model/long-category-list';
 
 const NOTHING_HIDDEN: ReadonlySet<CategoryId> = new Set();
 
