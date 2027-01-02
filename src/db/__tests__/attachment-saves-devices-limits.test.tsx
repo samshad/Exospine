@@ -127,7 +127,7 @@ it.each(MEANWHILE)(
     });
 
     expect(laptop.messages()).toEqual([message]);
-    expect(trashed(laptop.drive).filter((name) => name !== 'p.png')).toEqual(['b.png']);
+    expect(trashed(laptop.drive)).toEqual(['b.png']);
     expect(await entriesOn(laptop.device)).toEqual(entries);
     laptop.dismiss(laptop.messageIds()[0] ?? '');
     await sync(pair);

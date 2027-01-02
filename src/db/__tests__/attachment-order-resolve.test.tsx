@@ -11,8 +11,9 @@ import { type ResolveResult, useResolve, useUndoResolution } from '../hooks/use-
 import { createEntryStatement, getEntry } from '../repositories/entries-repository';
 import { setAutoPaySettingStatement } from '../repositories/settings-repository';
 import { wrapperFor } from '../testing/query-wrapper';
-import { links, NEIGHBOUR_LINK, trashed } from './helpers/attachment-saves-rows';
+import { links, NEIGHBOUR_LINK } from './helpers/attachment-saves-rows';
 import { holdWrite, openSaves, pause, stored, withNeighbour } from './helpers/attachment-saves-s5';
+import { later, nothingTrashed } from './helpers/attachment-saves-s6';
 import type { Saves } from './helpers/attachment-saves';
 import { createWorld } from './helpers/sync-devices';
 import { amountOf, bill, day, eid } from './schedule-fixtures';
@@ -89,59 +90,65 @@ async function around<T>(
     result = await pressed;
   });
   await app.settled();
+  // A trash request can be sent after the app has settled.
+  await later();
   expect(await links(app.device)).toEqual(LINKED);
   expect(app.messages()).toEqual([]);
-  expect(trashed(app.drive)).toEqual([]);
+  nothingTrashed(app);
   return result as T;
 }
 
 describe.each([
   ['with its write held until the file is up', true],
   ['pressed in the moment the upload finishes', false],
-])('%s', (_name, held) => {
-  it('Mark paid of the bill makes one payment and one next', async () => {
-    const setup = await billWithUpload();
-    const plan = await payPlan(setup.app);
+])(
+  '%s',
+  (_name, held) => {
+    it('Mark paid of the bill makes one payment and one next', async () => {
+      const setup = await billWithUpload();
+      const plan = await payPlan(setup.app);
 
-    await around(setup, held, () =>
-      setup.hooks.current.resolve.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }),
-    );
+      await around(setup, held, () =>
+        setup.hooks.current.resolve.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }),
+      );
 
-    expect(await stored(setup.app)).toEqual(
-      withNeighbour(line('e1', 'posted', '2026-12-10'), NEXT),
-    );
-  });
-
-  it.each([1, 2])('Auto-pay run %i time(s) makes one payment and one next', async (times) => {
-    const setup = await billWithUpload();
-    const run = () => setup.hooks.current.run.mutateAsync({ today: day('2026-12-10') });
-
-    await around(setup, held, () => Promise.all(Array.from({ length: times }, run)));
-
-    expect(await stored(setup.app)).toEqual(
-      withNeighbour(line('e1', 'posted', '2026-12-05'), NEXT),
-    );
-  });
-
-  it('Undo of a Mark paid works, and the file comes after on the waiting bill', async () => {
-    const setup = await billWithUpload();
-    const plan = await payPlan(setup.app);
-    let batch: ResolveResult['undo'] | undefined;
-    await act(async () => {
-      batch = (
-        await setup.hooks.current.resolve.mutateAsync({
-          plans: [plan],
-          fields: RESOLUTION_FIELDS,
-        })
-      ).undo;
+      expect(await stored(setup.app)).toEqual(
+        withNeighbour(line('e1', 'posted', '2026-12-10'), NEXT),
+      );
     });
-    expect(await links(setup.app.device)).toEqual([NEIGHBOUR_LINK]);
 
-    const undone = await around(setup, held, () =>
-      setup.hooks.current.undo.mutateAsync(batch as never),
-    );
+    it.each([1, 2])('Auto-pay run %i time(s) makes one payment and one next', async (times) => {
+      const setup = await billWithUpload();
+      const run = () => setup.hooks.current.run.mutateAsync({ today: day('2026-12-10') });
 
-    expect(undone).toEqual({ undone: 1, refused: [] });
-    expect(await stored(setup.app)).toEqual(withNeighbour(line('e1', 'scheduled', '2026-12-05')));
-  });
-});
+      await around(setup, held, () => Promise.all(Array.from({ length: times }, run)));
+
+      expect(await stored(setup.app)).toEqual(
+        withNeighbour(line('e1', 'posted', '2026-12-05'), NEXT),
+      );
+    });
+
+    it('Undo of a Mark paid works, and the file comes after on the waiting bill', async () => {
+      const setup = await billWithUpload();
+      const plan = await payPlan(setup.app);
+      let batch: ResolveResult['undo'] | undefined;
+      await act(async () => {
+        batch = (
+          await setup.hooks.current.resolve.mutateAsync({
+            plans: [plan],
+            fields: RESOLUTION_FIELDS,
+          })
+        ).undo;
+      });
+      expect(await links(setup.app.device)).toEqual([NEIGHBOUR_LINK]);
+
+      const undone = await around(setup, held, () =>
+        setup.hooks.current.undo.mutateAsync(batch as never),
+      );
+
+      expect(undone).toEqual({ undone: 1, refused: [] });
+      expect(await stored(setup.app)).toEqual(withNeighbour(line('e1', 'scheduled', '2026-12-05')));
+    });
+  },
+  20_000,
+);

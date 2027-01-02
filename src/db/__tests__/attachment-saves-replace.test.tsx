@@ -99,6 +99,8 @@ describe.each(REPLACES)('$name while the photo of $45.00 is not yet linked', (re
       write.end();
       expect(await landed).toBe(false);
       await app.settled();
+      // A trash request can be sent after the app has settled.
+      await later();
 
       expect(await money(app.device)).toEqual([GROCERIES, NEIGHBOUR]);
       expect(await links(app.device)).toEqual(
