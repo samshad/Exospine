@@ -31,7 +31,7 @@ import { submitEntry } from './entry-submit';
 import { type EntrySubmitDeps, useEntryResolve } from './resolve-flow';
 import { useDeleteEntryAction } from './use-delete-action';
 import { useEntryActions } from './use-entry-actions';
-import { useEntryLookups } from './use-entry-lookups';
+import { useEntryEditorLookups } from './use-entry-lookups';
 import { useOpenedEntry } from './use-held-before';
 import { useLoanWait } from './use-saving-session';
 import { useSectionWiring } from './use-section-wiring';
@@ -53,7 +53,7 @@ export function useEntryEditor(options: EntryEditorOptions): {
   const storedId = parsedEditId?.ok ? parsedEditId.value : null;
   const { query: storedQuery, loaded } = useOpenedEntry(storedId);
   const { stored, shownRow, convert } = usePressedPayment(duplicateSource ? null : loaded);
-  const lookups = useEntryLookups(loaded?.currency);
+  const lookups = useEntryEditorLookups(loaded?.currency);
   const { registry, marks, accounts, mainCurrency, primaryAccount } = lookups;
   const { accountList, lookup, optionalInfo, today, openedOn } = lookups;
   const categories = useCategories();

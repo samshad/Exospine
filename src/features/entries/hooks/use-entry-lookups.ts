@@ -127,7 +127,6 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
   const accounts = useAccounts();
   const budgets = useBudgets();
   const categories = useCategories();
-  const helpRead = useCategoryHelp(today);
   const openGoals = useGoals();
   const archivedGoals = useArchivedGoals();
   const goals = useMemo(
@@ -194,9 +193,6 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
     marks,
     today,
     openedOn,
-    help: helpRead.help,
-    /** What an editor with a Category choice waits for; a failed read is no error. */
-    helpQuery: { isError: false, isSuccess: helpRead.ready },
     accounts,
     mainCurrency,
     primaryAccount,
@@ -224,7 +220,7 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
       categories: categories.data ?? [],
       ...(financed.data && { financed: financed.data }),
     },
-    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[]) =>
+    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[], help?: CategoryHelp) =>
       sectionContexts({
         optionalInfo,
         marks,
@@ -240,10 +236,24 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
         loans,
         binnedLoanIds,
         categories: categories.data,
-        help: helpRead.help,
+        help,
         taxRates: taxRates.data,
         taxEnabled: taxEnabled.data,
         books: books.data,
       }),
+  };
+}
+
+/** The lookups of the Entry editor, which alone also reads the use of Categories. */
+export function useEntryEditorLookups(storedCurrency: CurrencyCode | undefined) {
+  const lookups = useEntryLookups(storedCurrency);
+  const { ready, help } = useCategoryHelp(lookups.today);
+  return {
+    ...lookups,
+    help,
+    /** What an editor with a Category choice waits for; a failed read is no error. */
+    helpQuery: { isError: false, isSuccess: ready },
+    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[]) =>
+      lookups.contexts(currency, pickable, help),
   };
 }
