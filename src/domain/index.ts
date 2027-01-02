@@ -19,6 +19,7 @@ export * from './accounts/balance-correction';
 export * from './accounts/counted-balance';
 export * from './accounts/close-plan';
 export * from './accounts/id-remap';
+export * from './attachments';
 export * from './books/book';
 export * from './books/book-archive';
 export * from './books/book-guards';
