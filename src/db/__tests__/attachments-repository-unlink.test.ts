@@ -74,7 +74,9 @@ describe('removing a receipt', () => {
     expect(await attachmentMarkers(shut)).toEqual([]);
 
     const twin = await openWith(...free, row);
+    const stored = await saved(twin);
     await unlink(twin, 'at1', 9000);
+    expect((await saved(twin)).entries).toEqual(stored.entries);
     expect((await saved(twin)).attachments.map((r) => r.id)).toEqual(['at-other']);
     expect((await attachmentMarkers(twin)).map((r) => r.row_id)).toEqual(['at1']);
     await expectOtherUntouched(twin);
@@ -82,10 +84,12 @@ describe('removing a receipt', () => {
 
   it('sent again later leaves the one marker unchanged', async () => {
     const client = await openWith(...one);
+    const { entries } = await saved(client);
     await unlink(client, 'at1', 3000);
     const first = await attachmentMarkers(client);
     expect(first).toHaveLength(1);
     const before = await saved(client);
+    expect(before.entries).toEqual(entries);
     await unlink(client, 'at1', 9000);
     expect(await attachmentMarkers(client)).toEqual(first);
     expect(await saved(client)).toEqual(before);
@@ -94,14 +98,28 @@ describe('removing a receipt', () => {
 
   it('sent twice in one save leaves one marker with the first stamp', async () => {
     const client = await openWith(...one);
+    const { entries } = await saved(client);
     await client.transaction([
       ...unlinkAttachmentStatements('at1', utcMillis(3000)),
       ...unlinkAttachmentStatements('at1', utcMillis(9000)),
     ]);
+    expect((await saved(client)).entries).toEqual(entries);
     const markers = await attachmentMarkers(client);
     expect(markers).toHaveLength(1);
     expect(Number(markers[0]?.deleted_at)).toBeLessThan(9000);
     expect(await leftOnE1(client)).toEqual(['stays']);
+    await expectOtherUntouched(client);
+  });
+
+  it('of an id never stored leaves no marker, and a later link of that id works', async () => {
+    const client = await openWith(...one);
+    const before = await saved(client);
+    await unlink(client, 'late', 3000);
+    expect(await attachmentMarkers(client)).toEqual([]);
+    expect(await saved(client)).toEqual(before);
+    await link(client, testAttachment({ id: 'late' }));
+    expect((await leftOnE1(client)).sort()).toEqual(['at1', 'late', 'stays']);
+    expect((await saved(client)).entries).toEqual(before.entries);
     await expectOtherUntouched(client);
   });
 

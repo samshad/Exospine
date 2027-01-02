@@ -32,7 +32,11 @@ describe('what a person reads about Attachments', () => {
   it.each([
     ['full', 'Google Drive is full.'],
     ['busy', 'Google Drive is busy. Try again soon.'],
-  ] as const)('when an upload fails because Drive is %s', (fault, text) => {
+    ['offline', "Google Drive can't be reached."],
+    ['gone', "Google Drive can't be reached."],
+    ['failed', "Google Drive can't be reached."],
+    ['signed-out', 'Sign in to Google in Settings to attach files'],
+  ] as const)('when an upload fails with the fault "%s"', (fault, text) => {
     expect(uploadFaultText(fault)).toBe(text);
   });
 

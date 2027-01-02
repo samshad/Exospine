@@ -80,11 +80,14 @@ describe('a receipt that arrives after its Entry was saved', () => {
 
   it('stamps once when both sends are in one save', async () => {
     const client = await openWith(entry('e1'));
+    const before = await saved(client);
     await client.transaction([
       ...lateLinkStatements(receipt('e1'), 5000),
       ...lateLinkStatements(receipt('e1'), 9000),
     ]);
-    const row = (await saved(client)).entries.find((r) => r.id === 'e1');
+    const after = await saved(client);
+    expectStamped(before.entries, after.entries, ['e1']);
+    const row = after.entries.find((r) => r.id === 'e1');
     expect(Number(row?.updated_at)).toBeGreaterThan(2000);
     expect(Number(row?.updated_at)).toBeLessThan(9000);
     await expectOtherUntouched(client);

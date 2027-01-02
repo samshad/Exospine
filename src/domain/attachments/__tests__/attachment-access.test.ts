@@ -26,10 +26,8 @@ const ready: State = {
 
 const yes: Access = { kind: 'yes' };
 const hidden: Access = { kind: 'hidden' };
-const shut = (reason: 'offline' | 'sign-in' | 'wrong-account' | 'erased' | null): Access => ({
-  kind: 'shut',
-  reason,
-});
+type Reason = Extract<Access, { kind: 'shut' }>['reason'];
+const shut = (reason: Reason): Access => ({ kind: 'shut', reason });
 
 const wrongAccount: SyncNotice = { kind: 'wrong-account', tiedEmail: 'a@example.com' };
 const erased: SyncNotice = { kind: 'erased' };
@@ -67,6 +65,14 @@ const table: Line[] = [
     shut('sign-in'),
     yes,
   ],
+  [
+    'offline and local only where sign-in is not offered',
+    { offered: false, session: 'local-only', online: false },
+    shut('offline'),
+    shut('offline'),
+    yes,
+  ],
+  ['ready where sign-in is not offered', { offered: false }, yes, yes, yes],
   [
     'on the wrong account',
     { notices: [wrongAccount] },
@@ -133,6 +139,24 @@ const table: Line[] = [
 describe('what a person may do with the Attachments of an Entry', () => {
   it.each(table)('when %s', (_label, over, add, read, remove) => {
     expect(attachmentAccess({ ...ready, ...over })).toEqual({ add, read, remove });
+  });
+
+  const lockedRead: [string, Partial<State>, Reason][] = [
+    ['reading the session', { session: 'checking' }, null],
+    ['sign-in expired', { session: 'expired' }, 'sign-in'],
+    ['on the wrong account', { notices: [wrongAccount] }, 'wrong-account'],
+    ['after an erase', { notices: [erased] }, 'erased'],
+    ['removed from Sync', { notices: [removed] }, 'removed'],
+    ['with the first-join question open', { notices: [joinChoice] }, 'join-choice'],
+    ['signed in but not tied', { tied: false }, null],
+  ];
+
+  it.each(lockedRead)('when locked and %s, may only not read', (_label, over, reason) => {
+    expect(attachmentAccess({ ...ready, ...over, locked: true })).toEqual({
+      add: hidden,
+      read: shut(reason),
+      remove: hidden,
+    });
   });
 
   const harmless: SyncNotice[] = [

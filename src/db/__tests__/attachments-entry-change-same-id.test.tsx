@@ -149,6 +149,27 @@ describe('a bulk edit', () => {
     await app.unchanged();
   });
 
+  it('of the Book keeps the receipt', async () => {
+    const app = await open();
+    await app.database.tracker.write(
+      'entry:book',
+      bookSeed([testBook({ id: 'shop' as BookId, name: 'Shop' })]),
+    );
+    const { hook, rows } = await edit(app);
+
+    await act(() =>
+      hook.current.mutateAsync({ rows, pick: { action: 'book', bookId: 'shop' as BookId } }),
+    );
+
+    const [stored] = await app.client.query<{ book_id: string }>(
+      "SELECT book_id FROM entries WHERE id = 'e1'",
+    );
+    expect(stored?.book_id).toBe('shop');
+    expect(await moneyOf(app.client, 'e1')).toEqual([1200, '2026-12-12', 'from']);
+    expect(await namesOn(app.client, 'e1')).toEqual(['receipt.jpg']);
+    await app.unchanged();
+  });
+
   it('of the Category keeps the receipt', async () => {
     const app = await open();
     await app.database.tracker.write('entry:category', [

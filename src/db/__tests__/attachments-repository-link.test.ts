@@ -134,7 +134,9 @@ describe('adding a receipt to an Entry', () => {
 
   it('sent twice in one save adds one row', async () => {
     const client = await openWith(entry('e1'));
+    const before = await saved(client);
     await client.transaction([linkAttachmentStatement(receipt), linkAttachmentStatement(receipt)]);
+    expect((await saved(client)).entries).toEqual(before.entries);
     expect(await added(client)).toEqual([STORED]);
     expect((await saved(client)).attachments.map((row) => row.id)).toEqual(['at-other', 'new']);
     await expectOtherUntouched(client);
@@ -142,8 +144,10 @@ describe('adding a receipt to an Entry', () => {
 
   it('sent again in a second save adds one row', async () => {
     const client = await openWith(entry('e1'));
+    const before = await saved(client);
     await link(client, receipt);
     await link(client, receipt);
+    expect((await saved(client)).entries).toEqual(before.entries);
     expect(await added(client)).toEqual([STORED]);
     expect((await saved(client)).attachments.map((row) => row.id)).toEqual(['at-other', 'new']);
     await expectOtherUntouched(client);
