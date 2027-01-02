@@ -11,6 +11,7 @@ import {
 import { useGoalSavedTotals, useSaveGoalContribution } from '@/db/goals';
 import {
   clampedMinorUnits,
+  formCategories,
   type Goal,
   type GoalId,
   goalRemaining,
@@ -76,7 +77,7 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
       ? contributionView(form, {
           currency: goal.currency,
           accounts: accounts.data ?? [],
-          categories: categories.data ?? [],
+          categories: formCategories(categories.data ?? [], helpRead.help, [form.categoryId]),
           info,
           marks,
           remaining: left,

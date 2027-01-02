@@ -8,6 +8,7 @@ import {
   type CategoryId,
   type CivilDate,
   formatAmount,
+  formCategories,
   installmentPaid,
   type Loan,
   type MinorUnits,
@@ -92,6 +93,7 @@ export function useLoanActionDialog(
   const base = foldQueryStatus([live, accounts, ...asked, ...helped, ...needs]);
   // A Loan that no longer exists cannot take an action.
   const status: LoadStatus = base === 'ready' && current === null ? 'error' : base;
+  const help = helpRead?.help ?? NO_CATEGORY_HELP;
   const opening = newLoanActionForm(
     loan,
     accounts.data ?? [],
@@ -114,7 +116,7 @@ export function useLoanActionDialog(
             started: current.started,
             remaining: current.remaining,
             accounts: accounts.data ?? [],
-            categories: offeredFrom,
+            categories: formCategories(offeredFrom, help, [form.interestCategoryId]),
             info,
             marks,
             settings,
@@ -178,7 +180,7 @@ export function useLoanActionDialog(
     today,
     form,
     categories: offeredFrom,
-    help: helpRead?.help ?? NO_CATEGORY_HELP,
+    help,
     view,
     saving: session.controls.saving,
     held,

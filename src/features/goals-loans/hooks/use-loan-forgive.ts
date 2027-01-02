@@ -1,7 +1,7 @@
 import { totalAmountText, useDeviceToday, useFormatting } from '@/components/domain';
 import { useCategories, useCategoryHelp, useSaveState } from '@/db';
 import { useForgiveLoan, useLoan } from '@/db/loans';
-import { type LoanId, paymentSide } from '@/domain';
+import { formCategories, type LoanId, paymentSide } from '@/domain';
 import { LOAN_UNCHECKED_TEXT } from '@/domain/loans/loan-pay-text';
 import { useEditorSession } from '@/shared/hooks/use-editor-session';
 import { useKeptSave } from '@/shared/hooks/use-kept-save';
@@ -54,7 +54,7 @@ export function useLoanForgive(loanId: LoanId, onClose: () => void): ForgiveData
             settings,
           }),
           settled: stored.settled,
-          categories: categories.data ?? [],
+          categories: formCategories(categories.data ?? [], helpRead.help, [form.categoryId]),
         })
       : null;
 
