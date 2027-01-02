@@ -99,3 +99,20 @@ export function withoutHidden(
     (c) => !hidden.has(c.id) && (c.parentId === null || !hidden.has(c.parentId)),
   );
 }
+
+/**
+ * The Categories that a form offers. `keep` holds the chosen and the stored Category, so a stored
+ * Business Costs stays a choice, also after the person clears it in the open form. `categories`
+ * holds every Category, archived ones too.
+ */
+export function formCategories(
+  categories: readonly Category[],
+  help: CategoryHelp,
+  keep: readonly (CategoryId | null)[],
+): Category[] {
+  const kept = keep.filter((id) => id !== null);
+  return withoutHidden(
+    categories,
+    hiddenCategories(categories, help, { keep: kept, filter: false }),
+  );
+}
