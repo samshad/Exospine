@@ -44,7 +44,7 @@ export interface AttachmentDrive {
   state(id: string): Promise<DriveResult<'there' | 'trashed'>>;
   download(id: string, signal: AbortSignal): Promise<DriveResult<Blob>>;
   /** A file that is already gone counts as trashed. */
-  trash(id: string): Promise<DriveResult<void>>;
+  trash(id: string, signal?: AbortSignal): Promise<DriveResult<void>>;
 }
 
 export interface AttachmentDriveDeps extends DriveRequestDeps {
@@ -155,7 +155,7 @@ export function createAttachmentDrive(deps: AttachmentDriveDeps): AttachmentDriv
       if (!sent.ok) return sent;
       return succeeded(sent.value) ? ok(sent.value.blob) : err(drive.faultOf(sent.value));
     },
-    async trash(id) {
+    async trash(id, signal) {
       if (!isDriveFileId(id)) return ok(undefined);
       const drive = requests.forCall();
       const sent = await drive.send({
@@ -163,6 +163,7 @@ export function createAttachmentDrive(deps: AttachmentDriveDeps): AttachmentDriv
         url: `${fileAddress(id)}?fields=trashed`,
         headers: { 'Content-Type': JSON_HEADER },
         body: JSON.stringify({ trashed: true }),
+        ...(signal && { signal }),
       });
       if (!sent.ok) return sent;
       if (succeeded(sent.value) || sent.value.status === 404) return ok(undefined);

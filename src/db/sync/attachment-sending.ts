@@ -109,19 +109,20 @@ export async function sendUpload(
 
 /**
  * Best effort, once the last try has ended. `allowed` is asked again after each wait: a Clear, a
- * Restore, a stop or another account may have come.
+ * Restore, a stop or another account may have come. `signal` ends a request that still waits.
  */
 export async function trashUpload(
   sending: Sending,
   item: UploadItem,
   allowed: () => boolean,
+  signal: AbortSignal,
 ): Promise<void> {
   await item.running;
   const { driveFileId } = item.upload;
   if (driveFileId === null || !allowed()) return;
   try {
     const drive = await reach(sending);
-    if (drive && allowed()) await drive.trash(driveFileId);
+    if (drive && allowed()) await drive.trash(driveFileId, signal);
   } catch {
     // The file stays in the folder, as when a tab closes.
   }

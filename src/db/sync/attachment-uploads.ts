@@ -39,6 +39,8 @@ export interface AttachmentUploads {
   claim(ids: readonly string[], entryId: EntryId): UploadClaim;
   /** For a stored Entry's upload that no row names: the caller has read that. */
   finish(id: string, file: 'keep' | 'trash'): void;
+  /** A write that replaces all rows is under way: link nothing until it is known how it ended. */
+  isReplacing(): boolean;
 }
 
 const underWay = ({ upload }: UploadItem) =>
@@ -54,6 +56,8 @@ function createUploads(database: Database): AttachmentUploads {
   /** Replacing writes under way, and how many were ever sent. */
   let replacing = 0;
   let replacements = 0;
+  /** Gives up the trash calls under way: one can still wait for its token. */
+  let trashes = new AbortController();
   let lastCreated = 0;
   let lines = 0;
   let knownAccount: string | null = null;
@@ -135,6 +139,7 @@ function createUploads(database: Database): AttachmentUploads {
   /** Takes it off the list; `trash` asks for its file to go too, if that is still safe then. */
   function drop(item: UploadItem, trash: boolean) {
     const since = replacements;
+    const { signal } = trashes;
     const safe = replacing === 0 && !item.upload.cutOff;
     remove(item);
     commit();
@@ -143,6 +148,7 @@ function createUploads(database: Database): AttachmentUploads {
       sending,
       item,
       () => !stopped && replacements === since && account() === item.account,
+      signal,
     );
   }
 
@@ -159,6 +165,8 @@ function createUploads(database: Database): AttachmentUploads {
     replacing() {
       replacing += 1;
       replacements += 1;
+      trashes.abort();
+      trashes = new AbortController();
       for (const item of items.values()) abort(item);
     },
     replaced(written) {
@@ -173,6 +181,7 @@ function createUploads(database: Database): AttachmentUploads {
     },
     stop() {
       stopped = true;
+      trashes.abort();
       emptyStore();
       commit();
     },
@@ -262,6 +271,7 @@ function createUploads(database: Database): AttachmentUploads {
       if (item?.upload.owner.kind !== 'entry' || replacing > 0) return;
       drop(item, file === 'trash');
     },
+    isReplacing: () => replacing > 0,
   };
 }
 
