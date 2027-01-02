@@ -36,6 +36,9 @@ interface Target {
   readonly writtenWith?: EntryId;
 }
 
+/** Whether this very edit of a Loan payment is stored. Rejects when the read fails. */
+export type DidLand = () => Promise<boolean>;
+
 /** What a kept save came to. `unchecked`: sent, but its check keeps failing. */
 function endOfKept({ settled, unchecked }: RetryingSaveError) {
   const end = settled.then((saved) => (saved ? 'saved' : 'dropped'));
@@ -52,8 +55,10 @@ async function endAfter(
   claim: UploadClaim,
   add: readonly string[],
   { entryId, isNew, writtenWith }: Target,
+  didLand: DidLand | undefined,
 ): Promise<void> {
   let unchecked = error instanceof UncheckedSaveError;
+  const kept = isRetryingSave(error);
   if (isRetryingSave(error)) {
     const end = await endOfKept(error);
     if (end === 'saved') {
@@ -68,13 +73,15 @@ async function endAfter(
   await readUntilItWorks(
     async () => {
       const linked = (await attachmentsSettled(client, add)).size > 0;
-      // A new Entry that is stored was written by this save; an unchecked edit counts the same.
+      // A new Entry that is stored was written by this save, and an unchecked edit counts the
+      // same. An edited Loan payment stays stored when it is held back, so its edit is asked.
       const stored =
         !linked &&
         (isNew || unchecked) &&
-        (await getEntry(client, writtenWith ?? entryId)) !== null;
+        (didLand ? await didLand() : (await getEntry(client, writtenWith ?? entryId)) !== null);
       if (linked || stored) claim.landed();
-      else claim.refused();
+      // The form of a Loan edit that was kept or not checked may be gone: the person is told.
+      else claim.refused(didLand !== undefined && (kept || unchecked));
     },
     () => uploads.getUploads().some(({ id }) => named.has(id)),
   );
@@ -89,7 +96,10 @@ export async function saveWithAttachments<T>(
   database: Database,
   change: AttachmentChange,
   on: Target,
-  save: (statementsAt: (now: UtcMillis) => readonly Statement[]) => Promise<T>,
+  save: (
+    statementsAt: (now: UtcMillis) => readonly Statement[],
+    checkedWith: (didLand: DidLand) => void,
+  ) => Promise<T>,
 ): Promise<T> {
   const uploads = uploadsOf(database);
   const add = [...new Set(change.add)];
@@ -109,12 +119,15 @@ export async function saveWithAttachments<T>(
       ...going.map((upload) => linkAttachmentStatement(attachmentOf(upload, on.entryId, now))),
     ];
   };
+  let didLand: DidLand | undefined;
   try {
-    const result = await save(statementsAt);
+    const result = await save(statementsAt, (ask) => {
+      didLand = ask;
+    });
     claim.landed();
     return result;
   } catch (error) {
-    void endAfter(error, database, claim, add, on).catch(() => undefined);
+    void endAfter(error, database, claim, add, on, didLand).catch(() => undefined);
     throw error;
   }
 }

@@ -32,8 +32,10 @@ export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
   let base: UtcMillis | null = null;
   // What the last plan writes: the check after the write compares these.
   let writes = fields;
+  // The row that the last plan writes.
+  let written: Entry | undefined;
 
-  const save = (
+  const save = async (
     client: ReadClient,
     linked: Pick<LinkedEdit, 'entry' | 'next' | 'learned'>,
     env: LoanActionEnv,
@@ -51,7 +53,9 @@ export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
       noteOwnWrite(client, entry.id, { press, base, stamp: nextStamp(entry.updatedAt, stamp) });
       return true;
     };
-    return saveLinkedEdit(client, { ...linked, request, fields, restsOn }, env);
+    const outcome = await saveLinkedEdit(client, { ...linked, request, fields, restsOn }, env);
+    if (outcome.ok) written = outcome.value.created[0] ?? written;
+    return outcome;
   };
 
   async function became(client: ReadClient, written: Entry): Promise<Became> {
@@ -81,5 +85,9 @@ export function linkedEditSteps({ request, fields, seen, press }: SentEdit) {
     );
   };
 
-  return { save, ifNotLanded };
+  /** Whether this very edit is stored; false before its first plan. Rejects when the read fails. */
+  const landed = async (client: ReadClient) =>
+    written !== undefined && (await became(client, written)) === 'landed';
+
+  return { save, ifNotLanded, landed };
 }
