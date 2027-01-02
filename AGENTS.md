@@ -62,6 +62,7 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 - **Write everything once.** Before any formatter, parser, validator, message, calculation or query, search `src/domain/`, `src/shared/`, `src/components/domain/`, `src/db/` (or `spannercg_explore` with `repo: "exospine"`). Call it, or extend it if it almost fits; never copy it, nor code from other projects.
 - Split by Container (`hooks/`), ViewModel (`model/`), View (`components/`). At most 250 lines per file; no `any`, `@ts-ignore`, `@ts-expect-error`, `eslint-disable`; no cross-feature imports.
 - A missing domain helper or query: stop and report it up, never build a local copy.
+- **Ponytail** (least code that fully works) is on for every agent: a plugin in Claude Code, `.agents/rules/ponytail.md` elsewhere. The rules here win over it: Builders still leave no tests or self-checks, and `/ponytail-task-to-pr` is not used.
 
 ## Checks
 
