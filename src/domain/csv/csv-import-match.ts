@@ -180,17 +180,14 @@ export function resolveCategoriesForRows(
   for (const r of standardRows) {
     const catName = effectiveCatName(r);
     const nk = nameKey(catName);
+    const rowKind: CategoryKind =
+      r.categoryKind ?? (r.direction === 'inflow' ? 'income' : 'expense');
     let main =
       existingCategories.find(
-        (c) =>
-          c.parentId === null &&
-          nameKey(c.name) === nk &&
-          (r.categoryKind === null || c.kind === r.categoryKind),
+        (c) => c.parentId === null && c.kind === rowKind && nameKey(c.name) === nk,
       ) ??
+      (UTILITIES_NAMES.includes(nk) && rowKind === 'expense' ? utilities : undefined) ??
       existingCategories.find((c) => c.parentId === null && nameKey(c.name) === nk) ??
-      (UTILITIES_NAMES.includes(nk) && (r.categoryKind ?? fileKinds.get(nk)) !== 'income'
-        ? utilities
-        : undefined) ??
       createdMain.get(nk);
 
     if (!main) {
