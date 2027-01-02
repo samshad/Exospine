@@ -66,6 +66,7 @@ export * from './categories/kind-switch';
 export * from './categories/level-move';
 export * from './categories/starter-categories';
 export * from './csv/csv-amount';
+export * from './csv/csv-attachments';
 export * from './csv/csv-columns';
 export * from './csv/csv-date';
 export * from './csv/csv-detect';
