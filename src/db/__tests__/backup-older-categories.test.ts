@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SqlValue } from '../client/db-client';
 import { saveKeys } from '../save/save-keys';
-import { buildBackupSnapshot } from '../snapshot/export-snapshot';
+import { buildBackupSnapshot, computeBackupChecksum } from '../snapshot/export-snapshot';
 import { restoreBackupSnapshot } from '../snapshot/restore-snapshot';
 import { startDatabase } from '../startup/start-database';
 import { openFakeDrive } from '../testing/fake-drive';
@@ -137,8 +137,54 @@ describe('R25, plan §10 old data: an older Backup restores as it was', () => {
     );
   });
 
+  it('keeps the colour, emoji and archived mark that its own Categories had', async () => {
+    const backup = JSON.parse(backupText('data-17')) as {
+      data: { categories: Row[] } & Record<string, unknown>;
+    };
+    const data = {
+      ...backup.data,
+      categories: [
+        ...backup.data.categories.map((row) =>
+          row.id === 'demo-cat-pets' ? { ...row, colour: 0xff2e7d32, emoji: '🐾' } : row,
+        ),
+        // No stored Backup has an unused own Category, so this one is added and archived.
+        {
+          id: 'own-cat-fishing',
+          name: 'Fishing',
+          kind: 'expense',
+          parent_id: null,
+          colour: null,
+          icon: null,
+          emoji: null,
+          sort_order: 10,
+          is_archived: 1,
+          created_at: 1_765_000_000_000,
+          updated_at: 1_765_000_000_000,
+        },
+      ],
+    };
+    const checksum = await computeBackupChecksum(data);
+    const { database, client } = await device(newPersonSeed);
+
+    const rawText = JSON.stringify({ ...backup, data, checksum });
+    const result = await restoreBackupSnapshot(database, { rawText });
+
+    expect(result).toMatchObject({ ok: true });
+    const rows = await categoriesOf(client);
+    expect(rows.find((row) => row.id === 'demo-cat-pets')).toMatchObject({
+      name: 'Pets',
+      colour: 0xff2e7d32,
+      emoji: '🐾',
+      is_archived: 0,
+    });
+    expect(rows.find((row) => row.id === 'own-cat-fishing')).toMatchObject({
+      name: 'Fishing',
+      is_archived: 1,
+    });
+  });
+
   describe.each(folders)('the %s Backup on a Device with the full list', (folder) => {
-    it('shows only its own Categories, with names, places, Kind, picture and archived mark', async () => {
+    it('shows only its own Categories, with names, places and Kind', async () => {
       const { client } = await restoreOnFullList(folder);
       const expected = fileData(folder).categories;
       expect(expected.length).toBeGreaterThan(0);
