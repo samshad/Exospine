@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
-
 import { DeleteDialog } from '@/components/domain';
-import { openQuestion } from '@/shared/lib/open-question';
+
+import { useOpenQuestion } from './use-open-question';
 
 /** Confirmation dialog before removing a stored Attachment on Save. */
 export function RemoveAttachmentDialog({
@@ -14,19 +13,7 @@ export function RemoveAttachmentDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const open = fileName !== null;
-  const onCancelRef = useRef(onCancel);
-
-  useEffect(() => {
-    onCancelRef.current = onCancel;
-  }, [onCancel]);
-
-  useEffect(() => {
-    if (!open) return;
-    return openQuestion(() => {
-      onCancelRef.current();
-    });
-  }, [open]);
+  useOpenQuestion(fileName !== null, onCancel);
 
   if (fileName === null) return null;
 

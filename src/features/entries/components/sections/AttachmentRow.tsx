@@ -1,8 +1,9 @@
+import { cn } from 'cn';
 import { FileText, Image } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import type { Attachment, Upload } from '@/domain';
-import { uploadFaultText } from '@/domain';
+import { Button, buttonVariants } from '@/components/ui/button';
+import type { Access, Attachment, Upload } from '@/domain';
+import { ATTACHMENT_LIMITS, isDriveFileId, uploadFaultText } from '@/domain';
 
 import { formatAttachmentSize } from '../../model/sections/attachments';
 
@@ -54,6 +55,11 @@ export type AttachmentRowProps =
       kind: 'stored';
       attachment: Attachment;
       canRemove: boolean;
+      readAccess: Access;
+      readShutReason: string | null;
+      driveNotice: string | null;
+      onOpen: (attachment: Attachment) => void;
+      onPreview: (attachment: Attachment) => void;
       onRemove: (id: string) => void;
     }
   | {
@@ -66,18 +72,83 @@ export type AttachmentRowProps =
 /** One stored Attachment row or one in-flight/failed Upload row. */
 export function AttachmentRow(props: AttachmentRowProps) {
   if (props.kind === 'stored') {
-    const { attachment, canRemove, onRemove } = props;
+    const { attachment, canRemove, readAccess, readShutReason, driveNotice, onOpen, onPreview } =
+      props;
+    const validId = isDriveFileId(attachment.driveFileId);
+    const canPreview =
+      attachment.mediaType.startsWith('image/') &&
+      attachment.size <= ATTACHMENT_LIMITS.uploadBytesMax &&
+      validId;
+    const showOpen = readAccess.kind === 'shut' || (readAccess.kind === 'yes' && validId);
+    const showPreview = (readAccess.kind === 'yes' || readAccess.kind === 'shut') && canPreview;
+    const showActions = showOpen || showPreview || canRemove;
+
     return (
-      <li className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2">
-        <RowMeta
-          mediaType={attachment.mediaType}
-          name={attachment.fileName}
-          size={attachment.size}
-        />
-        {canRemove && (
-          <div className="flex flex-wrap items-center gap-2">
-            <RemoveButton id={attachment.id} name={attachment.fileName} onRemove={onRemove} />
-          </div>
+      <li className="flex flex-col gap-2 rounded-md border p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <RowMeta
+            mediaType={attachment.mediaType}
+            name={attachment.fileName}
+            size={attachment.size}
+          />
+          {showActions && (
+            <div className="flex flex-wrap items-center gap-2">
+              {readAccess.kind === 'yes' && validId && (
+                <a
+                  href={`https://drive.google.com/file/d/${attachment.driveFileId}/view`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${attachment.fileName}`}
+                  onClick={() => {
+                    onOpen(attachment);
+                  }}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}
+                >
+                  Open
+                </a>
+              )}
+              {readAccess.kind === 'shut' && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled
+                  className="min-h-11"
+                  aria-label={`Open ${attachment.fileName}`}
+                >
+                  Open
+                </Button>
+              )}
+              {showPreview && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={readAccess.kind === 'shut'}
+                  className="min-h-11"
+                  aria-label={`Preview ${attachment.fileName}`}
+                  onClick={() => {
+                    onPreview(attachment);
+                  }}
+                >
+                  Preview
+                </Button>
+              )}
+              {canRemove && (
+                <RemoveButton
+                  id={attachment.id}
+                  name={attachment.fileName}
+                  onRemove={props.onRemove}
+                />
+              )}
+            </div>
+          )}
+        </div>
+        {readAccess.kind === 'shut' && readShutReason !== null && (
+          <p className="text-xs text-muted-foreground">{readShutReason}</p>
+        )}
+        {driveNotice !== null && (
+          <p role="status" className="text-sm text-destructive">
+            {driveNotice}
+          </p>
         )}
       </li>
     );
