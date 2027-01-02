@@ -1,8 +1,18 @@
 /** The two kinds of person, what the person did to the built-in "Utilities", and where Entries land. */
-import { planLevelMove, utcMillis, type Category, type CategoryId } from '@/domain';
+import {
+  planCategoryArchive,
+  planLevelMove,
+  utcMillis,
+  type Category,
+  type CategoryId,
+} from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { listCategories, updateCategoryStatements } from '../repositories/categories-repository';
+import {
+  archiveCategoryStatements,
+  listCategories,
+  updateCategoryStatements,
+} from '../repositories/categories-repository';
 import { deleteCategoryStatements } from '../repositories/category-delete-repository';
 import { levelMoveStatements } from '../repositories/category-level-move-statements';
 import { migrate } from '../schema/migrate';
@@ -56,6 +66,9 @@ export const renamed: Change = (c) =>
 
 export const switchedToIncome: Change = (c) =>
   updateCategoryStatements({ ...c, kind: 'income' }, utcMillis(5));
+
+export const archived: Change = (c, all) =>
+  archiveCategoryStatements(planCategoryArchive(c, all), utcMillis(5));
 
 export const movedUnderHousing: Change = (c, all) => {
   const plan = planLevelMove({ categoryId: c.id, parentId: 'cat-housing' as CategoryId }, all);
