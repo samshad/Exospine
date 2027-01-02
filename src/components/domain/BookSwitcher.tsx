@@ -1,11 +1,4 @@
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
   ALL_BOOKS_SCOPE,
   type Book,
   type BookChoice,
@@ -18,7 +11,15 @@ import { BOOK_TEXT } from '@/shared/lib/common-texts';
 import { SEGMENT_CLASS, SEGMENT_GROUP_CLASS } from '@/shared/lib/segment-classes';
 import { nextSegmentIndex } from '@/shared/lib/segment-keys';
 import { cn } from 'cn';
-import { type KeyboardEvent, useRef } from 'react';
+import {
+  cloneElement,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactElement,
+  useRef,
+} from 'react';
+
+import { useBusinessMenu } from './use-business-menu';
 
 interface BookSwitcherProps {
   books: readonly Book[];
@@ -46,41 +47,36 @@ interface Segment {
   menu?: readonly BookChoice[];
 }
 
-interface BusinessMenuProps {
+interface BusinessPartProps {
   choices: readonly BookChoice[];
   scope: BookScope;
   onChange: (scope: BookScope) => void;
-  trigger: React.ReactNode;
+  button: ReactElement<ComponentProps<'button'>>;
 }
 
-function BusinessMenu({ choices, scope, onChange, trigger }: BusinessMenuProps) {
+/** The Business part with a menu: a plain button until the first press has loaded the menu. */
+function BusinessPart({ choices, scope, onChange, button }: BusinessPartProps) {
+  const { opened, press } = useBusinessMenu();
+  if (!opened) {
+    // What the menu's trigger sets while closed, so nothing changes when the menu arrives.
+    const closed = {
+      'data-state': 'closed',
+      'aria-haspopup': 'menu',
+      'aria-expanded': false,
+      onClick: press,
+    } as const;
+    return cloneElement(button, closed);
+  }
+  const { Menu, byKeyboard } = opened;
   return (
-    <DropdownMenu>
-      {trigger}
-      {/* A long Book name wraps inside the space there is instead of running off the screen. */}
-      <DropdownMenuContent
-        align="end"
-        className="max-w-(--radix-dropdown-menu-content-available-width)"
-      >
-        <DropdownMenuRadioGroup
-          value={isBusinessScope(scope) ? choiceKey(scope) : ''}
-          onValueChange={(key) => {
-            const choice = choices.find((c) => choiceKey(c.scope) === key);
-            if (choice) onChange(choice.scope);
-          }}
-        >
-          {choices.map((choice) => (
-            <DropdownMenuRadioItem
-              key={choiceKey(choice.scope)}
-              value={choiceKey(choice.scope)}
-              className="wrap-anywhere"
-            >
-              {choice.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Menu
+      choices={choices}
+      value={isBusinessScope(scope) ? choiceKey(scope) : ''}
+      choiceKey={choiceKey}
+      onChange={onChange}
+      byKeyboard={byKeyboard}
+      trigger={button}
+    />
   );
 }
 
@@ -155,12 +151,12 @@ export function BookSwitcher({ books, scope, onChange, className }: BookSwitcher
         );
         if (!option.menu) return button;
         return (
-          <BusinessMenu
+          <BusinessPart
             key={option.key}
             choices={option.menu}
             scope={scope}
             onChange={onChange}
-            trigger={<DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>}
+            button={button}
           />
         );
       })}
