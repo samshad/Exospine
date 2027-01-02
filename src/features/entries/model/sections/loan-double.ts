@@ -1,10 +1,10 @@
 import {
   type Category,
   type CategoryId,
+  directionFor,
   isSubcategory,
   loanFitsEntry,
   nameKey,
-  paymentDirection,
 } from '@/domain';
 import { LOAN_KIND_TEXT } from '@/shared/lib/loan-text';
 
@@ -45,15 +45,18 @@ export function doublePaymentNote(
 ): DoublePaymentNote | null {
   const { loans, categories } = ctx;
   if (core.form !== 'entry' || slice.loanId !== null || isSavedLoanRow(slice)) return null;
+  // Money that comes in does not pay the person's loan.
+  if (directionFor(core.core.mode, core.core.isRefund) !== 'outflow') return null;
   if (loans === undefined || categories === undefined) return null;
   if (!isLoanPaymentChoice(core.core.subcategoryId, categories)) return null;
   if (ctx.scheduled === true) {
+    // A paid occurrence keeps its schedule, but it no longer waits to be paid.
+    const stored = slice.stored;
+    if (stored !== null && stored.dueOn !== null && stored.status !== 'scheduled') return null;
     const paidBack = { currency: ctx.currency.code, direction: 'outflow' } as const;
     return loans.some((one) => loanFitsEntry(one.loan, one.remaining, paidBack))
       ? 'scheduled'
       : null;
   }
-  // A refund also fits a Loan the person lent, which is no payment of theirs.
-  const choices = loanChoices(slice, core, ctx) ?? [];
-  return choices.some(({ loan }) => paymentDirection(loan) === 'outflow') ? 'link' : null;
+  return loanChoices(slice, core, ctx)?.length ? 'link' : null;
 }

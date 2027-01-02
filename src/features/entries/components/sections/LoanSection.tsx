@@ -59,7 +59,7 @@ export function LoanSection({
     pickerRef.current?.querySelector<HTMLElement>('[role="combobox"]:not(:disabled)')?.focus();
   };
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className={noteOnly && note === null ? 'sr-only' : 'flex min-w-0 flex-col gap-4'}>
       {/* No gap in here: the empty status must take no room. */}
       <div className="min-w-0">
         <p

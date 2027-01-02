@@ -14,8 +14,9 @@ import {
 import { doublePaymentNote } from '../../model/sections/loan-double';
 
 /**
- * Container of the Loan section: supplies the Loans the Entry fits to the View. It hides (so
- * rows below do not move) when no Loan fits, no link stands and no note is due, and off a Standard
+ * Container of the Loan section: supplies the Loans the Entry fits to the View. When no Loan fits,
+ * no link stands and no note is due, it stays in the page as an empty status (`sr-only`), so that
+ * a screen reader reads out the note when it comes and no row moves. It hides off a Standard
  * Entry.
  */
 export function LoanSectionView(props: SectionViewProps<LoanSlice>) {
@@ -26,7 +27,6 @@ export function LoanSectionView(props: SectionViewProps<LoanSlice>) {
   const saved = isSavedLoanRow(slice);
   const note = view.mode === 'standard' ? doublePaymentNote(slice, core, ctx) : null;
   const noteOnly = choices.length === 0 && !saved && slice.loanId === null;
-  if (noteOnly && note === null) return null;
   const left = wasLeft || errors.loanInterestAmount !== undefined;
   const interest = interestViewOf(slice, core, ctx, left);
   const one = linkedLoan(slice, ctx);
