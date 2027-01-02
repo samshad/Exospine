@@ -2,6 +2,7 @@ import type { CategoryKind } from '../../entries/entry-facts';
 import { bySortOrder } from '../../sort-order';
 import type { Category, CategoryId } from '../category';
 import { subcategoryChoices } from '../category-choices';
+import { withoutHidden } from '../category-help';
 import { READY_MADE } from './list';
 import { liveCategories, matchReadyMade, type ReadyMadeMatches } from './match-ready-made';
 import { STAND_INS } from './stand-ins';
@@ -91,8 +92,8 @@ export function searchRows(
     up,
   });
 
-  return live
-    .filter((main) => main.parentId === null && !hidden.has(main.id))
+  return withoutHidden(live, hidden)
+    .filter((main) => main.parentId === null)
     .toSorted(bySortOrder)
     .flatMap((main) => {
       const up = [...splitWords(main.name), ...(matched.get(main.id) ?? [])];
