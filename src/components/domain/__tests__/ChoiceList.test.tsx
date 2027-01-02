@@ -1,5 +1,6 @@
 import {
   EMPTY_FILTER,
+  NO_CATEGORY_HELP,
   type Account,
   type AccountId,
   type Category,
@@ -172,7 +173,13 @@ describe('CategoriesSection archivedGroup', () => {
   const fields = { ...EMPTY_FILTER, categoryIds: [] as CategoryId[] };
   it('lists archived mains under "Archived", and keeps Not these categories', () => {
     render(
-      <CategoriesSection draft={fields} onDraft={vi.fn()} categories={categories} archivedGroup />,
+      <CategoriesSection
+        draft={fields}
+        onDraft={vi.fn()}
+        categories={categories}
+        help={NO_CATEGORY_HELP}
+        archivedGroup
+      />,
     );
     expect(screen.getByRole('heading', { name: 'Archived' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Old main' })).toBeVisible();
@@ -184,6 +191,7 @@ describe('CategoriesSection archivedGroup', () => {
         draft={{ ...fields, categoryIds: ['food' as CategoryId] }}
         onDraft={vi.fn()}
         categories={categories}
+        help={NO_CATEGORY_HELP}
         archivedGroup
       />,
     );
@@ -193,7 +201,14 @@ describe('CategoriesSection archivedGroup', () => {
     expect(screen.getByRole('switch', { name: 'No subcategory' })).toBeVisible();
   });
   it('hides archived ones as before without it', () => {
-    render(<CategoriesSection draft={fields} onDraft={vi.fn()} categories={categories} />);
+    render(
+      <CategoriesSection
+        draft={fields}
+        onDraft={vi.fn()}
+        categories={categories}
+        help={NO_CATEGORY_HELP}
+      />,
+    );
     expect(screen.queryByRole('checkbox', { name: 'Old main' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Archived' })).toBeNull();
   });
