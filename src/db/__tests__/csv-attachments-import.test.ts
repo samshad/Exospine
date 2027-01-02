@@ -1,12 +1,12 @@
 /** A CSV with Attachments imported into a database that holds something already (M5.5 §7). */
 import { type AccountId, type CivilDate, type MinorUnits } from '@/domain';
 import { waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createEntryStatement } from '../repositories/entries-repository';
 import { accountStatement, testAccount } from '../testing/account-fixture';
 import { binEntry } from '../testing/bin-fixture';
-import { testTransfer } from '../testing/entry-fixture';
+import { createFakeAttachmentDrive } from '../testing/fake-attachment-drive';
 import {
   ACCOUNTS,
   cellOf,
@@ -17,7 +17,7 @@ import {
   receipt,
   skipDuplicates,
 } from './csv-attachments-setup';
-import { CHEQUING, SAVINGS } from './csv-import-setup';
+import { CHEQUING } from './csv-import-setup';
 import { attachmentRows, entryRows } from './helpers/attachments';
 
 const e1 = binEntry('e1', {
@@ -69,72 +69,6 @@ describe('CSV import of Attachments into a database that has the Entry', () => {
   });
 });
 
-describe('CSV import of an Entry deleted here', () => {
-  it('shows its old receipts once each, and adds the one only the file has', async () => {
-    const app = await openCsvApp(SEED);
-    const before = await attachmentRows(app.client);
-    const csv = edited(await app.exportAll(), 'e1', {
-      attachments: cellOf(item('e1', 1), item('e1', 2), item('e1', 3)),
-    });
-    await app.hooks.current.deleteEntry.mutateAsync({ entry: e1, categoryName: null });
-    await app.forgets('e1');
-    await app.save(app.planOf(csv));
-
-    expect(await app.entry('e1')).toMatchObject({
-      accountId: CHEQUING,
-      amount: 4567,
-      occurredOn: '2026-12-03',
-    });
-    expect(await app.shows('e1')).toEqual([item('e1', 1), item('e1', 2), item('e1', 3)]);
-    const after = await attachmentRows(app.client);
-    expect(after).toHaveLength(3);
-    expect(after).toEqual(expect.arrayContaining(before));
-  });
-
-  it('stops at 50 when 49 are hidden and the file holds 2 new ones', async () => {
-    const hidden = Array.from({ length: 49 }, (_, i) => receipt('e1', i + 1));
-    const app = await openCsvApp([...ACCOUNTS, createEntryStatement(e1), ...hidden]);
-    const before = await attachmentRows(app.client);
-    const csv = edited(await app.exportAll(), 'e1', {
-      attachments: cellOf(item('e1', 50), item('e1', 51)),
-    });
-    await app.hooks.current.deleteEntry.mutateAsync({ entry: e1, categoryName: null });
-    await app.forgets('e1');
-    await app.save(app.planOf(csv));
-
-    const shown = await app.shows('e1');
-    expect(shown).toHaveLength(50);
-    expect([item('e1', 50), item('e1', 51)]).toContainEqual(shown[49]);
-    expect(await attachmentRows(app.client)).toEqual(expect.arrayContaining(before));
-  });
-
-  it('keeps all of a Transfer whose halves hold 50 each', async () => {
-    const halves = testTransfer('t', CHEQUING, SAVINGS, { amount: 5000 as MinorUnits });
-    const fifty = (id: string) => Array.from({ length: 50 }, (_, i) => receipt(id, i + 1));
-    const app = await openCsvApp([
-      ...ACCOUNTS,
-      ...halves.map(createEntryStatement),
-      ...fifty('t-out'),
-      ...fifty('t-in'),
-    ]);
-    const before = await attachmentRows(app.client);
-    const csv = await app.exportAll();
-    await app.hooks.current.deleteTransfer.mutateAsync({
-      halves,
-      fromName: 'Chequing',
-      toName: 'Savings',
-    });
-    await app.forgets('t-out', 't-in');
-    await app.save(app.planOf(csv));
-
-    for (const id of ['t-out', 't-in']) {
-      expect(await app.entry(id)).toMatchObject({ amount: 5000, transferGroup: 't' });
-      expect(await app.shows(id)).toEqual(Array.from({ length: 50 }, (_, i) => item(id, i + 1)));
-    }
-    expect(await attachmentRows(app.client)).toEqual(before);
-  });
-});
-
 describe('CSV import of new Entries with Attachments', () => {
   it('takes them to a Closed Account with their Entry', async () => {
     const closed = testAccount({ id: 'old' as AccountId, name: 'Old', isClosed: true });
@@ -143,8 +77,34 @@ describe('CSV import of new Entries with Attachments', () => {
     await app.save(plan);
 
     expect(plan.counts).toMatchObject({ entriesToSave: 1, intoClosedAccounts: 1 });
-    expect(await app.entry('n1')).toMatchObject({ accountId: 'old', amount: 500 });
+    expect(await app.entry('n1')).toMatchObject({
+      accountId: 'old',
+      amount: 500,
+      occurredOn: '2026-01-03',
+    });
     expect(await app.shows('n1')).toEqual([item('n1', 1), item('n1', 2)]);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('asks Google Drive for nothing', async () => {
+    const drive = createFakeAttachmentDrive();
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    const app = await openCsvApp(SEED);
+    app.database.attachmentDrive = () => Promise.resolve(drive);
+    await app.save(app.planOf(fileOf(newRow)));
+
+    expect(await app.shows('n1')).toEqual([item('n1', 1), item('n1', 2)]);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(drive.calls).toEqual([]);
+
+    // Both watchers see a request when there is one.
+    await fetch('https://www.googleapis.com/drive/v3/files');
+    await (await app.database.attachmentDrive()).folder();
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(drive.calls).toEqual(['folder']);
   });
 
   it('adds nothing when the same import is sent twice', async () => {

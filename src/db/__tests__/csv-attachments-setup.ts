@@ -109,6 +109,7 @@ export async function openCsvApp(seed: readonly Statement[] = []) {
 
   return {
     client,
+    database,
     hooks: result,
     planOf: (csv: string): ImportPlan => {
       const table = parseCsvText(csv);
