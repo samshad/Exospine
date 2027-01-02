@@ -4,6 +4,7 @@
  */
 import type { Statement } from '@/db';
 import { holdReads } from '@/db/__tests__/helpers/hold-reads';
+import { failReads } from '@/db/testing';
 import { act, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
@@ -15,14 +16,23 @@ type Row = Record<string, string | number | null>;
 /** Only the count groups the Entries by their Category. */
 const COUNT_READ = 'GROUP BY category_id';
 
-export function openCounting(path: string, seed: readonly Statement[], { held = true } = {}) {
+/** `failed`: every read of the count fails from the start, in place of being held. */
+export function openCounting(
+  path: string,
+  seed: readonly Statement[],
+  { held = true, failed = false } = {},
+) {
   const base = memoryStart(seed);
   let result: Awaited<ReturnType<typeof base>> | undefined;
   let count: ReturnType<typeof holdReads> | undefined;
   const start = async () => {
     if (result === undefined) {
       result = await base();
-      if (held && result.kind === 'ready') count = holdReads(result.database.client, COUNT_READ);
+      if (result.kind === 'ready') {
+        const { client } = result.database;
+        if (failed) failReads(client, COUNT_READ, Infinity);
+        else if (held) count = holdReads(client, COUNT_READ);
+      }
     }
     return result;
   };

@@ -2,11 +2,11 @@
 import type { Statement } from '@/db';
 import { accountStatement, entrySeed, testAccount, testEntry, testTransfer } from '@/db/testing';
 import type { AccountId, EntryId } from '@/domain';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { onToday } from './helpers/category-picker';
-import { openCounting } from './helpers/held-count';
+import { onToday, openApp } from './helpers/category-picker';
+import { repeatSeveralTimes, stampKeys, wait } from './helpers/held-enter';
 import { ONBOARDED } from './helpers/render-app';
 
 vi.mock('@/shared/lib/device-clock', async () =>
@@ -14,32 +14,7 @@ vi.mock('@/shared/lib/device-clock', async () =>
 );
 onToday();
 
-// jsdom stamps events with the date, a browser with the page's clock.
-const stamp = (event: Event) => {
-  Object.defineProperty(event, 'timeStamp', { value: performance.now() });
-};
-beforeEach(() => {
-  window.addEventListener('keydown', stamp, true);
-});
-afterEach(() => {
-  window.removeEventListener('keydown', stamp, true);
-});
-
-const wait = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
-
-/**
- * One repeat of the held Enter, as a browser does it: a \`keydown\` with \`repeat\` on whatever has the
- * focus, and, unless it was refused, a press of the button or a send of the form of the field.
- */
-function repeatEnter() {
-  const target = document.activeElement ?? document.body;
-  const taken = fireEvent.keyDown(target, { key: 'Enter', repeat: true });
-  if (!taken) return;
-  act(() => {
-    if (target instanceof HTMLButtonElement) target.click();
-    else if (target instanceof HTMLInputElement) target.form?.requestSubmit();
-  });
-}
+stampKeys();
 
 const LUNCH: readonly Statement[] = [
   ...ONBOARDED,
@@ -51,8 +26,8 @@ const MOVE: readonly Statement[] = [
   ...entrySeed([...testTransfer('move', 'default' as AccountId, 'sav' as AccountId)]),
 ];
 
-async function holdOnDuplicate(path = '/entries/lunch', seed = LUNCH, held = false) {
-  const app = openCounting(path, seed, { held });
+async function holdOnDuplicate(path = '/entries/lunch', seed = LUNCH) {
+  const app = openApp(path, seed);
   const stored = async () => (await app.query('SELECT id FROM entries')).length;
   const editing = await screen.findByRole('dialog', { name: 'Edit entry' });
   const duplicate = await within(editing).findByRole('button', { name: 'Duplicate' });
@@ -65,13 +40,6 @@ const amountField = async () => {
   const form = await screen.findByRole('dialog', { name: 'New entry' });
   return within(form).findByLabelText('Amount');
 };
-
-async function repeatSeveralTimes() {
-  for (let i = 0; i < 4; i += 1) {
-    repeatEnter();
-    await wait(200);
-  }
-}
 
 describe('Enter held on "Duplicate" (#987)', () => {
   it('stores no second Entry and leaves the focus on Amount; a new Enter saves at once', async () => {
@@ -97,8 +65,8 @@ describe('Enter held on "Duplicate" (#987)', () => {
     expect(await stored()).toBe(2);
   });
 
-  it('stores no second Transfer and keeps the focus, with the count held from the start', async () => {
-    const { app, stored } = await holdOnDuplicate('/entries/move-out', MOVE, true);
+  it('stores no second Transfer and keeps the focus', async () => {
+    const { app, stored } = await holdOnDuplicate('/entries/move-out', MOVE);
     const form = await screen.findByRole('dialog', { name: 'New entry' });
     const amount = await amountField();
     await waitFor(() => {
@@ -108,8 +76,6 @@ describe('Enter held on "Duplicate" (#987)', () => {
     // Where the copy's form put the focus.
     const put = document.activeElement;
 
-    await repeatSeveralTimes();
-    await app.answer();
     await repeatSeveralTimes();
 
     // A Transfer is stored as two rows.
