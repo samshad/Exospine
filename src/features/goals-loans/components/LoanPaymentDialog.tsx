@@ -46,6 +46,7 @@ export function LoanActionDialog({ data }: { data: LoanActionData }) {
         <>
           <TouchedAmountField
             id="loan-action-amount"
+            autoFocus
             value={form.amountText}
             currency={data.info}
             error={view.amountError ?? data.saveError ?? undefined}
@@ -71,6 +72,7 @@ export function LoanActionDialog({ data }: { data: LoanActionData }) {
                 text={form.interestText}
                 currency={data.info}
                 categories={data.categories}
+                help={data.help}
                 onTextChange={changeInterest}
                 onCategoryChange={(interestCategoryId) => {
                   data.change({ interestCategoryId });

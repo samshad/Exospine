@@ -44,6 +44,7 @@ import { budgetLimitsPath, EDIT_BUDGET_TEXT, NEW_BUDGET_TEXT } from '../model/bu
 import { newBudgetId } from './new-budget-id';
 import { useBudgetRuns } from './use-budget-lists';
 import { useBudgetSaves } from './use-budget-saves';
+import { useCategoryListHelp } from './use-category-list-help';
 
 const NO_BOOKS: readonly Book[] = [];
 const NO_ACCOUNTS: readonly Account[] = [];
@@ -104,7 +105,13 @@ export function useBudgetEditor(
     openedRow(editId, budgets.refetch),
     { keys: [saveKeys.budget(stored?.id ?? freshId)], edits },
   );
-  const limits = useBudget(stored?.id ?? freshId).data?.limitCount ?? 0;
+  const detail = useBudget(stored?.id ?? freshId).data;
+  const limits = detail?.limitCount ?? 0;
+  const listHelp = useCategoryListHelp(
+    stored,
+    today,
+    form.scopeMode !== 'all' && form.kind !== 'manual',
+  );
 
   const built = buildBudget(form, {
     books: bookList,
@@ -171,6 +178,11 @@ export function useBudgetEditor(
     books: bookList,
     accounts: accountList,
     categories: categoryList,
+    scopeList: {
+      ...listHelp,
+      limited: detail?.limits.map((limit) => limit.categoryId) ?? [],
+      openedPicks: start.categoryIds,
+    },
     currencies: currencyChoices(currencies, accountList, mainCurrency.data ?? null, knownCurrency),
     editing: stored !== null,
     currencyChanged: stored !== null && form.currency !== stored.currency,

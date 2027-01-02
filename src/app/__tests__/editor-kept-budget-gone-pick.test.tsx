@@ -29,7 +29,8 @@ async function pickThenDelete(mode: string, picks: string[], gone: string) {
   await app.go('/plan/budgets/trip/edit');
   await screen.findByRole('dialog', { name: 'Edit budget' });
   await app.user.click(await form().findByRole('radio', { name: mode }));
-  for (const name of picks) await app.user.click(form().getByRole('checkbox', { name }));
+  // The list comes once the use and the spending of the Categories are read (#984).
+  for (const name of picks) await app.user.click(await form().findByRole('checkbox', { name }));
   await app.meanwhile([{ sql: 'DELETE FROM categories WHERE name = ?', params: [gone] }]);
   await app.lookAgain();
   await waitFor(() => {

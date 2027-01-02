@@ -86,7 +86,8 @@ describe('Old Installments beside another payment plan', () => {
 
   it('Undo says why, and how it can come back', async () => {
     const { database, user, waiting, bin } = await open('/entries/Old0', OLD.slice(0, 1));
-    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await screen.findByLabelText('Amount');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
     const undo = await screen.findByRole('button', { name: 'Undo' });
     const live = plan('New', Date.now() + 1000);
     await act(() => writeBin(database, entrySeed(live)));

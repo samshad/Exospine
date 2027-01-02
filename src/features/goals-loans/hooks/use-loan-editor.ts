@@ -1,5 +1,5 @@
 import { useFormatting, useOpenedOnToday } from '@/components/domain';
-import { useAccounts, useBooks, useCategories, useMainCurrency } from '@/db';
+import { useAccounts, useBooks, useCategories, useCategoryHelp, useMainCurrency } from '@/db';
 import {
   useArchivedLoans,
   useCreateLoan,
@@ -36,7 +36,9 @@ import {
   earlierValues,
   formFromLoan,
   isLoanFormDirty,
+  loanFormCategories,
   newLoanForm,
+  openedCategoryIds,
   pinStartRow,
   withLockedStart,
 } from '../model/loan-form';
@@ -77,6 +79,7 @@ export function useLoanEditor(
   const archived = useArchivedLoans(ALL_BOOKS_SCOPE);
   const create = useCreateLoan();
   const { today } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   const [freshId] = useState(freshLoanId);
   const [payEachLeft, setPayEachLeft] = useState(false);
   const id = parsedId?.ok === true ? parsedId.value : freshId;
@@ -126,6 +129,7 @@ export function useLoanEditor(
     open,
     archived,
     ...tax.queries,
+    { isError: false, isSuccess: helpRead.ready },
   ]);
   const built = buildLoan(form, {
     stored,
@@ -170,6 +174,8 @@ export function useLoanEditor(
     saved: editor.session.saved,
   });
   const loans = [...(open.data ?? []), ...(archived.data ?? [])].map((row) => row.loan);
+  const allCategories = categories.data ?? NO_CATEGORIES;
+  const offered = loanFormCategories(allCategories, helpRead.help, built.form, start);
 
   return {
     title: editing ? EDIT_LOAN_TEXT : NEW_LOAN_TEXT,
@@ -199,8 +205,11 @@ export function useLoanEditor(
     accounts: accounts.data ?? NO_ACCOUNTS,
     // Also the archived Book a saved Loan is in; the picker offers it while it is the pick.
     books: pickableBooks(allBooks, stored?.bookId ?? null),
-    categories: categories.data ?? NO_CATEGORIES,
-    counted: countedChoice(built.form, categories.data ?? NO_CATEGORIES),
+    categories: allCategories,
+    offered,
+    openedCategoryIds: openedCategoryIds(start),
+    help: helpRead.help,
+    counted: countedChoice(built.form, offered),
     suggestions: {
       source: earlierValues(loans, 'source'),
       product: earlierValues(loans, 'product'),

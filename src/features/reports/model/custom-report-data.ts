@@ -4,6 +4,7 @@ import {
   type Book,
   type BookScope,
   type Category,
+  type CategoryHelp,
   type CurrencyCode,
   type CustomReportState,
   type NumberMarks,
@@ -32,6 +33,7 @@ import type { ReportViewsData } from './report-view-options';
 export interface ReportPanelData {
   readonly accounts: readonly Account[];
   readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   readonly books: readonly Book[];
   /** Every currency in use. */
   readonly currencies: readonly CurrencyCode[];

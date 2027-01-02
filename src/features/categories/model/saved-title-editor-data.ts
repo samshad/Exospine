@@ -1,6 +1,6 @@
 import type { LoadStatus } from '@/shared/lib/load-status';
 import type { EditorSessionControls } from '@/shared/hooks/use-editor-session';
-import type { Category } from '@/domain';
+import type { Category, CategoryId } from '@/domain';
 
 import type { FormErrors, SavedTitleForm } from './saved-title-form';
 
@@ -23,6 +23,8 @@ export interface SavedTitleEditorData extends EditorSessionControls {
   readonly form: SavedTitleForm;
   readonly errors: FormErrors;
   readonly categories: readonly Category[];
+  /** What the Category dropdown and the search leave out. */
+  readonly hidden: ReadonlySet<CategoryId>;
   readonly change: (patch: Partial<SavedTitleForm>) => void;
   /** Called when the person follows "Edit it": that leave needs no discard prompt. */
   readonly followDuplicate: () => void;

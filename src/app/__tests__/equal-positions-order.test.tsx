@@ -142,8 +142,12 @@ describe('Categories with one stored position', () => {
   it('lists Expense before Income and by id in Summary category chips', async () => {
     await twice(
       '/reports/summary',
-      async () => {
+      async (user) => {
         const group = await screen.findByRole('group', { name: 'Categories' });
+        // Above 12 Categories the unused ones wait behind this button (R21).
+        await user.click(
+          await within(group).findByRole('button', { name: 'Show all 16 categories' }),
+        );
         const re = /^(Zulu|Alpha) (Pets|Bonus)$/;
         return (await within(group).findAllByRole('button', { name: re })).map(
           (b) => b.textContent,

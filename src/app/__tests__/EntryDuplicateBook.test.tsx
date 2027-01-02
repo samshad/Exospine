@@ -117,7 +117,9 @@ async function openCopy(entry: Entry, more: readonly Statement[] = []) {
   const app = open('/entries/src', [...more, ...entrySeed([entry])]);
   const edit = await screen.findByRole('dialog', { name: 'Edit entry' });
   await app.user.click(await within(edit).findByRole('button', { name: 'Duplicate' }));
-  return { ...app, dialog: await screen.findByRole('dialog', { name: 'New entry' }) };
+  const dialog = await screen.findByRole('dialog', { name: 'New entry' });
+  await within(dialog).findByLabelText('Amount');
+  return { ...app, dialog };
 }
 
 const shown = (dialog: HTMLElement) =>
@@ -324,6 +326,7 @@ async function openSectionCopy() {
   const edit = await screen.findByRole('dialog', { name: 'Edit entry' });
   await user.click(await within(edit).findByRole('button', { name: 'Duplicate' }));
   const dialog = await screen.findByRole('dialog', { name: 'New entry' });
+  await within(dialog).findByLabelText('Amount');
   const made = async () => {
     if (result?.kind !== 'ready') throw new Error('not ready');
     return result.database.client.query(

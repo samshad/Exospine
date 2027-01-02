@@ -44,6 +44,6 @@ it('row 3: a Loan with no Account has the field and no note', async () => {
 it('row 3: a new Loan shows no note', async () => {
   openLoanEditor('/plan/loans/new');
   await dialog('New loan');
-  expect(screen.getByLabelText('Loan amount')).toBeEnabled();
+  expect(await screen.findByLabelText('Loan amount')).toBeEnabled();
   expect(screen.queryByText(NOTE)).toBeNull();
 });

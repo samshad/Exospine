@@ -63,7 +63,7 @@ describe('Calendar day card', () => {
     const user = open();
     await user.dblClick(await dayButton(/December 20, 2026/));
     const dialog = await screen.findByRole('dialog', { name: 'New entry' });
-    expect(within(dialog).getAllByText(/Dec 20, 2026/).length).toBeGreaterThan(0);
+    expect((await within(dialog).findAllByText(/Dec 20, 2026/)).length).toBeGreaterThan(0);
   });
 
   it('double-tapping a day opens the editor on that cell, not the selected day (story 84)', async () => {

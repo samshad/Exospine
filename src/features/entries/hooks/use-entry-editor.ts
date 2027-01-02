@@ -31,7 +31,7 @@ import { submitEntry } from './entry-submit';
 import { type EntrySubmitDeps, useEntryResolve } from './resolve-flow';
 import { useDeleteEntryAction } from './use-delete-action';
 import { useEntryActions } from './use-entry-actions';
-import { useEntryLookups } from './use-entry-lookups';
+import { useEntryEditorLookups } from './use-entry-lookups';
 import { useOpenedEntry } from './use-held-before';
 import { useLoanWait } from './use-saving-session';
 import { useSectionWiring } from './use-section-wiring';
@@ -53,7 +53,7 @@ export function useEntryEditor(options: EntryEditorOptions): {
   const storedId = parsedEditId?.ok ? parsedEditId.value : null;
   const { query: storedQuery, loaded } = useOpenedEntry(storedId);
   const { stored, shownRow, convert } = usePressedPayment(duplicateSource ? null : loaded);
-  const lookups = useEntryLookups(loaded?.currency);
+  const lookups = useEntryEditorLookups(loaded?.currency);
   const { registry, marks, accounts, mainCurrency, primaryAccount } = lookups;
   const { accountList, lookup, optionalInfo, today, openedOn } = lookups;
   const categories = useCategories();
@@ -138,9 +138,8 @@ export function useEntryEditor(options: EntryEditorOptions): {
     onConverting: options.onConverting ?? (() => undefined),
   });
 
-  // The Account an Entry already sits on stays choosable even once closed (02 §4.4).
-  const pickerAccounts = openStoredAccount(accountList, shownRow);
-  const own = [accounts, categories, books, mainCurrency, editing ? storedQuery : primaryAccount];
+  const opened = editing ? storedQuery : primaryAccount;
+  const own = [accounts, categories, books, mainCurrency, opened, lookups.helpQuery];
   // A Goal from the address is judged by its currency: no save before it is read.
   const queries = [...own, ...lookups.taxQueries, ...lookups.goalQueriesFor(opening?.goal)];
   const status = editorStatus(foldQueryStatus(queries), currency !== null);
@@ -232,8 +231,10 @@ export function useEntryEditor(options: EntryEditorOptions): {
     dirty,
     copyTargets: targets,
     defaultCopyTarget: defaultCopyTarget(targets),
-    accounts: pickerAccounts,
+    // The Account an Entry already sits on stays choosable even once closed (02 §4.4).
+    accounts: openStoredAccount(accountList, shownRow),
     categories: categoryList,
+    help: lookups.help,
     books: bookList,
     canUseOriginalDate: stored !== null,
     accountMissing: missing,

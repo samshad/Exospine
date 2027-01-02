@@ -5,6 +5,7 @@ import {
   useBooks,
   useBudgets,
   useCategories,
+  useCategoryHelp,
   useFinancedStartIds,
   useGoals,
   useLoans,
@@ -22,6 +23,7 @@ import {
   bookKindOf,
   type Budget,
   type Category,
+  type CategoryHelp,
   type AccountId,
   type CivilDate,
   type CurrencyCode,
@@ -77,6 +79,7 @@ export function sectionContexts(input: {
   binnedLoanIds?: ReadonlySet<string> | undefined;
   /** Undefined until loaded. */
   categories?: readonly Category[] | undefined;
+  help?: CategoryHelp | undefined;
   /** Every Tax Rate, archived ones included; undefined until loaded. */
   taxRates?: readonly TaxRateRecord[] | undefined;
   /** Whether the Tax switch is on; undefined until loaded. */
@@ -108,6 +111,7 @@ export function sectionContexts(input: {
       ...(input.categories === undefined
         ? {}
         : { categories: input.categories, categoryKind: kindOf(input.categories) }),
+      ...(input.help === undefined ? {} : { help: input.help }),
       ...(input.taxRates === undefined ? {} : { taxRates: input.taxRates }),
       ...(input.taxEnabled === undefined ? {} : { taxEnabled: input.taxEnabled }),
       ...(input.books === undefined ? {} : { bookKind: bookKindOf(input.books) }),
@@ -216,7 +220,7 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
       categories: categories.data ?? [],
       ...(financed.data && { financed: financed.data }),
     },
-    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[]) =>
+    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[], help?: CategoryHelp) =>
       sectionContexts({
         optionalInfo,
         marks,
@@ -232,9 +236,24 @@ export function useEntryLookups(storedCurrency: CurrencyCode | undefined) {
         loans,
         binnedLoanIds,
         categories: categories.data,
+        help,
         taxRates: taxRates.data,
         taxEnabled: taxEnabled.data,
         books: books.data,
       }),
+  };
+}
+
+/** The lookups of the Entry editor, which alone also reads the use of Categories. */
+export function useEntryEditorLookups(storedCurrency: CurrencyCode | undefined) {
+  const lookups = useEntryLookups(storedCurrency);
+  const { ready, help } = useCategoryHelp(lookups.today);
+  return {
+    ...lookups,
+    help,
+    /** What an editor with a Category choice waits for; a failed read is no error. */
+    helpQuery: { isError: false, isSuccess: ready },
+    contexts: (currency: CurrencyInfo | null, pickable: readonly Account[]) =>
+      lookups.contexts(currency, pickable, help),
   };
 }
