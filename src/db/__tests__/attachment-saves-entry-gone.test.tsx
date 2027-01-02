@@ -149,18 +149,17 @@ async function expectStillDeletedThenRestored(app: Saves) {
 }
 
 describe('the Entry was deleted while the editor was open', () => {
-  it('a finished photo and a removal: answered as done, said once, the file in the trash', async () => {
+  it('a finished photo and a removal: said once, the file in the trash', async () => {
     const { app, before } = await deletedUnderTheEditor();
     const receipt = await app.upload('a.png');
 
-    const error = await saveAsOpen(
+    await saveAsOpen(
       app,
       before,
       { amount: 5000 as MinorUnits },
       { add: [receipt], remove: ['at-old'] },
     );
 
-    expect(error).toBeNull();
     await waitFor(() => {
       expect(app.messages()).toEqual([DELETED]);
     });

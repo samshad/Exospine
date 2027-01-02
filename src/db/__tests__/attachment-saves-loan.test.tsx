@@ -83,7 +83,7 @@ describe('an edit of a linked Entry', () => {
     expect(app.stateOf(photo.id)).toBe('done');
     await expectBackOnFormThenDropped(app, photo);
     const posted = [paymentAt(12000), PRINCIPAL, NEIGHBOUR];
-    expect(await loanMoney(app)).toEqual({ posted, waiting: 95500 });
+    expect(await loanMoney(app)).toEqual({ posted, waiting: 95500, payments: ['e1'] });
     expect(await links(app.device)).toEqual(OLD_ONLY);
     expect(await removed(app.device)).toEqual([]);
   });
@@ -141,7 +141,7 @@ describe('a kept save of a linked Entry, and the Loan changes before it is sent'
       await keptPast(app, change, () => addLinked(app, [photo.id]));
 
       await expectBackOnFormThenDropped(app, photo);
-      expect(await loanMoney(app)).toEqual({ posted: NOT_PAID.posted, waiting: sum });
+      expect(await loanMoney(app)).toEqual({ ...NOT_PAID, waiting: sum });
       expect(await links(app.device)).toEqual(OLD_ONLY);
     },
   );
@@ -179,7 +179,7 @@ describe('a kept save of a linked Entry, and the Loan changes before it is sent'
     await keptPast(app, archive, () => editLinked(app, stored, [photo.id]));
 
     await app.settled();
-    expect(await loanMoney(app)).toEqual({ posted: CHANGED.posted, waiting: 0 });
+    expect(await loanMoney(app)).toEqual({ ...CHANGED, waiting: 0 });
     expect(await links(app.device)).toEqual(REPLACED);
     expect(await removed(app.device)).toEqual(['at-old']);
     expect(app.messages()).toEqual([]);
