@@ -23,5 +23,5 @@ export { createFakeDrive, openFakeDrive, type FakeDrive } from './fake-drive';
 export { buildFormatSample } from './format-sample';
 export { createMemoryClient, type MemoryClient } from './memory-client';
 export { createMemoryStorage } from './memory-storage';
-export { entrySeed, firstRunSeed } from './seeds';
+export { entrySeed, firstRunSeed, newPersonSeed } from './seeds';
 export { wrapperFor } from './query-wrapper';

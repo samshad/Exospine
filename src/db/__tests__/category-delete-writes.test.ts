@@ -177,7 +177,7 @@ describe('Category delete writes', () => {
     expect(await listCategories(client)).toEqual([]);
   });
 
-  it('counts Entries that name a Subcategory only as their Subcategory, and bin items', async () => {
+  it('counts Entries that name a Subcategory only as their Subcategory, never its own deleted copy', async () => {
     await open();
     await client.transaction([
       createEntryStatement(
@@ -209,6 +209,23 @@ describe('Category delete writes', () => {
       await listSavedTitles(client),
     );
     await client.transaction(deleteCategoryStatements(target, utcMillis(9000), 'g1'));
+    expect((await listAllBinItems(client)).map((item) => item.id)).toEqual(['g1:snacks']);
+    expect((await getCategoryUsage(client, cid('snacks'))).deletedItems).toBe(0);
+  });
+
+  it('counts a deleted Entry that names the Subcategory', async () => {
+    await open();
+    const entry = testEntry({
+      id: 'e1' as EntryId,
+      categoryId: cid('food'),
+      subcategoryId: cid('snacks'),
+    });
+    const bundle = buildDeleteBundle(
+      [{ type: 'entry', entry, categoryName: 'Food' }],
+      utcMillis(9000),
+      'g1',
+    );
+    await client.transaction(deleteBundleStatements(bundle));
     expect((await getCategoryUsage(client, cid('snacks'))).deletedItems).toBe(1);
   });
 });

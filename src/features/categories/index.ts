@@ -13,6 +13,10 @@ export const ManageCategoriesPage = lazyNamed(
   'ManageCategoriesPage',
 );
 export const SavedTitlesPage = lazyNamed(() => import('./SavedTitlesPage'), 'SavedTitlesPage');
+const SuggestedCategoriesPage = lazyNamed(
+  () => import('./SuggestedCategoriesPage'),
+  'SuggestedCategoriesPage',
+);
 
 /** Loads the first time it opens; render it inside `Suspense` (blank fallback). */
 export const CategoryEditor = lazyNamed(() => import('./CategoryEditor'), 'CategoryEditor');
@@ -22,4 +26,5 @@ export const SavedTitleEditor = lazyNamed(() => import('./SavedTitleEditor'), 'S
 export const routes: RouteObject[] = [
   lazyRoute('settings/categories', ManageCategoriesPage),
   lazyRoute('settings/saved-titles', SavedTitlesPage),
+  lazyRoute('settings/categories/suggested', SuggestedCategoriesPage),
 ];

@@ -12,7 +12,10 @@ function starter(id: string, name: string, kind: CategoryKind, sortOrder: number
   return { id: id as CategoryId, name, kind, sortOrder };
 }
 
-/** The Categories a new install starts with (ADR 0010); `sortOrder` counts from 0 within each kind. */
+/**
+ * The first form of the Starter Categories (ADR 0010), as Devices set up before the full list have
+ * them; `sortOrder` counts from 0 within each kind.
+ */
 export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   starter('cat-groceries', 'Groceries', 'expense', 0),
   starter('cat-dining-out', 'Dining Out', 'expense', 1),

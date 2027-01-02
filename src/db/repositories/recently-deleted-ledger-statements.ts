@@ -8,11 +8,15 @@ import {
 } from '@/domain';
 
 import type { Statement } from '../client/db-client';
-import { BUDGET_LIMIT_INSERT_SELECT, limitInsertParams } from './budget-row';
 import { deleteLimitRowStatement } from './recently-deleted-budget-statements';
 import { BIN_EXISTS } from './recently-deleted-row';
 import { deleteSavedTitleRowStatement, SAME_PATTERN } from './saved-titles-repository';
-import { BOOK_COLUMNS, CATEGORY_COLUMNS, SAVED_TITLE_COLUMNS } from './table-columns';
+import {
+  BOOK_COLUMNS,
+  BUDGET_LIMIT_COLUMNS,
+  CATEGORY_COLUMNS,
+  SAVED_TITLE_COLUMNS,
+} from './table-columns';
 
 type CategoryPayload = Extract<RecentlyDeletedItem['payload'], { type: 'category' }>;
 type BookPayload = Extract<RecentlyDeletedItem['payload'], { type: 'book' }>;
@@ -38,14 +42,20 @@ export function removeBookRowsStatements(payload: BookPayload): Statement[] {
   return [{ sql: 'DELETE FROM books WHERE id = ? AND is_default = 0', params: [payload.book.id] }];
 }
 
+const aboveMarkerSql = (
+  tableName: 'categories' | 'saved_titles' | 'budget_category_limits',
+): string =>
+  `MAX(?, COALESCE((SELECT MAX(deleted_at) + 1 FROM delete_markers WHERE table_name = '${tableName}' AND row_id = ?), 0))`;
+
 function guardedCategoryStatement(
   category: Category,
   itemId: string,
   updatedAt: UtcMillis,
 ): Statement {
+  const stamp = aboveMarkerSql('categories');
   return {
     sql: `INSERT INTO categories (${CATEGORY_COLUMNS.join(', ')})
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ${stamp}, ${stamp}
       WHERE ${BIN_EXISTS} AND NOT EXISTS (SELECT 1 FROM categories WHERE id = ?)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id = ?))`,
     params: [
@@ -59,7 +69,9 @@ function guardedCategoryStatement(
       category.sortOrder,
       category.isArchived ? 1 : 0,
       updatedAt,
+      category.id,
       updatedAt,
+      category.id,
       itemId,
       category.id,
       category.parentId,
@@ -76,7 +88,7 @@ function guardedSavedTitleStatement(
 ): Statement {
   return {
     sql: `INSERT INTO saved_titles (${SAVED_TITLE_COLUMNS.join(', ')})
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ${aboveMarkerSql('saved_titles')}
       WHERE ${BIN_EXISTS}
         AND NOT EXISTS (SELECT 1 FROM saved_titles WHERE id = ?)
         AND NOT EXISTS (SELECT 1 FROM saved_titles WHERE ${SAME_PATTERN})`,
@@ -89,6 +101,7 @@ function guardedSavedTitleStatement(
       title.sortOrder,
       title.createdAt,
       updatedAt,
+      title.id,
       itemId,
       title.id,
       title.pattern,
@@ -106,15 +119,22 @@ function guardedLimitStatement(
   itemId: string,
   updatedAt: UtcMillis,
 ): Statement {
+  const rowId = `${limit.budgetId}:${limit.categoryId}`;
   return {
-    sql: `${BUDGET_LIMIT_INSERT_SELECT}
+    sql: `INSERT INTO budget_category_limits (${BUDGET_LIMIT_COLUMNS.join(', ')})
+      SELECT ?, ?, ?, ?, ${aboveMarkerSql('budget_category_limits')}
       WHERE ${BIN_EXISTS}
         AND EXISTS (SELECT 1 FROM budgets WHERE id = ?)
         AND EXISTS (SELECT 1 FROM categories WHERE id = ?)
         AND NOT EXISTS (
           SELECT 1 FROM budget_category_limits WHERE budget_id = ? AND category_id = ?)`,
     params: [
-      ...limitInsertParams(limit, updatedAt),
+      limit.budgetId,
+      limit.categoryId,
+      limit.limitAmount,
+      limit.limitShare,
+      updatedAt,
+      rowId,
       itemId,
       limit.budgetId,
       limit.categoryId,

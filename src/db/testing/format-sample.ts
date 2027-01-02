@@ -52,7 +52,7 @@ export async function buildFormatSample(): Promise<{ database: Uint8Array; backu
     const binned = testEntry({
       id: 'sample-binned-entry' as EntryId,
       accountId: ACC.chequing,
-      categoryId: 'demo-cat-pets' as CategoryId,
+      categoryId: 'cat-pets' as CategoryId,
       title: 'Vet visit',
       updatedAt: SAMPLE_AT,
     });
