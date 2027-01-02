@@ -19,7 +19,7 @@ interface YearStepperProps {
   onPick: (year: number) => void;
 }
 
-/** The year label (opens "Select Year", newest first) and the two arrows. Needs a TooltipProvider above it. */
+/** The year label (opens "Select Year", newest first) and the two arrows. */
 export function YearStepper({ year, from, to, onPick }: YearStepperProps) {
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
