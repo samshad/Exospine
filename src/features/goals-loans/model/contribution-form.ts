@@ -79,6 +79,7 @@ export function countFieldText(raw: string): string {
 export interface ContributionContext {
   readonly currency: Account['currency'];
   readonly accounts: readonly Account[];
+  /** Those the form offers (`formCategories`). */
   readonly categories: readonly Category[];
   readonly info: CurrencyInfo;
   readonly marks: NumberMarks;

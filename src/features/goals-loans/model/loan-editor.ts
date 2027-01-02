@@ -3,6 +3,7 @@ import {
   type Book,
   type Category,
   type CategoryHelp,
+  type CategoryId,
   type CivilDate,
   type CurrencyCode,
   type CurrencyInfo,
@@ -254,6 +255,10 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly accounts: readonly Account[];
   readonly books: readonly Book[];
   readonly categories: readonly Category[];
+  /** Those the form offers (`formCategories`), for the checks; the pickers take all. */
+  readonly offered: readonly Category[];
+  /** For each picker's `keep`: see `openedCategoryIds`. */
+  readonly openedCategoryIds: readonly (CategoryId | null)[];
   readonly help: CategoryHelp;
   /** The Category kind a No-account Loan's payments count under, and whether one can be picked. */
   readonly counted: CountedChoice;
