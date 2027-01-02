@@ -21,9 +21,10 @@ describe('writing the attachments cell', () => {
   });
 
   it('writes several oldest first, whatever their Drive ids', () => {
+    // Handed over newest first.
     const list = [
-      stored('zzzzzzzzzzz', 'Older.pdf', 2),
       { ...stored('aaaaaaaaaaa', 'Newer.pdf', 1), createdAt: utcMillis(4000) },
+      stored('zzzzzzzzzzz', 'Older.pdf', 2),
     ];
 
     expect(formatAttachmentsCell(list)).toBe(
@@ -127,7 +128,8 @@ describe('reading the attachments cell', () => {
   it('leaves a repeated Drive id out once for each repeat', () => {
     const read = kept(item(1), item(1), item(2), item(1, { name: 'Other name.pdf' }));
 
-    expect(read.attachments.map((a) => a.fileName)).toEqual(['Receipt 1.pdf', 'Receipt 2.pdf']);
+    // Which of the two names stays for the first file is not said.
+    expect(read.attachments.map((a) => a.driveFileId)).toEqual([driveId(1), driveId(2)]);
     expect(read.attachmentsLeftOut).toBe(2);
   });
 

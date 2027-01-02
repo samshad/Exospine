@@ -25,7 +25,7 @@ describe('CSV export of Attachments', () => {
     createEntryStatement(binEntry('e1', { ...money, accountId: CHEQUING })),
     createEntryStatement(binEntry('e2', { ...money, accountId: SAVINGS })),
     createEntryStatement(binEntry('e3', { ...money, accountId: CHEQUING })),
-    // Stored newest first, and the newer row id sorts first: only the age gives the order.
+    // Stored out of order, and a newer row id sorts first: only the age gives the order.
     receipt('e1', 3),
     receipt('e1', 1),
     receipt('e1', 2),
