@@ -41,6 +41,7 @@ export type SaveKey =
   | `category-kind:${string}`
   | `category-delete:${string}`
   | `category-merge:${string}`
+  | `suggested-categories:${string}`
   | 'categories:order'
   | `book:${string}`
   | `book-action:${string}`
@@ -115,6 +116,7 @@ export const saveKeys = {
   categoryKind: (id: string): SaveKey => `category-kind:${id}`,
   categoryDelete: (id: CategoryId): SaveKey => `category-delete:${id}`,
   categoryMerge: (id: CategoryId): SaveKey => `category-merge:${id}`,
+  suggestedCategories: (actionId: string): SaveKey => `suggested-categories:${actionId}`,
   categoryOrder: 'categories:order',
   book: (id: BookId): SaveKey => `book:${id}`,
   bookAction: (actionId: string): SaveKey => `book-action:${actionId}`,
