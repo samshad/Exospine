@@ -116,6 +116,7 @@ export function useSaveEntry(): UseMutationResult<void, DbError, SaveEntryInput>
     input: SaveEntryInput,
     press: number,
     attachedAt?: (now: UtcMillis) => readonly Statement[],
+    checkedWith?: (didLand: () => Promise<boolean>) => void,
   ) => {
     const { writes = [] } = input;
     const settled = await settleSave(client, [input.entry], input.next);
@@ -131,7 +132,7 @@ export function useSaveEntry(): UseMutationResult<void, DbError, SaveEntryInput>
       const { saveLinkedEntry } = await import('./save-linked-entry');
       const edit = input.isNew ? null : { fields: input.fields, seen: input.seen, press };
       const attached = attachedAt?.(entry.updatedAt);
-      const linked = { request, others, entry, next, learned, edit, attached };
+      const linked = { request, others, entry, next, learned, edit, attached, checkedWith };
       await saveLinkedEntry({ client, tracker }, linked, () => refresh(input.learned));
       return;
     }
@@ -165,8 +166,8 @@ export function useSaveEntry(): UseMutationResult<void, DbError, SaveEntryInput>
       // Loaded before anything is written or noted, and only for a save with Attachments.
       const { saveWithAttachments } = await import('./with-attachments');
       const on = { entryId: input.entry.id, isNew: input.isNew };
-      return saveWithAttachments(database, attachments, on, (attachedAt) =>
-        save(input, press, attachedAt),
+      return saveWithAttachments(database, attachments, on, (attachedAt, checkedWith) =>
+        save(input, press, attachedAt, checkedWith),
       );
     },
     onSuccess: (_data, { learned }) => refresh(learned),

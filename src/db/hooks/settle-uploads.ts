@@ -3,7 +3,10 @@
  * file goes to the trash only after a read that worked shows neither row nor Delete Marker for its
  * id, and while no write that names it is kept.
  */
-import { ATTACHMENT_FAILED_TEXT } from '@/domain/attachments/attachment-texts';
+import {
+  ATTACHMENT_CHANGE_NOT_SAVED_TEXT,
+  ATTACHMENT_FAILED_TEXT,
+} from '@/domain/attachments/attachment-texts';
 import type { Upload } from '@/domain/attachments/upload';
 import type { EntryId } from '@/domain/entries/entry';
 import { createEmitter } from '@/shared/lib/emitter';
@@ -188,6 +191,11 @@ function createSettling(database: Database, queryClient: QueryClient): Settling 
   }
 
   function look() {
+    const untold = store.takeUntold();
+    if (untold.length > 0) {
+      const text = ATTACHMENT_CHANGE_NOT_SAVED_TEXT;
+      show([...messages, ...untold.map((id) => ({ id, text }))]);
+    }
     for (const { id, owner, state } of store.getUploads()) {
       const ended = state.kind === 'done' || state.kind === 'failed';
       if (owner.kind !== 'entry' || !ended || busy.has(id)) continue;
