@@ -1,4 +1,11 @@
-import { type EntryId, type LoanId, loanStepOf, type LoanUndo, utcMillis } from '@/domain';
+import {
+  ATTACHMENT_LIMITS,
+  type EntryId,
+  type LoanId,
+  loanStepOf,
+  type LoanUndo,
+  utcMillis,
+} from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -179,11 +186,12 @@ describe('after a Restore', () => {
 });
 
 describe('the size of the caches', () => {
-  it('keeps the newest 32 planned edits of an Entry', () => {
+  it('keeps the newest 32 planned edits of an Entry, and one more for each Attachment it may hold', () => {
     const client = someClient();
-    for (let stamp = 1; stamp <= 33; stamp += 1) note(client, ENTRY, stamp);
-    expect(press(client, ENTRY, 1, 34)).toBeNull();
-    expect(press(client, ENTRY, 2, 34)).toBe(1);
+    const kept = 32 + ATTACHMENT_LIMITS.perEntryMax;
+    for (let stamp = 1; stamp <= kept + 1; stamp += 1) note(client, ENTRY, stamp);
+    expect(press(client, ENTRY, 1, kept + 2)).toBeNull();
+    expect(press(client, ENTRY, 2, kept + 2)).toBe(1);
   });
 
   it('keeps 500 Entries and drops the one written longest ago', () => {
