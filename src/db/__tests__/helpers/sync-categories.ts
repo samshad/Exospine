@@ -159,7 +159,8 @@ export async function expectSoundJoin(
   money: readonly Awaited<ReturnType<typeof moneyOf>>[],
 ) {
   await world.settle();
-  const expected = money.flat().sort((x, y) => (x.id < y.id ? -1 : 1));
+  const byId = new Map(money.flat().map((row) => [row.id, row]));
+  const expected = [...byId.values()].sort((x, y) => (x.id < y.id ? -1 : 1));
   const first = await Promise.all(devices.map(holdings));
   for (const [at, device] of devices.entries()) {
     expect(noticeKinds(device)).not.toContain('brake');
