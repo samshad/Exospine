@@ -146,11 +146,13 @@ export function submitEntry(deps: SubmitDeps, addAnother: boolean) {
     changes: stored === null ? [] : [stored.id],
     takes: ({ entry }) =>
       deps.sections.writes(entry, stored).find((one) => one.type === 'loan-pay')?.loanId ?? null,
-    write: ({ entry, next, extra }) =>
-      deps.saveEntry.mutateAsync({
+    write: ({ entry, next, extra }) => {
+      const attachments = deps.sections.attachments();
+      return deps.saveEntry.mutateAsync({
         entry,
         next,
         writes: deps.sections.writes(entry, stored),
+        ...(attachments === null ? {} : { attachments }),
         ...(stored === null
           ? { isNew: true }
           : {
@@ -174,7 +176,8 @@ export function submitEntry(deps: SubmitDeps, addAnother: boolean) {
                 categories: deps.categories,
                 newId: newId(),
               }),
-      }),
+      });
+    },
     another: addAnother
       ? {
           fresh: afterSaveAndAddAnother(form),
