@@ -66,6 +66,7 @@ function makeValidData(overrides: Partial<BackupData> = {}): BackupData {
     tax_rates: [],
     saved_reports: [],
     tax_filings: [],
+    entry_attachments: [],
     ...overrides,
   };
 }
@@ -100,13 +101,14 @@ const entry = {
 };
 
 describe('backup-schema', () => {
-  it('defines format version 1, 100 MB cap, and 16 synced tables excluding device_preferences', () => {
+  it('defines format version 1, 100 MB cap, and 17 synced tables excluding device_preferences', () => {
     expect(BACKUP_FORMAT_VERSION).toBe(1);
     expect(MAX_BACKUP_BYTES).toBe(100 * 1024 * 1024);
-    expect(SYNCED_BACKUP_TABLES).toHaveLength(16);
+    expect(SYNCED_BACKUP_TABLES).toHaveLength(17);
     expect(SYNCED_BACKUP_TABLES).toContain('tax_rates');
     expect(SYNCED_BACKUP_TABLES).toContain('saved_reports');
-    expect(SYNCED_BACKUP_TABLES.at(-1)).toBe('tax_filings');
+    expect(SYNCED_BACKUP_TABLES).toContain('tax_filings');
+    expect(SYNCED_BACKUP_TABLES.at(-1)).toBe('entry_attachments');
     expect(SYNCED_BACKUP_TABLES).not.toContain('device_preferences');
     expect(SYNCED_BACKUP_TABLES).toContain('custom_currencies');
     expect(SYNCED_BACKUP_TABLES).toContain('budgets');
