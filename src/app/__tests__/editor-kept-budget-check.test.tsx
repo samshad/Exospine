@@ -66,7 +66,7 @@ async function keptEdit(change: 'USD' | 'Zed Vet' | null, left: boolean) {
   await app.user.type(name, 'Zed Food');
   if (change === 'USD') await app.user.click(inside().getByRole('radio', { name: 'USD' }));
   if (change === 'Zed Vet') {
-    await app.user.click(inside().getByRole('checkbox', { name: 'Zed Vet' }));
+    await app.user.click(await inside().findByRole('checkbox', { name: 'Zed Vet' }));
   }
   app.refuse();
   await app.user.click(inside().getByRole('button', { name: 'Save' }));
@@ -162,7 +162,7 @@ describe('a new Budget whose first save waits', () => {
     await app.user.type(await inside('New budget').findByLabelText('Budget name'), 'Zed Food');
     await app.user.type(inside('New budget').getByLabelText('Amount'), '50');
     await app.user.click(inside('New budget').getByRole('radio', { name: 'Only selected' }));
-    await app.user.click(inside('New budget').getByRole('checkbox', { name: 'Zed Pets' }));
+    await app.user.click(await inside('New budget').findByRole('checkbox', { name: 'Zed Pets' }));
     app.refuse();
     await app.user.click(inside('New budget').getByRole('button', { name: 'Save' }));
     await app.settle();

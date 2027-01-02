@@ -1,6 +1,7 @@
 import {
   DEFAULT_FORMATTING_SETTINGS,
   EMPTY_FILTER,
+  NO_CATEGORY_HELP,
   type Account,
   type AccountId,
   type Budget,
@@ -82,6 +83,7 @@ function setup(filter: EntryFilter = EMPTY_FILTER, hideAccounts = false, hideKin
       open
       filter={filter}
       categories={categories}
+      help={NO_CATEGORY_HELP}
       accounts={accounts}
       budgets={budgets}
       goals={goals}
@@ -221,6 +223,7 @@ describe('FiltersPanel', () => {
     const props = {
       open: true,
       categories,
+      help: NO_CATEGORY_HELP,
       accounts,
       budgets,
       goals,
@@ -364,6 +367,7 @@ describe('FiltersPanel "Paid status"', () => {
         showStatus
         filter={filter}
         categories={categories}
+        help={NO_CATEGORY_HELP}
         accounts={accounts}
         budgets={budgets}
         goals={goals}
@@ -409,6 +413,7 @@ describe('FiltersPanel "Taxed only"', () => {
         showTaxedOnly
         filter={filter}
         categories={categories}
+        help={NO_CATEGORY_HELP}
         accounts={accounts}
         budgets={budgets}
         goals={goals}
