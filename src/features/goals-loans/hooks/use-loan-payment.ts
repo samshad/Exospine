@@ -1,7 +1,7 @@
 import { useFormatting, useOpenedOnToday } from '@/components/domain';
 import { announceLatePayment } from '@/components/domain/announce-loan-payment';
 import { heldLoanActions } from '@/components/domain/held-loan-actions';
-import { useAccounts, useCategories, useSaveState } from '@/db';
+import { useAccounts, useCategories, useCategoryHelp, useSaveState } from '@/db';
 import { type PaymentResult, useLoan, useLoanEditorRows, usePayLoan } from '@/db/loans';
 import {
   type AccountId,
@@ -68,6 +68,7 @@ export function useLoanActionDialog(
   const accounts = useAccounts();
   const categories = useCategories();
   const { today, openedOn } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   const [edits, setEdits] = useState<Partial<LoanActionForm>>({});
   const [touched, setTouched] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -84,7 +85,8 @@ export function useLoanActionDialog(
   // Only a payment asks for a Category, so only it waits for them.
   const asksCategory = mode === 'pay';
   const offeredFrom = asksCategory ? (categories.data ?? []) : [];
-  const base = foldQueryStatus([live, accounts, ...(asksCategory ? [categories] : []), ...needs]);
+  const asked = asksCategory ? [categories, { isError: false, isSuccess: helpRead.ready }] : [];
+  const base = foldQueryStatus([live, accounts, ...asked, ...needs]);
   // A Loan that no longer exists cannot take an action.
   const status: LoadStatus = base === 'ready' && current === null ? 'error' : base;
   const opening = newLoanActionForm(
@@ -173,6 +175,7 @@ export function useLoanActionDialog(
     today,
     form,
     categories: offeredFrom,
+    help: helpRead.help,
     view,
     saving: session.controls.saving,
     held,

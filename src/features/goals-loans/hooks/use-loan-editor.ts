@@ -1,5 +1,5 @@
 import { useFormatting, useOpenedOnToday } from '@/components/domain';
-import { useAccounts, useBooks, useCategories, useMainCurrency } from '@/db';
+import { useAccounts, useBooks, useCategories, useCategoryHelp, useMainCurrency } from '@/db';
 import {
   useArchivedLoans,
   useCreateLoan,
@@ -77,6 +77,7 @@ export function useLoanEditor(
   const archived = useArchivedLoans(ALL_BOOKS_SCOPE);
   const create = useCreateLoan();
   const { today } = useOpenedOnToday();
+  const helpRead = useCategoryHelp(today);
   const [freshId] = useState(freshLoanId);
   const [payEachLeft, setPayEachLeft] = useState(false);
   const id = parsedId?.ok === true ? parsedId.value : freshId;
@@ -126,6 +127,7 @@ export function useLoanEditor(
     open,
     archived,
     ...tax.queries,
+    { isError: false, isSuccess: helpRead.ready },
   ]);
   const built = buildLoan(form, {
     stored,
@@ -200,6 +202,7 @@ export function useLoanEditor(
     // Also the archived Book a saved Loan is in; the picker offers it while it is the pick.
     books: pickableBooks(allBooks, stored?.bookId ?? null),
     categories: categories.data ?? NO_CATEGORIES,
+    help: helpRead.help,
     counted: countedChoice(built.form, categories.data ?? NO_CATEGORIES),
     suggestions: {
       source: earlierValues(loans, 'source'),

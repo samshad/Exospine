@@ -3,7 +3,6 @@ import { KeptLine } from '@/components/domain/KeptLine';
 import { LoanInterestFields, OverLeftButton } from '@/components/domain/LoanInterestFields';
 import { ACCOUNT_PLACEHOLDER, LOAN_LOAD_FAILED_TEXT } from '@/domain/loans/loan-pay-text';
 import { SelectItem } from '@/components/ui/select';
-import { NO_CATEGORY_HELP } from '@/domain';
 import { useRef } from 'react';
 
 import { NO_ACCOUNT_TEXT } from '../model/loan-action-text';
@@ -72,7 +71,7 @@ export function LoanActionDialog({ data }: { data: LoanActionData }) {
                 text={form.interestText}
                 currency={data.info}
                 categories={data.categories}
-                help={NO_CATEGORY_HELP}
+                help={data.help}
                 onTextChange={changeInterest}
                 onCategoryChange={(interestCategoryId) => {
                   data.change({ interestCategoryId });
