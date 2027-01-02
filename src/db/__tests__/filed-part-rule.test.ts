@@ -58,6 +58,7 @@ const WITHOUT_A_FILED_PART = Object.entries({
   'Writes only a Balance Correction, which no filing covers': ['useCorrectBalance'],
   'Writes no Entry': [
     'useAcceptNewBalance',
+    'useAddSuggestedCategories',
     'useBudgetSave',
     'useConvertAllLimits',
     'useCreateSavedReport',

@@ -70,6 +70,7 @@ export {
   useUpdateBook,
 } from './hooks/use-book-writes';
 export { useBooks } from './hooks/use-books';
+export * from './hooks/use-add-suggested-categories';
 export {
   type ArchiveCategoryInput,
   type DeleteCategoryInput,

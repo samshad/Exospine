@@ -1,8 +1,10 @@
+import { CheckRow } from '@/components/domain/CheckRow';
+import { isLongList, longList } from '@/components/domain/long-category-list';
+import { SearchableList, ShowSubcategoriesButton } from '@/components/domain/SearchableList';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { type Category, type CategoryId, hiddenCategories, withoutHidden } from '@/domain';
 import { CATEGORIES_TEXT } from '@/shared/lib/common-texts';
 import { toggled, toggledInSet } from '@/shared/lib/list-sets';
-import { cn } from 'cn';
 import { useState } from 'react';
 
 import type { BudgetEditorData } from '../model/budget-editor-data';
@@ -12,38 +14,6 @@ import {
   NOTHING_PICKED_TEXT,
   SCOPE_MODES,
 } from '../model/budget-scope';
-import { isLongList, longList } from '../model/long-category-list';
-import { SearchableList, ShowSubcategoriesButton } from './SearchableList';
-
-/** One labelled checkbox row of a pick list. */
-export function CheckRow({
-  id,
-  label,
-  checked,
-  indent = false,
-  onToggle,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  indent?: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className={cn('flex min-h-11 items-center gap-3', indent && 'pl-6')}>
-      <input
-        id={id}
-        type="checkbox"
-        className="size-5 accent-primary"
-        checked={checked}
-        onChange={onToggle}
-      />
-      <label htmlFor={id} className="min-w-0 flex-1 text-sm wrap-anywhere">
-        {label}
-      </label>
-    </div>
-  );
-}
 
 const categoryCheckId = (id: CategoryId) => `budget-category-${id}`;
 

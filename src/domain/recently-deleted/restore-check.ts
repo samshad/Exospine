@@ -213,6 +213,9 @@ function checkTransfer(halves: readonly Entry[], ctx: RestoreContext): RestoreCh
 }
 
 function checkCategory(category: Category, ctx: RestoreContext): RestoreCheck {
+  if (ctx.categories.some((live) => live.id === category.id)) {
+    return { kind: 'name-taken', name: category.name };
+  }
   const { parentId } = category;
   if (parentId !== null && !ctx.categories.some((live) => live.id === parentId)) {
     return missing(ctx, 'category', parentId, 'category');
