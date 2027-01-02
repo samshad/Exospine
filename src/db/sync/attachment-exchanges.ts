@@ -50,7 +50,14 @@ function whileMoving<T>(
     };
     signal.addEventListener('abort', giveUp);
     beat();
-    const running = start(beat);
+    let running: Running<T>;
+    try {
+      running = start(beat);
+    } catch (reason) {
+      // Nothing runs, so no timer and no listener may stay.
+      close();
+      throw reason;
+    }
     sent.stop = running.stop;
     running.done.then(
       (value) => {

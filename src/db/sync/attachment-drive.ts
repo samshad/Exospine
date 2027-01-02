@@ -4,10 +4,11 @@
  */
 import { isDriveFileId } from '@/domain/attachments/attachment';
 import { err, ok } from '@/domain/result';
-import { isFlag, isRecord, isText } from '@/shared/lib/json-guards';
+import { isRecord, isText } from '@/shared/lib/json-guards';
 
 import { getFile, putFile } from './attachment-exchanges';
 import { createAttachmentFolder } from './attachment-folder';
+import { fileAddress, fileState } from './attachment-state';
 import type { DriveResult } from './drive-port';
 import {
   createDriveRequest,
@@ -56,7 +57,6 @@ const EXISTS = 409;
 
 /** Read through a call: the signal can abort during any wait. */
 const gaveUp = (signal: AbortSignal) => signal.aborted;
-const fileAddress = (id: string) => `${DRIVE_FILES}/${encodeURIComponent(id)}`;
 
 export function createAttachmentDrive(deps: AttachmentDriveDeps): AttachmentDrive {
   const { fetch: fetchFrom, account, xhr = () => new XMLHttpRequest() } = deps;
@@ -144,13 +144,7 @@ export function createAttachmentDrive(deps: AttachmentDriveDeps): AttachmentDriv
     },
     async state(id) {
       if (!isDriveFileId(id)) return err(GONE);
-      const drive = requests.forCall();
-      const sent = await drive.send({ method: 'GET', url: `${fileAddress(id)}?fields=trashed` });
-      if (!sent.ok) return sent;
-      if (!succeeded(sent.value)) return err(drive.faultOf(sent.value));
-      const body = readJson(sent.value.text);
-      if (!isRecord(body) || !isFlag(body.trashed)) return err(FAILED);
-      return ok(body.trashed ? 'trashed' : 'there');
+      return fileState(requests.forCall(), id);
     },
     async download(id, signal) {
       if (!isDriveFileId(id)) return err(GONE);

@@ -4,6 +4,7 @@ import { err, ok } from '@/domain/result';
 import { APP_NAME } from '@/shared/lib/app-name';
 import { isRecord, isText } from '@/shared/lib/json-guards';
 
+import { fileState } from './attachment-state';
 import type { DriveResult } from './drive-port';
 import {
   DRIVE_FILES,
@@ -93,22 +94,48 @@ interface Kept {
 /** Keeps the folder of one account. Calls at the same time share one search. */
 export function createAttachmentFolder() {
   let kept: Kept | null = null;
+
+  /** The folder of the search that is kept, or of a new one. */
+  function shared(drive: DriveSender, account: string | null): Promise<DriveResult<string>> {
+    if (kept?.account === account) return kept.search;
+    const entry: Kept = { account, search: searchOrMake(drive) };
+    kept = entry;
+    void entry.search.then((result) => {
+      if (result.ok) entry.id = result.value;
+      else if (kept === entry) kept = null;
+    });
+    return entry.search;
+  }
+
+  /** A newer folder that is kept stays. */
+  function forget(id: string): void {
+    if (kept?.id === id) kept = null;
+  }
+
+  /** The person may have put the folder in the trash since it was found. */
+  async function lookAgain(
+    drive: DriveSender,
+    account: string | null,
+    id: string,
+  ): Promise<DriveResult<string>> {
+    const state = await fileState(drive, id);
+    if (state.ok && state.value === 'there') return ok(id);
+    if (!state.ok && state.error.fault !== 'gone') return state;
+    forget(id);
+    return shared(drive, account);
+  }
+
   return {
     /** `account` is the one `drive` sends for. */
     find(drive: DriveSender, account: string | null | undefined): Promise<DriveResult<string>> {
       if (account === undefined) return searchOrMake(drive);
-      if (kept?.account === account) return kept.search;
-      const entry: Kept = { account, search: searchOrMake(drive) };
-      kept = entry;
-      void entry.search.then((result) => {
-        if (result.ok) entry.id = result.value;
-        else if (kept === entry) kept = null;
-      });
-      return entry.search;
+      // An id is there only once the search has ended well.
+      if (kept?.account === account && kept.id !== undefined) {
+        return lookAgain(drive, account, kept.id);
+      }
+      return shared(drive, account);
     },
-    /** Drive says that this folder is gone. A newer one that is kept stays. */
-    forget(id: string): void {
-      if (kept?.id === id) kept = null;
-    },
+    /** Drive says that this folder is gone. */
+    forget,
   };
 }
