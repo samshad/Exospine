@@ -43,7 +43,7 @@ export function useLoanForgive(loanId: LoanId, onClose: () => void): ForgiveData
   const [error, setError] = useState<string | null>(null);
 
   const stored = loan.data ?? null;
-  const base = foldQueryStatus([loan, categories, { isError: false, isSuccess: helpRead.ready }]);
+  const base = foldQueryStatus([loan, categories]);
   const missing = base === 'ready' && stored === null;
   const status: LoadStatus = missing ? 'error' : base;
   const view =

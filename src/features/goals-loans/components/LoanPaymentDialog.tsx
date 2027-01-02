@@ -46,6 +46,7 @@ export function LoanActionDialog({ data }: { data: LoanActionData }) {
         <>
           <TouchedAmountField
             id="loan-action-amount"
+            autoFocus
             value={form.amountText}
             currency={data.info}
             error={view.amountError ?? data.saveError ?? undefined}
