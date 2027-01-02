@@ -49,7 +49,7 @@ src/
     App.tsx               Providers + router
     layouts/              Shell layouts (top bar, tabs, banners)
     pages/                Route-level page composition
-    providers/            Global providers (query client, tooltips, toasts)
+    providers/            Global providers (query client, toasts)
     router/               Route table and Workspace list
     update/               The one service-worker update port
     state/                Zustand stores for shared UI state
