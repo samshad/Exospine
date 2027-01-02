@@ -1,34 +1,23 @@
 import { useAutoAddTitles, useBooks, useCategories, useSaveEntry, useSavedTitles } from '@/db';
-import {
-  accountForNewEntry,
-  accountMissing,
-  copyTargets,
-  defaultCopyTarget,
-  type Entry,
-  newEntryBook,
-  parseEntryId,
-  upcomingDate,
-  viewedBookOf,
-} from '@/domain';
+import { type Entry, parseEntryId } from '@/domain';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import { newId } from '@/shared/lib/new-id';
 import { useMemo, useState } from 'react';
 
 import type { EditorSectionFrame } from '../components/sections/section-view';
 import type { EntryEditorData, EntryFocusKey } from '../model/entry-editor-data';
-import { startAmountText, startCore, startSlices } from '../model/entry-start';
-import {
-  type EntryForm,
-  type FormErrors,
-  formFromEntry,
-  initialNewForm,
-} from '../model/entry-form';
-import { isFormDirty, openStoredAccount } from '../model/entry-form-edits';
 import { editorView } from '../model/entry-editor-mode';
+import { entryEditorStart } from '../model/entry-editor-start';
+import type { EntryForm, FormErrors } from '../model/entry-form';
+import { isFormDirty } from '../model/entry-form-edits';
+import { startSlices } from '../model/entry-start';
+import { editorStatus } from '../model/query-status';
 import { loanKindOf } from '../model/sections/loan';
 import type { EntryEditorOptions } from './entry-editor-options';
+import { buildEntryEditorResult, buildEntrySubmitDeps } from './entry-editor-result';
 import { submitEntry } from './entry-submit';
-import { type EntrySubmitDeps, useEntryResolve } from './resolve-flow';
+import { createFormActions } from './form-actions';
+import { useEntryResolve } from './resolve-flow';
 import { useDeleteEntryAction } from './use-delete-action';
 import { useEntryActions } from './use-entry-actions';
 import { useEntryEditorLookups } from './use-entry-lookups';
@@ -36,9 +25,6 @@ import { useOpenedEntry } from './use-held-before';
 import { useLoanWait } from './use-saving-session';
 import { useSectionWiring } from './use-section-wiring';
 import { usePressedPayment, useTaxConvert } from './use-tax-convert';
-import { createFormActions } from './form-actions';
-import { titleSuggestions } from '../model/title-suggestions';
-import { editorStatus } from '../model/query-status';
 
 /** Container for the Entry editor: loads lists, owns the form, saves, then closes. */
 export function useEntryEditor(options: EntryEditorOptions): {
@@ -54,8 +40,7 @@ export function useEntryEditor(options: EntryEditorOptions): {
   const { query: storedQuery, loaded } = useOpenedEntry(storedId);
   const { stored, shownRow, convert } = usePressedPayment(duplicateSource ? null : loaded);
   const lookups = useEntryEditorLookups(loaded?.currency);
-  const { registry, marks, accounts, mainCurrency, primaryAccount } = lookups;
-  const { accountList, lookup, optionalInfo, today, openedOn } = lookups;
+  const { registry, accounts, mainCurrency, primaryAccount, accountList } = lookups;
   const categories = useCategories();
   const books = useBooks();
   const categoryList = useMemo(() => categories.data ?? [], [categories.data]);
@@ -77,54 +62,41 @@ export function useEntryEditor(options: EntryEditorOptions): {
   const [errors, setErrors] = useState<FormErrors>({});
 
   const rules = useMemo(() => savedTitles ?? [], [savedTitles]);
-  const viewedBookValue = viewedBookOf(scope, bookList);
-  const primaryId = primaryAccount.data ?? null;
-  const defaultAccountId = accountForNewEntry(accountList, primaryId, accountParam ?? null);
-  const defaultAccount = accountList.find((account) => account.id === defaultAccountId);
-  const startEntry = duplicateSource ?? shownRow;
-  // Add Scheduled opens on Upcoming and tomorrow; a Calendar day on that day; neither edits an Entry.
-  const opening = editing ? undefined : options.start;
-  const openingDate =
-    opening?.schedule !== 'upcoming'
-      ? (opening?.date ?? openedOn)
-      : upcomingDate(opening.date ?? openedOn, openedOn);
-  const missing = accountMissing(shownRow, accounts.data);
-  const start =
-    startEntry !== null && storedInfo?.ok
-      ? {
-          ...formFromEntry(startEntry, storedInfo.value, categoryList, marks),
-          ...(missing ? { accountId: null } : {}),
-        }
-      : {
-          ...initialNewForm({
-            today: openingDate,
-            defaultAccountId,
-            bookId: newEntryBook(defaultAccount, bookList, viewedBookValue),
-            ...(opening?.side === undefined ? {} : { mode: opening.side }),
-          }),
-          ...startCore(
-            opening,
-            { categories: categoryList, books: bookList },
-            startAmountText(opening, lookups, lookups.currencyOf(defaultAccountId), marks),
-          ),
-        };
+  const { viewedBookValue, startEntry, opening, missing, start } = entryEditorStart({
+    editing,
+    duplicateSource,
+    shownRow,
+    storedCurrencyInfo: storedInfo?.ok ? storedInfo.value : null,
+    startOption: options.start,
+    openedOn: lookups.openedOn,
+    accountsData: accounts.data,
+    accountList,
+    primaryAccountId: primaryAccount.data ?? null,
+    accountParam,
+    bookList,
+    viewedBookScope: scope,
+    categoryList,
+    marks: lookups.marks,
+    amountLookups: lookups,
+    currencyOf: lookups.currencyOf,
+  });
   const form: EntryForm = { ...start, ...edits };
   const initial: EntryForm = { ...start, ...baseline };
-  const { currency, sections, questions, session, dirty, focusRequest, requestFocus } =
-    useSectionWiring<EntryFocusKey>({
-      form: 'entry',
-      startEntry,
-      carry: options.carry?.slices ?? null,
-      seed: startSlices(opening),
-      lookups,
-      currency: lookups.currencyOf(form.accountId),
-      accountList,
-      unpicked: form.accountId === null,
-      onClose,
-      coreDirty: isFormDirty(form, initial),
-      opened: { ids: storedId === null ? [] : [storedId], readAgain: storedQuery.refetch },
-      isCopy: duplicateSource !== null,
-    });
+  const wiring = useSectionWiring<EntryFocusKey>({
+    form: 'entry',
+    startEntry,
+    carry: options.carry?.slices ?? null,
+    seed: startSlices(opening),
+    lookups,
+    currency: lookups.currencyOf(form.accountId),
+    accountList,
+    unpicked: form.accountId === null,
+    onClose,
+    coreDirty: isFormDirty(form, initial),
+    opened: { ids: storedId === null ? [] : [storedId], readAgain: storedQuery.refetch },
+    isCopy: duplicateSource !== null,
+  });
+  const { currency, sections, questions, session, dirty, requestFocus } = wiring;
 
   const loanWait = useLoanWait(sections.slices.loan, session);
   const taxConvert = useTaxConvert({
@@ -162,34 +134,24 @@ export function useEntryEditor(options: EntryEditorOptions): {
     react: sections.react,
   });
 
-  const submitDeps: EntrySubmitDeps = {
+  const submitDeps = buildEntrySubmitDeps({
     ready: status === 'ready',
     mode: view.mode,
-    openedOn,
-    today,
     form,
     stored,
     entryId,
-    currency,
-    accounts: accountList,
     categories: categoryList,
-    budgets: lookups.budgets,
-    loans: lookups.loans,
     books: bookList,
     viewedBook: viewedBookValue,
     scope,
     rules,
     autoAdd: autoAdd === true,
-    marks,
-    lookup,
-    optionalInfo,
+    lookups,
     saveEntry,
-    session,
-    sections,
-    questions,
+    wiring,
     flow: { setErrors, setEdits, setBaseline, requestFocus, onAddedAnother },
     setEntryId,
-  };
+  });
   const submit = (addAnother: boolean) => {
     submitEntry(submitDeps, addAnother);
   };
@@ -200,7 +162,7 @@ export function useEntryEditor(options: EntryEditorOptions): {
     accounts: accountList,
     books: bookList,
     viewedBook: viewedBookValue,
-    today,
+    today: lookups.today,
     session,
     submit,
     onDuplicate: (copy) => {
@@ -214,54 +176,23 @@ export function useEntryEditor(options: EntryEditorOptions): {
     },
   });
   const deleteEntry = useDeleteEntryAction(session.run, stored, categoryList, questions.askFiled);
-  const targets = shownRow === null ? [] : copyTargets(shownRow, accountList);
-
-  const data: EntryEditorData = {
-    mode: editing && duplicateSource === null ? 'edit' : 'new',
+  return buildEntryEditorResult({
+    editing,
+    duplicateSource,
     loadFailed,
     view,
     status,
-    form,
-    slices: sections.slices,
     errors,
-    notices: sections.notices,
-    chips: sections.chips({ form: 'entry', core: form }),
-    ...session.shown,
-    ...loanWait,
-    dirty,
-    copyTargets: targets,
-    defaultCopyTarget: defaultCopyTarget(targets),
-    // The Account an Entry already sits on stays choosable even once closed (02 §4.4).
-    accounts: openStoredAccount(accountList, shownRow),
-    categories: categoryList,
+    missing,
+    shownRow,
     help: lookups.help,
-    books: bookList,
-    canUseOriginalDate: stored !== null,
-    accountMissing: missing,
-    currency,
-    accountCurrency: stored?.currency,
-    today,
-    focusRequest,
-    ...formActions,
-    titleSuggestions: titleSuggestions(form.title, form.mode, rules, categoryList),
-    save: () => {
-      submit(false);
-    },
-    ...actions,
-    delete: deleteEntry,
+    wiring,
+    submitDeps,
+    loanWait,
+    formActions,
+    actions,
+    resolve,
+    deleteEntry,
     taxConvert,
-  };
-  const frame: EditorSectionFrame = {
-    sections: sections.shown({ form: 'entry', core: form }, view, {
-      setDate: (date) => {
-        formActions.change({ occurredOn: date });
-      },
-      resolve,
-      clearCategory: () => {
-        formActions.change({ categoryId: null, subcategoryId: null });
-      },
-    }),
-    question: questions.dialog,
-  };
-  return { data, frame };
+  });
 }
