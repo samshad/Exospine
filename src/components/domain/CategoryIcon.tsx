@@ -99,12 +99,16 @@ export function CategoryPictureMark({
   return (
     <span
       aria-hidden="true"
-      className={cn('flex size-5 shrink-0 items-center justify-center', className)}
+      className={cn(
+        'flex size-5 shrink-0 items-center justify-center',
+        picture?.kind !== 'emoji' && 'text-muted-foreground',
+        className,
+      )}
     >
       {picture?.kind === 'emoji' ? (
         picture.text
       ) : (
-        <CategoryIcon name={picture?.name ?? null} className="size-4 text-muted-foreground" />
+        <CategoryIcon name={picture?.name ?? null} className="size-4" />
       )}
     </span>
   );
