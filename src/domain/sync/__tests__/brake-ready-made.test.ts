@@ -136,15 +136,18 @@ describe('R37, plan §7: a changed ready-made Category counts like anything else
   });
 });
 
-describe('R37, plan §7: still as it came, whenever it was last saved', () => {
+describe('R37: one that was changed counts like anything else, also when it was put back', () => {
   const five = subs.slice(0, 5);
   /** Archived and restored: every value is the shipped one again, only the time is later. */
   const here = ready.map((row) =>
     five.some((sub) => sub.id === row.id) ? { ...row, updated_at: 150 } : row,
   );
 
-  it('5 archived and restored, then deleted elsewhere unused: Sync goes on', () => {
-    expect(brake({ categories: here }, { delete_markers: gone(five) })).toBeNull();
+  it('5 archived and restored, then deleted elsewhere unused: Sync stops and says 5', () => {
+    expect(brake({ categories: here }, { delete_markers: gone(five) })).toEqual({
+      count: 5,
+      device: 'Phone',
+    });
   });
 });
 
