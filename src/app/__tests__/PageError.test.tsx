@@ -1,4 +1,4 @@
-import { APP_VERSION } from '@/shared/lib/app-version';
+import { VERSION_AND_BUILD } from '@/shared/lib/app-version';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ describe('page error', () => {
       await screen.findByRole('heading', { name: 'Something went wrong on this page.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Your saved data is safe.')).toBeInTheDocument();
-    expect(screen.getByText(`Exospine ${APP_VERSION}`)).toBeInTheDocument();
+    expect(screen.getByText(`Exospine ${VERSION_AND_BUILD}`)).toBeInTheDocument();
     expect(screen.getByText('Technical details')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy details' })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('page error', () => {
 
     expect(await screen.findByText('Copied details')).toBeInTheDocument();
     const text = await navigator.clipboard.readText();
-    expect(text).toContain(`Exospine ${APP_VERSION}`);
+    expect(text.split('\n')[0]).toBe(`Exospine ${VERSION_AND_BUILD}`);
     expect(text).toMatch(/\nTime: \d{4}-\d{2}-\d{2}T/);
     expect(text).toContain('\nPage: /overview?x=1');
     expect(text).toContain('\nBrowser: ');

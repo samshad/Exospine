@@ -1,3 +1,4 @@
+import { VERSION_AND_BUILD } from '@/shared/lib/app-version';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,6 +28,7 @@ describe('whole-app error', () => {
       await screen.findByRole('heading', { name: 'Something went wrong.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Your saved data is safe.')).toBeInTheDocument();
+    expect(screen.getByText(`Exospine ${VERSION_AND_BUILD}`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy details' })).toBeInTheDocument();
   });
