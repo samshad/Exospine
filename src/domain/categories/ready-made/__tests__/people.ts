@@ -1,4 +1,4 @@
-import type { Category, CategoryId, CategoryKind } from '@/domain';
+import { hiddenCategories, type Category, type CategoryId, type CategoryKind } from '@/domain';
 
 import { category } from '../../../__tests__/standard-entry-fixtures';
 import { READY_MADE } from '../list';
@@ -37,11 +37,11 @@ export const FULL_LIST: readonly Category[] = READY_MADE.flatMap((main, sortOrde
 
 export const NOTHING_HIDDEN: ReadonlySet<CategoryId> = new Set();
 
-/** What R22 hides from a person without a business Book. */
-export const BUSINESS_COSTS_HIDDEN: ReadonlySet<CategoryId> = new Set(
-  FULL_LIST.filter(
-    (row) => row.id === 'cat-business-costs' || row.parentId === 'cat-business-costs',
-  ).map((row) => row.id),
+/** What the app hides from a person without a business Book (R22), as it hands it to the search. */
+export const BUSINESS_COSTS_HIDDEN: ReadonlySet<CategoryId> = hiddenCategories(
+  FULL_LIST,
+  { recent: new Map(), everUsed: new Set(), hasBusinessBook: false },
+  { keep: [], filter: false },
 );
 
 /** The same people with some rows changed, by id. */
