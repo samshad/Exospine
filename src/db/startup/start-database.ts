@@ -13,6 +13,8 @@ import { browserLoginPort, type LoginPort } from '../session/login-port';
 import { createSessionService, type SessionService } from '../session/session-service';
 import { signedInAccount } from '../session/session-state';
 import { compactAfterClear, retryCompact } from '../snapshot/compact-database';
+import { stopWatchers } from '../snapshot/data-watch';
+import type { AttachmentDrive } from '../sync/attachment-drive';
 import type { DriveAccount, DrivePort, DriveToken } from '../sync/drive-port';
 import { createLazySync } from '../sync/lazy-sync';
 import type { SyncService } from '../sync/sync-service';
@@ -32,6 +34,8 @@ export interface Database {
   sync: SyncService;
   /** Here so that the writing client stays inside startup. Never rejects. */
   compactAfterClear: () => Promise<void>;
+  /** The way to Attachment files. Made on the first call and kept; a failed load is not. */
+  attachmentDrive?: () => Promise<AttachmentDrive>;
 }
 
 export type StartupResult =
@@ -52,6 +56,8 @@ export interface StartupDeps {
   login: LoginPort;
   /** Makes the way to Drive once Sync starts; the token comes from the session. */
   drive: (token: DriveToken, account: DriveAccount) => Promise<DrivePort>;
+  /** The same for Attachment files. Optional for the tests: without it every upload fails. */
+  attachmentDrive?: (token: DriveToken, account: DriveAccount) => Promise<AttachmentDrive>;
 }
 
 const MIGRATE_REASONS = {
@@ -67,32 +73,43 @@ async function closeQuietly(client: DbClient): Promise<void> {
   }
 }
 
+/** Calls `make` once and keeps what it gives; after a failure the next call tries again. */
+function keptOnSuccess<T>(make: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | null = null;
+  return () => {
+    kept ??= make().catch((error: unknown) => {
+      kept = null;
+      throw error;
+    });
+    return kept;
+  };
+}
+
 /**
  * The Save Tracker and session for this client, handing the data over cleanly when ownership moves.
  */
 function connectSaves(
   client: DbClient,
   ownership: TabOwnership,
-  { storage, login, drive }: StartupDeps,
-): Pick<Database, 'tracker' | 'session' | 'sync' | 'compactAfterClear'> {
+  { storage, login, drive, attachmentDrive }: StartupDeps,
+): Pick<Database, 'tracker' | 'session' | 'sync' | 'compactAfterClear' | 'attachmentDrive'> {
   const tracker = createSaveTracker({ client, storage });
   const session = createSessionService({ login, storage, tracker });
   const compact = compactAfterClear.bind(null, client);
+  const token: DriveToken = (options) => session.getAccessToken(options);
+  const account: DriveAccount = () => signedInAccount(session.getState());
   const sync = createLazySync({
     client: { query: client.query.bind(client) },
     tracker,
     session,
-    drive: () =>
-      drive(
-        (options) => session.getAccessToken(options),
-        () => signedInAccount(session.getState()),
-      ),
+    drive: () => drive(token, account),
     login,
     compact,
   });
   // Asked to hand over: finish the saves and what follows them, stop, close, then ownership lets go.
   ownership.onYieldRequested(async () => {
     sync.stop();
+    stopWatchers(tracker);
     session.stop();
     await tracker.finish();
     tracker.stop();
@@ -102,6 +119,7 @@ function connectSaves(
   const stopIfLost = () => {
     if (ownership.getState() !== 'lost') return;
     sync.stop();
+    stopWatchers(tracker);
     session.stop();
     tracker.stop();
     // Let go of the storage now, so the tab that now owns it can open it.
@@ -111,7 +129,15 @@ function connectSaves(
   };
   ownership.subscribe(stopIfLost);
   stopIfLost();
-  return { tracker, session, sync, compactAfterClear: compact };
+  return {
+    tracker,
+    session,
+    sync,
+    compactAfterClear: compact,
+    ...(attachmentDrive && {
+      attachmentDrive: keptOnSuccess(() => attachmentDrive(token, account)),
+    }),
+  };
 }
 
 /**
@@ -186,6 +212,15 @@ export function browserStartupDeps(): StartupDeps {
     drive: async (token, account) => {
       const { createDriveClient } = await import('../sync/drive-client');
       return createDriveClient({
+        fetch: (url, init) => window.fetch(url, init),
+        token,
+        account,
+        now: () => utcMillis(deviceNow()),
+      });
+    },
+    attachmentDrive: async (token, account) => {
+      const { createAttachmentDrive } = await import('../sync/attachment-drive');
+      return createAttachmentDrive({
         fetch: (url, init) => window.fetch(url, init),
         token,
         account,

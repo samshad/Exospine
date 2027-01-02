@@ -19,6 +19,7 @@ import { getFormattingSettings } from '../repositories/settings-repository';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
 import type { Database } from '../startup/start-database';
+import { replacingData } from './data-watch';
 import { buildRestoreStatements } from './restore-statements';
 
 /**
@@ -81,7 +82,9 @@ export async function writeRestore(
   ];
   if (stopped?.()) return { kind: 'unread' };
   try {
-    await saveThroughTracker(tracker, saveKeys.backupRestore, statements);
+    await replacingData(tracker, () =>
+      saveThroughTracker(tracker, saveKeys.backupRestore, statements),
+    );
   } catch (error) {
     return { kind: 'failed', error, primaryAccountId };
   }
