@@ -1,15 +1,8 @@
 /** The one fake of Drive, behind the same port as the real client. Tests only. */
 import { err, ok } from '@/domain/result';
 
-import type {
-  DriveError,
-  DriveFault,
-  DriveFile,
-  DrivePort,
-  DriveProperties,
-  DriveResult,
-} from '../sync/drive-port';
-import { createHolds } from './holds';
+import type { DriveFile, DrivePort, DriveProperties } from '../sync/drive-port';
+import { createFakeRequests, type FakeControls } from './fake-requests';
 
 export type FakeDriveOp = keyof DrivePort;
 
@@ -17,37 +10,16 @@ export interface FakeStoredFile extends DriveFile {
   readonly text: string;
 }
 
-export interface FakeDrive extends DrivePort {
-  /** One entry per request, in order; a list makes one per page. */
-  readonly calls: readonly FakeDriveOp[];
-  /** What Drive holds now, oldest first. */
+export interface FakeDrive extends DrivePort, FakeControls<FakeDriveOp> {
+  /** What Drive holds now, oldest first. A list makes one call per page. */
   files(): readonly FakeStoredFile[];
   /** Puts a file there as another Device would. */
   seed(name: string, text: string, properties?: DriveProperties): DriveFile;
-  /** One request of `op` fails and changes nothing, after `skip` more that work. */
-  failNext(op: FakeDriveOp, fault: DriveFault, at?: { skip?: number; retryAfterMs?: number }): void;
-  /** One request of `op` is done, but its answer never arrives: `offline`. */
-  loseAnswer(op: FakeDriveOp, at?: { skip?: number }): void;
-  /** Keeps back the requests of `op` made from now on, until the returned function runs. */
-  hold(op: FakeDriveOp): () => void;
-  /** Every request answers `offline` until `goOnline`. */
-  goOffline(): void;
-  goOnline(): void;
-}
-
-interface Planned {
-  readonly op: FakeDriveOp;
-  skip: number;
-  readonly error: DriveError;
-  readonly done: boolean;
 }
 
 export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
   const stored = new Map<string, FakeStoredFile>();
-  const calls: FakeDriveOp[] = [];
-  const planned: Planned[] = [];
-  const holds = createHolds<FakeDriveOp>();
-  let online = true;
+  const { request, controls } = createFakeRequests<FakeDriveOp>();
   let made = 0;
   let revisions = 0;
 
@@ -59,23 +31,6 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
     size: file.size,
     properties: { ...file.properties },
   });
-
-  /** One request: it waits while held, then works unless a fault was set for it. */
-  async function request<T>(op: FakeDriveOp, work: () => DriveResult<T>): Promise<DriveResult<T>> {
-    calls.push(op);
-    await holds.wait(op);
-    if (!online) return err({ fault: 'offline' });
-    const at = planned.findIndex((plan) => plan.op === op);
-    const plan = planned[at];
-    if (!plan) return work();
-    if (plan.skip > 0) {
-      plan.skip -= 1;
-      return work();
-    }
-    planned.splice(at, 1);
-    if (plan.done) work();
-    return err(plan.error);
-  }
 
   function write(
     id: string,
@@ -101,7 +56,7 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
   }
 
   return {
-    calls,
+    ...controls,
     files: () => [...stored.values()],
     seed: (name, text, properties = {}) => add(name, properties, text),
     async list() {
@@ -133,20 +88,6 @@ export function createFakeDrive({ pageSize = 100 } = {}): FakeDrive {
         stored.delete(id);
         return ok(undefined);
       }),
-    failNext(op, fault, { skip = 0, retryAfterMs } = {}) {
-      const error = retryAfterMs === undefined ? { fault } : { fault, retryAfterMs };
-      planned.push({ op, skip, error, done: false });
-    },
-    loseAnswer(op, { skip = 0 } = {}) {
-      planned.push({ op, skip, error: { fault: 'offline' }, done: true });
-    },
-    hold: holds.hold,
-    goOffline() {
-      online = false;
-    },
-    goOnline() {
-      online = true;
-    },
   };
 }
 
