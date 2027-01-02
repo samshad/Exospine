@@ -1,5 +1,7 @@
+import { useDeviceToday } from '@/components/domain';
 import { useFormatting } from '@/components/domain/formatting-context';
 import { sessionInMarks } from '@/components/domain/session-in-marks';
+import { useCategoryHelp } from '@/db';
 import { useFilterLinks } from '@/db/loans';
 import {
   type Account,
@@ -63,6 +65,8 @@ export function useReportFiltersPanel<T extends PanelSession>({
     [session, marks, olderMarks, oneAccount],
   );
   const links = useFilterLinks(scope, stored, panelOpen);
+  // Only while the panel asks for it: a mounted read holds up every save on the page.
+  const helpRead = useCategoryHelp(useDeviceToday(), panelOpen);
   const shown = useMemo(
     () =>
       withTaxedOnlySetting(
@@ -75,10 +79,11 @@ export function useReportFiltersPanel<T extends PanelSession>({
     filter: shown,
     filtersCount: activeFilterCount(shown, marks),
     panel: {
-      open: panelOpen,
+      open: panelOpen && helpRead.ready,
       onOpenChange: setPanelOpen,
       filter: shown,
       categories: categories ?? [],
+      help: helpRead.help,
       budgets: budgets ?? [],
       goals: links.goals ?? [],
       loans: links.loans ?? [],

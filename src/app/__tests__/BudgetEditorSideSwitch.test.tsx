@@ -36,12 +36,17 @@ function setup(path: string, seed = [budget('food', 'expense'), limit('food', 'c
   return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
+/** The editor once it has counted its Category Limits: a person sees the number. */
+const limitsShown = (count: number) =>
+  screen.findByText(new RegExp(`Category Limits \\(${String(count)}\\)`));
+
 const side = () => screen.getByRole('radiogroup', { name: 'Side' });
 
 describe('Budget editor Side switch (story 18)', () => {
   it('asks first, with the limit count, and Keep editing leaves the Side alone', async () => {
     const user = setup('/plan/budgets/food/edit');
     await screen.findByRole('dialog', { name: 'Edit budget' });
+    await limitsShown(1);
     await user.click(within(side()).getByRole('radio', { name: 'Income' }));
     const ask = await screen.findByRole('dialog', { name: 'Switch to an Income budget?' });
     expect(
@@ -64,6 +69,7 @@ describe('Budget editor Side switch (story 18)', () => {
       limit('food', 'cat-transport'),
     ]);
     await screen.findByRole('dialog', { name: 'Edit budget' });
+    await limitsShown(2);
     await user.click(within(side()).getByRole('radio', { name: 'Income' }));
     const ask = await screen.findByRole('dialog', { name: 'Switch to an Income budget?' });
     expect(
@@ -81,6 +87,7 @@ describe('Budget editor Side switch (story 18)', () => {
       limit('pay', 'cat-salary'),
     ]);
     await screen.findByRole('dialog', { name: 'Edit budget' });
+    await limitsShown(1);
     await user.click(within(side()).getByRole('radio', { name: 'Expense' }));
     expect(
       await screen.findByRole('dialog', { name: 'Switch to an Expense budget?' }),

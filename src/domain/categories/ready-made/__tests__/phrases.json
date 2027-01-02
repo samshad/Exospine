@@ -1,0 +1,1312 @@
+[
+  {
+    "phrase": "Tv licence",
+    "kind": "expense",
+    "ids": ["cat-utilities-tv-and-cable"]
+  },
+  {
+    "phrase": "Home insurance",
+    "kind": "expense",
+    "ids": ["cat-housing-home-insurance"]
+  },
+  {
+    "phrase": "Boiler service",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-home-repairs"]
+  },
+  {
+    "phrase": "School uniform",
+    "kind": "expense",
+    "ids": ["cat-children-childrens-clothes"]
+  },
+  {
+    "phrase": "Haircuts",
+    "kind": "expense",
+    "ids": ["cat-personal-care-haircut-and-salon"]
+  },
+  {
+    "phrase": "Birthday parties",
+    "kind": "expense",
+    "ids": ["cat-entertainment-parties-and-hosting"]
+  },
+  {
+    "phrase": "Christmas",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-holiday-gifts"]
+  },
+  {
+    "phrase": "Rent",
+    "kind": "expense",
+    "ids": ["cat-housing-rent"]
+  },
+  {
+    "phrase": "Mortgage",
+    "kind": "expense",
+    "ids": ["cat-housing-mortgage-payment"]
+  },
+  {
+    "phrase": "Decor",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-kitchen-bedding-and-decor"]
+  },
+  {
+    "phrase": "Soft furnishings",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-kitchen-bedding-and-decor"]
+  },
+  {
+    "phrase": "Internet",
+    "kind": "expense",
+    "ids": ["cat-utilities-internet"]
+  },
+  {
+    "phrase": "Clothes for children",
+    "kind": "expense",
+    "ids": ["cat-children-childrens-clothes"]
+  },
+  {
+    "phrase": "Mobile phone",
+    "kind": "expense",
+    "ids": ["cat-utilities-mobile-phone"]
+  },
+  {
+    "phrase": "White goods",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-appliances"]
+  },
+  {
+    "phrase": "Gardening",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-lawn-and-garden"]
+  },
+  {
+    "phrase": "Hobbies",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports"]
+  },
+  {
+    "phrase": "School trips",
+    "kind": "expense",
+    "ids": ["cat-children-school-costs"]
+  },
+  {
+    "phrase": "Pet insurance",
+    "kind": "expense",
+    "ids": ["cat-pets-pet-insurance"]
+  },
+  {
+    "phrase": "Netflix",
+    "kind": "expense",
+    "ids": ["cat-entertainment-tv-and-movie-streaming"]
+  },
+  {
+    "phrase": "Dentist",
+    "kind": "expense",
+    "ids": ["cat-health-dentist"]
+  },
+  {
+    "phrase": "Opticians",
+    "kind": "expense",
+    "ids": ["cat-health-eye-care-and-glasses"]
+  },
+  {
+    "phrase": "Toiletries",
+    "kind": "expense",
+    "ids": ["cat-personal-care-toiletries"]
+  },
+  {
+    "phrase": "Skincare",
+    "kind": "expense",
+    "ids": ["cat-personal-care-makeup-and-skin-care"]
+  },
+  {
+    "phrase": "Magazine subscriptions",
+    "kind": "expense",
+    "ids": ["cat-entertainment-books-news-and-magazines"]
+  },
+  {
+    "phrase": "Birthdays",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-birthday-gifts", "cat-entertainment-parties-and-hosting"]
+  },
+  {
+    "phrase": "Pet vaccinations",
+    "kind": "expense",
+    "ids": ["cat-pets-vet"]
+  },
+  {
+    "phrase": "Service charge",
+    "kind": "expense",
+    "ids": ["cat-housing-condo-or-strata-fees", "cat-bank-tax-and-legal-bank-fees"]
+  },
+  {
+    "phrase": "Council tax",
+    "kind": "expense",
+    "ids": ["cat-housing-property-tax"]
+  },
+  {
+    "phrase": "Heating oil",
+    "kind": "expense",
+    "ids": ["cat-utilities-heating-and-gas"]
+  },
+  {
+    "phrase": "Electricity",
+    "kind": "expense",
+    "ids": ["cat-utilities-electricity"]
+  },
+  {
+    "phrase": "Sewerage",
+    "kind": "expense",
+    "ids": ["cat-utilities-water-and-sewer"]
+  },
+  {
+    "phrase": "Broadband",
+    "kind": "expense",
+    "ids": ["cat-utilities-internet"]
+  },
+  {
+    "phrase": "Clubs",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports-clubs-and-memberships"]
+  },
+  {
+    "phrase": "Footwear",
+    "kind": "expense",
+    "ids": ["cat-clothing-shoes"]
+  },
+  {
+    "phrase": "Public transport",
+    "kind": "expense",
+    "ids": ["cat-transport-bus-subway-and-train"]
+  },
+  {
+    "phrase": "Pocket money",
+    "kind": "expense",
+    "ids": ["cat-children-pocket-money"]
+  },
+  {
+    "phrase": "Life insurance",
+    "kind": "expense",
+    "ids": ["cat-insurance-life-insurance"]
+  },
+  {
+    "phrase": "Union membership",
+    "kind": "expense",
+    "ids": ["cat-other-expense-union-and-professional-dues"]
+  },
+  {
+    "phrase": "Professional fees",
+    "kind": "expense",
+    "ids": ["cat-other-expense-union-and-professional-dues"]
+  },
+  {
+    "phrase": "Car insurance",
+    "kind": "expense",
+    "ids": ["cat-car-car-insurance"]
+  },
+  {
+    "phrase": "Tyres",
+    "kind": "expense",
+    "ids": ["cat-car-tires"]
+  },
+  {
+    "phrase": "Road tax",
+    "kind": "expense",
+    "ids": ["cat-car-registration-and-licence"]
+  },
+  {
+    "phrase": "Diesel",
+    "kind": "expense",
+    "ids": ["cat-car-gas-or-fuel"]
+  },
+  {
+    "phrase": "Contents insurance",
+    "kind": "expense",
+    "ids": ["cat-housing-home-insurance"]
+  },
+  {
+    "phrase": "Prescription charges",
+    "kind": "expense",
+    "ids": ["cat-health-prescriptions"]
+  },
+  {
+    "phrase": "Landline",
+    "kind": "expense",
+    "ids": ["cat-utilities-home-phone"]
+  },
+  {
+    "phrase": "Cleaner",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-cleaning-help"]
+  },
+  {
+    "phrase": "Window cleaner",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-cleaning-help"]
+  },
+  {
+    "phrase": "Eye checks",
+    "kind": "expense",
+    "ids": ["cat-health-eye-care-and-glasses"]
+  },
+  {
+    "phrase": "Dental hygienist",
+    "kind": "expense",
+    "ids": ["cat-health-dentist"]
+  },
+  {
+    "phrase": "Dental plan",
+    "kind": "expense",
+    "ids": ["cat-health-health-insurance"]
+  },
+  {
+    "phrase": "Cat litter",
+    "kind": "expense",
+    "ids": ["cat-pets-pet-supplies"]
+  },
+  {
+    "phrase": "Zoo membership",
+    "kind": "expense",
+    "ids": ["cat-entertainment-museums-and-days-out"]
+  },
+  {
+    "phrase": "Barber",
+    "kind": "expense",
+    "ids": ["cat-personal-care-haircut-and-salon"]
+  },
+  {
+    "phrase": "Facials",
+    "kind": "expense",
+    "ids": ["cat-personal-care-nails-and-spa"]
+  },
+  {
+    "phrase": "Massages",
+    "kind": "expense",
+    "ids": ["cat-health-physio-and-massage"]
+  },
+  {
+    "phrase": "Kids activities",
+    "kind": "expense",
+    "ids": ["cat-children-activities-and-camps"]
+  },
+  {
+    "phrase": "Private health care",
+    "kind": "expense",
+    "ids": ["cat-health-hospital-and-ambulance"]
+  },
+  {
+    "phrase": "Critical illness",
+    "kind": "expense",
+    "ids": ["cat-insurance-disability-or-illness-insurance"]
+  },
+  {
+    "phrase": "Childcare",
+    "kind": "expense",
+    "ids": ["cat-children-child-care"]
+  },
+  {
+    "phrase": "Gym membership",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports-gym-and-fitness"]
+  },
+  {
+    "phrase": "Fitness classes",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports-gym-and-fitness"]
+  },
+  {
+    "phrase": "Travel insurance",
+    "kind": "expense",
+    "ids": ["cat-travel-travel-insurance"]
+  },
+  {
+    "phrase": "Pet sitter",
+    "kind": "expense",
+    "ids": ["cat-pets-boarding-and-sitting"]
+  },
+  {
+    "phrase": "Charities",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-charity"]
+  },
+  {
+    "phrase": "Lottery",
+    "kind": "expense",
+    "ids": ["cat-entertainment-lottery-and-gambling"]
+  },
+  {
+    "phrase": "Car repairs",
+    "kind": "expense",
+    "ids": ["cat-car-car-repairs-and-service"]
+  },
+  {
+    "phrase": "Veterinary checkups",
+    "kind": "expense",
+    "ids": ["cat-pets-vet"]
+  },
+  {
+    "phrase": "Parking",
+    "kind": "expense",
+    "ids": ["cat-car-parking", "cat-health-travel-for-treatment"]
+  },
+  {
+    "phrase": "Home maintenance",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-home-repairs"]
+  },
+  {
+    "phrase": "HOA dues",
+    "kind": "expense",
+    "ids": ["cat-housing-condo-or-strata-fees"]
+  },
+  {
+    "phrase": "Property taxes",
+    "kind": "expense",
+    "ids": ["cat-housing-property-tax"]
+  },
+  {
+    "phrase": "Lawn care",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-lawn-and-garden"]
+  },
+  {
+    "phrase": "House cleaning",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-cleaning-help"]
+  },
+  {
+    "phrase": "Pest control",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-pest-control"]
+  },
+  {
+    "phrase": "Home improvement",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-renovations"]
+  },
+  {
+    "phrase": "Natural gas",
+    "kind": "expense",
+    "ids": ["cat-utilities-heating-and-gas"]
+  },
+  {
+    "phrase": "Water",
+    "kind": "expense",
+    "ids": ["cat-utilities-water-and-sewer"]
+  },
+  {
+    "phrase": "Trash",
+    "kind": "expense",
+    "ids": ["cat-utilities-garbage-and-recycling"]
+  },
+  {
+    "phrase": "Cell phone",
+    "kind": "expense",
+    "ids": ["cat-utilities-mobile-phone"]
+  },
+  {
+    "phrase": "Groceries",
+    "kind": "expense",
+    "ids": ["cat-groceries"]
+  },
+  {
+    "phrase": "Dining out",
+    "kind": "expense",
+    "ids": ["cat-dining-out"]
+  },
+  {
+    "phrase": "Takeout",
+    "kind": "expense",
+    "ids": ["cat-dining-out-takeout-and-delivery"]
+  },
+  {
+    "phrase": "Coffee",
+    "kind": "expense",
+    "ids": ["cat-dining-out-coffee-and-tea"]
+  },
+  {
+    "phrase": "Work lunches",
+    "kind": "expense",
+    "ids": ["cat-dining-out-work-or-school-lunch"]
+  },
+  {
+    "phrase": "Convenience purchases",
+    "kind": "expense",
+    "ids": ["cat-groceries-convenience-store"]
+  },
+  {
+    "phrase": "Car payment",
+    "kind": "expense",
+    "ids": ["cat-car-car-payment"]
+  },
+  {
+    "phrase": "Gas",
+    "kind": "expense",
+    "ids": ["cat-car-gas-or-fuel", "cat-utilities-heating-and-gas"]
+  },
+  {
+    "phrase": "Tolls",
+    "kind": "expense",
+    "ids": ["cat-car-tolls"]
+  },
+  {
+    "phrase": "Car registration",
+    "kind": "expense",
+    "ids": ["cat-car-registration-and-licence"]
+  },
+  {
+    "phrase": "Oil changes",
+    "kind": "expense",
+    "ids": ["cat-car-car-repairs-and-service"]
+  },
+  {
+    "phrase": "Transit pass",
+    "kind": "expense",
+    "ids": ["cat-transport-bus-subway-and-train"]
+  },
+  {
+    "phrase": "Uber",
+    "kind": "expense",
+    "ids": ["cat-transport-taxi-and-ride-share"]
+  },
+  {
+    "phrase": "Health insurance",
+    "kind": "expense",
+    "ids": ["cat-health-health-insurance"]
+  },
+  {
+    "phrase": "Vision insurance",
+    "kind": "expense",
+    "ids": ["cat-health-health-insurance"]
+  },
+  {
+    "phrase": "Doctor copays",
+    "kind": "expense",
+    "ids": ["cat-health-doctor"]
+  },
+  {
+    "phrase": "Therapy",
+    "kind": "expense",
+    "ids": ["cat-health-physio-and-massage", "cat-health-counselling"]
+  },
+  {
+    "phrase": "Fitness apps",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports-gym-and-fitness"]
+  },
+  {
+    "phrase": "Salon",
+    "kind": "expense",
+    "ids": ["cat-personal-care-haircut-and-salon"]
+  },
+  {
+    "phrase": "Hygiene products",
+    "kind": "expense",
+    "ids": ["cat-personal-care-toiletries"]
+  },
+  {
+    "phrase": "Cosmetics",
+    "kind": "expense",
+    "ids": ["cat-personal-care-makeup-and-skin-care"]
+  },
+  {
+    "phrase": "Spa",
+    "kind": "expense",
+    "ids": ["cat-personal-care-nails-and-spa"]
+  },
+  {
+    "phrase": "Shoes",
+    "kind": "expense",
+    "ids": ["cat-clothing-shoes"]
+  },
+  {
+    "phrase": "Dry cleaning",
+    "kind": "expense",
+    "ids": ["cat-personal-care-laundry-and-dry-cleaning"]
+  },
+  {
+    "phrase": "Student loan",
+    "kind": "expense",
+    "ids": ["cat-education-student-loan-payment"]
+  },
+  {
+    "phrase": "Personal loan",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-loan-payment"]
+  },
+  {
+    "phrase": "Medical debt",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-loan-payment"]
+  },
+  {
+    "phrase": "Daycare",
+    "kind": "expense",
+    "ids": ["cat-children-child-care"]
+  },
+  {
+    "phrase": "School tuition",
+    "kind": "expense",
+    "ids": ["cat-children-school-costs", "cat-education-tuition"]
+  },
+  {
+    "phrase": "School supplies",
+    "kind": "expense",
+    "ids": ["cat-children-school-costs", "cat-education-books-and-supplies"]
+  },
+  {
+    "phrase": "Camps",
+    "kind": "expense",
+    "ids": ["cat-children-activities-and-camps"]
+  },
+  {
+    "phrase": "Allowance",
+    "kind": "expense",
+    "ids": ["cat-children-pocket-money"]
+  },
+  {
+    "phrase": "Kid gifts",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-birthday-gifts"]
+  },
+  {
+    "phrase": "Pet food",
+    "kind": "expense",
+    "ids": ["cat-pets-pet-food"]
+  },
+  {
+    "phrase": "Grooming",
+    "kind": "expense",
+    "ids": ["cat-pets-grooming", "cat-personal-care-nails-and-spa"]
+  },
+  {
+    "phrase": "Boarding",
+    "kind": "expense",
+    "ids": ["cat-pets-boarding-and-sitting"]
+  },
+  {
+    "phrase": "Pet toys",
+    "kind": "expense",
+    "ids": ["cat-pets-pet-supplies"]
+  },
+  {
+    "phrase": "Spotify",
+    "kind": "expense",
+    "ids": ["cat-entertainment-music-and-audio"]
+  },
+  {
+    "phrase": "Gaming",
+    "kind": "expense",
+    "ids": ["cat-entertainment-video-games"]
+  },
+  {
+    "phrase": "Audiobooks",
+    "kind": "expense",
+    "ids": ["cat-entertainment-books-news-and-magazines"]
+  },
+  {
+    "phrase": "Date nights",
+    "kind": "expense",
+    "ids": ["cat-dining-out-restaurant"]
+  },
+  {
+    "phrase": "Concerts",
+    "kind": "expense",
+    "ids": ["cat-entertainment-concerts-and-shows"]
+  },
+  {
+    "phrase": "Sports tickets",
+    "kind": "expense",
+    "ids": ["cat-entertainment-sports-events"]
+  },
+  {
+    "phrase": "Donations",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-charity"]
+  },
+  {
+    "phrase": "Church",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-religious-giving"]
+  },
+  {
+    "phrase": "Gifts for friends",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-help-for-family"]
+  },
+  {
+    "phrase": "Business supplies",
+    "kind": "expense",
+    "ids": ["cat-business-costs-supplies-and-materials"],
+    "businessBook": true
+  },
+  {
+    "phrase": "Software subscriptions",
+    "kind": "expense",
+    "ids": ["cat-entertainment-apps-and-software"]
+  },
+  {
+    "phrase": "Professional development",
+    "kind": "expense",
+    "ids": ["cat-education-courses-and-lessons"]
+  },
+  {
+    "phrase": "Home office",
+    "kind": "expense",
+    "ids": ["cat-business-costs-office-costs"],
+    "businessBook": true
+  },
+  {
+    "phrase": "Self-employment tax",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-income-tax"]
+  },
+  {
+    "phrase": "Amazon Prime",
+    "kind": "expense",
+    "ids": ["cat-shopping-online-shopping"]
+  },
+  {
+    "phrase": "Costco",
+    "kind": "expense",
+    "ids": ["cat-shopping-department-store"]
+  },
+  {
+    "phrase": "Tax preparation",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-tax-preparation"]
+  },
+  {
+    "phrase": "Alarm",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-home-security"]
+  },
+  {
+    "phrase": "Cable",
+    "kind": "expense",
+    "ids": ["cat-utilities-tv-and-cable"]
+  },
+  {
+    "phrase": "Car wash",
+    "kind": "expense",
+    "ids": ["cat-car-car-wash"]
+  },
+  {
+    "phrase": "Traffic tickets",
+    "kind": "expense",
+    "ids": ["cat-car-traffic-fines"]
+  },
+  {
+    "phrase": "Registration and license",
+    "kind": "expense",
+    "ids": ["cat-car-registration-and-licence"]
+  },
+  {
+    "phrase": "Alcohol",
+    "kind": "expense",
+    "ids": ["cat-groceries-beer-wine-and-spirits", "cat-dining-out-bar-or-pub"]
+  },
+  {
+    "phrase": "Doctor",
+    "kind": "expense",
+    "ids": ["cat-health-doctor"]
+  },
+  {
+    "phrase": "Medication",
+    "kind": "expense",
+    "ids": ["cat-health-prescriptions"]
+  },
+  {
+    "phrase": "Dog training",
+    "kind": "expense",
+    "ids": ["cat-pets-boarding-and-sitting"]
+  },
+  {
+    "phrase": "Dog walking",
+    "kind": "expense",
+    "ids": ["cat-pets-boarding-and-sitting"]
+  },
+  {
+    "phrase": "Nails",
+    "kind": "expense",
+    "ids": ["cat-personal-care-nails-and-spa"]
+  },
+  {
+    "phrase": "Tailor",
+    "kind": "expense",
+    "ids": ["cat-clothing-alterations-and-repairs"]
+  },
+  {
+    "phrase": "Travel",
+    "kind": "expense",
+    "ids": ["cat-travel"]
+  },
+  {
+    "phrase": "Shopping",
+    "kind": "expense",
+    "ids": ["cat-shopping"]
+  },
+  {
+    "phrase": "Amazon",
+    "kind": "expense",
+    "ids": ["cat-shopping-online-shopping"]
+  },
+  {
+    "phrase": "Books",
+    "kind": "expense",
+    "ids": ["cat-entertainment-books-news-and-magazines", "cat-education-books-and-supplies"]
+  },
+  {
+    "phrase": "Education",
+    "kind": "expense",
+    "ids": ["cat-education"]
+  },
+  {
+    "phrase": "Mail",
+    "kind": "expense",
+    "ids": ["cat-shopping-stationery-and-postage"]
+  },
+  {
+    "phrase": "Amex membership",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-card-annual-fee"]
+  },
+  {
+    "phrase": "Income tax",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-income-tax"]
+  },
+  {
+    "phrase": "Car purchase",
+    "kind": "expense",
+    "ids": ["cat-car-buying-a-car"]
+  },
+  {
+    "phrase": "Theater",
+    "kind": "expense",
+    "ids": ["cat-entertainment-movies"]
+  },
+  {
+    "phrase": "Wine",
+    "kind": "expense",
+    "ids": ["cat-groceries-beer-wine-and-spirits"]
+  },
+  {
+    "phrase": "Earthquake insurance",
+    "kind": "expense",
+    "ids": ["cat-insurance-other-insurance"]
+  },
+  {
+    "phrase": "Umbrella insurance",
+    "kind": "expense",
+    "ids": ["cat-insurance-other-insurance"]
+  },
+  {
+    "phrase": "Yard",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-lawn-and-garden"]
+  },
+  {
+    "phrase": "Newspapers",
+    "kind": "expense",
+    "ids": ["cat-entertainment-books-news-and-magazines"]
+  },
+  {
+    "phrase": "Account fees",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-bank-fees"]
+  },
+  {
+    "phrase": "Auto loan",
+    "kind": "expense",
+    "ids": ["cat-car-car-payment"]
+  },
+  {
+    "phrase": "Gasoline",
+    "kind": "expense",
+    "ids": ["cat-car-gas-or-fuel"]
+  },
+  {
+    "phrase": "Ferries",
+    "kind": "expense",
+    "ids": ["cat-transport-ferry"]
+  },
+  {
+    "phrase": "Cell phones",
+    "kind": "expense",
+    "ids": ["cat-utilities-mobile-phone"]
+  },
+  {
+    "phrase": "Streaming services",
+    "kind": "expense",
+    "ids": ["cat-entertainment-tv-and-movie-streaming"]
+  },
+  {
+    "phrase": "Outdoor gear",
+    "kind": "expense",
+    "ids": ["cat-hobbies-and-sports-camping-and-outdoors"]
+  },
+  {
+    "phrase": "Movies",
+    "kind": "expense",
+    "ids": ["cat-entertainment-movies"]
+  },
+  {
+    "phrase": "Event tickets",
+    "kind": "expense",
+    "ids": ["cat-entertainment-sports-events", "cat-entertainment-concerts-and-shows"]
+  },
+  {
+    "phrase": "Party supplies",
+    "kind": "expense",
+    "ids": ["cat-entertainment-parties-and-hosting"]
+  },
+  {
+    "phrase": "Xmas gifts",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-holiday-gifts"]
+  },
+  {
+    "phrase": "Supplements",
+    "kind": "expense",
+    "ids": ["cat-health-vitamins-and-supplements"]
+  },
+  {
+    "phrase": "Airfare",
+    "kind": "expense",
+    "ids": ["cat-travel-flights"]
+  },
+  {
+    "phrase": "Boat",
+    "kind": "expense",
+    "ids": ["cat-transport-ferry", "cat-hobbies-and-sports-camping-and-outdoors"]
+  },
+  {
+    "phrase": "Fraud",
+    "kind": "expense",
+    "ids": ["cat-other-expense-lost-or-stolen"]
+  },
+  {
+    "phrase": "Federal tax",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-income-tax"]
+  },
+  {
+    "phrase": "Medicare",
+    "kind": "expense",
+    "ids": ["cat-health-health-insurance"]
+  },
+  {
+    "phrase": "Credit card interest",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-card-and-loan-interest"]
+  },
+  {
+    "phrase": "Legal services",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-lawyer-and-will"]
+  },
+  {
+    "phrase": "Labs",
+    "kind": "expense",
+    "ids": ["cat-health-medical-tests"]
+  },
+  {
+    "phrase": "Contacts",
+    "kind": "expense",
+    "ids": ["cat-health-eye-care-and-glasses"]
+  },
+  {
+    "phrase": "Eyeglasses",
+    "kind": "expense",
+    "ids": ["cat-health-eye-care-and-glasses"]
+  },
+  {
+    "phrase": "Rental car",
+    "kind": "expense",
+    "ids": ["cat-travel-car-rental"]
+  },
+  {
+    "phrase": "Hotel",
+    "kind": "expense",
+    "ids": ["cat-travel-hotel-or-rental-stay"]
+  },
+  {
+    "phrase": "Electronics",
+    "kind": "expense",
+    "ids": ["cat-shopping-tv-and-electronics", "cat-shopping-phones-and-computers"]
+  },
+  {
+    "phrase": "ATM fees",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-bank-fees"]
+  },
+  {
+    "phrase": "Overdraft",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-bank-fees"]
+  },
+  {
+    "phrase": "Foreign transaction fees",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-currency-exchange"]
+  },
+  {
+    "phrase": "Late fees",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-late-fees"]
+  },
+  {
+    "phrase": "Casinos",
+    "kind": "expense",
+    "ids": ["cat-entertainment-lottery-and-gambling"]
+  },
+  {
+    "phrase": "Vending machines",
+    "kind": "expense",
+    "ids": ["cat-dining-out-snacks"]
+  },
+  {
+    "phrase": "Bookstore",
+    "kind": "expense",
+    "ids": ["cat-entertainment-books-news-and-magazines"]
+  },
+  {
+    "phrase": "Tobacco",
+    "kind": "expense",
+    "ids": ["cat-shopping-tobacco-and-vaping"]
+  },
+  {
+    "phrase": "Furniture",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-furniture"]
+  },
+  {
+    "phrase": "Hardware store",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-tools-and-hardware"]
+  },
+  {
+    "phrase": "Home security",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-home-security"]
+  },
+  {
+    "phrase": "Nursing care",
+    "kind": "expense",
+    "ids": ["cat-housing-retirement-or-care-home", "cat-insurance-long-term-care-insurance"]
+  },
+  {
+    "phrase": "Storage",
+    "kind": "expense",
+    "ids": ["cat-housing-storage"]
+  },
+  {
+    "phrase": "Postage",
+    "kind": "expense",
+    "ids": ["cat-shopping-stationery-and-postage"]
+  },
+  {
+    "phrase": "Taxi",
+    "kind": "expense",
+    "ids": ["cat-transport-taxi-and-ride-share"]
+  },
+  {
+    "phrase": "Bikes",
+    "kind": "expense",
+    "ids": ["cat-transport-bicycle-and-scooter"]
+  },
+  {
+    "phrase": "Flights",
+    "kind": "expense",
+    "ids": ["cat-travel-flights"]
+  },
+  {
+    "phrase": "Hearing aids",
+    "kind": "expense",
+    "ids": ["cat-health-hearing-aids"]
+  },
+  {
+    "phrase": "Dentures",
+    "kind": "expense",
+    "ids": ["cat-health-dentist"]
+  },
+  {
+    "phrase": "Wheelchair",
+    "kind": "expense",
+    "ids": ["cat-health-medical-equipment"]
+  },
+  {
+    "phrase": "Medical alert",
+    "kind": "expense",
+    "ids": ["cat-health-medical-equipment"]
+  },
+  {
+    "phrase": "Blood test",
+    "kind": "expense",
+    "ids": ["cat-health-medical-tests"]
+  },
+  {
+    "phrase": "X-ray",
+    "kind": "expense",
+    "ids": ["cat-health-medical-tests"]
+  },
+  {
+    "phrase": "Caregiver",
+    "kind": "expense",
+    "ids": ["cat-health-home-care"]
+  },
+  {
+    "phrase": "Funeral",
+    "kind": "expense",
+    "ids": ["cat-gifts-and-giving-funeral-and-memorial"]
+  },
+  {
+    "phrase": "Hydro bill",
+    "kind": "expense",
+    "ids": ["cat-utilities-electricity"]
+  },
+  {
+    "phrase": "Electric bill",
+    "kind": "expense",
+    "ids": ["cat-utilities-electricity"]
+  },
+  {
+    "phrase": "Phone bill",
+    "kind": "expense",
+    "ids": ["cat-utilities-mobile-phone", "cat-utilities-home-phone"]
+  },
+  {
+    "phrase": "Mobile plan",
+    "kind": "expense",
+    "ids": ["cat-utilities-mobile-phone"]
+  },
+  {
+    "phrase": "Medical test",
+    "kind": "expense",
+    "ids": ["cat-health-medical-tests"]
+  },
+  {
+    "phrase": "Passport renewal",
+    "kind": "expense",
+    "ids": ["cat-travel-passport-and-visa"]
+  },
+  {
+    "phrase": "Snow removal",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-snow-removal"]
+  },
+  {
+    "phrase": "Appliance repair",
+    "kind": "expense",
+    "ids": ["cat-house-and-garden-home-repairs"]
+  },
+  {
+    "phrase": "Laundry",
+    "kind": "expense",
+    "ids": ["cat-personal-care-laundry-and-dry-cleaning"]
+  },
+  {
+    "phrase": "Jewelry",
+    "kind": "expense",
+    "ids": ["cat-clothing-jewellery-and-watches"]
+  },
+  {
+    "phrase": "Diapers",
+    "kind": "expense",
+    "ids": ["cat-children-baby-needs"]
+  },
+  {
+    "phrase": "Advertising",
+    "kind": "expense",
+    "ids": ["cat-business-costs-advertising"],
+    "businessBook": true
+  },
+  {
+    "phrase": "Client lunch",
+    "kind": "expense",
+    "ids": ["cat-business-costs-business-meals"],
+    "businessBook": true
+  },
+  {
+    "phrase": "Inventory",
+    "kind": "expense",
+    "ids": ["cat-business-costs-stock-to-sell"],
+    "businessBook": true
+  },
+  {
+    "phrase": "Accountant",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-tax-preparation"]
+  },
+  {
+    "phrase": "Lawyer",
+    "kind": "expense",
+    "ids": ["cat-bank-tax-and-legal-lawyer-and-will"]
+  },
+  {
+    "phrase": "Paycheck",
+    "kind": "income",
+    "ids": ["cat-salary"]
+  },
+  {
+    "phrase": "Salary",
+    "kind": "income",
+    "ids": ["cat-salary"]
+  },
+  {
+    "phrase": "Bonus",
+    "kind": "income",
+    "ids": ["cat-salary-bonus"]
+  },
+  {
+    "phrase": "Tips",
+    "kind": "income",
+    "ids": ["cat-salary-tips"]
+  },
+  {
+    "phrase": "Interest",
+    "kind": "income",
+    "ids": ["cat-savings-and-investments-bank-interest"]
+  },
+  {
+    "phrase": "Dividends",
+    "kind": "income",
+    "ids": ["cat-savings-and-investments-dividends"]
+  },
+  {
+    "phrase": "Social Security",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-government-pension"]
+  },
+  {
+    "phrase": "Pension",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement"]
+  },
+  {
+    "phrase": "CPP",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-government-pension"]
+  },
+  {
+    "phrase": "OAS",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-government-pension"]
+  },
+  {
+    "phrase": "RRIF",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-retirement-savings"]
+  },
+  {
+    "phrase": "401k",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-retirement-savings"]
+  },
+  {
+    "phrase": "Child support",
+    "kind": "income",
+    "ids": ["cat-family-and-gifts-child-support-received"]
+  },
+  {
+    "phrase": "Alimony",
+    "kind": "income",
+    "ids": ["cat-family-and-gifts-spousal-support-received"]
+  },
+  {
+    "phrase": "Tax refund",
+    "kind": "income",
+    "ids": ["cat-other-income-tax-refund"]
+  },
+  {
+    "phrase": "Unemployment",
+    "kind": "income",
+    "ids": ["cat-government-benefits-unemployment"]
+  },
+  {
+    "phrase": "Long-term disability",
+    "kind": "income",
+    "ids": ["cat-salary-sick-or-disability-pay"]
+  },
+  {
+    "phrase": "Military",
+    "kind": "income",
+    "ids": ["cat-pension-and-retirement-veterans-pension"]
+  },
+  {
+    "phrase": "Gig work",
+    "kind": "income",
+    "ids": ["cat-business-income-driving-and-delivery"]
+  },
+  {
+    "phrase": "Contractor",
+    "kind": "income",
+    "ids": ["cat-business-income-freelance-and-contract"]
+  },
+  {
+    "phrase": "Rental income",
+    "kind": "income",
+    "ids": ["cat-rental-income"]
+  },
+  {
+    "phrase": "Cashback",
+    "kind": "income",
+    "ids": ["cat-other-income-cash-back-and-rewards"]
+  },
+  {
+    "phrase": "Rebates",
+    "kind": "income",
+    "ids": ["cat-government-benefits-tax-credits", "cat-other-income-cash-back-and-rewards"]
+  },
+  {
+    "phrase": "Consulting",
+    "kind": "income",
+    "ids": ["cat-business-income-services"]
+  },
+  {
+    "phrase": "Windfall",
+    "kind": "income",
+    "ids": ["cat-family-and-gifts-inheritance"]
+  },
+  {
+    "phrase": "Capital gains",
+    "kind": "income",
+    "ids": ["cat-savings-and-investments-profit-from-selling"]
+  },
+  {
+    "phrase": "Scholarship",
+    "kind": "income",
+    "ids": ["cat-other-income-scholarship-or-grant"]
+  },
+  {
+    "phrase": "Child benefit",
+    "kind": "income",
+    "ids": ["cat-government-benefits-child-benefit"]
+  },
+  {
+    "phrase": "GST credit",
+    "kind": "income",
+    "ids": ["cat-government-benefits-tax-credits"]
+  },
+  {
+    "phrase": "Inheritance",
+    "kind": "income",
+    "ids": ["cat-family-and-gifts-inheritance"]
+  },
+  {
+    "phrase": "Garage sale",
+    "kind": "income",
+    "ids": ["cat-other-income-selling-used-things"]
+  },
+  {
+    "phrase": "Insurance settlement",
+    "kind": "income",
+    "ids": ["cat-other-income-insurance-payout"]
+  },
+  {
+    "phrase": "Reimbursement",
+    "kind": "income",
+    "ids": ["cat-other-income-work-expenses-paid-back"]
+  }
+]

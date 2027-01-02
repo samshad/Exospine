@@ -38,6 +38,7 @@ export function CategoryEditorView({ data }: { data: CategoryEditorData }) {
               value: category,
               label,
             }))}
+            searchIn={data.merge.picker.searchIn}
             onSelect={data.merge.pick}
             onClose={data.merge.closePicker}
           />

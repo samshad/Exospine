@@ -55,8 +55,9 @@ function open(): App {
 }
 
 export const form = (name = 'Edit budget') => within(screen.getByRole('dialog', { name }));
-export const tick = (name: string, dialog?: string) =>
-  open().user.click(form(dialog).getByRole('checkbox', { name }));
+/** The list comes once the use and the spending of the Categories are read (#984). */
+export const tick = async (name: string, dialog?: string) =>
+  open().user.click(await form(dialog).findByRole('checkbox', { name }));
 export const pickMode = (name: string, dialog?: string) =>
   open().user.click(form(dialog).getByRole('radio', { name }));
 export const rename = () => open().user.type(form().getByLabelText('Budget name'), 'x');

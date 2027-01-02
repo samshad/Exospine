@@ -331,6 +331,8 @@ describe('the extra filters behind a dialog', () => {
     await expectAccountNarrowed();
     await app.user.click(within(await list()).getByRole('button', { name: /Paint/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
+    // The form is there, and with it a Cancel that closes.
+    await within(dialog).findByLabelText('Amount');
 
     const behind = within(screen.getByRole('region', { name: 'Tax Report', hidden: true }));
     act(() => {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/tooltip';
-import type { Category, CategoryId } from '@/domain';
+import { NO_CATEGORY_HELP, type Category, type CategoryId } from '@/domain';
 
 import { CategoryPicker } from '../CategoryPicker';
 
@@ -29,6 +29,8 @@ function Host({ onClear, label }: { onClear?: () => void; label?: string }) {
         kind="expense"
         value={value}
         onChange={setValue}
+        help={NO_CATEGORY_HELP}
+        level="both"
         {...(label ? { label } : {})}
         {...(onClear
           ? {

@@ -43,7 +43,7 @@ const save = () => screen.getByRole('button', { name: /^Save$/ });
 /** The new Borrowed Loan of the example: $10,000.00 from Main over 12 months. */
 async function fillExample(user: ReturnType<typeof userEvent.setup>) {
   await dialog('New loan');
-  await user.type(screen.getByLabelText('Loan name'), 'Car');
+  await user.type(await screen.findByLabelText('Loan name'), 'Car');
   await user.type(screen.getByLabelText('Loan amount'), '10000');
   await user.click(screen.getByRole('radio', { name: 'Borrowed' }));
   await user.click(screen.getByRole('combobox', { name: 'Account' }));

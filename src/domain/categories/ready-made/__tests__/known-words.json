@@ -1,0 +1,159 @@
+[
+  {
+    "list": "old",
+    "kind": "expense",
+    "words": {
+      "nails": [],
+      "nail": [],
+      "flights": [],
+      "flight": [],
+      "plane": [],
+      "rental": [],
+      "motel": [],
+      "rail": [],
+      "hire": [],
+      "kids": [],
+      "costs": [],
+      "paid": ["Other Income"],
+      "pets": [],
+      "leash": [],
+      "giving": [],
+      "year": [],
+      "wedding": [],
+      "sent": [],
+      "cover": [],
+      "life": [],
+      "will": [],
+      "parts": ["Salary"],
+      "sell": ["Other Income"],
+      "time": ["Salary"],
+      "widow": [],
+      "leave": [],
+      "sold": ["Business Income"],
+      "gain": [],
+      "short": [],
+      "garage": ["Other Income"],
+      "points": ["Other Income"],
+      "point": ["Other Income"],
+      "prize": ["Other Income"]
+    }
+  },
+  {
+    "list": "old",
+    "kind": "income",
+    "words": {
+      "produce": ["Groceries"],
+      "garbage": ["Utilities"],
+      "cold": ["Health"],
+      "pain": ["Health", "Housing", "Entertainment"],
+      "contact": ["Health"],
+      "tires": ["Transport"],
+      "tire": ["Transport"],
+      "wash": ["Transport", "Housing"],
+      "prime": ["Shopping"],
+      "maid": ["Housing"],
+      "stove": ["Housing"],
+      "paint": ["Housing", "Entertainment"],
+      "shoes": ["Shopping"],
+      "shoe": ["Shopping"],
+      "boots": ["Shopping"],
+      "boot": ["Shopping"],
+      "tour": [],
+      "tours": [],
+      "shows": ["Entertainment"],
+      "show": ["Entertainment"],
+      "park": ["Entertainment", "Transport", "Health"],
+      "parties": ["Entertainment"],
+      "party": ["Entertainment"],
+      "trips": [],
+      "bank": [],
+      "employee": []
+    }
+  },
+  {
+    "list": "full",
+    "kind": "expense",
+    "words": {
+      "parts": ["Second job in Salary"],
+      "hours": ["Overtime in Salary"],
+      "hour": ["Overtime in Salary"],
+      "tips": ["Tips in Salary"],
+      "time": ["Second job in Salary"],
+      "widow": ["Survivor pension in Pension and Retirement"],
+      "leave": ["Parental leave in Government Benefits"],
+      "sold": ["Product sales in Business Income"],
+      "gain": ["Profit from selling in Savings and Investments"],
+      "short": ["Short stays in Rental Income"],
+      "garage": ["Parking or storage rent in Rental Income", "Selling used things in Other Income"],
+      "back": ["Cash back and rewards in Other Income", "Work expenses paid back in Other Income"],
+      "points": ["Cash back and rewards in Other Income"],
+      "point": ["Cash back and rewards in Other Income"],
+      "prize": ["Lottery or prize in Other Income"]
+    }
+  },
+  {
+    "list": "full",
+    "kind": "income",
+    "words": {
+      "produce": ["Fruit and vegetables in Groceries"],
+      "bills": [
+        "Bills and Utilities",
+        "Electricity in Bills and Utilities",
+        "Water and sewer in Bills and Utilities"
+      ],
+      "bill": [
+        "Bills and Utilities",
+        "Electricity in Bills and Utilities",
+        "Water and sewer in Bills and Utilities"
+      ],
+      "garbage": ["Garbage and recycling in Bills and Utilities"],
+      "lease": ["Rent in Housing", "Car payment in Car"],
+      "cold": ["Non-prescription medicine in Health"],
+      "pain": [
+        "Non-prescription medicine in Health",
+        "Tools and hardware in House and Garden",
+        "Arts and crafts in Hobbies and Sports"
+      ],
+      "dental": ["Dentist in Health", "Health insurance in Health"],
+      "contact": ["Eye care and glasses in Health"],
+      "mental": ["Counselling in Health"],
+      "tires": ["Tires in Car"],
+      "wash": ["Car wash in Car", "Grooming in Pets", "Appliances in House and Garden"],
+      "prime": ["Online shopping in Shopping"],
+      "roof": ["Home repairs in House and Garden"],
+      "maid": ["Cleaning help in House and Garden"],
+      "window": ["Cleaning help in House and Garden"],
+      "stove": ["Appliances in House and Garden"],
+      "bedding": ["Kitchen, bedding and decor in House and Garden"],
+      "paint": ["Tools and hardware in House and Garden", "Arts and crafts in Hobbies and Sports"],
+      "shirt": ["Clothes in Clothing"],
+      "shoes": ["Shoes in Clothing", "Alterations and repairs in Clothing"],
+      "shoe": ["Shoes in Clothing", "Alterations and repairs in Clothing"],
+      "boots": ["Shoes in Clothing"],
+      "boot": ["Shoes in Clothing"],
+      "tour": ["Tours and activities in Travel", "Package trip or cruise in Travel"],
+      "tours": ["Tours and activities in Travel", "Package trip or cruise in Travel"],
+      "shows": ["Concerts and shows in Entertainment"],
+      "show": ["Concerts and shows in Entertainment", "Wedding and baby gifts in Gifts and Giving"],
+      "sports": [
+        "Hobbies and Sports",
+        "Sports events in Entertainment",
+        "Sports and equipment in Hobbies and Sports"
+      ],
+      "sport": [
+        "Hobbies and Sports",
+        "Sports events in Entertainment",
+        "Sports and equipment in Hobbies and Sports"
+      ],
+      "parties": ["Parties and hosting in Entertainment"],
+      "party": ["Parties and hosting in Entertainment"],
+      "trips": [
+        "Package trip or cruise in Travel",
+        "Train or bus trip in Travel",
+        "Food on a trip in Travel"
+      ],
+      "sent": ["Money sent abroad in Gifts and Giving"],
+      "employee": []
+    }
+  }
+]

@@ -36,8 +36,19 @@ export const budgetKeys = {
     period: Pick<BudgetPeriod, 'from' | 'to'>,
     slice: BreakdownSlice | null = null,
   ) => [...BUDGET_COUNTED_PREFIX, countRule(budget), period.from, period.to, slice] as const,
-  budgetCategoryTotals: (budget: Budget, period: Pick<BudgetPeriod, 'from' | 'to'>) =>
-    [...BUDGET_CHART_PREFIX, 'categories', countRule(budget), period.from, period.to] as const,
+  budgetCategoryTotals: (
+    budget: Budget | null,
+    period: Pick<BudgetPeriod, 'from' | 'to'> | null,
+  ) =>
+    budget === null || period === null
+      ? ([...BUDGET_CHART_PREFIX, 'categories', null] as const)
+      : ([
+          ...BUDGET_CHART_PREFIX,
+          'categories',
+          countRule(budget),
+          period.from,
+          period.to,
+        ] as const),
   budgetDayTotals: (
     budget: Budget,
     window: Pick<BudgetPeriod, 'from' | 'to'>,

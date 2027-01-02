@@ -90,3 +90,19 @@ export function categoryOptions(
     ...items.filter((c) => c.isArchived).map((c) => ({ ...option(c), group: ARCHIVED_BADGE_TEXT })),
   ];
 }
+
+/**
+ * The main Categories to show for a search: those it found, themselves or through a Subcategory, and
+ * every picked one, in the order of the list. `found` counts only those the search found.
+ */
+export function searchedMains(
+  mains: readonly Category[],
+  matches: readonly { readonly category: Category }[],
+  picked: readonly CategoryId[],
+): { readonly shown: Category[]; readonly found: number } {
+  const hits = new Set(matches.map(({ category }) => category.parentId ?? category.id));
+  return {
+    shown: mains.filter((c) => hits.has(c.id) || picked.includes(c.id)),
+    found: mains.filter((c) => hits.has(c.id)).length,
+  };
+}

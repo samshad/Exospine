@@ -41,7 +41,9 @@ describe('forgiveView', () => {
     expect(off.canSubmit).toBe(true);
     const unpicked = forgiveView({ counting: 'count', categoryId: null }, ctx(loan, cats));
     expect(unpicked.canSubmit).toBe(false);
-    expect(unpicked.categories.map((c) => c.id)).toEqual(['salary']);
+    expect(unpicked.kind).toBe('income');
+    expect(unpicked.categoryId).toBeNull();
+    expect(unpicked.noCategory).toBeNull();
     const wrongKind = forgiveView(
       { counting: 'count', categoryId: 'food' as CategoryId },
       ctx(loan, cats),
