@@ -37,6 +37,7 @@ export function CategoryMoreDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        className="px-[min(1.5rem,max(5vw,20vw_-_2.5rem))]"
         showCloseButton={false}
         aria-describedby={undefined}
         onOpenAutoFocus={startOnDialog}
@@ -53,7 +54,7 @@ export function CategoryMoreDialog({
               variant="ghost"
               size="icon"
               aria-label="Close category picker"
-              className="absolute top-3 right-3"
+              className="absolute top-3 right-[min(0.75rem,max(3vw,20vw_-_2.5rem))]"
               onClick={() => {
                 onOpenChange(false);
               }}
@@ -64,7 +65,7 @@ export function CategoryMoreDialog({
           <TooltipContent>Close category picker</TooltipContent>
         </Tooltip>
         {/* The field leaves room for the close button. */}
-        <div className="min-w-0 [&_input]:w-[calc(100%-2.5rem)]">
+        <div className="min-w-0 [&_input]:w-[calc(100%-min(2.5rem,22vw))] [&_input]:px-[min(0.75rem,max(3vw,20vw_-_2.5rem))]">
           <CategorySearch
             {...search}
             value={value}

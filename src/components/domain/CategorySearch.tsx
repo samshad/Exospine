@@ -30,7 +30,7 @@ export function CategoryMatchRow({ match, value, onPick, label }: CategoryMatchR
         type="button"
         aria-pressed={category.id === value}
         aria-label={label === undefined && where ? `${category.name}, ${where}` : undefined}
-        className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:font-semibold"
+        className="flex min-h-11 w-full items-center gap-[min(0.75rem,max(3vw,20vw_-_2.5rem))] rounded-md px-[min(0.75rem,max(3vw,20vw_-_2.5rem))] py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:font-semibold"
         onClick={() => {
           onPick(match);
         }}

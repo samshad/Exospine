@@ -84,12 +84,11 @@ export function CategoryPicker({
   if (note && (note.value !== value || note.kind !== kind)) setNote(null);
 
   // The chosen Category is the only pressed chip.
-  const focusChosen = (): void => {
-    chipGroup.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  };
+  const chosenChip = (): HTMLElement | null =>
+    chipGroup.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? null;
   // After the commit: by then the results are gone and the chip is drawn.
   useEffect(() => {
-    if (focusRequest > 0) focusChosen();
+    if (focusRequest > 0) chosenChip()?.focus();
   }, [focusRequest]);
 
   const pick = ({ category, parent }: CategoryMatch): void => {
@@ -110,49 +109,44 @@ export function CategoryPicker({
         <span id={labelId} className="text-sm font-medium">
           {label}
         </span>
-        <CategorySearch
-          {...search}
-          value={chosen}
-          listClassName="max-h-64 overflow-y-auto p-1"
-          onPick={(match) => {
-            pick(match);
-            setFocusRequest((count) => count + 1);
-          }}
-          whenEmpty={() => (
-            <div
-              ref={chipGroup}
-              role="group"
-              aria-labelledby={labelId}
-              aria-describedby={error ? errorId : undefined}
-              className="flex flex-wrap gap-2"
-            >
-              {chips.map((category) => (
-                <ChoiceChip
-                  key={category.id}
-                  pressed={category.id === value}
-                  onPick={() => {
-                    setNote(null);
-                    if (category.id === value && onClear !== undefined) onClear();
-                    else onChange(category.id, null);
+        <div role="group" aria-labelledby={labelId} aria-describedby={error ? errorId : undefined}>
+          <CategorySearch
+            {...search}
+            value={chosen}
+            onPick={(match) => {
+              pick(match);
+              setFocusRequest((count) => count + 1);
+            }}
+            whenEmpty={() => (
+              <div ref={chipGroup} className="flex flex-wrap gap-2">
+                {chips.map((category) => (
+                  <ChoiceChip
+                    key={category.id}
+                    pressed={category.id === value}
+                    onPick={() => {
+                      setNote(null);
+                      if (category.id === value && onClear !== undefined) onClear();
+                      else onChange(category.id, null);
+                    }}
+                  >
+                    <CategoryPictureMark category={category} />
+                    {category.name}
+                  </ChoiceChip>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setMoreOpen(true);
                   }}
                 >
-                  <CategoryPictureMark category={category} />
-                  {category.name}
-                </ChoiceChip>
-              ))}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setMoreOpen(true);
-                }}
-              >
-                More
-              </Button>
-            </div>
-          )}
-        />
+                  More
+                </Button>
+              </div>
+            )}
+          />
+        </div>
         {error && (
           <p id={errorId} className="text-sm text-destructive">
             {error}
@@ -179,8 +173,11 @@ export function CategoryPicker({
         onCloseAutoFocus={(event) => {
           if (!pickedInMore.current) return;
           pickedInMore.current = false;
+          // Without a chip (the form did not take the pick) the focus goes back to "More".
+          const chip = chosenChip();
+          if (!chip) return;
           event.preventDefault();
-          focusChosen();
+          chip.focus();
         }}
       />
     </div>
