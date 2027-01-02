@@ -44,7 +44,6 @@
   "categories: Category",
   "categories: CategoryArchivePlan",
   "categories: CategoryId",
-  "categories: CategoryPair",
   "categories: KindSwitchEntry",
   "categories: KindSwitchImpact",
   "categories: LevelMovePlan",
