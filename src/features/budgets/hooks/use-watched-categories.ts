@@ -15,6 +15,7 @@ import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { useMemo, useState } from 'react';
 
 import { saveFailedText } from '../model/budget-messages';
+import { pickedCategories } from '../model/budget-scope';
 import {
   type WatchData,
   type WatchedLine,
@@ -51,7 +52,7 @@ export function useWatchData(budget: Budget, rows: readonly PeriodRow[]): WatchD
   const options = useMemo(() => {
     const limited = limits.data?.limits.map((limit) => limit.categoryId) ?? [];
     const hidden = hiddenCategories(categories, help, {
-      keep: [...watched, ...limited],
+      keep: [...pickedCategories(budget), ...watched, ...limited],
       filter: true,
     });
     return watchOptions(budget, withoutHidden(categories, hidden), watched);
