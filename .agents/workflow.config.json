@@ -44,7 +44,8 @@
   },
   "testing": {
     "maxFullRuns": 2,
-    "vitestMaxWorkers": 8
+    "vitestMaxWorkers": 8,
+    "browserMaxWorkers": 4
   },
   "throttleMode": "graceful-drain",
   "contextLimits": {

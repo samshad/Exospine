@@ -20,7 +20,7 @@ const LEADS = ['architect', 'coreData', 'frontendUx', 'qaVerification', 'release
 const PROFILE = ['maxSubBossMen', 'maxLeadsPerSubBossman', 'maxConcurrentLeads', 'maxTotalWorkers', ...LEADS.map((lead) => `maxWorkersPerLead.${lead}`)];
 const ROUTES = ['bossManDefault', 'lead', 'workerSpecialist', 'workerImplementer', 'workerTestWriter', 'workerBrowserWalker', 'workerExplorer'];
 const SETTINGS = [
-  ...['maxFullRuns', 'vitestMaxWorkers'].map((name) => [`testing.${name}`, (value) => Number.isInteger(value) && value > 0]),
+  ...['maxFullRuns', 'vitestMaxWorkers', 'browserMaxWorkers'].map((name) => [`testing.${name}`, (value) => Number.isInteger(value) && value > 0]),
   ['throttleMode', (value) => ['graceful-drain', 'immediate-stop'].includes(value)],
   ...['enabled', 'allowAutoMergeGreenPr', 'allowNonMajorDecisions'].map((name) => [`awayMode.${name}`, isSwitch]),
   ...['preApprovedPrs', 'queuedIssues'].map((name) => [`awayMode.${name}`, Array.isArray]),

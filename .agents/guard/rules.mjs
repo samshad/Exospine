@@ -114,10 +114,10 @@ const RUNNER = fileURLToPath(new URL('../test-run.mjs', import.meta.url)).replac
 
 /** Every test command goes through `test-run.mjs`: it sets the workers and makes a full run wait for its turn. */
 function testRuns(call) {
-  if (!commandsIn(call.command, call).some(({ name, args }) => testRunOf(name, args))) return null;
+  if (!commandsIn(call.command, call).some(({ name, args, folder }) => testRunOf(name, args, folder ?? call.folder))) return null;
   return (
     'Test Run Lock: run every test command through the runner, from the folder you test, for example ' +
-    `\`node "${RUNNER}" npm run check\` or \`node "${RUNNER}" npx vitest run <files>\`. It sets the Vitest workers ` +
+    `\`node "${RUNNER}" npm run check\` or \`node "${RUNNER}" npx vitest run <files>\`. The same for Playwright tests and for a script that drives a browser. It sets the workers ` +
     'and waits while too many full runs are at work, so start a full run in the background and let it wait.'
   );
 }
