@@ -172,7 +172,19 @@ describe('a late link gives way', () => {
     await pause();
     expect(app.device.disk.writes() - writes).toBe(1);
 
+    // The second link is held too: one write with both would store both at once.
+    const releaseSecond = holdWrite(app, /entry_attachments/i);
     release();
+    await waitFor(async () => {
+      expect(await links(app.device)).not.toEqual([NEIGHBOUR_LINK]);
+    });
+    await pause();
+    expect([
+      [NEIGHBOUR_LINK, 'x x.png'],
+      [NEIGHBOUR_LINK, 'y y.png'],
+    ]).toContainEqual(await links(app.device));
+
+    releaseSecond();
     await app.settled();
 
     const seen = await order();
