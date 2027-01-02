@@ -8,10 +8,12 @@ import {
   type CurrencyInfo,
   type Account,
   type Category,
+  type CategoryHelp,
   type EntryTaxState,
   sameEntryTax,
   type CategoryKind,
   formatAmount,
+  formCategories,
   type Loan,
   loanCategoryKind,
   mainCategoryChoices,
@@ -214,6 +216,20 @@ export interface CountedChoice {
   readonly kind: CategoryKind;
   readonly hasCategory: boolean;
 }
+
+/** The Categories the Loan editor offers; `start` is the form as it opened. */
+export const loanFormCategories = (
+  categories: readonly Category[],
+  help: CategoryHelp,
+  form: LoanForm,
+  start: LoanForm,
+): Category[] =>
+  formCategories(categories, help, [
+    form.countedCategoryId,
+    form.interestCategoryId,
+    start.countedCategoryId,
+    start.interestCategoryId,
+  ]);
 
 export function countedChoice(form: LoanForm, categories: readonly Category[]): CountedChoice {
   const kind = loanCategoryKind(form, 'payment');

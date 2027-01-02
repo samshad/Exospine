@@ -5,10 +5,10 @@ import {
   type CategoryId,
   type CategoryKind,
   firstChoices,
+  formCategories,
   hiddenCategories,
   leadCategory,
   mainCategoryChoices,
-  withoutHidden,
 } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
 import { spendHeldKeys } from '@/shared/lib/second-press';
@@ -78,7 +78,11 @@ export function CategoryPicker({
     const keep = [value, subcategoryId, ...stored].filter((id) => id !== null);
     return hiddenCategories(categories, help, { keep, filter: false });
   }, [categories, help, value, subcategoryId, stored]);
-  const pickable = mainCategoryChoices(withoutHidden(categories, hidden), kind, value);
+  const pickable = mainCategoryChoices(
+    formCategories(categories, help, [value, subcategoryId, ...stored]),
+    kind,
+    value,
+  );
   const lead = leadCategory(pickable, kind, bookId);
   const chips = firstChoices(pickable, value, { recent, lead });
 

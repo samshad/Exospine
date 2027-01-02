@@ -62,7 +62,7 @@ export interface LoanActionContext {
   readonly started: TotalAmount;
   readonly remaining: TotalAmount;
   readonly accounts: readonly Account[];
-  /** Empty for Lend more and Borrow more, which ask for none. */
+  /** Those the form offers (`formCategories`). Empty for Lend more and Borrow more. */
   readonly categories: readonly Category[];
   readonly info: CurrencyInfo;
   readonly marks: NumberMarks;

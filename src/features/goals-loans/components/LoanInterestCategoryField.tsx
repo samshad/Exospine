@@ -9,11 +9,11 @@ import type { LoanEditorData } from '../model/loan-editor';
  * Pressing the chosen Category again clears it.
  */
 export function LoanInterestCategoryField({ data }: { data: LoanEditorData }) {
-  const { form, change, categories, errors } = data;
+  const { form, change, categories, offered, errors } = data;
   if (form.startMode !== 'account') return null;
   const kind = loanCategoryKind(form, 'payment');
   const error = errors.category;
-  if (mainCategoryChoices(categories, kind, form.interestCategoryId).length === 0) {
+  if (mainCategoryChoices(offered, kind, form.interestCategoryId).length === 0) {
     return (
       <div className="min-w-0 space-y-1.5">
         <span className="text-sm font-medium">{INTEREST_UNDER_LABEL}</span>

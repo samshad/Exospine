@@ -254,6 +254,8 @@ export interface LoanEditorData extends EditorSessionControls {
   readonly accounts: readonly Account[];
   readonly books: readonly Book[];
   readonly categories: readonly Category[];
+  /** Those the form offers (`formCategories`), for the checks; the pickers take all. */
+  readonly offered: readonly Category[];
   readonly help: CategoryHelp;
   /** The Category kind a No-account Loan's payments count under, and whether one can be picked. */
   readonly counted: CountedChoice;
