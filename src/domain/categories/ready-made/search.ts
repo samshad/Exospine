@@ -72,26 +72,36 @@ function containing(rows: readonly SearchRow[], text: string): Found[] {
     .map((row) => ({ row, score: 0 }));
 }
 
-/** Highest score first, then main Categories, then the order of the list. */
+/** Highest score first, then main Categories, then Expense, then the order of the list. */
 const ranked = (found: readonly Found[]): CategoryMatch[] =>
   found
     .toSorted(
-      (a, b) => b.score - a.score || Number(a.row.parent !== null) - Number(b.row.parent !== null),
+      (a, b) =>
+        b.score - a.score ||
+        Number(a.row.parent !== null) - Number(b.row.parent !== null) ||
+        Number(a.row.category.kind === 'income') - Number(b.row.category.kind === 'income'),
     )
     .map(({ row }) => ({ category: row.category, parent: row.parent }));
 
 /**
- * The Categories and Subcategories of `kind` that `text` finds, best first. Archived ones and the
- * `hidden` main Categories with their Subcategories are never found.
+ * The Categories and Subcategories of `kind` that `text` finds, best first; a null `kind` searches
+ * Expense and Income together. The `hidden` main Categories with their Subcategories are never
+ * found. Archived ones, and the Subcategories of an archived Category, are found only with
+ * `archived`, for a list that shows them: by name, never by ready-made words.
  */
 export function searchCategories(
   categories: readonly Category[],
   text: string,
-  options: { readonly kind: CategoryKind; readonly hidden: ReadonlySet<CategoryId> },
+  options: {
+    readonly kind: CategoryKind | null;
+    readonly hidden: ReadonlySet<CategoryId>;
+    readonly archived?: boolean;
+  },
 ): CategoryMatch[] {
   const typed = splitWords(text);
   if (typed.length === 0) return [];
-  const rows = searchRows(categories, options.kind, options.hidden);
+  const { kind, hidden, archived = false } = options;
+  const rows = searchRows(categories, kind, hidden, archived);
   // Where half of the words are enough, a single letter ("H&M") would find unrelated rows.
   const longer = typed.filter((word) => word.typed.length > 1);
   const steps = [
