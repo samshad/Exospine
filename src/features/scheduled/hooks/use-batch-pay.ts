@@ -15,6 +15,7 @@ import {
 import { newEntryId, useResolve, useUndoResolution } from '@/db';
 import { useUndoLoanAction } from '@/db/loans';
 import {
+  BATCH_UNCHECKED_TEXT,
   type BookScope,
   type CivilDate,
   type Entry,
@@ -144,15 +145,21 @@ export function useBatchPay(
     holdEntries(bills, paying).then((result) => {
       finish();
       const loanUndos = result.loanUndos ?? [];
-      const paid = result.undo.length + loanUndos.length;
+      const billsUnchecked = result.unchecked === true;
+      const loanUnchecked = result.loanUnchecked === true;
+      const billUndos = billsUnchecked ? [] : result.undo;
+      const paid = billUndos.length + loanUndos.length;
       // A run that stopped at a payment it could not check never tried the rest: only what was
       // checked is counted.
-      const unchecked = result.loanUnchecked === true;
-      const notPaid = unchecked ? 0 : blocked + result.settled.length + (result.loanRefused ?? 0);
+      const notPaid =
+        loanUnchecked || billsUnchecked
+          ? 0
+          : blocked + result.settled.length + (result.heldBack ?? 0) + (result.loanRefused ?? 0);
       const text = paidBatchText(paid, notPaid, result.loanStopped);
       if (paid === 0) {
-        if (unchecked) announceUncheckedPayment();
-        else if (heldBack.size === 0 || notPaid > 0) toast(text);
+        if (loanUnchecked) announceUncheckedPayment();
+        if (billsUnchecked) toast.error(BATCH_UNCHECKED_TEXT);
+        if (!loanUnchecked && !billsUnchecked && (heldBack.size === 0 || notPaid > 0)) toast(text);
         return;
       }
       showUndoToast(text, {
@@ -166,25 +173,28 @@ export function useBatchPay(
             loanUndos,
             // Its own hold lasts as long as a write the Save Tracker kept, past the run.
             undoLoan: (one) => held(one, undoLoan.mutateAsync(one)),
-            undos: result.undo,
+            undos: billUndos,
             undoRows: (undos) => holdUndone(undos, undo.mutateAsync(undos)),
           });
           // Every Loan and bill waits from the press, not only the one whose Undo is being written.
           for (const one of loanUndos) void held(one, run);
-          void holdUndone(result.undo, run);
+          void holdUndone(billUndos, run);
           const done = await run;
-          const { undone, refused, kept, failed: stay, unchecked: unsure } = done;
+          const { undone, refused, kept, failed: stay } = done;
+          const unsure = done.loanUnchecked || done.billsUnchecked;
           // One that could not be checked may be undone, so then it is not said that nothing was.
           if (stay > 0 && undone + kept === 0 && !unsure) toast.error(undoStaysText('pay'));
           else if (undone + kept + stay + refused.length > 0)
             toast(undidText(undone, refused, done));
           // Last, so that it lies in front of the other toast.
-          if (unsure) toast.error(LOAN_UNCHECKED_TEXT);
+          if (done.loanUnchecked) toast.error(LOAN_UNCHECKED_TEXT);
+          if (done.billsUnchecked) toast.error(BATCH_UNCHECKED_TEXT);
         },
         failedMessage: undoStaysText('pay'),
       });
       // Last, so that it lies in front of the other toast.
-      if (unchecked) announceUncheckedPayment();
+      if (loanUnchecked) announceUncheckedPayment();
+      if (billsUnchecked) toast.error(BATCH_UNCHECKED_TEXT);
     }, failed);
   };
   return { run: payAll, pending };

@@ -8,7 +8,9 @@ interface WrittenBatch {
   readonly loanUndos: readonly LoanUndo[];
   readonly undoLoan: (undo: LoanUndo) => Promise<{ readonly kind: 'done' | 'refused' }>;
   readonly undos: readonly ResolutionUndo[];
-  readonly undoRows: (undos: readonly ResolutionUndo[]) => Promise<UndoneCount>;
+  readonly undoRows: (
+    undos: readonly ResolutionUndo[],
+  ) => Promise<UndoneCount & { readonly unchecked?: true }>;
 }
 
 /**
@@ -20,11 +22,14 @@ export async function undoBatch(batch: WrittenBatch): Promise<BatchUndone> {
   let rows: UndoneCount = { undone: 0, refused: [] };
   let kept = 0;
   let failed = 0;
-  let unchecked = false;
-  const missed = (error: unknown, count: number) => {
+  let loanUnchecked = false;
+  let billsUnchecked = false;
+  const missed = (error: unknown, count: number, kind: 'loan' | 'bills') => {
     if (isRetryingSave(error)) kept += count;
-    else if (error instanceof UncheckedSaveError) unchecked = true;
-    else failed += count;
+    else if (error instanceof UncheckedSaveError) {
+      if (kind === 'loan') loanUnchecked = true;
+      else billsUnchecked = true;
+    } else failed += count;
   };
   for (const one of [...batch.loanUndos].reverse()) {
     try {
@@ -32,15 +37,21 @@ export async function undoBatch(batch: WrittenBatch): Promise<BatchUndone> {
       if (kind === 'done') loans.undone += 1;
       else loans.refused += 1;
     } catch (error) {
-      missed(error, 1);
+      missed(error, 1, 'loan');
     }
   }
   if (batch.undos.length > 0) {
     try {
-      rows = await batch.undoRows(batch.undos);
+      const result = await batch.undoRows(batch.undos);
+      if (result.unchecked) {
+        billsUnchecked = true;
+        rows = { undone: 0, refused: result.refused };
+      } else {
+        rows = result;
+      }
     } catch (error) {
-      missed(error, batch.undos.length);
+      missed(error, batch.undos.length, 'bills');
     }
   }
-  return { ...withLoanUndos(rows, loans), kept, failed, unchecked };
+  return { ...withLoanUndos(rows, loans), kept, failed, loanUnchecked, billsUnchecked };
 }

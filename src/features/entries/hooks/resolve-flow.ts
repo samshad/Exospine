@@ -14,6 +14,7 @@ import {
   refusedText,
   resolvedText,
   RESOLUTION_FIELDS,
+  RESOLUTION_UNCHECKED_TEXT,
   SKIP_FAILED_TEXT,
   type ResolutionBlockContext,
   type ResolveAction,
@@ -28,7 +29,6 @@ import {
 } from '@/domain';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { newId } from '@/shared/lib/new-id';
-import { RefusedSaveError } from '@/shared/lib/refused-save';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { toast } from 'sonner';
 
@@ -139,22 +139,22 @@ async function resolveFromEditor<Form, Focus extends string>(
       RESOLUTION_FIELDS,
     ),
   };
+  const failedText = action === 'pay' ? payFailedText(1, first.direction) : SKIP_FAILED_TEXT;
   session.run(
     () =>
       // Caught on the write alone: an error after it must not say that nothing was changed.
       holdEntries(stored, deps.resolve.mutateAsync(input)).catch((error: unknown) => {
-        // A Skip that failed in storage stays quiet; a refused one is never tried again, so it is said.
-        if (action === 'pay') toastIfNotKept(error, payFailedText(1, first.direction));
-        else if (error instanceof RefusedSaveError) toastIfNotKept(error, SKIP_FAILED_TEXT);
+        toastIfNotKept(error, failedText);
         throw error;
       }),
     (result) => {
-      announceResolution(resolutionOutcome(action, first.direction, result), (written) =>
-        deps.undo.mutateAsync([written]),
-      );
+      if (result.unchecked) toast.error(RESOLUTION_UNCHECKED_TEXT);
+      else
+        announceResolution(resolutionOutcome(action, first.direction, result), (written) =>
+          deps.undo.mutateAsync([written]),
+        );
     },
     (error) => {
-      const failedText = action === 'pay' ? payFailedText(1, first.direction) : SKIP_FAILED_TEXT;
       session.wait(error, {
         close: true,
         // A kept write gives back no result, so its toast has no Undo.

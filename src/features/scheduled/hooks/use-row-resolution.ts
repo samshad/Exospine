@@ -18,6 +18,7 @@ import {
   planResolution,
   refusedText,
   RESOLUTION_FIELDS,
+  RESOLUTION_UNCHECKED_TEXT,
   SKIP_FAILED_TEXT,
   type ResolveAction,
   resolutionBlock,
@@ -27,7 +28,6 @@ import {
 import { leftText } from '@/domain/loans/loan-pay-text';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { newId } from '@/shared/lib/new-id';
-import { RefusedSaveError } from '@/shared/lib/refused-save';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { createElement, useRef } from 'react';
 import { toast } from 'sonner';
@@ -37,8 +37,8 @@ import type { ScheduledLookups, WaitingItem } from '../model/scheduled-page';
 /**
  * Pay now / Receive or Skip on one row, dated today. A loan row pays through the loan rule and
  * shows the loan Undo. A blocked row says why and writes nothing
- * (story 74); a row settled meanwhile says so (story 75); a done one offers Undo. A payment that
- * changed nothing says so; a failed Skip stays quiet. A row does nothing more while its write or
+ * (story 74); a row settled meanwhile says so (story 75); a done one offers Undo. A payment or
+ * Skip that changed nothing says so. A row does nothing more while its write or
  * its filed-return question is open, or while an editor's write of it is held; a kept one says so.
  */
 export function useRowResolution(
@@ -78,8 +78,7 @@ export function useRowResolution(
     const failed = (error: unknown) => {
       release();
       if (action === 'pay') announcePaymentError(error, payFailedText(1, first.direction));
-      // A Skip that failed in storage stays quiet; a refused one is never tried again.
-      else if (error instanceof RefusedSaveError) toastIfNotKept(error, SKIP_FAILED_TEXT);
+      else toastIfNotKept(error, SKIP_FAILED_TEXT);
     };
     if (isInstallment(first)) {
       // An Installment pays through the loan rule, once, and is never skipped (owner decision 4).
@@ -131,6 +130,10 @@ export function useRowResolution(
     open.current.add(first.id);
     resolve.mutateAsync({ plans: [plan], fields: RESOLUTION_FIELDS }).then((result) => {
       release();
+      if (result.unchecked) {
+        toast.error(RESOLUTION_UNCHECKED_TEXT);
+        return;
+      }
       announceResolution(resolutionOutcome(action, first.direction, result), (written) =>
         undo.mutateAsync([written]),
       );
