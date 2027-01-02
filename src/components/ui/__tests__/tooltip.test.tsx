@@ -44,6 +44,30 @@ function setup() {
   return { user: userEvent.setup(), opener: screen.getByRole('button', { name: 'Delete loan' }) };
 }
 
+describe('two icon buttons side by side', () => {
+  it('closes the first label when the second opens, with no provider around them', async () => {
+    render(
+      ['Edit loan', 'Delete loan'].map((label) => (
+        <Tooltip key={label}>
+          <TooltipTrigger aria-label={label} />
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+      )),
+    );
+    const user = userEvent.setup();
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Edit loan');
+    await user.hover(screen.getByRole('button', { name: 'Delete loan' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('tooltip').map((label) => label.textContent)).toEqual([
+        'Delete loan',
+      ]);
+    });
+    // The focus is still on the first button: only the second label opening closed the first.
+    expect(screen.getByRole('button', { name: 'Edit loan' })).toHaveFocus();
+  });
+});
+
 describe('the label of an icon button', () => {
   it('stays closed when a press on Cancel gives the focus back', async () => {
     const { user, opener } = setup();
