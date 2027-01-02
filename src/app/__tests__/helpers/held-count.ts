@@ -4,7 +4,7 @@
  */
 import type { Statement } from '@/db';
 import { holdReads } from '@/db/__tests__/helpers/hold-reads';
-import { act } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
@@ -26,8 +26,13 @@ export function openCounting(path: string, seed: readonly Statement[], { held = 
     }
     return result;
   };
-  renderApp({ path, start });
+  let app = renderApp({ path, start });
   return {
+    /** A fresh start of the page that is open, or of another one, over the same database. */
+    reload: (at = app.router.state.location.pathname + app.router.state.location.search) => {
+      cleanup();
+      app = renderApp({ path: at, start });
+    },
     user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }),
     query: (sql: string): Promise<Row[]> => {
       if (result?.kind !== 'ready') throw new Error('not ready');

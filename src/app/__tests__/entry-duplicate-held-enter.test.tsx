@@ -1,6 +1,7 @@
 /** Enter held on "Duplicate" in the Entry form (#987). A held key repeats and is never let go. */
-import { entrySeed, testEntry } from '@/db/testing';
-import type { EntryId } from '@/domain';
+import type { Statement } from '@/db';
+import { accountStatement, entrySeed, testAccount, testEntry, testTransfer } from '@/db/testing';
+import type { AccountId, EntryId } from '@/domain';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,12 +41,18 @@ function repeatEnter() {
   });
 }
 
-async function holdOnDuplicate() {
-  const app = openCounting(
-    '/entries/lunch',
-    [...ONBOARDED, ...entrySeed([testEntry({ id: 'lunch' as EntryId, title: 'Lunch' })])],
-    { held: false },
-  );
+const LUNCH: readonly Statement[] = [
+  ...ONBOARDED,
+  ...entrySeed([testEntry({ id: 'lunch' as EntryId, title: 'Lunch' })]),
+];
+const MOVE: readonly Statement[] = [
+  ...ONBOARDED,
+  accountStatement(testAccount({ id: 'sav' as AccountId, name: 'Savings', sortOrder: 6 })),
+  ...entrySeed([...testTransfer('move', 'default' as AccountId, 'sav' as AccountId)]),
+];
+
+async function holdOnDuplicate(path = '/entries/lunch', seed = LUNCH, held = false) {
+  const app = openCounting(path, seed, { held });
   const stored = async () => (await app.query('SELECT id FROM entries')).length;
   const editing = await screen.findByRole('dialog', { name: 'Edit entry' });
   const duplicate = await within(editing).findByRole('button', { name: 'Duplicate' });
@@ -88,5 +95,36 @@ describe('Enter held on "Duplicate" (#987)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(await stored()).toBe(2);
+  });
+
+  it('stores no second Transfer and keeps the focus, with the count held from the start', async () => {
+    const { app, stored } = await holdOnDuplicate('/entries/move-out', MOVE, true);
+    const form = await screen.findByRole('dialog', { name: 'New entry' });
+    const amount = await amountField();
+    await waitFor(() => {
+      expect(form).toContainElement(document.activeElement as HTMLElement);
+    });
+    await wait(100);
+    // Where the copy's form put the focus.
+    const put = document.activeElement;
+
+    await repeatSeveralTimes();
+    await app.answer();
+    await repeatSeveralTimes();
+
+    // A Transfer is stored as two rows.
+    expect(await stored()).toBe(2);
+    expect(screen.getByRole('dialog', { name: 'New entry' })).toBeInTheDocument();
+    expect(put).toHaveFocus();
+
+    // Let go, go to Amount and press again: this one counts.
+    await app.user.keyboard('{/Enter}');
+    await app.user.click(amount);
+    await app.user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await stored()).toBe(4);
   });
 });
