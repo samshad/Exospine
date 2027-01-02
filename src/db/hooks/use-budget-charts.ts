@@ -13,15 +13,20 @@ export interface DayTotalsRequest {
   readonly slice: BreakdownSlice | null;
 }
 
-/** The counted total of each Category of a Budget in a period. */
+/**
+ * The counted total of each Category of a Budget in a period. Off while either is null; an off read
+ * stays pending without data, so a screen that waits leaves it out of its `loadState`.
+ */
 export function useBudgetCategoryTotals(
-  budget: Budget,
-  period: Window,
+  budget: Budget | null,
+  period: Window | null,
 ): UseQueryResult<CategoryTotal[]> {
   const { client } = useDatabase();
   return useQuery({
     queryKey: queryKeys.budgetCategoryTotals(budget, period),
-    queryFn: () => budgetCategoryTotals(client, budget, period),
+    queryFn: () =>
+      budget === null || period === null ? [] : budgetCategoryTotals(client, budget, period),
+    enabled: budget !== null && period !== null,
   });
 }
 

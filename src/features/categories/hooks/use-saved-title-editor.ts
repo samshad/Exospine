@@ -1,17 +1,19 @@
+import { useDeviceToday } from '@/components/domain';
 import {
   useCategories,
+  useCategoryHelp,
   useCreateSavedTitle,
   useDeleteSavedTitle,
   useSavedTitles,
   useUpdateSavedTitle,
 } from '@/db';
-import { parseSavedTitleId, type SavedTitle } from '@/domain';
+import { hiddenCategories, parseSavedTitleId, type SavedTitle } from '@/domain';
 import { useEditorSession } from '@/shared/hooks/use-editor-session';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { foldQueryStatus } from '@/shared/lib/load-status';
 import { toastIfNotKept } from '@/shared/lib/retrying-save';
 import { newId } from '@/shared/lib/new-id';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { SavedTitleEditorData } from '../model/saved-title-editor-data';
@@ -38,6 +40,7 @@ export function useSavedTitleEditor(onClose: () => void, editId?: string): Saved
   const parsedId = editing ? parseSavedTitleId(editId) : null;
   const titles = useSavedTitles();
   const categories = useCategories();
+  const helpRead = useCategoryHelp(useDeviceToday());
   const create = useCreateSavedTitle();
   const update = useUpdateSavedTitle();
   const del = useDeleteSavedTitle();
@@ -57,6 +60,16 @@ export function useSavedTitleEditor(onClose: () => void, editId?: string): Saved
   const session = useEditorSession(onClose, isFormDirty(form, start));
   // jscpd:ignore-end
   const { saved: savedRef } = session;
+
+  const hidden = useMemo(() => {
+    const keep = [
+      stored?.categoryId,
+      stored?.subcategoryId,
+      form.categoryId,
+      form.subcategoryId,
+    ].filter((id) => id !== null && id !== undefined);
+    return hiddenCategories(categories.data ?? [], helpRead.help, { keep, filter: false });
+  }, [categories.data, helpRead.help, stored, form.categoryId, form.subcategoryId]);
 
   const save = () => {
     if (status !== 'ready' || session.submitting.current || !newTitleId.ok) return;
@@ -108,6 +121,7 @@ export function useSavedTitleEditor(onClose: () => void, editId?: string): Saved
     form,
     errors,
     categories: categories.data ?? [],
+    hidden,
     change: (patch) => {
       setEdits((current) => ({ ...current, ...patch }));
       setErrors((current) => ({

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { useKeptFocus } from '@/shared/hooks/use-kept-focus';
 import type { KeptState } from '@/shared/lib/kept-state';
+import { spendHeldKeys } from '@/shared/lib/second-press';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import type { EntryFocusKey } from '../model/entry-editor-data';
@@ -53,6 +54,18 @@ function Footer({
   return render(returnFocus);
 }
 
+/** Focuses the first control in the box that Tab reaches. */
+function focusFirstTabStop(box: HTMLElement): void {
+  for (const element of box.querySelectorAll<HTMLElement>('*')) {
+    // The chosen tab counts too: the tabs get their `tabIndex` one render later.
+    const skipped = element.tabIndex < 0 && !element.matches('[role="tab"][aria-selected="true"]');
+    if (skipped || element.matches(':disabled')) continue;
+    element.focus();
+    // A hidden control does not take the focus.
+    if (box.contains(document.activeElement)) return;
+  }
+}
+
 /** The editor dialog both forms share: banner, mode row, section slots, footer and the dialogs. */
 export function EditorFrame({
   title,
@@ -75,6 +88,11 @@ export function EditorFrame({
   const formRef = useRef<HTMLFormElement>(null);
   // The editor control that last had focus, so "Keep Editing" can hand it back.
   const lastFocused = useRef<HTMLElement | null>(null);
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
+  // Opened without fields, the dialog puts its first focus on the footer.
+  const awaitsFields = useRef(!ready);
+  const firstFocused = useRef<HTMLElement | null>(null);
+  const focusMoved = useRef(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [openedFor, setOpenedFor] = useState(0);
 
@@ -105,16 +123,28 @@ export function EditorFrame({
   };
   // Before the focus request below, which decides when both come at once.
   const keptLine = useKeptFocus(off, kept.kept, returnFocus);
+  // The fields came late: they take the focus, unless the person has moved it or a save holds it.
+  // Also before the focus request below.
+  useEffect(() => {
+    if (!ready || !awaitsFields.current) return;
+    awaitsFields.current = false;
+    if (off || focusMoved.current || document.activeElement === keptLine.current) return;
+    if (fieldsRef.current === null) return;
+    // An Enter held since the opening presses nothing.
+    spendHeldKeys();
+    focusFirstTabStop(fieldsRef.current);
+  }, [ready, off, keptLine]);
   // Once per request: a section's target changes back when its error clears, while the person types.
   const focusedFor = useRef(0);
   // A field that is off cannot take the focus, so the request waits until it is on.
   useEffect(() => {
-    if (off) return;
+    if (off || !ready) return;
     if (focusRequest && requested !== undefined && focusRequest.tick !== focusedFor.current) {
       focusedFor.current = focusRequest.tick;
+      spendHeldKeys();
       formRef.current?.querySelector<HTMLElement>(requested)?.focus();
     }
-  }, [focusRequest, requested, off]);
+  }, [focusRequest, requested, off, ready]);
 
   const slot = (name: SectionSlot): ReactNode =>
     frame.sections[name].map((s) => <s.View key={s.id} {...s.props} />);
@@ -126,9 +156,13 @@ export function EditorFrame({
         onCancel={cancel}
         onFocusInside={(target) => {
           if (target !== keptLine.current) lastFocused.current = target;
+          firstFocused.current ??= target;
+          if (target !== firstFocused.current) focusMoved.current = true;
         }}
         // Opened locked: a screen reader does not announce a line that was there from the start.
         onOpenAutoFocus={(event) => {
+          // Fields still to come: an Enter held since the opening presses no button meanwhile.
+          if (!ready) spendHeldKeys();
           if (!kept.kept || keptLine.current === null) return;
           event.preventDefault();
           keptLine.current.focus();
@@ -158,6 +192,7 @@ export function EditorFrame({
           >
             {ready && (
               <fieldset
+                ref={fieldsRef}
                 disabled={off}
                 // Fields look off only after a moment, so that a normal quick save does not blink.
                 className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 [&_:disabled]:transition-opacity [&_:disabled]:delay-200 [&_:disabled]:duration-0"
