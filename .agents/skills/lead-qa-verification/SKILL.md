@@ -26,4 +26,6 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `test-writer`, 
 
 1. A fresh blind `specialist` checks each test branch for tautologies, mock drift and spec coverage.
 2. Trial-merge in a detached worktree, then merge `--no-ff` into `spec/<slug>`.
-3. Run the full `npm run check` and `npm run build:strict` on the merged tip. Write file and test counts and main chunk kB in `run-state.md`, remove task worktrees, report the evidence.
+3. **One round per feature** (`AGENTS.md`, "Checks"): when all its parts are built and all test branches and walks are in, run the full `npm run check` and `npm run build:strict` once on the merged tip. Collect every failure of tests, walks and check into one list for Boss Man, and run it again after the repairs. Between rounds run only the test files you changed.
+4. Existing tests that a ticket turned red on purpose: update them from the spec as soon as Boss Man sends them, since CI on the pull request needs them green.
+5. Write file and test counts and main chunk kB in `run-state.md`, remove task worktrees, report the evidence.

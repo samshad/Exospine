@@ -63,11 +63,13 @@ Each spec in the roadmap has a **seed issue** on GitHub. Start **Boss Man** (`/b
 | Stage | Lead | Result |
 | --- | --- | --- |
 | 1. Plan & Tickets | `lead-architect` | `/grill-with-docs #N` (settling only items under "To settle", never reopening SRS defaults/ADRs), `/to-spec`, `docs/specs/<code>-build-plan.md` + independent `plan-check`, `/to-tickets #S` with blocking links. Questions and approvals go to the Owner through Boss Man; in Away Mode, Boss Man answers and approves |
-| 2. Core & Data | `lead-core-data` | Domain rules, migrations, repositories, hooks (zero tests), read-only `specialist` review + contract-diff Spec review, `--no-ff` merge into `spec/<slug>` |
-| 3. Frontend & UX | `lead-frontend-ux` | Shared UI blocks + feature screens (zero tests), read-only `specialist` review, `--no-ff` merge into `spec/<slug>` |
-| 4. Blind QA | `lead-qa-verification` | 100% blind spec tests at the 3 public seams, headless browser walks (desktop, 360px, 320px), blind `specialist` audit, `--no-ff` merge, full `npm run check` green |
+| 2. Core & Data | `lead-core-data` | Domain rules, migrations, repositories, hooks (writes zero tests, runs the existing ones of the touched part), read-only `specialist` review + contract-diff Spec review, `--no-ff` merge into `spec/<slug>` |
+| 3. Frontend & UX | `lead-frontend-ux` | Shared UI blocks + feature screens (writes zero tests, runs the existing ones of the touched part), one read-only `specialist` review per feature, `--no-ff` merge into `spec/<slug>` |
+| 4. Blind QA | `lead-qa-verification` | 100% blind spec tests at the 3 public seams, headless browser walks (desktop, 360px, 320px), blind `specialist` audit, `--no-ff` merge, full `npm run check` green: one round for the whole feature |
 | 5. Release & PR | `lead-release-security` | `origin/master` sync, whole-branch Standards/Spec/Security/Drift reviews, trailer/app-only/protected-path checks, push `spec/<slug>`, open PR targeting `master` |
 | 6. Post-merge | `lead-release-security` → `lead-architect` | Remove worktrees/branches, merge `origin/master` → `dev`, check contract map, land drafted ADRs/Glossary/contract-map rows on `dev`, run `/retro` (proposals to Boss Man only) |
+
+Until go-live (`AGENTS.md`, "Pre-release"), a large feature may reach `next` in several small pull requests, each through stage 5, before stage 4 has done its round. The feature is done, and its seed closed, only after that round.
 
 A seed is ready to start when every seed it is blocked by is closed. The seed is closed when its pull request is merged. For small bug fixes, Boss Man uses the fast path (skipping unneeded Leads).
 
@@ -78,7 +80,7 @@ Basics and who merges: `AGENTS.md`, "Git".
 - One `spec/<code>-<slug>` branch per spec, cut from `origin/master` in `.worktrees/<slug>-int`. Above about eight tickets, split it into two or three branches and pull requests.
 - Every writing Worker has its own `.worktrees/<task-slug>`, branched from `spec/<slug>`. Read-only Workers share the worktree they look at. On Windows see [`agents/worktrees.md`](agents/worktrees.md) for the `node_modules` link, removal and sandbox.
 - After a `specialist`'s `PASS`, the owning Lead trial-merges in a detached worktree, merges `--no-ff` into `spec/<slug>`, and removes the task worktree.
-- A pull request is ready only when its base is `master`, it contains the current `origin/master`, and the full check (or a shorter one from §8) and CI passed on that tip. When another one merges, merge `master` in again and re-run both.
+- A pull request is ready only when its base is `master`, it contains the current `origin/master`, and the full check (or a shorter one from §8) and CI passed on that tip. When another one merges, merge `master` in again and re-run both. For a pull request to `next`, CI is the full check (`AGENTS.md`, "Checks").
 
 **Stacked branches:** a child was cut from a base branch, and the base was squash-merged. After `git fetch`, check (a) `git rev-parse origin/master^{tree}` equals `git rev-parse <base-tip>^{tree}`, else do a normal merge instead; (b) `git merge-base --is-ancestor <base-tip> HEAD` succeeds on the child, else merge the base's final tip in first. Then:
 
@@ -88,7 +90,7 @@ Basics and who merges: `AGENTS.md`, "Git".
 
 ## 8. Done and checked
 
-- `npm run check` passes with zero errors and zero warnings.
+- `npm run check` passes with zero errors and zero warnings. When it runs: `AGENTS.md`, "Checks".
 - Every acceptance criterion has a blind test at a client seam (domain exports, database client, rendered app) or, for server code, at its public HTTP handler with a fake upstream.
 - No new helper repeats one in the contract map.
 - Screens use real buttons and links, labelled controls, keyboard access and theme tokens only.
