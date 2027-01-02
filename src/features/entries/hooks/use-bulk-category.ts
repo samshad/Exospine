@@ -1,4 +1,12 @@
-import { type SelectionRow, useAccounts, useBulkEdit, useCategories, useUndoBulkEdit } from '@/db';
+import { useDeviceToday } from '@/components/domain';
+import {
+  type SelectionRow,
+  useAccounts,
+  useBulkEdit,
+  useCategories,
+  useCategoryHelp,
+  useUndoBulkEdit,
+} from '@/db';
 import { toast } from 'sonner';
 
 import {
@@ -45,6 +53,8 @@ export function useBulkCategoryAction(
     });
   };
   const rows = flow.picked;
+  // Read only while the dialog is asked for: this hook stays on the page, and a mounted read holds up saves.
+  const { ready, help } = useCategoryHelp(useDeviceToday(), rows !== null);
 
   const submit = (pick: CategoryPick) => {
     if (bulkEdit.isPending || rows === null || held(rows)) return;
@@ -75,13 +85,14 @@ export function useBulkCategoryAction(
 
   const plan = rows === null ? null : planRows('category', rows, accounts, categories);
   const dialog: BulkCategoryDialogData | null =
-    rows === null || plan === null
+    rows === null || plan === null || !ready
       ? null
       : {
           eligible: plan.eligible.length,
           selected: selection.keys.length,
           initialKind: firstKind(plan.eligible, categories),
           categories,
+          help,
           refundsFor: (kind) => planRows('category', rows, accounts, categories, kind).refunds,
           saving: bulkEdit.isPending,
           onChange: submit,

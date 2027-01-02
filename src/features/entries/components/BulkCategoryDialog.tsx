@@ -14,7 +14,6 @@ import {
   type CategoryKind,
   EXPENSE_TEXT,
   INCOME_TEXT,
-  NO_CATEGORY_HELP,
   subcategoryChoices,
 } from '@/domain';
 import { useState } from 'react';
@@ -76,7 +75,7 @@ export function BulkCategoryDialog({ data }: { data: BulkCategoryDialogData }) {
               kind={kind}
               value={categoryId}
               subcategoryId={subcategoryId}
-              help={NO_CATEGORY_HELP}
+              help={data.help}
               level="both"
               onChange={(id, sub) => {
                 setCategoryId(id);
