@@ -11,6 +11,7 @@ import { binAccount } from '../../testing/bin-fixture';
 import type { Saves } from './attachment-saves';
 import { links, money, SAVINGS } from './attachment-saves-rows';
 import { attachmentsOn } from './sync-attachments';
+import { storeOf } from './sync-uploads';
 
 export const EDITED = 'e1 posted 5000 outflow default 2026-12-05 -';
 
@@ -21,6 +22,12 @@ export const stored = async (app: Saves) => ({
 
 export const attachmentId = async (app: Saves, fileName: string) =>
   String((await attachmentsOn(app.device)).find((row) => row.file_name === fileName)?.id);
+
+/** Who holds an upload: 'editor' is on the form, 'saving' is named by a save. */
+export const ownerOf = (app: Saves, id: string) =>
+  storeOf(app.device)
+    .getUploads()
+    .find((one) => one.id === id)?.owner.kind;
 
 /** A finished upload with the way to close its editor. */
 export async function heldUpload(app: Saves, name: string) {

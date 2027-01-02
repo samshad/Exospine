@@ -14,10 +14,10 @@ import {
   bringSavingsBack,
   deleteSavingsBeforeRetry,
   heldUpload,
+  ownerOf,
   stored,
 } from './helpers/attachment-saves-s1';
 import { createWorld, tick } from './helpers/sync-devices';
-import { storeOf } from './helpers/sync-uploads';
 
 const world = createWorld();
 afterEach(() => {
@@ -51,7 +51,7 @@ describe('the Account was deleted before the retry', () => {
     const { app, id } = await refusedForGood(() => undefined);
 
     await waitFor(() => {
-      expect(storeOf(app.device).isClaimed(id)).toBe(false);
+      expect(ownerOf(app, id)).toBe('editor');
     });
     // Longer than the 2 s after which a photo that no editor holds is discarded.
     await tick(2500);
