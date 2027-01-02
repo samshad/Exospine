@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { INSTALLMENTS } from './helpers/loan-archive-setup';
 import { dialog, openLoanEditor, paymentSeed, savedLoan } from './helpers/loan-editor-setup';
+import { takesPresses } from './helpers/press-delete';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -70,8 +71,10 @@ describe('Delete refused for a used Loan (story 93)', () => {
       ...paymentSeed(10000),
     ]);
     const editor = await dialog('Edit loan');
-    await user.click(await within(editor).findByRole('button', { name: 'Delete' }));
+    await within(editor).findByLabelText('Loan name');
+    await user.click(within(editor).getByRole('button', { name: 'Delete' }));
     const refused = await dialog(TITLE);
+    await takesPresses(refused);
     expect(within(refused).getByText('1 entry uses it.')).toBeVisible();
     await user.click(within(refused).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
@@ -93,8 +96,10 @@ describe('Delete refused for a used Loan (story 93)', () => {
       ...paymentSeed(10000),
     ]);
     const editor = await dialog('Edit loan');
-    await user.click(await within(editor).findByRole('button', { name: 'Delete' }));
+    await within(editor).findByLabelText('Loan name');
+    await user.click(within(editor).getByRole('button', { name: 'Delete' }));
     const refused = await dialog(TITLE);
+    await takesPresses(refused);
     await user.click(within(refused).getByRole('button', { name: 'Archive instead' }));
     expect(await dialog('Archive loan?')).toBeVisible();
   });

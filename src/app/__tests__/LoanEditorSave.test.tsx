@@ -34,7 +34,7 @@ describe('Loan editor create (stories 75, 76)', () => {
   it('creates a No-account Installments Loan: Principal plus Installments in one write', async () => {
     const { user, rows, loans } = openLoanEditor('/plan/loans/new');
     await dialog('New loan');
-    await user.type(screen.getByLabelText('Loan name'), 'Bike');
+    await user.type(await screen.findByLabelText('Loan name'), 'Bike');
     await user.type(screen.getByLabelText('Loan amount'), '1200');
     await user.click(
       screen.getByRole('radio', { name: 'Not from my accounts (e.g. I paid their bill)' }),
@@ -185,7 +185,7 @@ describe('Loan editor Book (follows the viewed Book)', () => {
       await vi.advanceTimersByTimeAsync(500);
       useBookScopeStore.setState({ scope });
     });
-    await user.type(screen.getByLabelText('Loan name'), 'Van');
+    await user.type(await screen.findByLabelText('Loan name'), 'Van');
     await user.type(screen.getByLabelText('Loan amount'), '900');
     await user.click(
       screen.getByRole('radio', { name: 'Not from my accounts (e.g. I paid their bill)' }),
@@ -202,7 +202,7 @@ describe('Loan editor discard and load failure (stories 73, 74)', () => {
   it('asks before discarding unsaved changes', async () => {
     const { user } = openLoanEditor('/plan/loans/new');
     await dialog('New loan');
-    await user.type(screen.getByLabelText('Loan name'), 'Bike');
+    await user.type(await screen.findByLabelText('Loan name'), 'Bike');
     await user.click(screen.getByRole('button', { name: /^Cancel$/ }));
     expect(await screen.findByText('You have unsaved changes in this loan.')).toBeVisible();
   });
