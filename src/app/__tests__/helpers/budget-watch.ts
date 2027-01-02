@@ -8,7 +8,7 @@ import { expect } from 'vitest';
 import { openApp, type App } from './category-picker';
 
 /** A monthly expense Budget of the Home Book from October 2026. */
-const FOOD: Statement = budgetStatement(
+export const FOOD: Statement = budgetStatement(
   testBudget({
     id: 'food' as BudgetId,
     name: 'Food',

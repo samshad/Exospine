@@ -1,13 +1,10 @@
 /** Rows that stay or hide in the Categories of the Entries filters (#988). */
-import { failReads } from '@/db/testing';
-import { act, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ENTRIES, listIs, openAt, openPanel, TITLES } from './helpers/category-filter';
 import { FULL_PERSON, onToday, used, WITH_STUDIO } from './helpers/category-picker';
-import { keptStart } from './helpers/kept-start';
-import { renderApp } from './helpers/render-app';
+import { pressWhenReadsFail } from './helpers/press-when-reads-fail';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -95,15 +92,9 @@ describe('Business Costs in the Entries filters', () => {
   });
 
   it('opens the panel, with Business Costs, when the use cannot be counted (R22)', async () => {
-    const kept = keptStart([...FULL_PERSON, ...ENTRIES]);
-    const started = await kept.start();
-    if (started.kind !== 'ready') throw new Error('not ready');
-    renderApp({ path: '/entries', start: kept.start });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const button = await screen.findByRole('button', { name: /^(More filters|Filters)$/ });
-    await act(() => vi.advanceTimersByTimeAsync(1_000)); // the page has finished reading
-    failReads(started.database.client, '', Number.POSITIVE_INFINITY);
-    await user.click(button);
+    await pressWhenReadsFail('/entries', [...FULL_PERSON, ...ENTRIES], () =>
+      screen.findByRole('button', { name: /^(More filters|Filters)$/ }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'Filters' }, { timeout: 10_000 });
     expect(within(dialog).getByRole('checkbox', { name: 'Car' })).toBeInTheDocument();
     expect(within(dialog).getByRole('checkbox', { name: 'Business Costs' })).toBeInTheDocument();

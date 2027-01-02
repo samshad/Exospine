@@ -2,11 +2,19 @@
 import type { Statement } from '@/db';
 import { categorySeed, entrySeed, testCategory, testEntry } from '@/db/testing';
 import type { CategoryId, CivilDate, EntryId } from '@/domain';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { openHistory, openWatch, stored, watchButton, watching } from './helpers/budget-watch';
+import {
+  FOOD,
+  openHistory,
+  openWatch,
+  stored,
+  watchButton,
+  watching,
+} from './helpers/budget-watch';
 import { FULL_PERSON, onToday, WITH_STUDIO } from './helpers/category-picker';
+import { pressWhenReadsFail } from './helpers/press-when-reads-fail';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -106,6 +114,14 @@ describe('Watch categories: Business Costs (R22)', () => {
     expect(dialog.status()).toBe('1 category found');
   });
 
+  it('opens, with Business Costs, when the use and the limits cannot be read (R22)', async () => {
+    await pressWhenReadsFail('/plan/budgets/food/history', [...FULL_PERSON, FOOD], watchButton);
+    const name = 'Watch categories';
+    const dialog = await screen.findByRole('dialog', { name }, { timeout: 10_000 });
+    expect(within(dialog).getByRole('checkbox', { name: 'Car' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Business Costs' })).toBeInTheDocument();
+  }, 20_000);
+
   it('stays watched when it was watched already and another tick is added (R22)', async () => {
     const app = openHistory(FULL_PERSON, watching('cat-business-costs'));
     const dialog = await openWatch(app, 1);
@@ -115,7 +131,9 @@ describe('Watch categories: Business Costs (R22)', () => {
     await dialog.done();
 
     await watchButton(2);
-    expect(await stored(app)).toEqual(['cat-business-costs', 'cat-car']);
+    await waitFor(async () => {
+      expect(await stored(app)).toEqual(['cat-business-costs', 'cat-car']);
+    });
     app.reload();
     const again = await openWatch(app, 2);
     expect(again.ticked()).toEqual(['Car', 'Business Costs']);
