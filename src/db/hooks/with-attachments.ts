@@ -33,6 +33,8 @@ export interface AttachmentChange {
 interface Target {
   readonly entryId: EntryId;
   readonly isNew: boolean;
+  /** The Entry to look for instead: a switched Entry stays stored, so this one tells of the write. */
+  readonly writtenWith?: EntryId;
 }
 
 type Sendable = Upload & { readonly driveFileId: string };
@@ -71,7 +73,7 @@ async function endAfter(
   database: Database,
   claim: UploadClaim,
   add: readonly string[],
-  { entryId, isNew }: Target,
+  { entryId, isNew, writtenWith }: Target,
 ): Promise<void> {
   let unchecked = error instanceof UncheckedSaveError;
   if (isRetryingSave(error)) {
@@ -89,7 +91,10 @@ async function endAfter(
     async () => {
       const linked = (await attachmentsSettled(client, add)).size > 0;
       // A new Entry that is stored was written by this save; an unchecked edit counts the same.
-      const stored = !linked && (isNew || unchecked) && (await getEntry(client, entryId)) !== null;
+      const stored =
+        !linked &&
+        (isNew || unchecked) &&
+        (await getEntry(client, writtenWith ?? entryId)) !== null;
       if (linked || stored) claim.landed();
       else claim.refused();
     },

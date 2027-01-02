@@ -27,7 +27,6 @@ import { entriesWithAttachments } from '../repositories/attachments-repository';
 import { listBooks } from '../repositories/books-repository';
 import { listCategories } from '../repositories/categories-repository';
 import { getEntry } from '../repositories/entries-repository';
-import type { EntryEditFields } from '../repositories/entry-columns';
 import { listWaitingEntries, readNextStates } from '../repositories/schedule-queries';
 import {
   resolutionStatements,
@@ -38,32 +37,17 @@ import { saveKeys } from '../save/save-keys';
 import { useDatabase } from './database-context';
 import { goalReachedCheck } from './goal-reached-check';
 import { LEDGER_REFRESH, refreshLedger } from './ledger-refresh';
-import type { InstallmentResult, InstallmentRun, RunStop } from './installment-run';
+import type { InstallmentResult, InstallmentRun } from './installment-run';
 import { payInstallment } from './pay-installment';
 import { useReadThenWrite } from './read-then-write';
+import {
+  type PlanInput,
+  type ResolveInput,
+  type ResolveResult,
+  resolveWithAttachments,
+} from './resolve-input';
 
-export interface ResolveInput {
-  readonly plans: readonly ResolutionPlan[];
-  /** What each plan writes: the editor's fields plus the resolution's, or the resolution's alone. */
-  readonly fields: EntryEditFields;
-  /** Installments to pay through the loan rule beside the plans (Pay all due); none when absent. */
-  readonly loans?: InstallmentRun;
-}
-
-export interface ResolveResult {
-  /** One per plan written, in order. */
-  readonly undo: ResolutionUndo[];
-  /** The status of each plan found already settled and left unwritten. */
-  readonly settled: readonly ('posted' | 'skipped')[];
-  /** With `loans` only: one Undo record per Installment payment written, in pay order (undo them in reverse). */
-  readonly loanUndos?: readonly LoanUndo[];
-  /** With `loans` only: Installments the loan rule refused (overpay, closed Account, before the Loan's start); still waiting. */
-  readonly loanRefused?: number;
-  /** With `loans` only: the run stopped at a payment that was saved but could not be checked. */
-  readonly loanUnchecked?: boolean;
-  /** With `loans` only: the run wrote something and then stopped early. */
-  readonly loanStopped?: RunStop;
-}
+export type { ResolveInput, ResolveResult };
 
 const PASS_CAP = 500;
 const turns = new WeakMap<ReadClient, Promise<unknown>>();
@@ -192,9 +176,12 @@ export function useResolve(): UseMutationResult<ResolveResult, DbError, ResolveI
   const plans = useResolvePlans();
   const installments = useInstallmentPay();
   const queryClient = useQueryClient();
+  const database = useDatabase();
   return useMutation({
     mutationFn: async (input: ResolveInput) => {
-      const { due, ...written } = await plans.mutateAsync(input);
+      const { due, ...written } = await resolveWithAttachments(database, input, (attached) =>
+        plans.mutateAsync({ ...input, attached }),
+      );
       if (input.loans === undefined) return written;
       const loans = await installments(input.loans, due);
       const { undos: loanUndos, refused: loanRefused, unchecked: loanUnchecked, stopped } = loans;
@@ -212,9 +199,9 @@ export function useResolve(): UseMutationResult<ResolveResult, DbError, ResolveI
 function useResolvePlans(): UseMutationResult<
   Pick<ResolveResult, 'undo' | 'settled'> & { readonly due: readonly EntryId[] },
   DbError,
-  ResolveInput
+  PlanInput
 > {
-  return useReadThenWrite(async (client, { plans, fields, loans }: ResolveInput, now) => {
+  return useReadThenWrite(async (client, { plans, fields, loans, attached }: PlanInput, now) => {
     const undo: ResolutionUndo[] = [];
     const settled: ('posted' | 'skipped')[] = [];
     const written: ResolutionPlan[] = [];
@@ -252,7 +239,10 @@ function useResolvePlans(): UseMutationResult<
     const pays = after.some((row) => row.status === 'posted');
     return {
       key: saveKeys.resolution(written.flatMap((plan) => plan.before.map((row) => row.id))),
-      statements: written.flatMap((plan) => resolutionStatements(plan, fields)),
+      statements: [
+        ...written.flatMap((plan) => resolutionStatements(plan, fields)),
+        ...(attached?.(undo) ?? []),
+      ],
       result: { undo, settled, due: due.map((row) => row.id) },
       ...(pays ? { filed: { verb, before, after, total } } : {}),
     };
