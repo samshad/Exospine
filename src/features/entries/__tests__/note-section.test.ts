@@ -71,8 +71,8 @@ describe('Note section', () => {
   });
 
   it('summarises the trimmed note, or nothing when blank', () => {
-    expect(noteSection.summary?.('  Lunch  ')).toBe('Lunch');
-    expect(noteSection.summary?.('   ')).toBeNull();
+    expect(noteSection.summary?.('  Lunch  ', ctx)).toBe('Lunch');
+    expect(noteSection.summary?.('   ', ctx)).toBeNull();
   });
 
   it('moves a Transfer note into the Note slice and reads it back', () => {
