@@ -97,6 +97,7 @@ export function BudgetHistoryView({ budget, data }: { budget: Budget; data: Budg
         open={data.watch.open}
         onOpenChange={data.watch.setOpen}
         options={data.watch.options}
+        searchList={data.watch.searchList}
         watched={data.watch.watched}
         onSave={data.watch.save}
       />
