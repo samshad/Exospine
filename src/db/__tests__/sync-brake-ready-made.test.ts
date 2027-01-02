@@ -85,9 +85,11 @@ describe('R37, plan §7: tidying away ready-made Categories nobody used', () => 
     },
     SLOW,
   );
+});
 
+describe('R37, plan §7: ready-made Categories that were touched count', () => {
   it(
-    '30 never used, deleted, put back with Undo and deleted again do not stop Sync',
+    '30 never used, deleted, put back with Undo and deleted again stop Sync with 30',
     async () => {
       const { a, b } = await twoFull();
       await deleteCategories(a, thirty, 3000);
@@ -97,13 +99,11 @@ describe('R37, plan §7: tidying away ready-made Categories nobody used', () => 
 
       await thenLooks(a, b, () => deleteCategories(a, thirty, 6000));
 
-      expect(b.status().notices).toEqual([]);
+      stoppedWith(b, 30);
     },
     SLOW,
   );
-});
 
-describe('R37, plan §7: ready-made Categories that were touched count', () => {
   it(
     'deleting 30 Subcategories and their 3 Categories added from suggestions stops Sync with 33',
     async () => {
