@@ -19,15 +19,12 @@ const CATEGORY_FIELD = /(categor[a-z]*|parent)_?ids?$/i;
  */
 export function namedCategories(
   data: BackupData,
-  ignoreCategories?: ReadonlySet<string>,
+  ignoreCategories: ReadonlySet<string> = new Set(),
 ): ReadonlySet<string> {
-  const source =
-    ignoreCategories === undefined || ignoreCategories.size === 0
-      ? data
-      : {
-          ...data,
-          categories: data.categories.filter((row) => !ignoreCategories.has(row.id)),
-        };
+  const source = {
+    ...data,
+    categories: data.categories.filter((row) => !ignoreCategories.has(row.id)),
+  };
   const named = new Set<string>();
   const collect = (key: string, field: unknown): undefined => {
     if ((key === 'filter' || key === 'rows_json') && typeof field === 'string') {
@@ -47,7 +44,7 @@ export function namedCategories(
  * Built-in Categories and Subcategories that Drive does not have: used ones stay (stamped past any
  * Drive Delete Marker), changed unused ones stay as they are, and untouched unused ones go when
  * Drive has a marker for them or already has Categories. Subcategories are settled first so any
- * kept Subcategory keeps its parent Category.
+ * kept Subcategory keeps its parent Category, a person's own one too.
  */
 export function settleStarters(local: BackupData, drive: readonly DeviceFile[]): BackupData {
   const markers = collectMarkers(drive.map((file) => file.data));
@@ -55,20 +52,26 @@ export function settleStarters(local: BackupData, drive: readonly DeviceFile[]):
   const isCandidate = (row: BackupCategoryRow): boolean =>
     STARTER_IDS.has(row.id) && !onDrive.has(row.id);
 
-  const candidateSubs = new Set(
-    local.categories
-      .filter((row) => row.parent_id !== null && isCandidate(row))
-      .map((row) => row.id),
+  const subIds = new Set(
+    local.categories.filter((row) => row.parent_id !== null).map((row) => row.id),
   );
-  const used = new Set(namedCategories(local, candidateSubs));
+  const used = new Set(namedCategories(local, subIds));
+  const keptParents = new Set<string>();
+
+  const stampAboveMarker = (row: BackupCategoryRow): BackupCategoryRow => {
+    const deletedAt = markers.newest('categories', row.id);
+    return deletedAt < 0 ? row : { ...row, updated_at: Math.max(row.updated_at, deletedAt + 1) };
+  };
 
   const settleRow = (row: BackupCategoryRow): BackupCategoryRow | null => {
-    if (!isCandidate(row)) return row;
+    if (!isCandidate(row)) {
+      return !STARTER_IDS.has(row.id) && keptParents.has(row.id) ? stampAboveMarker(row) : row;
+    }
     const isUsed = used.has(row.id);
     const changed = row.updated_at !== row.created_at;
     const deletedAt = markers.newest('categories', row.id);
     if (deletedAt >= 0) {
-      if (isUsed) return { ...row, updated_at: Math.max(row.updated_at, deletedAt + 1) };
+      if (isUsed) return stampAboveMarker(row);
       return changed ? row : null;
     }
     if (onDrive.size > 0 && !isUsed && !changed) return null;
@@ -84,6 +87,7 @@ export function settleStarters(local: BackupData, drive: readonly DeviceFile[]):
     const subDeletedAt = markers.newest('categories', row.id);
     if (settled !== null && (subDeletedAt < 0 || settled.updated_at > subDeletedAt)) {
       used.add(row.parent_id);
+      if (isCandidate(row)) keptParents.add(row.parent_id);
     }
   }
 
