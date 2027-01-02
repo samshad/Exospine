@@ -8,7 +8,7 @@ Every folder, config and artifact type has exactly **one** owner.
 
 | Lead Skill | Exclusive Ownership | Typical Work |
 | --- | --- | --- |
-| **`lead-architect`** | `docs/specs/`, `docs/adr/`, `GLOSSARY.md`, `docs/ROADMAP.md` (on `dev` only; zero `src/` edits) | Grilling prep, Spec, Build Plan, Tickets, `plan-check`, post-merge ADRs/Glossary/contract map |
+| **`lead-architect`** | `docs/specs/`, `docs/adr/`, `GLOSSARY.md`, `docs/ROADMAP.md`, `docs/CODE-MAP.md`, `docs/code-map/` (on `dev` only; zero `src/` edits) | Grilling prep, Spec, Build Plan, Tickets, `plan-check`, post-merge ADRs/Glossary/contract map |
 | **`lead-core-data`** | `src/domain/`, `src/db/`, `src/shared/`, `servers/login/`, root app/build configs (`package.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json`, `wrangler.jsonc`, `.jscpd.json`, `scripts/*-baseline.json`) | Domain rules, schema & additive migrations, repositories, data hooks, shared non-UI helpers, stateless login server (reviewed by `lead-release-security`) |
 | **`lead-frontend-ux`** | `src/components/ui/`, `src/components/domain/`, `src/features/`, `src/app/`, CSS/Tailwind configs | UI component library, shared domain UI blocks, feature `hooks/model/components`, forms, charts, routing, 320px & a11y |
 | **`lead-qa-verification`** | `**/__tests__/`, `*.test.ts(x)`, `src/test/`, `e2e/`, `playwright.config.ts`, walk reports in `.tmp/` (**100% blind to impl**) | Spec-driven tests at the 3 public seams, headless browser walks, full `npm run check` |
