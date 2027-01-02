@@ -232,7 +232,11 @@ describe('Copy to account while the first copy retries', () => {
     });
     expect(await screen.findByText(COPIED)).toBeVisible();
     await pressCopy(user, screen.getByRole('dialog', { name: 'Edit entry' }));
-    await user.click(screen.getByText('Close', { selector: 'button' }));
+    const close = screen.getByText('Close', { selector: 'button' });
+    await waitFor(() => {
+      expect(close).toBeEnabled();
+    });
+    await user.click(close);
     await waitFor(() => {
       expect(lunches()).toHaveLength(3);
     });

@@ -196,6 +196,8 @@ describe('Budget detail (stories 48 to 55, 61)', () => {
     expect(link).toHaveAttribute('href', `/entries/new?side=expense&book=${HOME_BOOK_ID}`);
     await user.click(link);
     expect(await screen.findByRole('dialog')).toBeVisible();
+    // The fields are there, so a Budget field would be too.
+    await screen.findByLabelText('Amount');
     expect(screen.queryByRole('combobox', { name: /Budget/ })).toBeNull();
   });
 

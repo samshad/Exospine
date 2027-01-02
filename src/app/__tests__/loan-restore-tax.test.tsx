@@ -12,6 +12,7 @@ import {
   SENTENCE,
 } from './helpers/loan-restore-tax-app';
 import { startClock } from './helpers/schedule-app';
+import { pressDelete } from './helpers/press-delete';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -193,9 +194,8 @@ describe('Undo right after deleting the start, with a same-day "Borrow more" lef
       '/entries',
     );
     const editor = await screen.findByRole('dialog', { name: 'Edit entry' });
-    const remove = await within(editor).findByRole('button', { name: 'Delete' });
     const before = await app.query(COLUMNS);
-    await app.user.click(remove);
+    await pressDelete(app.user, editor);
     const undo = await screen.findByRole('button', { name: 'Undo' });
     expect((await app.rows()).bin).toEqual([{ item_id: 'start' }]);
     await app.user.click(undo);

@@ -104,7 +104,7 @@ describe('Balance Correction editor', () => {
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /Balance correction/ }));
     const reopened = await screen.findByRole('dialog', { name: 'Edit entry' });
-    expect(within(reopened).getByLabelText('Amount')).toHaveValue('50.00');
+    expect(await within(reopened).findByLabelText('Amount')).toHaveValue('50.00');
     expect(within(reopened).getByRole('combobox', { name: 'Account' })).toHaveTextContent('Cash');
     await user.click(within(reopened).getByRole('button', { name: 'More options' }));
     expect(within(reopened).getByLabelText('Note (optional)')).toHaveValue('Recounted');
