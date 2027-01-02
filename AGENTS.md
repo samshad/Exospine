@@ -68,6 +68,7 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 - **Builders** (`lead-core-data`, `lead-frontend-ux`, `implementer`) write, edit and run **zero tests**. On every task branch and merge into `spec/<slug>` they run: `npm run typecheck`, `npx eslint <changed>`, `npx prettier --check <changed>`, `npm run check:text-once`, `npm run check:sql` (if SQL changed), `npm run dupes`, `npm run build:strict`.
 - **Type errors only inside test files** after an intended signature change: do not touch the tests. Pass the exact errors up; `lead-qa-verification` updates the tests blind.
 - **QA and Release** run the full `npm run check` in the code worktree before a pull request and after every `origin/master` merge or review fix: zero errors, zero warnings. Never report success on a failing check.
+- **Every test command goes through the runner**, from the folder you test: `node "<main checkout>/.agents/test-run.mjs" npm run check`, or `... npx vitest run <files>`. It sets the Vitest workers and lets only `testing.maxFullRuns` full runs work at once on this PC; the next one waits. Start a full run in the background, let it wait, and never start it twice.
 - Never run `npm run check`, `npm run format` or `npm run lint:fix` in the main checkout. Checks on `dev` and the shorter checks: `docs/DELIVERY.md` §8.
 
 ## Git

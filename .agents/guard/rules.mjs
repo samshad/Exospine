@@ -3,13 +3,15 @@
 //   { kind: 'file' | 'shell' | 'prompt' | 'helper' | 'other', paths, command, folder, powershell, subagent,
 //     role(), isBossMan(), isBossManTranscript() }
 // and returns the reason for a refusal, or null. Adapters hold no rules; add a rule only here.
-import { subBossManLeadsRefusal } from './capacity.mjs';
+import { fileURLToPath } from 'node:url';
+import { startRefusal } from './capacity.mjs';
 import { readConfig } from './config.mjs';
 import { liveAgents } from './live.mjs';
 import { subBossManRefusal, tabsOf } from './orders.mjs';
 import { coversProtected, isProtectedPath } from './protected.mjs';
 import { CHANGES_FOLDER, commandsIn, gitCall } from './shell.mjs';
 import { liftsCap, startsIn, startsOrchestrator, subBossManStarts } from './starts.mjs';
+import { testRunOf } from './tests.mjs';
 import { writesIn } from './writes.mjs';
 
 /** Workflow Governance Lock. EXOSPINE_WORKFLOW_OWNER=1, set before the start, is the Owner's spare key. */
@@ -98,12 +100,26 @@ function chainOfCommand(call) {
   return null;
 }
 
-/** The Owner's cap on the Leads of one Sub Boss Man. All it may start is a Lead: `chainOfCommand` has checked that. */
-function subBossManLeads(call) {
-  const starts = call.kind === 'shell' ? startsIn(call.command, call).filter(({ launches }) => launches) : [];
-  if (!starts.length || call.role() !== 'subBossMan') return null;
-  const reason = subBossManLeadsRefusal(tabsOf(process.env.ORCA_TERMINAL_HANDLE), starts.length, liveAgents, readConfig());
-  return reason ? `Lead Cap Lock: ${reason}` : null;
+/** The Owner's caps on live Leads and Workers. Who may start whom is checked by `chainOfCommand` before. */
+function startCaps(call) {
+  // A start without a role is the empty `OPENBOT` tab, which is neither.
+  const starts = call.kind === 'shell' ? startsIn(call.command, call).filter(({ launches, role }) => launches && role) : [];
+  const role = starts.length ? call.role() : null;
+  if (!role) return null;
+  const reason = startRefusal({ role, tabs: tabsOf(process.env.ORCA_TERMINAL_HANDLE) }, starts.length, liveAgents, readConfig());
+  return reason ? `Cap Lock: ${reason}` : null;
+}
+
+const RUNNER = fileURLToPath(new URL('../test-run.mjs', import.meta.url)).replaceAll('\\', '/');
+
+/** Every test command goes through `test-run.mjs`: it sets the workers and makes a full run wait for its turn. */
+function testRuns(call) {
+  if (!commandsIn(call.command, call).some(({ name, args }) => testRunOf(name, args))) return null;
+  return (
+    'Test Run Lock: run every test command through the runner, from the folder you test, for example ' +
+    `\`node "${RUNNER}" npm run check\` or \`node "${RUNNER}" npx vitest run <files>\`. It sets the Vitest workers ` +
+    'and waits while too many full runs are at work, so start a full run in the background and let it wait.'
+  );
 }
 
 /** Worktrees hold no hooks, so an agent that starts inside one has no cap and no lock. */
@@ -246,7 +262,7 @@ function stuckPrompts(call) {
   );
 }
 
-const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts, subBossManLeads };
+const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts, startCaps, testRuns };
 
 /**
  * The one decision: the first refusal among the named rules, or null to allow the call.

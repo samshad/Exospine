@@ -1,27 +1,30 @@
 // Do more Leads or workers run than the active profile of `.agents/workflow.config.json` allows?
-// It only warns: a wrong count, or a replacement beside the old one, must never stop work.
-// The Leads of one Sub Boss Man are the exception of the Owner: one too many is refused before it starts.
+// The totals and the Leads of one Sub Boss Man are hard stops of the Owner: one too many is refused before
+// it starts (`startRefusal`). `maxWorkersPerLead` only warns, after the start (`capacityWarning`).
 const WORKERS = new Set(['worker', 'explorer']);
 /** `lead-core-data` is `coreData` in `maxWorkersPerLead`. */
 const keyOf = (lead) => lead?.replace(/^lead-/, '').replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 
+const isLead = ({ role }) => role === 'lead';
+const isWorker = ({ role }) => WORKERS.has(role);
+
 /**
  * The warning after a start, or null. `by` is the session that started it:
  * `{ role, name, tab }`, such as `{ role: 'lead', name: 'lead-architect', tab: 'term_1' }`.
+ * The totals are here too, for starts so close together that neither saw the other.
  */
 export function capacityWarning(by, live, config) {
   const profile = config.profiles?.[config.activeProfile] ?? {};
-  const leads = live.filter(({ role }) => role === 'lead');
-  const workers = live.filter(({ role }) => WORKERS.has(role));
-  const own = (sessions) => sessions.filter(({ startedBy }) => by.tab && startedBy === by.tab).length;
+  const workers = live.filter(isWorker);
+  const own = workers.filter(({ startedBy }) => by.tab && startedBy === by.tab).length;
   const key = keyOf(by.name);
   const limits =
     by.role === 'lead'
       ? [
           ['maxTotalWorkers', workers.length, profile.maxTotalWorkers],
-          [`maxWorkersPerLead.${key}`, own(workers), profile.maxWorkersPerLead?.[key]],
+          [`maxWorkersPerLead.${key}`, own, profile.maxWorkersPerLead?.[key]],
         ]
-      : [['maxConcurrentLeads', leads.length, profile.maxConcurrentLeads]];
+      : [['maxConcurrentLeads', live.filter(isLead).length, profile.maxConcurrentLeads]];
   // `null` is no limit; a missing one is reported by the notices hook.
   const full = limits.find(([, now, max]) => typeof max === 'number' && now > max);
   if (!full) return null;
@@ -32,25 +35,40 @@ export function capacityWarning(by, live, config) {
   );
 }
 
+/** The hard stops of each role: the setting, whom it counts, and only the own ones or all on this PC. */
+const STOPS = {
+  bossMan: [['maxConcurrentLeads', 'Leads', isLead]],
+  subBossMan: [
+    ['maxLeadsPerSubBossman', 'Leads of one Sub Boss Man', isLead, 'own'],
+    ['maxConcurrentLeads', 'Leads', isLead],
+  ],
+  lead: [['maxTotalWorkers', 'Workers', isWorker]],
+};
+
 /**
- * Why a Sub Boss Man may not start `count` more Leads, or null. `tabs` are its own tab and those of the
- * sessions it took over from; without any, every live Lead counts. `live` is asked only when it matters.
+ * Why `by` may not start `count` more, or null. `by.tabs` are its own tab and those of the sessions it
+ * took over from; without any, every live one counts as its own. `live` is asked only when it matters.
  */
-export function subBossManLeadsRefusal(tabs, count, live, config) {
-  const max = config.profiles?.[config.activeProfile]?.maxLeadsPerSubBossman;
-  if (max === null) return null;
-  if (typeof max !== 'number') {
-    return '`maxLeadsPerSubBossman` of the active profile cannot be read in `.agents/workflow.config.json`. Tell Boss Man or the Owner.';
-  }
-  let leads;
+export function startRefusal(by, count, live, config) {
+  const profile = config.profiles?.[config.activeProfile] ?? {};
+  const stops = (STOPS[by.role] ?? []).filter(([name]) => profile[name] !== null);
+  if (!stops.length || !count) return null;
+  const unread = stops.find(([name]) => typeof profile[name] !== 'number');
+  if (unread) return `\`${unread[0]}\` of the active profile cannot be read in \`.agents/workflow.config.json\`. Tell whoever started you, or the Owner.`;
+  let agents;
   try {
-    leads = live().filter(({ role, startedBy }) => role === 'lead' && (!tabs.length || tabs.includes(startedBy))).length;
+    agents = live();
   } catch {
-    return 'Orca does not say which Leads run, so they cannot be counted. Wait a few seconds and try again.';
+    return 'Orca does not say who runs, so nobody can be counted. Wait a few seconds and try again.';
   }
-  if (leads + count <= max) return null;
-  return (
-    `a Sub Boss Man may have ${max} Leads at a time in the profile "${config.activeProfile}" (\`maxLeadsPerSubBossman\`); ` +
-    `${leads} run now and this starts ${count} more. Release a finished one first, also when the new one replaces it.`
-  );
+  for (const [name, whom, counts, own] of stops) {
+    const isIn = ({ startedBy }) => !own || !by.tabs.length || by.tabs.includes(startedBy);
+    const now = agents.filter((agent) => counts(agent) && isIn(agent)).length;
+    if (now + count <= profile[name]) continue;
+    return (
+      `the profile "${config.activeProfile}" allows ${profile[name]} ${whom} at a time (\`${name}\`); ` +
+      `${now} run now and this starts ${count} more. Release a finished one first, also when the new one replaces it.`
+    );
+  }
+  return null;
 }

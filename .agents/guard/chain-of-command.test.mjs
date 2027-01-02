@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { capacityWarning, subBossManLeadsRefusal } from './capacity.mjs';
+import { capacityWarning, startRefusal } from './capacity.mjs';
 import { startsIn, subBossManStarts } from './starts.mjs';
 import { testCopy } from './test-copy.mjs';
 
 const copy = testCopy();
 copy.config((config) => {
   config.activeProfile = 'normal';
-  Object.assign(config.profiles.normal, { maxConcurrentLeads: 3, maxLeadsPerSubBossman: 2 });
+  Object.assign(config.profiles.normal, { maxConcurrentLeads: 3, maxLeadsPerSubBossman: 2, maxTotalWorkers: 5 });
 });
 copy.order('one', 1);
 copy.order('x', 2, 'HANDOFF READY');
@@ -191,10 +191,10 @@ for (const [platform, as] of Object.entries(PLATFORMS)) {
       assert.equal(refused(as.shell(session.lead, main)), null);
     });
 
-    it('never stops a start because the profile is full', () => {
+    it('refuses a start when the profile is full', () => {
       copy.live(Array.from({ length: 9 }, (_, i) => ({ role: i < 4 ? 'lead' : 'worker', startedBy: 't' })));
-      assert.equal(refused(as.shell(session.lead, LAUNCH.worker[0])), null);
-      assert.equal(refused(as.shell(session.bossMan, LAUNCH.lead[0])), null);
+      assert.match(refused(as.shell(session.lead, LAUNCH.worker[0])) ?? '', /allows 5 Workers/);
+      assert.match(refused(as.shell(session.bossMan, LAUNCH.lead[0])) ?? '', /allows 3 Leads/);
       copy.live([]);
     });
 
@@ -251,8 +251,8 @@ describe('the room in a profile', () => {
 
 describe('the Leads of one Sub Boss Man', () => {
   const leads = (...tabs) => tabs.map((startedBy) => ({ role: 'lead', startedBy }));
-  const capped = (maxLeadsPerSubBossman) => ({ activeProfile: 'a', profiles: { a: { maxLeadsPerSubBossman } } });
-  const refusal = (tabs, count, live, max = 2) => subBossManLeadsRefusal(tabs, count, () => live, capped(max));
+  const capped = (maxLeadsPerSubBossman) => ({ activeProfile: 'a', profiles: { a: { maxLeadsPerSubBossman, maxConcurrentLeads: null } } });
+  const refusal = (tabs, count, live, max = 2) => startRefusal({ role: 'subBossMan', tabs }, count, () => live, capped(max));
   it('stops at the cap and leaves out those of others', () => {
     assert.equal(refusal(['t1'], 1, leads('t1', 't2', 't2')), null);
     assert.match(refusal(['t1'], 1, leads('t1', 't1')), /2 run now and this starts 1 more/);
@@ -260,15 +260,15 @@ describe('the Leads of one Sub Boss Man', () => {
     assert.equal(refusal(['t1'], 1, [...leads('t1'), { role: 'worker', startedBy: 't1' }]), null);
     assert.match(refusal(['new', 't1'], 1, leads('t1', 'new')), /2 run now/, 'also those it took over');
     assert.match(refusal([], 1, leads('t2', 't3')), /2 run now/, 'all of them without a tab');
-    assert.match(refusal(['t1'], 1, [], 0), /may have 0 Leads/);
+    assert.match(refusal(['t1'], 1, [], 0), /allows 0 Leads/);
   });
   it('refuses when it cannot count, and null is no cap', () => {
     const silent = () => {
       throw new Error('no answer');
     };
-    assert.match(subBossManLeadsRefusal(['t1'], 1, silent, capped(2)), /does not say/);
-    assert.match(subBossManLeadsRefusal(['t1'], 1, silent, capped(undefined)), /cannot be read/);
-    assert.equal(subBossManLeadsRefusal(['t1'], 1, silent, capped(null)), null);
+    assert.match(startRefusal({ role: 'subBossMan', tabs: ['t1'] }, 1, silent, capped(2)), /does not say/);
+    assert.match(startRefusal({ role: 'subBossMan', tabs: ['t1'] }, 1, silent, capped(undefined)), /cannot be read/);
+    assert.equal(startRefusal({ role: 'subBossMan', tabs: ['t1'] }, 1, silent, capped(null)), null);
   });
   for (const [platform, as] of Object.entries(PLATFORMS)) {
     it(`is refused before the start in ${platform}, for a Sub Boss Man only`, () => {
@@ -281,8 +281,8 @@ describe('the Leads of one Sub Boss Man', () => {
       const start = `${START} --spec "ROLE: lead-architect"`;
       copy.write('.tmp/sub-boss-man/x/state.md', 'Status: RUNNING\nTabs: term_old, term_new\n');
       copy.live(leads('term_old', 'term_new'));
-      assert.match(reason('sub', start), /Lead Cap Lock/);
-      assert.match(reason('sub', `${START} --task task_1`), /Lead Cap Lock/);
+      assert.match(reason('sub', start), /Cap Lock/);
+      assert.match(reason('sub', `${START} --task task_1`), /Cap Lock/);
       assert.equal(reason('sub', 'orca orchestration task-create --spec-file=lead.md'), '');
       assert.equal(reason('sub', 'git status'), '');
       assert.equal(reason('boss', start), '');

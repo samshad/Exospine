@@ -42,6 +42,10 @@
       }
     }
   },
+  "testing": {
+    "maxFullRuns": 2,
+    "vitestMaxWorkers": 8
+  },
   "throttleMode": "graceful-drain",
   "contextLimits": {
     "warningStepsK": [120, 150, 180, 200, 230, 250, 275, 300],
