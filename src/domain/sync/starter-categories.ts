@@ -1,3 +1,4 @@
+import { isAsShipped } from '../categories/ready-made/as-shipped';
 import { READY_MADE } from '../categories/ready-made/list';
 import type { BackupCategoryRow, BackupData } from '../snapshot/backup-row-schemas';
 import type { DeviceFile } from './device-file';
@@ -18,7 +19,7 @@ const CATEGORY_FIELD = /(categor[a-z]*|parent)_?ids?$/i;
  * count as a use.
  */
 export function namedCategories(
-  data: BackupData,
+  data: Partial<BackupData> & Pick<BackupData, 'categories'>,
   ignoreCategories: ReadonlySet<string> = new Set(),
 ): ReadonlySet<string> {
   const source = {
@@ -38,6 +39,42 @@ export function namedCategories(
   };
   mapFields(source, collect);
   return named;
+}
+
+/**
+ * The local ready-made Categories, still as shipped, that nothing in any source names: the
+ * Large-deletion Brake leaves them out. Sources are this Device, every file and the merge result.
+ */
+export function unusedAsShipped(
+  sources: readonly BackupData[],
+  local: BackupData,
+): ReadonlySet<string> {
+  const unused = new Set(local.categories.filter(isAsShipped).map((row) => row.id));
+  const unname = (data: Parameters<typeof namedCategories>[0]): void => {
+    for (const id of namedCategories(data)) unused.delete(id);
+  };
+  // All but Categories and their copies is read once; those two can free each other.
+  for (const source of sources) {
+    const recently_deleted = source.recently_deleted.filter(
+      (item) => item.item_type !== 'category',
+    );
+    unname({ ...source, categories: [], recently_deleted });
+  }
+  const repeated = sources.map((source) => ({
+    categories: source.categories,
+    copies: source.recently_deleted.filter((item) => item.item_type === 'category'),
+  }));
+  let before: number;
+  do {
+    before = unused.size;
+    for (const { categories, copies } of repeated) {
+      unname({
+        categories: categories.filter((row) => !(unused.has(row.id) && isAsShipped(row))),
+        recently_deleted: copies.filter((item) => !unused.has(item.item_id)),
+      });
+    }
+  } while (unused.size < before);
+  return unused;
 }
 
 /**
