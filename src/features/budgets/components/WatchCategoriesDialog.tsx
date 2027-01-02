@@ -1,3 +1,4 @@
+import { NO_CATEGORIES_FOUND_TEXT } from '@/components/domain/category-search-texts';
 import { ChoiceList } from '@/components/domain/entry-filter/ChoiceList';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -16,7 +17,6 @@ import {
   WATCH_CLEAR_TEXT,
   WATCH_CLOSE_TEXT,
   WATCH_DONE_TEXT,
-  WATCH_NONE_FOUND_TEXT,
   WATCH_SEARCH_LABEL,
   WATCH_TITLE,
 } from '../model/watch-categories';
@@ -68,7 +68,7 @@ function WatchPanel({
       />
       <div className="max-h-64 min-h-0 overflow-y-auto">
         {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{WATCH_NONE_FOUND_TEXT}</p>
+          <p className="text-sm text-muted-foreground">{NO_CATEGORIES_FOUND_TEXT}</p>
         ) : (
           <ChoiceList
             legend={WATCH_TITLE}
