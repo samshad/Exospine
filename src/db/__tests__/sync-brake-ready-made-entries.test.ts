@@ -1,7 +1,7 @@
 /** R37, plan §7: Entries deleted beside unused ready-made Categories, on two Devices. */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { MinorUnits } from '@/domain';
+import type { CategoryId, CivilDate, Entry, MinorUnits } from '@/domain';
 import { readyMadeRows } from '@/domain/sync/__tests__/helpers/ready-made-rows';
 
 import {
@@ -31,10 +31,18 @@ afterEach(() => {
 const SLOW = 120_000;
 
 /** Entry `e007` is of 1007 cents. */
-const spent = (count: number) =>
+const spent = (count: number, filed: Record<string, Partial<Entry>> = {}) =>
   numbered(count).map((id) =>
-    entryStatement(id, 1000, { amount: (1000 + Number(id.slice(1))) as MinorUnits }),
+    entryStatement(id, 1000, {
+      amount: (1000 + Number(id.slice(1))) as MinorUnits,
+      ...filed[id],
+    }),
   );
+const dentist = (day: string): Partial<Entry> => ({
+  categoryId: 'cat-health' as CategoryId,
+  subcategoryId: 'cat-health-dentist' as CategoryId,
+  occurredOn: day as CivilDate,
+});
 const held = (count: number) =>
   numbered(count).map((id) => ({ id, title: id, amount: 1000 + Number(id.slice(1)) }));
 
@@ -53,14 +61,23 @@ const allTen = [
 const tenNames = (device: Device) =>
   Promise.all(allTen.map(async (id) => (await categoryNamed(device, id))?.name));
 
-/** Both hold 30 Entries and the full list; `a` deletes 21 Entries and 10 Categories, `b` looks. */
+/**
+ * Both hold 30 Entries and the full list; `a` deletes 21 Entries and 10 Categories, `b` looks.
+ * `e003`, which goes, and `e025`, which stays, are for the Dentist, each on its own day.
+ */
 async function stopped() {
-  const a = await world.device(fullList(spent(30)));
+  const filed = { e003: dentist('2026-11-03'), e025: dentist('2026-10-25') };
+  const a = await world.device(fullList(spent(30, filed)));
   const b = await world.device(fullList());
   expect(await entries(b)).toEqual(held(30));
   const before = { names: await tenNames(b), money: await moneyOf(b) };
   expect(before.names.filter(Boolean)).toHaveLength(10);
   expect(before.money).toHaveLength(30);
+  const onDentist = { category_id: 'cat-health', subcategory_id: 'cat-health-dentist' };
+  expect(before.money.filter((row) => row.category_id !== null)).toEqual([
+    expect.objectContaining({ id: 'e003', occurred_on: '2026-11-03', ...onDentist }),
+    expect.objectContaining({ id: 'e025', occurred_on: '2026-10-25', ...onDentist }),
+  ]);
   await behindBack(b, async () => {
     await deleteMany(a, numbered(21));
     await deleteCategories(a, ten, 5000);
