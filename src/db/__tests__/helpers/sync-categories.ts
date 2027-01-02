@@ -132,9 +132,12 @@ export const categoryNamed = async (device: Device, id: string) =>
     )
   )[0];
 
-/** What no join may change in an Entry. */
+/** What no join of plan §6 may change in an Entry, its Category and Subcategory included. */
 export const moneyOf = (device: Device) =>
-  device.query('SELECT id, amount, currency, account_id, occurred_on FROM entries ORDER BY id');
+  device.query<{ id: string } & Record<string, string | number | null>>(
+    `SELECT id, amount, currency, account_id, occurred_on, category_id, subcategory_id
+      FROM entries ORDER BY id`,
+  );
 
 /** The check of plan §6 on a Device; empty when all is sound. */
 export const faultsOn = async (device: Device) =>
@@ -146,8 +149,9 @@ export const faultsOn = async (device: Device) =>
   });
 
 /**
- * After a join: all Devices hold the same, sound Categories, every Entry of `money` has what it had,
- * and a second Sync changes nothing anywhere. `money` is `moneyOf` of each Device before the join.
+ * After a join: all Devices hold the same, sound Categories, exactly the Entries of `money`, each
+ * once and with what it had, and a second Sync changes nothing anywhere. `money` is `moneyOf` of
+ * each Device before the join.
  */
 export async function expectSoundJoin(
   world: World,
@@ -155,11 +159,12 @@ export async function expectSoundJoin(
   money: readonly Awaited<ReturnType<typeof moneyOf>>[],
 ) {
   await world.settle();
+  const expected = money.flat().sort((x, y) => (x.id < y.id ? -1 : 1));
   const first = await Promise.all(devices.map(holdings));
   for (const [at, device] of devices.entries()) {
     expect(noticeKinds(device)).not.toContain('brake');
     expect(await faultsOn(device)).toEqual([]);
-    expect(await moneyOf(device)).toEqual(expect.arrayContaining(money.flat()));
+    expect(await moneyOf(device)).toEqual(expected);
     expect(first[at]).toEqual(first[0]);
   }
   await world.settle();

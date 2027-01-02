@@ -1,9 +1,10 @@
 /** What a joining Device of `sync-join-used-categories` holds and does before it first looks at Drive. */
 import { expect } from 'vitest';
 
-import { type CategoryId, type SavedReportId, utcMillis } from '@/domain';
+import { type CategoryId, type Entry, type SavedReportId, utcMillis } from '@/domain';
 import { EMPTY_REPORT_FILTER } from '@/domain/reports/report-filter';
 import { CUSTOM_REPORT_STATE_VERSION, DEFAULT_VIEW_SETTINGS } from '@/domain/reports/report-state';
+import { accountRow } from '@/domain/sync/__tests__/helpers/rows';
 
 import type { Statement } from '../../client/db-client';
 import { createSavedReportStatements } from '../../repositories/saved-reports-repository';
@@ -30,11 +31,23 @@ export const rows = (table: string, ...list: object[]): Statement[] =>
     };
   });
 
-export const spent = (id: string, category: string, sub: string | null = null) =>
+export const spent = (
+  id: string,
+  category: string,
+  sub: string | null = null,
+  over: Partial<Entry> = {},
+) =>
   entryStatement(id, 1000, {
     categoryId: category as CategoryId,
     subcategoryId: sub as CategoryId | null,
+    ...over,
   });
+
+/** A second Account, in USD, for an Entry that is not from Cash in CAD. */
+export const usdCard = rows(
+  'accounts',
+  accountRow({ id: 'usd-card', name: 'US card', currency: 'USD', is_default: 0 }),
+);
 
 export const renamed = (id: string, name: string, at: number): Statement => ({
   sql: 'UPDATE categories SET name = ?, updated_at = ? WHERE id = ?',

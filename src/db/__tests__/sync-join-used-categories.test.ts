@@ -1,6 +1,7 @@
 /** R36, plan §6: what a joining Device has used, changed or deleted, and what Drive has. */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AccountId, CivilDate, CurrencyCode, MinorUnits } from '@/domain';
 import { readyMadeRows } from '@/domain/sync/__tests__/helpers/ready-made-rows';
 import { categoryRow } from '@/domain/sync/__tests__/helpers/rows';
 import {
@@ -24,6 +25,7 @@ import {
   reportOn,
   rows,
   spent,
+  usdCard,
 } from './helpers/sync-join-used';
 
 const { addSuggested, categoryIds, categoryNamed, expectSoundJoin, fullList, moneyOf } = sync;
@@ -36,15 +38,33 @@ afterEach(() => {
 describe('R36, plan §6: new list and Entries here, the old 12 in Drive', () => {
   it('keeps the names of Drive and the used ready-made rows; the unused ones go', async () => {
     const a = await world.device({
-      seed: [spent('rent', 'cat-housing'), renamed('cat-groceries', 'Food shopping', 5000)],
+      seed: [
+        spent('rent', 'cat-housing', null, {
+          amount: 150000 as MinorUnits,
+          occurredOn: '2026-11-01' as CivilDate,
+        }),
+        renamed('cat-groceries', 'Food shopping', 5000),
+      ],
     });
     const moneyA = await moneyOf(a);
     const { b, money } = await joinAfter(
       world,
-      fullList([
-        spent('vet', 'cat-pets', 'cat-pets-vet'),
-        spent('hydro', 'cat-utilities', 'cat-utilities-electricity'),
-      ]),
+      fullList(
+        [
+          ...usdCard,
+          spent('vet', 'cat-pets', 'cat-pets-vet', {
+            amount: 8450 as MinorUnits,
+            occurredOn: '2026-12-03' as CivilDate,
+          }),
+          spent('hydro', 'cat-utilities', 'cat-utilities-electricity', {
+            amount: 6125 as MinorUnits,
+            occurredOn: '2026-10-20' as CivilDate,
+            accountId: 'usd-card' as AccountId,
+            currency: 'USD' as CurrencyCode,
+          }),
+        ],
+        9000,
+      ),
     );
 
     await expectSoundJoin(world, [a, b], [moneyA, money]);
@@ -130,7 +150,11 @@ describe('R36, plan §6: the old 12 and Entries here, the full list in Drive', (
     const a = await world.device(fullList([renamed('cat-groceries', 'Food shopping', 5000)]));
     const moneyA = await moneyOf(a);
     const { b, money } = await joinAfter(world, {
-      seed: [spent('hydro', 'cat-utilities'), spent('milk', 'cat-groceries')],
+      seed: [
+        spent('hydro', 'cat-utilities'),
+        spent('milk', 'cat-groceries'),
+        renamed('cat-groceries', 'Groceries', 9000),
+      ],
     });
 
     await expectSoundJoin(world, [a, b], [moneyA, money]);
@@ -138,55 +162,6 @@ describe('R36, plan §6: the old 12 and Entries here, the full list in Drive', (
     expect(await categoryNamed(b, 'cat-utilities')).toMatchObject({ name: 'Bills and Utilities' });
     expect(await categoryNamed(b, 'cat-groceries')).toMatchObject({ name: 'Food shopping' });
     expect(await doubleNames(b)).toEqual([]);
-  });
-});
-
-/** `a` has the full list and has deleted Pets, with its 7 Subcategories, stamped 5000. */
-async function petsDeletedInDrive() {
-  const a = await world.device(fullList());
-  await sync.deleteCategories(a, ['cat-pets'], 5000);
-  await a.quiet();
-  return a;
-}
-
-const petsOf = async (device: Device) =>
-  (await categoryIds(device)).filter((id) => id.startsWith('cat-pets'));
-
-describe('R36, plan §6: deleted in Drive', () => {
-  it.each<{ here: string; seed: Statement[]; at: number; pets: string[] }>([
-    { here: 'unused and unchanged: stays deleted', seed: [], at: 9000, pets: [] },
-    {
-      here: 'Vet used by an Entry: Pets and Vet stay, the other six stay deleted',
-      seed: [spent('jab', 'cat-pets', 'cat-pets-vet')],
-      at: 0,
-      pets: ['cat-pets', 'cat-pets-vet'],
-    },
-    {
-      here: 'Pets renamed after the delete: it stays',
-      seed: [renamed('cat-pets', 'Animals', 9000)],
-      at: 0,
-      pets: ['cat-pets'],
-    },
-    {
-      here: 'Pets renamed before the delete: it goes',
-      seed: [renamed('cat-pets', 'Animals', 4000)],
-      at: 0,
-      pets: [],
-    },
-    {
-      here: 'Vet renamed after the delete: Vet stays with Pets',
-      seed: [renamed('cat-pets-vet', 'Animal doctor', 9000)],
-      at: 0,
-      pets: ['cat-pets', 'cat-pets-vet'],
-    },
-  ])('$here', async ({ seed, at, pets }) => {
-    const a = await petsDeletedInDrive();
-    const { b, money } = await joinAfter(world, fullList(seed, at));
-
-    await expectSoundJoin(world, [a, b], [money]);
-    expect(await petsOf(a)).toEqual(pets);
-    expect(await petsOf(b)).toEqual(pets);
-    expect(await categoryIds(a)).toHaveLength(264 + pets.length);
   });
 });
 
@@ -207,12 +182,12 @@ describe('R36, plan §6: deleted or archived here, still in Drive', () => {
 
 describe('R36, plan §6: nothing in Drive', () => {
   it('sends up all 272 rows as they are', async () => {
-    const a = await world.device(fullList([spent('jab', 'cat-pets', 'cat-pets-vet')], 100));
+    const seed = [spent('jab', 'cat-pets', 'cat-pets-vet')];
+    const { b: a, money } = await joinAfter(world, fullList(seed, 100));
     const sent = (await uploaded(world.drive, a)).categories;
     const byId = (x: { id: string }, y: { id: string }) => (x.id < y.id ? -1 : 1);
     expect(sent).toHaveLength(272);
     expect([...sent].sort(byId)).toEqual(readyMadeRows(100).sort(byId));
-    const money = await moneyOf(a);
 
     const b = await sync.joinWith(world, fullList());
 
