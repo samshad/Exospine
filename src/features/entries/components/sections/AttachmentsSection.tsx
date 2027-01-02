@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { LoadError } from '@/components/domain';
-import { Button } from '@/components/ui/button';
 import {
   type Attachment,
   type AttachmentAccess,
@@ -11,6 +10,7 @@ import {
 } from '@/domain';
 import { OFFLINE_TEXT } from '@/shared/lib/sync-texts';
 
+import { AddAttachmentControls } from './AddAttachmentControls';
 import { AttachmentRow } from './AttachmentRow';
 import { RemoveAttachmentDialog } from './RemoveAttachmentDialog';
 
@@ -55,8 +55,6 @@ export interface AttachmentsSectionProps {
 export function AttachmentsSection(props: AttachmentsSectionProps) {
   const { storedStatus, stored, removedIds, entryUploads, editorUploads, access } = props;
   const sectionRef = useRef<HTMLDivElement>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const photoButtonRef = useRef<HTMLButtonElement>(null);
 
   const [picking, setPicking] = useState(false);
@@ -90,7 +88,11 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
       nextFocus.target === null
         ? undefined
         : buttons.find((button) => button.dataset.attachmentRemove === nextFocus.target);
-    (targetBtn ?? root.querySelector<HTMLButtonElement>('#entry-add-attachment'))?.focus();
+    (
+      targetBtn ??
+      root.querySelector<HTMLButtonElement>('#entry-add-attachment') ??
+      photoButtonRef.current
+    )?.focus();
   }, [nextFocus]);
 
   const removedSet = new Set(removedIds);
@@ -170,75 +172,20 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
       )}
 
       {access.add.kind !== 'hidden' && (
-        <div className="space-y-2">
-          {canAddNow && picking ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                ref={photoButtonRef}
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => photoInputRef.current?.click()}
-              >
-                {tookPhoto ? 'Take another photo' : 'Photo'}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                File
-              </Button>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                onChange={(event) => {
-                  const files = event.target.files;
-                  if (files !== null && files.length > 0) {
-                    props.onPickFiles(files, true);
-                    setTookPhoto(true);
-                    photoButtonRef.current?.focus();
-                  }
-                  event.target.value = '';
-                }}
-              />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf,.heic,.heif"
-                multiple
-                className="sr-only"
-                onChange={(event) => {
-                  const files = event.target.files;
-                  if (files !== null && files.length > 0) props.onPickFiles(files, false);
-                  event.target.value = '';
-                }}
-              />
-            </div>
-          ) : (
-            <>
-              <Button
-                id="entry-add-attachment"
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={!canAddNow}
-                onClick={() => {
-                  if (canAddNow) setPicking(true);
-                }}
-              >
-                Add attachment
-              </Button>
-              {!canAddNow && addShutReason !== null && (
-                <p className="text-sm text-muted-foreground">{addShutReason}</p>
-              )}
-            </>
-          )}
-        </div>
+        <AddAttachmentControls
+          canAddNow={canAddNow}
+          picking={picking}
+          tookPhoto={tookPhoto}
+          shutReason={addShutReason}
+          photoButtonRef={photoButtonRef}
+          onStartPicking={() => {
+            setPicking(true);
+          }}
+          onPickFiles={props.onPickFiles}
+          onTookPhoto={() => {
+            setTookPhoto(true);
+          }}
+        />
       )}
 
       <div aria-live="polite" className="sr-only">

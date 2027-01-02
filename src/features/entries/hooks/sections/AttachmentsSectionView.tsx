@@ -39,8 +39,10 @@ export function AttachmentsSectionView(props: SectionViewProps<AttachmentsSlice>
   const stored = storedQuery.data ?? [];
   const entryUploads = entryUploadsFor(uploads, entryIds, storedQuery.data);
   const byId = new Map<string, Upload>(uploads.map((upload) => [upload.id, upload]));
+  const entryUploadIds = new Set(entryUploads.map((upload) => upload.id));
   const editorUploads: Upload[] = [];
   for (const id of slice.add) {
+    if (entryUploadIds.has(id)) continue;
     const found = byId.get(id);
     if (found !== undefined) editorUploads.push(found);
   }
