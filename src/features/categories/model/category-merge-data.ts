@@ -9,6 +9,8 @@ export interface CategoryMergeData {
     readonly title: string;
     readonly emptyText: string;
     readonly options: readonly MergeTargetChoice[];
+    /** What a long list of them is searched in. */
+    readonly searchIn: readonly Category[];
   };
   readonly confirm: {
     readonly open: boolean;
