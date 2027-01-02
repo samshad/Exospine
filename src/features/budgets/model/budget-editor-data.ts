@@ -2,6 +2,8 @@ import type {
   Account,
   Book,
   Category,
+  CategoryHelp,
+  CategoryId,
   CategoryKind,
   CivilDate,
   CurrencyCode,
@@ -26,6 +28,16 @@ export interface BudgetEditorData extends WaitingSessionControls {
   readonly books: readonly Book[];
   readonly accounts: readonly Account[];
   readonly categories: readonly Category[];
+  /** What the Category checklist needs; it draws nothing until `ready`. */
+  readonly scopeList: {
+    readonly ready: boolean;
+    readonly help: CategoryHelp;
+    /** The Categories with a Category Limit. */
+    readonly limited: readonly CategoryId[];
+    /** The Subcategories with spending in the current period. */
+    readonly spent: ReadonlySet<CategoryId>;
+    readonly openedPicks: readonly CategoryId[];
+  };
   /** The currencies on offer as pills. */
   readonly currencies: readonly CurrencyCode[];
   /** A saved Budget: its Tracking mode is locked. */
