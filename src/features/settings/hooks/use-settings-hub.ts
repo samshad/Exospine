@@ -6,7 +6,7 @@ import {
   useSetAutoAddTitles,
   useStoragePersistence,
 } from '@/db';
-import { APP_VERSION } from '@/shared/lib/app-version';
+import { VERSION_AND_BUILD } from '@/shared/lib/app-version';
 import { COPY_FAILED_TEXT, copyText } from '@/shared/lib/copy-text';
 import { downloadBackupOrSay } from '@/shared/lib/download-backup-or-say';
 import { toast } from 'sonner';
@@ -96,10 +96,10 @@ export function useSettingsHub({ onResetBookScope }: UseSettingsHubOptions): Set
     onDownloadBackup: () => {
       void downloadBackupOrSay(downloadBackup);
     },
-    version: APP_VERSION,
+    version: VERSION_AND_BUILD,
     onCopyVersion: () => {
-      void copyText(APP_VERSION).then((ok) => {
-        if (ok) toast(`Copied ${APP_VERSION}`);
+      void copyText(VERSION_AND_BUILD).then((ok) => {
+        if (ok) toast(`Copied ${VERSION_AND_BUILD}`);
         else toast.error(COPY_FAILED_TEXT);
       });
     },
