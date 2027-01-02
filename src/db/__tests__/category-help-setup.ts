@@ -1,6 +1,6 @@
 /** A real database in memory with `useCategoryHelp` and the app's own writes mounted (#967). */
 import { day } from '@/domain/__tests__/standard-entry-fixtures';
-import type { BookId, CategoryId, CivilDate, Entry, EntryId } from '@/domain';
+import type { BookId, CategoryId, CivilDate, CurrencyCode, Entry, EntryId } from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 
@@ -60,7 +60,11 @@ export async function openStored(entries: readonly Entry[] = [], rest: readonly 
     drive: openFakeDrive,
   });
   if (result.kind !== 'ready' || client === undefined) throw new Error('database did not start');
-  await client.transaction([...firstRunSeed('CAD' as never), ...entrySeed(entries), ...rest]);
+  await client.transaction([
+    ...firstRunSeed('CAD' as CurrencyCode),
+    ...entrySeed(entries),
+    ...rest,
+  ]);
   return result.database;
 }
 
@@ -78,27 +82,6 @@ export function breakRead(database: Database, match: string) {
     return query(sql, params);
   };
   return { restore, failed: () => failed };
-}
-
-/** Keeps back every read with `match` until `release`. `asked()` counts them. */
-export function holdRead(database: Database, match: string) {
-  const query = database.client.query.bind(database.client);
-  let asked = 0;
-  let open: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  database.client.query = async (sql, params) => {
-    if (sql.includes(match)) {
-      asked += 1;
-      await gate;
-    }
-    return query(sql, params);
-  };
-  const release = () => {
-    open();
-  };
-  return { release, asked: () => asked };
 }
 
 export function mount(database: Database) {

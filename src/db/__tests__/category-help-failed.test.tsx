@@ -1,4 +1,5 @@
 /** What the Category choice knows when a read of the use of Categories fails (#967, R13, R22). */
+import type { BookId } from '@/domain';
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,6 @@ import {
   BOOKS_READ,
   breakRead,
   COUNT_READ,
-  holdRead,
   mount,
   openStored,
   pause,
@@ -16,6 +16,7 @@ import {
   used,
   WAIT,
 } from './category-help-setup';
+import { holdReads } from './helpers/hold-reads';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -86,7 +87,7 @@ describe('a later read that fails after a good one', () => {
   });
 
   it('the Books, last read with a business Book: still one (R22)', async () => {
-    const app = mount(await openStored(stored, storedBooks({ ...studio, id: 'first' as never })));
+    const app = mount(await openStored(stored, storedBooks({ ...studio, id: 'first' as BookId })));
     await app.settled();
     const books = breakRead(app.database, BOOKS_READ);
 
@@ -130,65 +131,78 @@ describe('ready', () => {
     ['the Books', BOOKS_READ, COUNT_READ],
   ])('is false while %s alone is still being read', async (_n, held, other) => {
     const database = await openStored(stored, storedBooks(studio));
-    const slow = holdRead(database, held);
-    const fast = holdRead(database, other);
+    const slow = holdReads(database.client, held);
+    const fast = holdReads(database.client, other);
     const app = mount(database);
     await waitFor(() => {
-      expect(slow.asked()).toBeGreaterThan(0);
-      expect(fast.asked()).toBeGreaterThan(0);
+      expect(slow.held.count).toBeGreaterThan(0);
+      expect(fast.held.count).toBeGreaterThan(0);
     }, WAIT);
     await pause();
     expect(app.read().ready).toBe(false);
 
-    fast.release();
+    fast.open();
     await waitFor(() => {
       expect(app.queryClient.isFetching()).toBe(1);
     }, WAIT);
     await pause();
     expect(app.read().ready).toBe(false);
 
-    slow.release();
+    slow.open();
     await app.settled();
     expect(seen(app.read())).toEqual({ ready: true, ...COUNTED, hasBusinessBook: true });
   });
 
   it.each([
-    ['the count has failed and the Books are', COUNT_READ, BOOKS_READ],
-    ['the Books have failed and the count is', BOOKS_READ, COUNT_READ],
-  ])('is false while %s still being read', async (_n, broken, held) => {
+    [
+      'the count has failed and the Books are',
+      COUNT_READ,
+      BOOKS_READ,
+      { ...UNKNOWN, hasBusinessBook: false },
+    ],
+    [
+      'the Books have failed and the count is',
+      BOOKS_READ,
+      COUNT_READ,
+      { ...COUNTED, hasBusinessBook: true },
+    ],
+  ])('is false while %s still being read', async (_n, broken, held, after) => {
     const database = await openStored(stored);
-    const slow = holdRead(database, held);
+    const slow = holdReads(database.client, held);
     const failing = breakRead(database, broken);
     const app = mount(database);
     await waitFor(() => {
-      expect(slow.asked()).toBeGreaterThan(0);
+      expect(slow.held.count).toBeGreaterThan(0);
       expect(failing.failed()).toBeGreaterThan(0);
       expect(app.queryClient.isFetching()).toBe(1);
     }, WAIT);
     await pause();
     expect(app.read().ready).toBe(false);
 
-    slow.release();
+    slow.open();
     await app.settled();
+    await waitFor(() => {
+      expect(seen(app.read())).toEqual({ ready: true, ...after });
+    }, WAIT);
   });
 
   it('stays true while both are read again after good reads', async () => {
     const app = mount(await openStored(stored));
     await app.settled();
-    const count = holdRead(app.database, COUNT_READ);
-    const books = holdRead(app.database, BOOKS_READ);
+    const count = holdReads(app.database.client, COUNT_READ);
+    const books = holdReads(app.database.client, BOOKS_READ);
 
     // Not awaited: it ends only when the held reads have answered.
     void app.queryClient.invalidateQueries();
     await waitFor(() => {
-      expect(count.asked()).toBeGreaterThan(0);
-      expect(books.asked()).toBeGreaterThan(0);
+      expect(count.held.count).toBeGreaterThan(0);
+      expect(books.held.count).toBeGreaterThan(0);
     }, WAIT);
     await pause();
 
     expect(seen(app.read())).toEqual({ ready: true, ...COUNTED, hasBusinessBook: false });
-    count.release();
-    books.release();
+    count.open();
+    books.open();
     await app.settled();
   });
 
@@ -201,16 +215,19 @@ describe('ready', () => {
     const app = mount(database);
     await app.settled();
     broken.restore();
-    const again = holdRead(database, match);
+    const again = holdReads(database.client, match);
 
     void app.queryClient.invalidateQueries();
     await waitFor(() => {
-      expect(again.asked()).toBeGreaterThan(0);
+      expect(again.held.count).toBeGreaterThan(0);
     }, WAIT);
     await pause();
 
     expect(app.read().ready).toBe(true);
-    again.release();
+    again.open();
     await app.settled();
+    await waitFor(() => {
+      expect(seen(app.read())).toEqual({ ready: true, ...COUNTED, hasBusinessBook: false });
+    }, WAIT);
   });
 });
