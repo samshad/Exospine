@@ -22,12 +22,26 @@ const AREAS = [
     routes: ['entries', 'entries/:entryId'],
     feature: 'entries',
     main: 'EntriesPage.tsx',
-    edit: ['EntryEditor.tsx', 'hooks/use-entry-editor.ts', 'hooks/entry-submit.ts', 'useSaveEntry'],
-    editMore: ['hooks/use-transfer-editor.ts', 'useSaveTransfer', 'hooks/sections/registry.ts'],
+    edit: ['EntryEditor.tsx', 'hooks/use-entry-editor.ts', 'useSaveEntry'],
+    editMore: [
+      'hooks/entry-submit.ts',
+      'hooks/use-transfer-editor.ts',
+      'useSaveTransfer',
+      'hooks/sections/registry.ts',
+    ],
     domain: ['entries'],
     rules: ['entry.ts', 'entry-validation.ts', 'transfer.ts', 'entry-filter.ts', 'counting.ts'],
-    sql: ['entr', 'filtered-', 'linked-', 'selection-', 'transfer-', 'bulk-'],
-    hooks: ['useFilteredEntries', 'useEntryPages', 'useDeleteEntry', 'useBulkEdit'],
+    sql: [
+      'entr',
+      'filtered-',
+      'linked-',
+      'selection-',
+      'transfer-',
+      'bulk-',
+      'repeat-',
+      'totals-row',
+    ],
+    hooks: ['useFilteredEntries', 'useDeleteEntry', 'useBulkEdit'],
     reuse: ['EntryRow', 'EntryFilterBar', 'directionFor', 'filterToSearch'],
   },
   {
@@ -37,7 +51,7 @@ const AREAS = [
     main: 'ScheduledPage.tsx',
     domain: ['schedule'],
     rules: ['recurrence.ts', 'resolution.ts', 'auto-pay.ts', 'batch-pay.ts'],
-    sql: ['schedule-', 'repeat-'],
+    sql: ['schedule-'],
     hooks: ['useWaitingEntries', 'useResolve', 'useAutoPayRun'],
     reuse: ['dueDateOf', 'nextDueOn', 'resolutionBlock', 'repeatText'],
   },
@@ -71,26 +85,36 @@ const AREAS = [
     routes: ['settings/categories', 'settings/saved-titles'],
     feature: 'categories',
     main: 'ManageCategoriesPage.tsx',
-    edit: ['CategoryEditor.tsx', 'hooks/use-category-save.ts', 'useSaveCategory'],
+    edit: [
+      'CategoryEditor.tsx',
+      'hooks/use-category-editor.ts',
+      'hooks/use-category-save.ts',
+      'useSaveCategory',
+    ],
     editMore: ['hooks/use-saved-title-editor.ts', 'useUpdateSavedTitle'],
     domain: ['categories', 'saved-titles'],
     rules: ['category.ts', 'category-choices.ts', 'category-help.ts', 'category-merge.ts'],
     sql: ['categor', 'saved-titles-'],
     hooks: ['useCategories', 'useCategoryHelp', 'useMergeCategory', 'useSavedTitles'],
     search: ['CategorySearch', 'CategorySearchField', 'useCategorySearch', 'searchCategories'],
-    reuse: ['CategoryPicker', 'CategoryIcon', 'categoryPathLabel', 'subcategoriesOf'],
+    reuse: ['CategoryPicker', 'CategoryPictureMark', 'categoryPathLabel', 'subcategoriesOf'],
   },
   {
     name: 'Budgets',
     routes: ['plan/budgets', 'plan/budgets/:budgetId'],
     feature: 'budgets',
     main: 'BudgetsManagePage.tsx',
-    edit: ['BudgetEditor.tsx', 'hooks/use-budget-editor.ts', 'useCreateBudget'],
+    edit: [
+      'BudgetEditor.tsx',
+      'hooks/use-budget-editor.ts',
+      'hooks/use-budget-saves.ts',
+      'useCreateBudget',
+    ],
     editMore: ['useUpsertLimit'],
     domain: ['budgets'],
     rules: ['budget.ts', 'period.ts', 'counting.ts', 'progress.ts', 'category-limits.ts'],
     sql: ['budget'],
-    hooks: ['useBudgets', 'useBudgetTotals', 'useBudgetLimits'],
+    hooks: ['useBudgets', 'useBudgetTotals', 'useBudget'],
     reuse: ['ProgressMeter', 'periodAt', 'budgetProgress'],
   },
   {
@@ -120,13 +144,19 @@ const AREAS = [
     sql: ['loan'],
     hooks: ['useLoans', 'useLoan', 'useLoanTotals', 'useUndoLoanAction'],
     reuse: ['loanPartOf', 'loanRemaining', 'isWaitingInstallment', 'splitInstallments'],
+    note: '`useCreateLoan` saves a new Loan, `useSaveLoan` an edited one.',
   },
   {
     name: 'Reports',
     routes: ['reports', 'reports/custom', 'reports/saved'],
     feature: 'reports',
     main: 'ReportsHub.tsx',
-    edit: ['CustomReport.tsx', 'hooks/use-save-report.ts', 'useCreateSavedReport'],
+    edit: [
+      'CustomReport.tsx',
+      'hooks/use-custom-report.ts',
+      'hooks/use-save-report.ts',
+      'useCreateSavedReport',
+    ],
     domain: ['reports'],
     rules: ['report-policy.ts', 'report-filter.ts', 'report-totals.ts', 'saved-report.ts'],
     sql: ['report-', 'saved-report'],
@@ -144,7 +174,7 @@ const AREAS = [
     rules: ['entry-tax.ts', 'tax-rate.ts', 'tax-filing.ts', 'filed-return.ts', 'tax-return.ts'],
     sql: ['tax-'],
     hooks: ['useTaxRates', 'useTaxFilings', 'useTaxPaid', 'useTaxEnabled'],
-    reuse: ['TaxPart', 'TaxRatePicker', 'inclusiveTax', 'formatTaxRate', 'askFiledReturn'],
+    reuse: ['TaxPart', 'inclusiveTax', 'formatTaxRate'],
     note: 'The Tax Report screen is `src/features/reports/TaxReport.tsx`.',
   },
   {
@@ -154,7 +184,7 @@ const AREAS = [
     main: 'OverviewScreen.tsx',
     sql: ['any-entries-', 'day-totals-', 'month-totals-', 'recent-entries-'],
     hooks: ['useMonthTotals', 'useDayTotals', 'useRecentEntries'],
-    reuse: ['OverviewCard'],
+    reuse: ['PlanningCard', 'OverviewCard'],
     note: 'Cards of other features are put in by `src/app/overview/OverviewComposed.tsx`.',
   },
   {
@@ -164,7 +194,7 @@ const AREAS = [
     main: 'RecentlyDeletedPage.tsx',
     domain: ['recently-deleted'],
     rules: ['bundle.ts', 'restore-check.ts', 'restore-repair.ts', 'retention.ts'],
-    sql: ['recently-deleted-', 'restore', 'repaired-', 'lost-links'],
+    sql: ['recently-deleted-', 'restore', 'repaired-', 'lost-links', 'category-limits-back'],
     hooks: ['useRecentlyDeleted', 'useRestoreItem', 'useUndoGroup'],
     reuse: ['buildDeleteBundle', 'nextStamp', 'runDelete', 'showUndoToast'],
   },
@@ -193,12 +223,12 @@ const AREAS = [
       ['Backup format v1', 'src/domain/snapshot', ['backup-schema.ts', 'backup-row-specs.ts']],
       ['Write and restore', 'src/db/snapshot', ['export-snapshot.ts', 'restore-snapshot.ts']],
     ],
-    reuse: ['CsvButton', 'serializeCsvRows', 'canonicalizeBackupData'],
+    reuse: ['CsvButton', 'serializeCsvRows'],
   },
   {
     name: 'Sync and sign-in',
     feature: 'sync',
-    main: 'SignInHubSlot.tsx',
+    main: 'SignInPageSlot.tsx',
     domain: ['sync'],
     rules: ['merge.ts', 'currency-merge.ts', 'first-join.ts', 'epoch.ts', 'status.ts'],
     sql: ['sync-'],
@@ -208,7 +238,7 @@ const AREAS = [
       ['Session', 'src/db/session', ['session-service.ts', 'access-token.ts']],
       ['Login server', 'servers/login', ['handler.ts', 'callback.ts', 'refresh.ts']],
     ],
-    reuse: ['mergeDevices', 'derivedInstallmentId'],
+    reuse: ['mergeDevices'],
   },
 ];
 
@@ -230,31 +260,41 @@ const ENGINE = [
 /** Repository files that serve every area. */
 const SHARED_SQL = [
   ...['sql-fragment', 'table-columns', 'row-snapshot', 'guarded-delete-', 'marker-', 'reorder-'],
-  ...['usage-', 'merge-guard', 'json-guards', 'totals-row', 'book-scope-sql', 'counted-amount-sql'],
+  ...[
+    'usage-',
+    'merge-guard',
+    'json-guards',
+    'loan-guards',
+    'book-scope-sql',
+    'counted-amount-sql',
+  ],
 ];
 
 /** The helpers most worth reusing: `[what for, names]`. */
 const REUSE = [
-  ['Show money', ['MoneyAmount', 'formatMoneyDisplay', 'useFormatting', 'totalAmountText']],
+  [
+    'Show money',
+    ['MoneyAmount', 'formatMoneyDisplay', 'useFormatting', 'totalAmountText', 'TooLargeNotice'],
+  ],
   ['Type money', ['AmountInput', 'evaluateAmountExpression', 'parseAmount', 'amountMessage']],
   [
     'Add and round money',
     ['addToSum', 'totalFromSum', 'isTooLarge', 'divideRoundHalfAwayFromZero'],
   ],
-  ['Today (live in a screen)', ['useDeviceToday', 'useOpenedOnToday', 'deviceNow']],
+  ['Today (live in a screen)', ['useDeviceToday', 'useOpenedOnToday']],
   ['Dates', ['formatCivilDate', 'compareCivilDates', 'addDays', 'addMonths', 'periodOf']],
   ['Date and period fields', ['DateField', 'CivilDateInput', 'PeriodPicker', 'MonthStepper']],
-  ['Load states', ['loadState', 'foldQueryStatus', 'LoadError', 'TooLargeNotice']],
+  ['Load states', ['loadState', 'foldQueryStatus', 'LoadError']],
   ['Editors', ['EditorDialog', 'useEditorSession', 'runSave', 'DiscardDialog']],
   ['Form fields', ['TextField', 'SelectField', 'NoteField', 'MoreOptions']],
   ['Press only once', ['useWriteOnce', 'guardSecondPress', 'OwnPressButton']],
-  ['Lists', ['ReorderList', 'useHeldOrder', 'useLoadMoreSentinel']],
+  ['Lists', ['ReorderList', 'useHeldOrder']],
   ['Save failures', ['toastIfNotKept', 'isRetryingSave', 'KeptLine']],
   ['Database writes', ['useReadThenWrite', 'usePlannedWrite', 'saveThroughTracker', 'saveKeys']],
   ['Refresh after a write', ['LEDGER_REFRESH', 'BIN_REFRESH', 'queryKeys']],
-  ['Build SQL', ['wherePart', 'joinFragments', 'placeholders', 'gated', 'scopeFragment']],
-  ['Plain helpers', ['ok', 'err', 'oneOf', 'nameKey', 'bySortOrder']],
-  ['Ids and addresses', ['newId', 'newEntryId', 'entryPath', 'modalState', 'lazyRoute']],
+  ['Build SQL', ['wherePart', 'joinFragments', 'placeholders', 'scopeFragment']],
+  ['Plain helpers', ['ok', 'err', 'oneOf', 'nameKey', 'bySortOrder', 'deviceNow']],
+  ['Ids and addresses', ['newId', 'newEntryId', 'entryPath', 'lazyRoute']],
 ];
 
 const faults = [];
@@ -385,7 +425,9 @@ function areaText(area) {
   );
   const domains = (area.domain ?? []).map((name) => `src/domain/${name}`);
   const mainSql = (repositories.get(area.name) ?? []).filter((name) =>
-    /(s-repository|-query|-queries)$|^(filtered|linked)-/.test(name),
+    /(s-repository|-query|-queries)$|^(filtered|linked)-|^(custom-currency|loan-save|recently-deleted|tax-settlement)-repository$/.test(
+      name,
+    ),
   );
   const restSql = area.sql
     .filter((start) =>
