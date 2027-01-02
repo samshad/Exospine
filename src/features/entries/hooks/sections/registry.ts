@@ -1,3 +1,4 @@
+import { AttachmentsSectionView } from './AttachmentsSectionView';
 import { BudgetSectionView } from './BudgetSectionView';
 import { GoalSectionView } from './GoalSectionView';
 import { LoanSectionView } from './LoanSectionView';
@@ -6,6 +7,7 @@ import { NoteSection } from '../../components/sections/NoteSection';
 import { ResolutionBar } from '../../components/sections/ResolutionBar';
 import { ScheduleSection } from '../../components/sections/ScheduleSection';
 import { TaxSection } from '../../components/sections/TaxSection';
+import { attachmentsSection } from '../../model/sections/attachments';
 import { budgetSection } from '../../model/sections/budget';
 import { equivalentSection } from '../../model/sections/equivalent';
 import { goalSection } from '../../model/sections/goal';
@@ -22,6 +24,7 @@ import { type AnyEditorSection, section } from './editor-section';
  * ADR 0027; docs/ROADMAP.md "The Entry editor".
  */
 export const EDITOR_SECTIONS: readonly AnyEditorSection[] = [
+  section(attachmentsSection, AttachmentsSectionView),
   section(budgetSection, BudgetSectionView),
   section(equivalentSection, EquivalentSection),
   section(goalSection, GoalSectionView),
