@@ -77,6 +77,4 @@ For the 5-hour and the weekly limit alike: stop the errored worker, write the ac
 - After a merge (`gh pr merge`), run the `dev` sync through release-security, then architect, and go on with `queuedIssues`.
 - At `expiresAt` or their return, go back to Default Mode and sum up every decision, override, merge and parked item.
 
-**Pull requests to `next`**, in both modes: you merge them by `AGENTS.md`, "Who merges", and have `dev` synced; ask the Owner only for what touches saved money data, sign-in or privacy.
-
-**Default Mode:** for `master`, when OpenBot says a pull request is green but only the Owner can merge, ask the Owner.
+**Default Mode:** when OpenBot says a pull request is green but only the Owner can merge, ask the Owner.

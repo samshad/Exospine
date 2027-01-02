@@ -11,20 +11,20 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `specialist`. C
 ## Ownership
 
 - Yours: the release gate, pull requests, worktree and branch hygiene, `.github/workflows/**`, `public/_headers`, `public/privacy.html`, `public/robots.txt`, `scripts/headers.test.mjs`. CI or security policy changes need the Owner's yes.
-- Never patch app code or tests: every `FIX` finding goes to Boss Man. Never merge into `master` or `next`.
+- Never patch app code or tests: every `FIX` finding goes to Boss Man. Never merge into `master`.
 - Never comment on a pull request or issue: push commits and update the body, so OpenBot reviews again. Give a needed comment to Boss Man.
 
 ## Before the pull request (every step)
 
 1. **Sync:** merge `origin/master` into `spec/<slug>` (stacked branches: `docs/DELIVERY.md` §7).
 2. **Whole-branch reviews** by fresh `specialist` Workers on `origin/master...HEAD`:
-   - Standards and Spec: two in parallel, with the `code-review` skill. If the Lead's review of the feature already covers every commit since the base, take its report and review only what came after it. Never for what touches saved money data.
+   - Standards and Spec: two in parallel, with the `code-review` skill.
    - Security and privacy: XSS and sanitizing, headers and CSP, storage and backup integrity, sign-in and secrets, user data leaving the app.
    - Drift: renamed or moved shared names, duplicates in sibling tickets, `docs/srs/`, ADRs.
 3. **Protected paths:** `git diff --name-only origin/master..HEAD` shows no protected workflow file and nothing under `docs/srs/`.
 4. **App only:** `scripts/check-app-only.mjs` exits 0 in the integration worktree.
 5. **Co-authors:** run `node scripts/check-trailers.mjs <worktree>` from the main checkout, and see that `git log --format='%h %(trailers:key=Co-authored-by,valueonly,separator=%x2C)' origin/master..HEAD` has no agent commit without them.
-6. **Full check:** for a pull request to `next`, CI on the newest commit is the full check; locally run `npm run typecheck` and `npm run build:strict` after the sync. For one to `master`, `npm run check` and `npm run build:strict` pass on the exact tip. In both cases the main chunk stays under the limit in `main-modules-baseline.json`.
+6. **Full check:** `npm run check` and `npm run build:strict` pass on the exact tip, and the main chunk stays under the limit in `main-modules-baseline.json`.
 7. **Body** with the `pr` skill: new texts from `{notes}/non-spec-texts.md`, an `OPEN:` checklist of follow-ups, and nothing private (no `.tmp/` paths, co-author lines or worker notes).
 8. Get Boss Man's sign-off, push, open the pull request to `master`, publish review reports to the PR Artifacts tab if asked, watch CI and the OpenBot reviewers.
 

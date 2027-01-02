@@ -70,16 +70,9 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 
 ## Checks
 
-- **Builders** (`lead-core-data`, `lead-frontend-ux`, `implementer`) write and edit **zero tests**. On every task branch and merge into `spec/<slug>` they run: `npm run typecheck`, `npx eslint <changed>`, `npx prettier --check <changed>`, `npm run check:text-once`, `npm run check:sql` (if SQL changed), `npm run dupes`, `npm run build:strict`, and the **existing tests of the touched part**: those of the changed code and of every screen or list that shows it, which the Lead names in the brief.
-- **A red existing test:** if the ticket did not mean to change that behaviour, repair the code. If it did, leave the test alone and pass the exact failure up; `lead-qa-verification` updates it blind.
+- **Builders** (`lead-core-data`, `lead-frontend-ux`, `implementer`) write, edit and run **zero tests**. On every task branch and merge into `spec/<slug>` they run: `npm run typecheck`, `npx eslint <changed>`, `npx prettier --check <changed>`, `npm run check:text-once`, `npm run check:sql` (if SQL changed), `npm run dupes`, `npm run build:strict`.
 - **Type errors only inside test files** after an intended signature change: do not touch the tests. Pass the exact errors up; `lead-qa-verification` updates the tests blind.
-- **Full checks on the way to `next`** go in rounds; building goes on meanwhile:
-  - **Each pull request to `next`:** the full CI on GitHub, on the newest commit, is its full check. Locally only the Builder checks run.
-  - **A whole feature is built:** QA does one full round: the new blind tests, the browser walks and the full `npm run check`. All repairs are made together, then the check runs again. Until then the feature is not done, even if its parts are merged.
-  - **Before go-live:** one last full check of everything.
-- **A pull request to `master`:** QA and Release run the full `npm run check` in the code worktree before it and after every `origin/master` merge or review fix.
-- **A full check** means zero errors and zero warnings. Never report success on a failing check.
-- **Our own reviews** (`specialist`): what touches saved money data (Sync, deletion, Backups, migrations, any other write of it) every time, before its merge into `spec/<slug>`. Screens and small things once per feature. OpenBot reviews every pull request.
+- **QA and Release** run the full `npm run check` in the code worktree before a pull request and after every `origin/master` merge or review fix: zero errors, zero warnings. Never report success on a failing check.
 - **Run every test command through the runner**, from the folder you test: `node "<main checkout>/.agents/test-run.mjs" npm run check`, or with `npx vitest run <files>`, `npx playwright test <file>` or `node .tmp/<walk>.mjs`. It waits while too many full runs are at work, so start it in the background, and only once. `--quick` before `node` is only for a look at one screen.
 - Never run `npm run check`, `npm run format` or `npm run lint:fix` in the main checkout. Checks on `dev` and the shorter checks: `docs/DELIVERY.md` §8.
 
@@ -94,17 +87,15 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 
 Until the Owner says "go live", all new work collects on `next`; `master` stays as the users have it.
 
-- **Wherever a rule, skill, brief or check names `master` or `origin/master` as the base of code work, read `next` or `origin/next`:** branches are cut from it, synced with it, compared with it, and their pull requests go to it. After a merge, `dev` takes `origin/next`. Hard Red Lines are the same for both; checks and reviews: "Checks"; merging: "Who merges".
-- **Small tickets side by side:** 3 or 4 at once, if they share no files, within the caps.
+- **Wherever a rule, skill, brief or check names `master` or `origin/master` as the base of code work, read `next` or `origin/next`:** branches are cut from it, synced with it, compared with it, and their pull requests go to it. After a merge, `dev` takes `origin/next`. Reviews, checks, merge rules and Hard Red Lines are the same for both.
 - **Urgent repair of the live app:** branch from `master`, pull request to `master`, and only on the Owner's word. Right after it, a pull request brings `master` into `next`, merged with a merge commit, never squashed.
-- **Go live:** only the Owner decides when, and merges the pull request from `next` to `master` themselves, also in Away Mode. No agent opens it unasked. The app version goes up once, there. Afterwards `next` is made anew from `master`; GitHub protects it against deletion and overwriting, so the Owner lifts that for it.
+- **Go live:** only the Owner decides when, and merges the pull request from `next` to `master` themselves, also in Away Mode. No agent opens it unasked. The app version goes up once, there. Afterwards `next` is made anew from `master`.
 - Never commit to `next` directly.
 
-### Who merges
+### Who merges into `master`
 
-- **Into `next`:** Boss Man, also with the Owner present, once Code and Security Review and CI passed on the newest commit, current `origin/next` is inside, and there is no draft or "wait". What touches saved money data, sign-in or privacy, the Owner merges.
-- **Into `master`, Owner present:** the Owner or OpenBot's PR Merger, which needs Code and Security Review and CI passed on the newest commit, current `origin/master` inside, and no draft or "wait".
-- **Into `master`, Away Mode** (only the Owner switches it on): Boss Man may clear non-major blockers and merge a fully green pull request if no Hard Red Line is touched. No other agent ever merges.
+- **Owner present:** the Owner or OpenBot's PR Merger, which needs Code and Security Review and CI passed on the newest commit, current `origin/master` inside, and no draft or "wait".
+- **Away Mode** (only the Owner switches it on): Boss Man may clear non-major blockers and merge a fully green pull request if no Hard Red Line is touched. No other agent ever merges.
 - **Hard Red Lines** always wait for the Owner, unless that pull request is in `awayMode.preApprovedPrs`:
   1. Deleting or rewriting users' saved financial data, or breaking Backup format v1.
   2. Sending user data to a new server or service, or changing sign-in or secrets.

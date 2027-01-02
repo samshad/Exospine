@@ -1,6 +1,6 @@
 ---
 name: lead-core-data
-description: "Tier 2 Core & Data Lead (Depth 1). Owns src/domain/, src/db/, src/shared/, and root app/build configs. Delegates code to Implementers (write zero tests), reviews with read-only Specialists, and merges --no-ff into spec/<slug>."
+description: "Tier 2 Core & Data Lead (Depth 1). Owns src/domain/, src/db/, src/shared/, and root app/build configs. Delegates code to Implementers (zero tests), reviews with read-only Specialists, and merges --no-ff into spec/<slug>."
 disable-model-invocation: true
 ---
 
@@ -24,9 +24,8 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `implementer`, 
 
 ## Review and merge
 
-1. Every brief names the existing test files of the touched part: of the changed code and of each screen or list that shows it. Type and behaviour changes that turn them red on purpose go to Boss Man for QA.
-2. What touches saved money data (Sync, deletion, Backups, migrations, any other write of it): after every commit on `task/<slug>`. Other small things: once per feature, over all its tasks. A fresh `specialist` reviews standards, spec, tricks against the duplicate check, and duplicates in sibling tickets (`git diff origin/master...<branch>`).
-3. Trial-merge in a detached worktree, run the Builder checks, then merge `--no-ff` into `spec/<slug>`: what touches saved money data only after its `PASS`; the rest may merge first, but no pull request opens before the review of the feature is a `PASS`. Never commit fixes directly on `spec/<slug>`.
-4. If `build:strict` fails only on kB, report it to Boss Man.
-5. Before Frontend starts, a `specialist` runs a Spec review of the contract changes and money paths.
-6. Check the co-author lines (`node scripts/check-trailers.mjs <worktree>`), remove merged task worktrees, update `run-state.md`, report the evidence.
+1. After the commit on `task/<slug>`, a fresh `specialist` reviews standards, spec, tricks against the duplicate check, and duplicates in sibling tickets (`git diff origin/master...<branch>`).
+2. Only after `PASS`: trial-merge in a detached worktree, then merge `--no-ff` into `spec/<slug>`. Never commit fixes directly on `spec/<slug>`.
+3. If `build:strict` fails only on kB, report it to Boss Man.
+4. Before Frontend starts, a `specialist` runs a Spec review of the contract changes and money paths.
+5. Check the co-author lines (`node scripts/check-trailers.mjs <worktree>`), remove merged task worktrees, update `run-state.md`, report the evidence.

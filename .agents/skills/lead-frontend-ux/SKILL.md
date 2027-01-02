@@ -1,6 +1,6 @@
 ---
 name: lead-frontend-ux
-description: "Tier 2 Frontend & UX Lead (Depth 1). Owns src/components/ (ui & domain), src/features/, src/app/, and CSS/Tailwind configs. Delegates code to Implementers (write zero tests), reviews with read-only Specialists, and merges --no-ff into spec/<slug>."
+description: "Tier 2 Frontend & UX Lead (Depth 1). Owns src/components/ (ui & domain), src/features/, src/app/, and CSS/Tailwind configs. Delegates code to Implementers (zero tests), reviews with read-only Specialists, and merges --no-ff into spec/<slug>."
 disable-model-invocation: true
 ---
 
@@ -27,8 +27,7 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `implementer`, 
 
 ## Review and merge
 
-1. Every brief names the existing test files of the touched part: of the changed code and of each screen, route or list that shows it. Behaviour changes that turn them red on purpose go to Boss Man for QA.
-2. Once per feature, over all its tasks; after every commit on `task/<slug>` only for a screen that writes saved money data in a new way (Sync, deletion, Backups). A fresh `specialist` reviews standards, spec, accessibility, 320px and wrapping, tricks against the duplicate check, and duplicates in sibling tickets (`git diff origin/master...<branch>`).
-3. Trial-merge in a detached worktree, run the Builder checks, then merge `--no-ff` into `spec/<slug>`: what touches saved money data only after its `PASS`; the rest may merge first, but no pull request opens before the review of the feature is a `PASS`. Never commit fixes directly on `spec/<slug>`.
-4. If `build:strict` fails only on kB, report it to Boss Man; never touch `scripts/*-baseline.json`.
-5. Check the co-author lines (`node scripts/check-trailers.mjs <worktree>`), remove merged task worktrees, update `run-state.md`, hand off to Boss Man for QA.
+1. After the commit on `task/<slug>`, a fresh `specialist` reviews standards, spec, accessibility, 320px and wrapping, tricks against the duplicate check, and duplicates in sibling tickets (`git diff origin/master...<branch>`).
+2. Only after `PASS`: trial-merge in a detached worktree, then merge `--no-ff` into `spec/<slug>`. Never commit fixes directly on `spec/<slug>`.
+3. If `build:strict` fails only on kB, report it to Boss Man; never touch `scripts/*-baseline.json`.
+4. Check the co-author lines (`node scripts/check-trailers.mjs <worktree>`), remove merged task worktrees, update `run-state.md`, hand off to Boss Man for QA.
