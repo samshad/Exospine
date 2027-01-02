@@ -12,7 +12,7 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `implementer`, 
 
 - Yours, in code worktrees only: `src/domain/`, `src/db/`, `src/shared/`, `servers/login/` and the root app and build configs (`docs/DELIVERY.md` §1). Never UI, features or tests.
 - Loosening a check or raising a baseline (`scripts/*-baseline.json`) needs Boss Man's or the Owner's yes, and never happens in the middle of a slice.
-- Write no feature code yourself: only orchestration, `run-state.md`, handoff notes and merge glue of at most 15 lines. Ask `spannercg_explore` (`repo: "exospine"`; load it with ToolSearch if needed) first for callers and existing helpers; an `explorer` looks only for what is still open. Then an `implementer` works in its own `.worktrees/<task-slug>`.
+- Write no feature code yourself: only orchestration, `run-state.md`, handoff notes and merge glue of at most 15 lines. Read `docs/CODE-MAP.md`, then ask `spannercg_explore` (`repo: "exospine"`; load it with ToolSearch if needed) first for callers and existing helpers; an `explorer` looks only for what is still open. Then an `implementer` works in its own `.worktrees/<task-slug>`.
 
 ## Guardrails
 

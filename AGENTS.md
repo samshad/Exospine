@@ -5,7 +5,7 @@ Each rule stands in one place. Read only what your role needs, when you need it:
 - **Boss Man, Sub Boss Man:** the `bossman` or `subbossman` skill.
 - **Lead:** `.agents/skills/<lead>/SKILL.md`, then [`docs/agents/orchestration.md`](docs/agents/orchestration.md).
 - **Worker:** `.agents/agents/<worker>/agent.md`, then only what the brief lists.
-- **Before writing code:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Ownership, pipeline, branches: [`docs/DELIVERY.md`](docs/DELIVERY.md). Specs and contract map: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- **Before writing code:** [`docs/CODE-MAP.md`](docs/CODE-MAP.md) (where things are, what to reuse; not for blind QA), then [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Ownership, pipeline, branches: [`docs/DELIVERY.md`](docs/DELIVERY.md). Specs and contract map: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Every cap, limit, retry, timer and model:** [`.agents/workflow.config.json`](.agents/workflow.config.json). Name the setting, never copy its value.
 - `docs/srs/` is the product spec: **never edit, move or reformat it.** Its "Default" answers are final unless your ticket overrides them; do not ask again.
 

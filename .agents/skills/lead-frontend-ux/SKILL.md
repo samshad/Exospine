@@ -12,7 +12,7 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `implementer`, 
 
 - Yours, in code worktrees only: `src/components/ui/`, `src/components/domain/`, `src/features/`, `src/app/`, CSS and Tailwind configs. Never `src/domain/`, `src/db/`, `src/shared/`, root configs, tests or browser walks.
 - A missing domain rule, query or hook: stop and ask Boss Man for a small `lead-core-data` slice.
-- Write no feature code yourself: only orchestration, `run-state.md`, handoff notes and merge glue of at most 15 lines. Ask `spannercg_explore` (`repo: "exospine"`; load it with ToolSearch if needed) first for callers and existing helpers; an `explorer` looks only for what is still open. Then an `implementer` works in its own `.worktrees/<task-slug>`.
+- Write no feature code yourself: only orchestration, `run-state.md`, handoff notes and merge glue of at most 15 lines. Read `docs/CODE-MAP.md`, then ask `spannercg_explore` (`repo: "exospine"`; load it with ToolSearch if needed) first for callers and existing helpers; an `explorer` looks only for what is still open. Then an `implementer` works in its own `.worktrees/<task-slug>`.
 - For HTML, CSS and browser features, use the `modern-web-guidance` skill.
 
 ## Guardrails

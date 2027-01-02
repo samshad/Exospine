@@ -32,5 +32,5 @@ Follow `docs/agents/orchestration.md`. Your Workers: `explorer`, `specialist`. C
 
 1. `pwsh scripts/worktree.ps1 remove <slug>-int master`; delete `spec/<slug>` locally and on GitHub; `git fetch origin master:master --prune`.
 2. In the main checkout, merge `origin/master` into `dev` (`--no-ff`, with the co-author lines) and run `node scripts/check-domain-contract-map.mjs` to list new shared exports.
-3. Refresh the code graph right away: `SPANNERCG_REGISTRY_REPO_ID=exospine spannercg sync --no-local-state`. No `.spannercg/` may stay in the repo; report the new commit.
+3. Refresh the code graph right away: `SPANNERCG_REGISTRY_REPO_ID=exospine spannercg sync --no-local-state`. No `.spannercg/` may stay in the repo; report the new commit. Then run `node docs/code-map/build.mjs` on `dev` and commit and push `docs/CODE-MAP.md` if it changed; if it exits 1, put the names it prints in your report for `lead-architect`.
 4. Reopen the spec issue with `needs-triage` only if `OPEN:` items remain. Report, so Boss Man can start `lead-architect` for the docs.
