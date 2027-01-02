@@ -1,7 +1,6 @@
 import type { CategoryKind } from '../../entries/entry-facts';
 import { bySortOrder } from '../../sort-order';
-import type { Category, CategoryId } from '../category';
-import { subcategoryChoices } from '../category-choices';
+import { type Category, type CategoryId, subcategoriesOf } from '../category';
 import { withoutHidden } from '../category-help';
 import { READY_MADE } from './list';
 import { liveCategories, matchReadyMade, type ReadyMadeMatches } from './match-ready-made';
@@ -76,14 +75,19 @@ function searchWords(matches: ReadyMadeMatches): { matched: WordsById; taken: Wo
   return { matched, taken };
 }
 
-/** The rows that can be found, in the order of the person's list. */
+/** The rows that can be found, in the order of the person's list; a null `kind` takes both Kinds. */
 export function searchRows(
   categories: readonly Category[],
-  kind: CategoryKind,
+  kind: CategoryKind | null,
   hidden: ReadonlySet<CategoryId>,
+  archived: boolean,
 ): SearchRow[] {
   const { matched, taken } = searchWords(matchReadyMade(categories));
   const live = liveCategories(categories);
+  // A row outside `open` is archived: no match gives it words, and it takes none from above.
+  const open = new Set(live.map((c) => c.id));
+  const offered = archived ? categories : live;
+  const wanted = (category: Category): boolean => kind === null || category.kind === kind;
   const row = (category: Category, parent: Category | null, up: readonly Word[]): SearchRow => ({
     category,
     parent,
@@ -92,15 +96,17 @@ export function searchRows(
     up,
   });
 
-  return withoutHidden(live, hidden)
+  return withoutHidden(offered, hidden)
     .filter((main) => main.parentId === null)
     .toSorted(bySortOrder)
     .flatMap((main) => {
-      const up = [...splitWords(main.name), ...(matched.get(main.id) ?? [])];
-      const own = main.kind === kind ? [row(main, null, [])] : [];
-      const subs = subcategoryChoices(live, main.id, null)
-        .filter((sub) => sub.kind === kind)
-        .map((sub) => row(sub, main, up));
+      const name = splitWords(main.name);
+      const up = [...name, ...(matched.get(main.id) ?? [])];
+      const own = wanted(main) ? [row(main, null, [])] : [];
+      const subs = subcategoriesOf(main.id, offered)
+        .filter(wanted)
+        .toSorted(bySortOrder)
+        .map((sub) => row(sub, main, open.has(sub.id) ? up : name));
       return [...own, ...subs];
     });
 }
