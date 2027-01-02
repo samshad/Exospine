@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   ENTRY_SORTS,
   isFilterActive,
@@ -124,23 +124,21 @@ export function EntryFilterBar({
             }}
           />
           <DropdownMenu>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={`Sort: ${SORT_LABELS[filter.sort]}`}
-                    >
-                      <ArrowUpDownIcon aria-hidden="true" />
-                      Sort
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>{`Sort: ${SORT_LABELS[filter.sort]}`}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Sort: ${SORT_LABELS[filter.sort]}`}
+                  >
+                    <ArrowUpDownIcon aria-hidden="true" />
+                    Sort
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{`Sort: ${SORT_LABELS[filter.sort]}`}</TooltipContent>
+            </Tooltip>
             <DropdownMenuContent align="start">
               <DropdownMenuRadioGroup
                 value={filter.sort}

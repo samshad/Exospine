@@ -1,4 +1,5 @@
 import { TopBarScopeContext, ViewedScopeContext } from '@/components/domain';
+import { loadMenusWhenIdle } from '@/components/domain/load-business-menu';
 import { type RefusedSaves as RefusedSavesState, useBooks } from '@/db';
 import { ALL_BOOKS_SCOPE, hasActiveBusinessBook, isScopeOffered } from '@/domain';
 import { AutoPayRunner } from '@/features/scheduled';
@@ -40,6 +41,8 @@ export function AppShell() {
   const loaded = booksQuery.isSuccess;
   const offered = isScopeOffered(scope, books);
   usePagePlace();
+  // The menus that load on first use come ahead of it, once the app is idle.
+  useEffect(loadMenusWhenIdle, []);
 
   // From the First Run Gate, which hears the refusals on every page.
   const refused = useOutletContext<RefusedSavesState>();
