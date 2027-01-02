@@ -1,5 +1,4 @@
 import {
-  checkUndo,
   countUndo,
   dueDateOf,
   type Entry,
@@ -15,29 +14,20 @@ import {
   type ResolutionUndo,
   settleNext,
   stopAtGoal,
-  type UndoRefusal,
   undoOf,
 } from '@/domain';
 import { DeclinedWriteError, isRetryingSave, UncheckedSaveError } from '@/shared/lib/retrying-save';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 
-import type { DbError, ReadClient, Statement } from '../client/db-client';
-import { listAccounts } from '../repositories/accounts-repository';
-import { entriesWithAttachments } from '../repositories/attachments-repository';
-import { listBooks } from '../repositories/books-repository';
-import { listCategories } from '../repositories/categories-repository';
-import { getEntry } from '../repositories/entries-repository';
-import { listWaitingEntries, readNextStates } from '../repositories/schedule-queries';
-import {
-  resolutionStatements,
-  stampPlan,
-  undoResolutionStatements,
-} from '../repositories/schedule-statements';
+import type { DbError, ReadClient } from '../client/db-client';
+import { readNextStates } from '../repositories/schedule-queries';
+import { resolutionStatements, stampPlan } from '../repositories/schedule-statements';
 import { saveKeys } from '../save/save-keys';
+import { checkResolved, checkUndone, planUndo } from './check-resolutions';
 import { useDatabase } from './database-context';
 import { goalReachedCheck } from './goal-reached-check';
 import { LEDGER_REFRESH, refreshLedger } from './ledger-refresh';
-import type { InstallmentResult, InstallmentRun } from './installment-run';
+import { type InstallmentResult, type InstallmentRun, readRun } from './installment-run';
 import { payInstallment } from './pay-installment';
 import { useReadThenWrite } from './read-then-write';
 import {
@@ -46,6 +36,7 @@ import {
   type ResolveResult,
   resolveWithAttachments,
 } from './resolve-input';
+import { settledAs, storedRows } from './resolution-landed';
 
 export type { ResolveInput, ResolveResult };
 
@@ -61,17 +52,6 @@ function inTurn<T>(client: ReadClient, run: () => Promise<T>): Promise<T> {
     mine.catch(() => undefined),
   );
   return mine;
-}
-
-/** The waiting rows a run's Installment passes read, with what says which of them are blocked. */
-async function readRun(client: ReadClient, { scope, dueBy }: InstallmentRun) {
-  const [waiting, accounts, books, categories] = await Promise.all([
-    listWaitingEntries(client, { scope, dueBy, kinds: null, accountId: null }),
-    listAccounts(client),
-    listBooks(client),
-    listCategories(client),
-  ]);
-  return { waiting, accounts, books, categories };
 }
 
 /**
@@ -160,17 +140,14 @@ export function useInstallmentPay(): (
     });
 }
 
-type Stored = (Entry | null)[];
-
-const storedRows = (client: ReadClient, ids: readonly Entry['id'][]): Promise<Stored> =>
-  Promise.all(ids.map((id) => getEntry(client, id)));
-
 /**
  * Pays or skips each plan in one write. A plan whose source row is no longer waiting is dropped
  * and reported in `settled`; SQL guards the same rule again, so a row settled between the read and
  * the write is left alone too. A payment into a filed period asks first, once, for the plans and
  * the Installments of the run together. A run that stops after writing some of it ends normally,
- * with `loanStopped`; one that stops before throws its error.
+ * with `loanStopped`; one that stops before throws its error. The plans answer from what was
+ * stored: all held back throws as not saved, before any Installment; some count in `heldBack`.
+ * When that cannot be read they answer as planned, marked `unchecked`.
  */
 export function useResolve(): UseMutationResult<ResolveResult, DbError, ResolveInput> {
   const plans = useResolvePlans();
@@ -179,7 +156,11 @@ export function useResolve(): UseMutationResult<ResolveResult, DbError, ResolveI
   const database = useDatabase();
   return useMutation({
     mutationFn: async (input: ResolveInput) => {
-      const { due, ...written } = await resolveWithAttachments(database, input, (attached) =>
+      const {
+        due,
+        plans: _plans,
+        ...written
+      } = await resolveWithAttachments(database, input, (attached) =>
         plans.mutateAsync({ ...input, attached }),
       );
       if (input.loans === undefined) return written;
@@ -197,91 +178,85 @@ export function useResolve(): UseMutationResult<ResolveResult, DbError, ResolveI
 }
 
 function useResolvePlans(): UseMutationResult<
-  Pick<ResolveResult, 'undo' | 'settled'> & { readonly due: readonly EntryId[] },
+  Pick<ResolveResult, 'undo' | 'settled' | 'heldBack' | 'unchecked'> & {
+    readonly due: readonly EntryId[];
+    readonly plans: readonly ResolutionPlan[];
+  },
   DbError,
   PlanInput
 > {
-  return useReadThenWrite(async (client, { plans, fields, loans, attached }: PlanInput, now) => {
-    const undo: ResolutionUndo[] = [];
-    const settled: ('posted' | 'skipped')[] = [];
-    const written: ResolutionPlan[] = [];
-    const reached = await goalReachedCheck(
-      client,
-      plans.map((plan) => plan.before[0]?.goalId ?? null),
-    );
-    const states = await readNextStates(
-      client,
-      plans.flatMap((plan) => plan.before.map((row) => row.id)),
-    );
-    for (const given of plans) {
-      const stored = await storedRows(
+  const queryClient = useQueryClient();
+  return useReadThenWrite(
+    async (client, { plans, fields, loans, attached }: PlanInput, now) => {
+      const undo: ResolutionUndo[] = [];
+      const settled: ('posted' | 'skipped')[] = [];
+      const written: ResolutionPlan[] = [];
+      const reached = await goalReachedCheck(
         client,
-        given.before.map((row) => row.id),
+        plans.map((plan) => plan.before[0]?.goalId ?? null),
       );
-      const done = stored.find((row) => row !== null && row.status !== 'scheduled');
-      if (done?.status === 'posted' || done?.status === 'skipped') settled.push(done.status);
-      const waiting = stored.filter((row): row is Entry => row?.status === 'scheduled');
-      if (waiting.length !== stored.length) continue;
-      // Undo puts back the rows as stored, not the editor's edited copies the plan was made from.
-      // Fitted first, so a next row that is left out never counts as a stop by the Goal.
-      const fitted = settleNext(stampPlan({ ...given, before: waiting }, now), states);
-      const plan = stopAtGoal(fitted, reached);
-      written.push(plan);
-      undo.push(markGoalStop(undoOf(plan), fitted, plan));
-    }
-    const run = loans === undefined ? null : await readRun(client, loans);
-    const due = loans && run ? installmentsDueFiled(run.waiting, { ...loans, ...run }) : [];
-    const before = [...written.flatMap((plan) => plan.before), ...(run?.waiting ?? [])];
-    const after = [...written.flatMap((plan) => plan.rows), ...due];
-    // The rows of the run decide the verb. A Skip never asks.
-    const total = written.length + due.length;
-    const verb = payVerb(total, after[0]?.direction);
-    const pays = after.some((row) => row.status === 'posted');
-    return {
-      key: saveKeys.resolution(written.flatMap((plan) => plan.before.map((row) => row.id))),
-      statements: [
-        ...written.flatMap((plan) => resolutionStatements(plan, fields)),
-        ...(attached?.(undo) ?? []),
-      ],
-      result: { undo, settled, due: due.map((row) => row.id) },
-      ...(pays ? { filed: { verb, before, after, total } } : {}),
-    };
-  }, LEDGER_REFRESH);
+      const states = await readNextStates(
+        client,
+        plans.flatMap((plan) => plan.before.map((row) => row.id)),
+      );
+      for (const given of plans) {
+        const stored = await storedRows(
+          client,
+          given.before.map((row) => row.id),
+        );
+        const done = settledAs(stored);
+        if (done !== undefined) settled.push(done);
+        const waiting = stored.filter((row): row is Entry => row?.status === 'scheduled');
+        if (waiting.length !== stored.length) continue;
+        // Undo puts back the rows as stored, not the editor's edited copies the plan was made from.
+        // Fitted first, so a next row that is left out never counts as a stop by the Goal.
+        const fitted = settleNext(stampPlan({ ...given, before: waiting }, now), states);
+        const plan = stopAtGoal(fitted, reached);
+        written.push(plan);
+        undo.push(markGoalStop(undoOf(plan), fitted, plan));
+      }
+      const run = loans === undefined ? null : await readRun(client, loans);
+      const due = loans && run ? installmentsDueFiled(run.waiting, { ...loans, ...run }) : [];
+      const before = [...written.flatMap((plan) => plan.before), ...(run?.waiting ?? [])];
+      const after = [...written.flatMap((plan) => plan.rows), ...due];
+      // The rows of the run decide the verb. A Skip never asks.
+      const total = written.length + due.length;
+      const verb = payVerb(total, after[0]?.direction);
+      const pays = after.some((row) => row.status === 'posted');
+      return {
+        key: saveKeys.resolution(written.flatMap((plan) => plan.before.map((row) => row.id))),
+        statements: [
+          ...written.flatMap((plan) => resolutionStatements(plan, fields)),
+          ...(attached?.(undo) ?? []),
+        ],
+        result: { undo, settled, due: due.map((row) => row.id), plans: written },
+        ...(pays ? { filed: { verb, before, after, total } } : {}),
+      };
+    },
+    LEDGER_REFRESH,
+    (client, _input, result, { again }) =>
+      checkResolved(client, again, result, () => void refreshLedger(queryClient)),
+  );
 }
 
 /**
  * Takes resolutions back: each is checked against the rows as they are now (`checkUndo`), and the
  * ones that pass are written, all or nothing each, only while SQL still finds them unchanged.
- * The result counts what was undone and what was refused, by reason.
+ * The result counts what was undone and what was refused, by reason, read back after the write: one
+ * the guard held back is refused. When that cannot be read it counts the plan, marked `unchecked`.
  */
 export function useUndoResolution(): UseMutationResult<
-  ReturnType<typeof countUndo>,
+  ReturnType<typeof countUndo> & { readonly unchecked?: true },
   DbError,
   readonly ResolutionUndo[]
 > {
-  return useReadThenWrite(async (client, undos: readonly ResolutionUndo[], now) => {
-    const accounts = await listAccounts(client);
-    const refusals: (UndoRefusal | null)[] = [];
-    const statements: Statement[] = [];
-    for (const undo of undos) {
-      const current = await storedRows(client, [
-        ...undo.written.map((row) => row.id),
-        ...undo.next.map((row) => row.id),
-      ]);
-      const linked = await entriesWithAttachments(
-        client,
-        undo.next.map((row) => row.id),
-      );
-      const refusal = checkUndo(undo, current, { accounts, nextHasLinks: linked.size > 0 });
-      refusals.push(refusal);
-      if (refusal === null) statements.push(...undoResolutionStatements(undo, now));
-    }
-    return {
-      key: saveKeys.resolution(
-        undos.flatMap((undo) => [...undo.written, ...undo.next].map((row) => row.id)),
-      ),
-      statements,
-      result: countUndo(refusals),
-    };
-  }, LEDGER_REFRESH);
+  const plans = useReadThenWrite(planUndo, LEDGER_REFRESH, (client, _input, result, { again }) =>
+    checkUndone(client, again, result),
+  );
+  return useMutation({
+    mutationFn: async (undos: readonly ResolutionUndo[]) => {
+      const { refusals, unchecked } = await plans.mutateAsync(undos);
+      return { ...countUndo(refusals), ...(unchecked ? { unchecked } : {}) };
+    },
+  });
 }
