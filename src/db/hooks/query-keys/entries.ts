@@ -28,6 +28,9 @@ export const entryKeys = {
   entriesUsed: (filter: EntryFilter, scope: BookScope) =>
     ['entries', 'used', filter, scope] as const,
   transferHalves: (group: string) => ['entries', 'transfer', group] as const,
+  /** Sorted, so that the two halves of a Transfer make one key in either order. */
+  entryAttachments: (ids: readonly EntryId[]) =>
+    ['entries', 'attachments', [...ids].sort()] as const,
   entriesAny: ['entries', 'any'] as const,
   entriesMonthTotals: (range: DateRange, scope: BookScope) =>
     ['entries', 'month-totals', range, scope] as const,
