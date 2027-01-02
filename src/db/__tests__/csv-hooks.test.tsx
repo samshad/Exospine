@@ -93,6 +93,7 @@ describe('CSV DB hooks', () => {
         },
       ],
       categoriesToCreate: [testCategory({ id: cid('c-1'), name: 'Sales', kind: 'income' })],
+      attachmentsToSave: [],
       entriesToSave: [
         testEntry({
           id: eid('e-1'),

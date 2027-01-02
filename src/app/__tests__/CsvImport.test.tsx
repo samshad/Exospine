@@ -365,7 +365,9 @@ describe('CSV import pick & bank mapping flows', () => {
       makeCsvFile('notes.csv', v1NotesCsv),
     );
     expect(await screen.findByRole('heading', { name: 'Import Check' })).toBeInTheDocument();
-    expect(screen.getByText('Attachments will be supported in a later update')).toBeInTheDocument();
+    expect(
+      screen.getByText('1 attachment in the file could not be read and was left out.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Dropped unsupported links: loan_id/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Show skipped rows \(1\)/ }));

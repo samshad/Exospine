@@ -75,9 +75,7 @@ describe('buildImportPlan', () => {
   it('notes attachments and the links it drops', () => {
     const { plan } = repeatedIdPlan();
 
-    expect(
-      plan.notes.some((n) => n.includes('Attachments will be supported in a later update')),
-    ).toBe(true);
+    expect(plan.notes.at(-1)).toBe('1 attachment in the file could not be read and was left out.');
     expect(plan.notes.some((n) => n.includes('loan_id'))).toBe(true);
   });
 
