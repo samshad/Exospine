@@ -6,10 +6,12 @@ import { readyMadeRows } from '@/domain/sync/__tests__/helpers/ready-made-rows';
 
 import {
   categoryIds,
+  categoryNamed,
   deleteCategories,
   faultsOn,
   fullList,
   joinWith,
+  moneyOf,
 } from './helpers/sync-categories';
 import { dataOf, entries, entryIds, entryStatement, holdings } from './helpers/sync-data';
 import { createWorld, type Device } from './helpers/sync-devices';
@@ -42,11 +44,23 @@ const clothing = readyMadeRows(0)
   .slice(0, 5);
 const ten = ['cat-insurance', ...clothing.map((row) => row.id)];
 
+const allTen = [
+  ...ten,
+  ...readyMadeRows(0)
+    .filter((row) => row.parent_id === 'cat-insurance')
+    .map((row) => row.id),
+];
+const tenNames = (device: Device) =>
+  Promise.all(allTen.map(async (id) => (await categoryNamed(device, id))?.name));
+
 /** Both hold 30 Entries and the full list; `a` deletes 21 Entries and 10 Categories, `b` looks. */
 async function stopped() {
   const a = await world.device(fullList(spent(30)));
   const b = await world.device(fullList());
   expect(await entries(b)).toEqual(held(30));
+  const before = { names: await tenNames(b), money: await moneyOf(b) };
+  expect(before.names.filter(Boolean)).toHaveLength(10);
+  expect(before.money).toHaveLength(30);
   await behindBack(b, async () => {
     await deleteMany(a, numbered(21));
     await deleteCategories(a, ten, 5000);
@@ -55,7 +69,7 @@ async function stopped() {
   expect(await categoryIds(a)).toHaveLength(262);
   await b.check();
   expect(b.status().notices).toEqual([expect.objectContaining({ kind: 'brake', count: 21 })]);
-  return { a, b };
+  return { a, b, before };
 }
 
 const expectBoth = async (devices: Device[], ids: string[], categories: number) => {
@@ -130,13 +144,17 @@ describe('R37, plan §7: real Entries deleted beside 272 unused Categories', () 
   it(
     'Keep them brings back all 21 Entries and all 10 unused Categories on both Devices',
     async () => {
-      const { a, b } = await stopped();
+      const { a, b, before } = await stopped();
 
       expect(await b.database.sync.keepItems()).toEqual({ kind: 'done' });
       await world.settle();
 
       await expectBoth([a, b], numbered(30), 272);
-      for (const device of [a, b]) expect(await entries(device)).toEqual(held(30));
+      for (const device of [a, b]) {
+        expect(await entries(device)).toEqual(held(30));
+        expect(await tenNames(device)).toEqual(before.names);
+        expect(await moneyOf(device)).toEqual(before.money);
+      }
       const first = await Promise.all([a, b].map(holdings));
       expect(first[1]).toEqual(first[0]);
       await world.settle();
