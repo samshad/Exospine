@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { LoadError } from '@/components/domain';
 import {
+  type Access,
   type Attachment,
   type AttachmentAccess,
   type Upload,
@@ -11,6 +12,7 @@ import {
 import { OFFLINE_TEXT } from '@/shared/lib/sync-texts';
 
 import { AddAttachmentControls } from './AddAttachmentControls';
+import { AttachmentPreviewDialog } from './AttachmentPreviewDialog';
 import { AttachmentRow } from './AttachmentRow';
 import { RemoveAttachmentDialog } from './RemoveAttachmentDialog';
 
@@ -31,9 +33,9 @@ function nextAnnouncement(prev: ReadonlyMap<string, string>, uploads: readonly U
   return { states, message };
 }
 
-function shutReasonText(access: AttachmentAccess): string | null {
-  if (access.add.kind !== 'shut' || access.add.reason === null) return null;
-  return access.add.reason === 'offline' ? OFFLINE_TEXT : accessReasonText(access.add.reason);
+function shutReasonText(access: Access): string | null {
+  if (access.kind !== 'shut' || access.reason === null) return null;
+  return access.reason === 'offline' ? OFFLINE_TEXT : accessReasonText(access.reason);
 }
 
 export interface AttachmentsSectionProps {
@@ -44,6 +46,9 @@ export interface AttachmentsSectionProps {
   editorUploads: readonly Upload[];
   access: AttachmentAccess;
   refusalText: string | null;
+  driveNotices: Readonly<Record<string, string>>;
+  onOpenStored: (attachment: Attachment) => void;
+  onDownloadPreview: (driveFileId: string, signal: AbortSignal) => Promise<Blob | null>;
   onPickFiles: (files: FileList, isPhoto: boolean) => void;
   onRemoveUpload: (id: string) => void;
   onRemoveStored: (id: string) => void;
@@ -60,6 +65,7 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
   const [picking, setPicking] = useState(false);
   const [tookPhoto, setTookPhoto] = useState(false);
   const [pendingRemove, setPendingRemove] = useState<Attachment | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [nextFocus, setNextFocus] = useState<{ target: string | null; tick: number } | null>(null);
 
   const allUploads = [...entryUploads, ...editorUploads];
@@ -98,7 +104,8 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
   const removedSet = new Set(removedIds);
   const visibleStored = stored.filter((row) => !removedSet.has(row.id));
   const canRemoveStored = access.remove.kind === 'yes';
-  const addShutReason = shutReasonText(access);
+  const addShutReason = shutReasonText(access.add);
+  const readShutReason = shutReasonText(access.read);
 
   function scheduleFocusAfterRemove(id: string): void {
     const buttons = [
@@ -148,6 +155,11 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
               kind="stored"
               attachment={attachment}
               canRemove={canRemoveStored}
+              readAccess={access.read}
+              readShutReason={readShutReason}
+              driveNotice={props.driveNotices[attachment.id] ?? null}
+              onOpen={props.onOpenStored}
+              onPreview={setPreviewAttachment}
               onRemove={() => {
                 setPendingRemove(attachment);
               }}
@@ -198,6 +210,14 @@ export function AttachmentsSection(props: AttachmentsSectionProps) {
           setPendingRemove(null);
         }}
         onConfirm={handleConfirmRemoveStored}
+      />
+
+      <AttachmentPreviewDialog
+        attachment={previewAttachment}
+        download={props.onDownloadPreview}
+        onClose={() => {
+          setPreviewAttachment(null);
+        }}
       />
     </div>
   );
