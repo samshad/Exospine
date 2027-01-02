@@ -1,6 +1,7 @@
 /** Business Costs in a Budget's Categories, and a person with the old 12 (R20, R22, #988). */
 import type { Statement } from '@/db';
 import { entrySeed } from '@/db/testing';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -23,6 +24,7 @@ import {
   type,
 } from './helpers/budget-categories';
 import { FULL_PERSON, OLD_PERSON, onToday, WITH_STUDIO } from './helpers/category-picker';
+import { pressWhenReadsFail } from './helpers/press-when-reads-fail';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -63,6 +65,19 @@ describe('Business Costs in the Categories of a Budget (R22)', () => {
     await type(app, 'stock');
     expect(editor.rows()).toContain('Stock to sell');
   });
+
+  it('has its row, and the list comes, when the use and the spending cannot be read (R22)', async () => {
+    await pressWhenReadsFail('/plan/budgets/new', FULL_PERSON, () =>
+      screen.findByRole('radio', { name: 'Only selected' }),
+    );
+    const costs = await screen.findByRole(
+      'checkbox',
+      { name: 'Business Costs' },
+      { timeout: 10_000 },
+    );
+    expect(costs).not.toBeChecked();
+    expect(editor.rows()).toContain('Pets');
+  }, 20_000);
 
   it('keeps a picked one: ticked, still there when unticked, stored after a change (R22)', async () => {
     const app = await openStored([
