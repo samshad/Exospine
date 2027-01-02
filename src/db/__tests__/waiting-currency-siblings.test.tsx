@@ -127,6 +127,7 @@ const PRESSES: Record<string, (app: App) => Promise<unknown>> = {
       accountsToCreate: [],
       categoriesToCreate: [],
       entriesToSave: [fresh],
+      attachmentsToSave: [],
     } as unknown as ImportPlan),
   'a Loan payment': (app) =>
     app.screen().payLoan.mutateAsync({
