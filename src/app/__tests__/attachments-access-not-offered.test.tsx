@@ -1,13 +1,14 @@
 /** Plan §5, the line below the table: sign-in not offered, and the Device is not tied. */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import type { Database } from '@/db';
 
 import { createWorld } from '../../db/__tests__/helpers/sync-devices';
 import {
   attachmentDevice,
   type DeviceWith,
-  type Editor,
   endAttachments,
   openAttachments,
   openOf,
@@ -15,12 +16,10 @@ import {
   removeOf,
   row,
 } from './helpers/attachment-screen';
-import { EDITORS, IMAGE, STORED } from './helpers/attachment-t1';
+import { EDITORS, IMAGE, PATHS, STORED, type StoredEditor } from './helpers/attachment-t1';
 import { openApp, SLOW } from './helpers/sync-screen';
 
 vi.mock('@/shared/lib/sign-in-offered', () => ({ SIGN_IN_OFFERED: false }));
-
-const PATHS = { entry: '/entries/e1', transfer: '/entries/g1-out', taxPayment: '/entries/tax-1' };
 
 const world = createWorld();
 afterEach(() => {
@@ -28,7 +27,7 @@ afterEach(() => {
 });
 
 /** Signed out before it ever connected, so no Account Tie was made. */
-async function neverTied(editor: Editor, options: DeviceWith = {}) {
+async function neverTied(editor: StoredEditor, options: DeviceWith = {}) {
   const made = await attachmentDevice(world, editor, { ...options, connect: false });
   await made.device.database.session.signOut();
   await made.device.quiet();
@@ -39,7 +38,13 @@ describe.each(EDITORS)('Attachments on the %s editor, sign-in not offered', (edi
   it('has no section when no file is stored', async () => {
     const made = await neverTied(editor);
 
-    await openApp(made.device, PATHS[editor as keyof typeof PATHS], { from: '/entries' });
+    const connects: MockInstance<Database['sync']['connect']>[] = [];
+    await openApp(made.device, PATHS[editor], {
+      from: '/entries',
+      before: () => {
+        connects.push(vi.spyOn(made.device.database.sync, 'connect'));
+      },
+    });
 
     // A Transfer and a tax payment have no "More options" when no section stands under it.
     if (editor === 'entry') {
@@ -49,7 +54,10 @@ describe.each(EDITORS)('Attachments on the %s editor, sign-in not offered', (edi
     await waitFor(() => {
       expect(made.device.status()).toMatchObject({ ready: true, tie: null });
     });
-    await new Promise((done) => setTimeout(done, 300));
+    await made.device.quiet();
+    await waitFor(() => {
+      expect(connects.at(-1)?.mock.lastCall?.[0].isFetching()).toBe(0);
+    }, SLOW);
     if (editor !== 'entry') {
       expect(screen.queryByRole('button', { name: /More options/ })).toBeNull();
     }

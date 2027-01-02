@@ -3,6 +3,7 @@ import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWorld, OTHER_PERSON } from '../../db/__tests__/helpers/sync-devices';
+import { noticeKinds } from '../../db/__tests__/helpers/sync-scenarios';
 import { FAKE_REFRESH_ANSWER } from '../../db/testing/fake-login-port';
 import { attachmentDevice, endAttachments, openAttachments } from './helpers/attachment-screen';
 import {
@@ -11,6 +12,7 @@ import {
   expectUsable,
   OFFLINE,
   openWhileSessionIsRead,
+  PATHS,
   SIGN_IN,
   STORED,
   WRONG_ACCOUNT,
@@ -22,8 +24,6 @@ const world = createWorld();
 afterEach(() => {
   endAttachments(world);
 });
-
-const PATHS = { entry: '/entries/e1', transfer: '/entries/g1-out', taxPayment: '/entries/tax-1' };
 
 describe.each(EDITORS)('Attachment access on the %s editor', (editor) => {
   it('is shut while offline, and usable again once back online', async () => {
@@ -49,19 +49,24 @@ describe.each(EDITORS)('Attachment access on the %s editor', (editor) => {
     app.goOffline();
 
     await expectShut(OFFLINE);
+    expect(noticeKinds(made.device)).toContain('wrong-account');
   });
 
   it('is shut without a text while the session is still read', async () => {
     const made = await attachmentDevice(world, editor, { stored: STORED });
 
-    const opened = await openWhileSessionIsRead(made, PATHS[editor as keyof typeof PATHS]);
+    const opened = await openWhileSessionIsRead(made, PATHS[editor]);
 
-    await waitFor(() => {
-      expect(made.device.status().ready).toBe(true);
-    });
-    expect(made.device.database.session.getState().kind).toBe('checking');
-    await expectShut(null);
-    await opened.finish();
+    try {
+      await waitFor(() => {
+        expect(made.device.status().ready).toBe(true);
+      });
+      expect(made.device.database.session.getState().kind).toBe('checking');
+      expect(made.device.status().tie).not.toBeNull();
+      await expectShut(null);
+    } finally {
+      await opened.finish();
+    }
   });
 
   it('asks a local-only Device to sign in', async () => {
