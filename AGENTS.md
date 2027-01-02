@@ -53,13 +53,13 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 
 - **Go small** when a local fix solves it cleanly, without technical debt or copied logic.
 - **Go big** (rewrite, shared module, cleanup) when a local fix would clearly hurt maintainability. Ask the **Owner** first, or **Boss Man** in Away Mode when no Hard Red Line is touched.
-- Do not hunt for unrelated refactors. Leads and Workers stay in their ticket and report structural problems up.
-- This wins over any rule or skill that forces small changes at the cost of quality. It never overrides safety rules, Hard Red Lines, git and approval rules, protected paths, `docs/srs/`, folder ownership or blind QA. If the Owner or Boss Man knows the trade-off and still wants the narrow fix, do it.
+- No unrelated refactors: stay in your ticket and report structural problems up.
+- This wins over any rule that forces small changes at the cost of quality, but never over safety rules, Hard Red Lines, git and approval rules, protected paths, `docs/srs/`, folder ownership or blind QA. If the Owner or Boss Man still wants the narrow fix, do it.
 
 ## Writing code
 
 - Change only files your ticket and role allow (`docs/DELIVERY.md` §1), in your assigned worktree. Do not reformat untouched code.
-- **Write everything once.** Before any formatter, parser, validator, message, calculation or query, search `src/domain/`, `src/shared/`, `src/components/domain/`, `src/db/` (or `spannercg_explore` with `repo: "exospine"`). Call what exists; extend it if it almost fits; never copy it. Write all code for this repo; paste none from other projects.
+- **Write everything once.** Before any formatter, parser, validator, message, calculation or query, search `src/domain/`, `src/shared/`, `src/components/domain/`, `src/db/` (or `spannercg_explore` with `repo: "exospine"`). Call it, or extend it if it almost fits; never copy it, nor code from other projects.
 - Split by Container (`hooks/`), ViewModel (`model/`), View (`components/`). At most 250 lines per file; no `any`, `@ts-ignore`, `@ts-expect-error`, `eslint-disable`; no cross-feature imports.
 - A missing domain helper or query: stop and report it up, never build a local copy.
 
@@ -68,7 +68,7 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 - **Builders** (`lead-core-data`, `lead-frontend-ux`, `implementer`) write, edit and run **zero tests**. On every task branch and merge into `spec/<slug>` they run: `npm run typecheck`, `npx eslint <changed>`, `npx prettier --check <changed>`, `npm run check:text-once`, `npm run check:sql` (if SQL changed), `npm run dupes`, `npm run build:strict`.
 - **Type errors only inside test files** after an intended signature change: do not touch the tests. Pass the exact errors up; `lead-qa-verification` updates the tests blind.
 - **QA and Release** run the full `npm run check` in the code worktree before a pull request and after every `origin/master` merge or review fix: zero errors, zero warnings. Never report success on a failing check.
-- **Every test command goes through the runner**, from the folder you test: `node "<main checkout>/.agents/test-run.mjs" npm run check`, `... npx vitest run <files>`, `... npx playwright test <file>`, or `... node .tmp/<walk>.mjs` for a script that drives a browser. It sets the test workers and lets only `testing.maxFullRuns` full runs work at once on this PC; the next one waits. Start a full run in the background, let it wait, and never start it twice. Browser tests and walks count as full runs; only one test file, or a script that looks at one screen (`--quick` before `node`), does not.
+- **Run every test command through the runner**, from the folder you test: `node "<main checkout>/.agents/test-run.mjs" npm run check`, or with `npx vitest run <files>`, `npx playwright test <file>` or `node .tmp/<walk>.mjs`. It waits while too many full runs are at work, so start it in the background, and only once. `--quick` before `node` is only for a look at one screen.
 - Never run `npm run check`, `npm run format` or `npm run lint:fix` in the main checkout. Checks on `dev` and the shorter checks: `docs/DELIVERY.md` §8.
 
 ## Git

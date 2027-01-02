@@ -12,13 +12,13 @@ Who starts whom, the role line and the Worker rules stand in `AGENTS.md`. Every 
 
 ## 2. Caps
 
-- Re-read the config before every start. Obey `maxConcurrentLeads`, `maxLeadsPerSubBossman`, `maxTotalWorkers`, `maxWorkersPerLead` and `throttleMode`. The guard refuses a start above the first three, so release a finished one first, also to replace it. Above `maxWorkersPerLead` it only warns, so count yourself. A reopened Lead or Worker counts too, and the guard cannot see that one.
+- Re-read the config before every start; obey its caps and `throttleMode`. The guard refuses a start above `maxConcurrentLeads`, `maxTotalWorkers` or `maxLeadsPerSubBossman`: release a finished one first, also to replace it. It only warns above `maxWorkersPerLead` and cannot see a reopened session, so count those yourself.
 - `null` means no cap. A missing or misspelt setting goes to the Owner, never replaced by a guess.
 - `graceful-drain`: after a cap is lowered, running Workers finish and none start until the count is below it. `immediate-stop` only when the Owner asks for it.
 
 ## 3. Platform and model
 
-Start Leads and Workers on `leadAndWorkerPlatform`, unless the Owner says otherwise, with model and effort from `models.<platform>`: `bossManDefault` (also Sub Boss Man), `lead`, `workerSpecialist`, `workerImplementer`, `workerTestWriter`, `workerBrowserWalker`, `workerExplorer`.
+Start Leads and Workers on `leadAndWorkerPlatform`, unless the Owner says otherwise, with the model and effort of their role in `models.<platform>` (a Sub Boss Man: `bossManDefault`).
 
 ## 4. Worker size, retries, unfinished work
 
