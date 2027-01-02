@@ -19,6 +19,8 @@ interface CategoryMoreDialogProps {
   pickable: readonly Category[];
   value: CategoryId | null;
   onPick: (match: CategoryMatch) => void;
+  /** A plain press on one of `pickable`, without a search. */
+  onPress: (category: Category) => void;
   onCloseAutoFocus: (event: Event) => void;
 }
 
@@ -32,8 +34,9 @@ export function CategoryMoreDialog({
   pickable,
   value,
   onPick,
+  onPress,
   onCloseAutoFocus,
-}: CategoryMoreDialogProps) {
+}:CategoryMoreDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -79,7 +82,9 @@ export function CategoryMoreDialog({
                       key={category.id}
                       match={{ category, parent: null }}
                       value={value}
-                      onPick={onPick}
+                      onPick={() => {
+                        onPress(category);
+                      }}
                     />
                   ))}
                   {notSure && (
