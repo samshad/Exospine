@@ -17,7 +17,7 @@ const isSwitch = (value) => typeof value === 'boolean';
 const isDateOrNull = (value) => value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
 
 const LEADS = ['architect', 'coreData', 'frontendUx', 'qaVerification', 'releaseSecurity'];
-const PROFILE = ['maxSubBossMen', 'maxConcurrentLeads', 'maxTotalWorkers', ...LEADS.map((lead) => `maxWorkersPerLead.${lead}`)];
+const PROFILE = ['maxSubBossMen', 'maxLeadsPerSubBossman', 'maxConcurrentLeads', 'maxTotalWorkers', ...LEADS.map((lead) => `maxWorkersPerLead.${lead}`)];
 const ROUTES = ['bossManDefault', 'lead', 'workerSpecialist', 'workerImplementer', 'workerTestWriter', 'workerBrowserWalker', 'workerExplorer'];
 const SETTINGS = [
   ['throttleMode', (value) => ['graceful-drain', 'immediate-stop'].includes(value)],

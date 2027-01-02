@@ -12,7 +12,10 @@ import { startsIn, subBossManStarts } from './starts.mjs';
 import { testCopy } from './test-copy.mjs';
 
 const copy = testCopy();
-copy.config((config) => Object.assign(config, { activeProfile: 'normal' }));
+copy.config((config) => {
+  config.activeProfile = 'normal';
+  config.profiles.normal.maxConcurrentLeads = 3;
+});
 copy.order('one', 1);
 copy.order('x', 2, 'HANDOFF READY');
 const dir = mkdtempSync(join(tmpdir(), 'chain-'));
@@ -243,6 +246,14 @@ describe('the room in a profile', () => {
     for (const role of ['bossMan', 'subBossMan']) assert.match(capacityWarning({ role }, three, config), /maxConcurrentLeads/);
     const open = { activeProfile: 'a', profiles: { a: { maxConcurrentLeads: null } } };
     assert.equal(capacityWarning({ role: 'bossMan' }, three, open), null);
+  });
+  it('counts the Leads of one Sub Boss Man, not those of others', () => {
+    const two = { activeProfile: 'a', profiles: { a: { maxConcurrentLeads: 5, maxLeadsPerSubBossman: 2 } } };
+    const leads = (...tabs) => tabs.map((tab) => worker(tab, 'lead'));
+    const sub = { role: 'subBossMan', tab: 't1' };
+    assert.equal(capacityWarning(sub, leads('t1', 't1', 't2'), two), null);
+    assert.match(capacityWarning(sub, leads('t1', 't1', 't1'), two), /3 run now, but `maxLeadsPerSubBossman`.* is 2/);
+    assert.equal(capacityWarning({ role: 'bossMan', tab: 't1' }, leads('t1', 't1', 't1'), two), null);
   });
 });
 

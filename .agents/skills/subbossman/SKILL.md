@@ -12,7 +12,7 @@ You run **one assigned issue** to a green pull request with your own Leads. **Re
 - **Workflow files:** never change one, whoever asks, and never work around the guard. Write a proposal in `.tmp/sub-boss-man/<slug>/` and send its path to Boss Man, or to the Owner when none is live.
 - **Start:** by the Owner, or by Boss Man on the Owner's word, never as an Orca worker. If `maxSubBossMen` are already live, stop and say so; a `resume` always works.
 - **Scope:** only your issue and its sub-issues, on your own `spec/<slug>`. If it touches files of other live work, ask Boss Man. Ignore `awayMode.queuedIssues`.
-- **Caps** count for the whole PC: before each Lead start, count all live Leads and Workers, also those of others.
+- **Caps** count for the whole PC: before each Lead start, count all live Leads and Workers, also those of others. Of your own, never run more Leads than `maxLeadsPerSubBossman`.
 - **Tab:** `SUB BOSS MAN <slug>`. Never rename, close or type into `BOSS MAN`, `OPENBOT` or another Sub Boss Man's tab; skip those steps of "On Start". Set your own timer.
 - **State:** `.tmp/sub-boss-man/<slug>/state.md` and `briefing.md`, never `.tmp/boss-man/`. Line 1 is always `Status: RUNNING`, `HANDOFF READY`, `BLOCKED`, `PR GREEN` or `DONE`; change it at once.
 - **Handoff** at `contextLimits.subBossMan.proactiveHandoffK`: start no new Lead, write the full state (run id, live Leads and Workers, open checks, next step), set `HANDOFF READY`, tell Boss Man and stop. Boss Man or the Owner starts `/subbossman resume <slug>`; you never start your own successor.

@@ -10,17 +10,18 @@ const keyOf = (lead) => lead?.replace(/^lead-/, '').replace(/-(\w)/g, (_, letter
  */
 export function capacityWarning(by, live, config) {
   const profile = config.profiles?.[config.activeProfile] ?? {};
-  const leads = live.filter(({ role }) => role === 'lead').length;
+  const leads = live.filter(({ role }) => role === 'lead');
   const workers = live.filter(({ role }) => WORKERS.has(role));
-  const own = workers.filter(({ startedBy }) => by.tab && startedBy === by.tab).length;
+  const own = (sessions) => sessions.filter(({ startedBy }) => by.tab && startedBy === by.tab).length;
   const key = keyOf(by.name);
   const limits =
     by.role === 'lead'
       ? [
           ['maxTotalWorkers', workers.length, profile.maxTotalWorkers],
-          [`maxWorkersPerLead.${key}`, own, profile.maxWorkersPerLead?.[key]],
+          [`maxWorkersPerLead.${key}`, own(workers), profile.maxWorkersPerLead?.[key]],
         ]
-      : [['maxConcurrentLeads', leads, profile.maxConcurrentLeads]];
+      : [['maxConcurrentLeads', leads.length, profile.maxConcurrentLeads]];
+  if (by.role === 'subBossMan') limits.push(['maxLeadsPerSubBossman', own(leads), profile.maxLeadsPerSubBossman]);
   // `null` is no limit; a missing one is reported by the notices hook.
   const full = limits.find(([, now, max]) => typeof max === 'number' && now > max);
   if (!full) return null;

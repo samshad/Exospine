@@ -4,20 +4,22 @@
   "profiles": {
     "normal": {
       "maxSubBossMen": 2,
-      "maxConcurrentLeads": 3,
-      "maxTotalWorkers": 9,
+      "maxConcurrentLeads": 5,
+      "maxTotalWorkers": 15,
+      "maxLeadsPerSubBossman": 2,
       "maxWorkersPerLead": {
         "architect": 3,
         "coreData": 3,
         "frontendUx": 3,
         "qaVerification": 3,
-        "releaseSecurity": 2
+        "releaseSecurity": 3
       }
     },
     "full-pc": {
       "maxSubBossMen": 2,
       "maxConcurrentLeads": null,
       "maxTotalWorkers": null,
+      "maxLeadsPerSubBossman": 2,
       "maxWorkersPerLead": {
         "architect": null,
         "coreData": null,
@@ -30,6 +32,7 @@
       "maxSubBossMen": 0,
       "maxConcurrentLeads": 1,
       "maxTotalWorkers": 3,
+      "maxLeadsPerSubBossman": 1,
       "maxWorkersPerLead": {
         "architect": 2,
         "coreData": 2,
@@ -42,6 +45,7 @@
       "maxSubBossMen": 0,
       "maxConcurrentLeads": 1,
       "maxTotalWorkers": 1,
+      "maxLeadsPerSubBossman": 1,
       "maxWorkersPerLead": {
         "architect": 1,
         "coreData": 1,
