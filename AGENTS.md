@@ -83,6 +83,15 @@ Every choice must fit how real people handle money day to day: receipts, bank st
 - Docs, ADRs, glossary, contract map, rules and skills are commits on `dev`, pushed without a pull request by Boss Man, or by `lead-architect` in its own paths.
 - `dev` is public: no secrets, private data or local settings.
 
+### Pre-release: `next`
+
+Until the Owner says "go live", all new work collects on `next`; `master` stays as the users have it.
+
+- **Wherever a rule, skill, brief or check names `master` or `origin/master` as the base of code work, read `next` or `origin/next`:** branches are cut from it, synced with it, compared with it, and their pull requests go to it. After a merge, `dev` takes `origin/next`. Reviews, checks, merge rules and Hard Red Lines are the same for both.
+- **Urgent repair of the live app:** branch from `master`, pull request to `master`, and only on the Owner's word. Right after it, a pull request brings `master` into `next`, merged with a merge commit, never squashed.
+- **Go live:** only the Owner decides when, and merges the pull request from `next` to `master` themselves, also in Away Mode. No agent opens it unasked. The app version goes up once, there. Afterwards `next` is made anew from `master`.
+- Never commit to `next` directly.
+
 ### Who merges into `master`
 
 - **Owner present:** the Owner or OpenBot's PR Merger, which needs Code and Security Review and CI passed on the newest commit, current `origin/master` inside, and no draft or "wait".
