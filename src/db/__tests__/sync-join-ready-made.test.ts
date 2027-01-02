@@ -15,7 +15,7 @@ import {
   moneyOf,
   putBack,
 } from './helpers/sync-categories';
-import { entryStatement } from './helpers/sync-data';
+import { entryStatement, holdings } from './helpers/sync-data';
 import { createWorld } from './helpers/sync-devices';
 
 const world = createWorld();
@@ -31,14 +31,14 @@ describe('R36 an untouched new Device', () => {
     { drive: 'the full list', options: fullList([lunch]), count: 272 },
   ])('with the full list joins a Drive with $drive', async ({ options, count }) => {
     const a = await world.device(options);
-    const before = await categoryIds(a);
+    const before = (await holdings(a)).categories;
     expect(before).toHaveLength(count);
     const money = await moneyOf(a);
 
-    const b = await joinWith(world, fullList());
+    const b = await joinWith(world, fullList([], 9000));
 
     await expectSoundJoin(world, [a, b], [money]);
-    expect(await categoryIds(a)).toEqual(before);
+    expect((await holdings(a)).categories).toEqual(before);
   });
 });
 
