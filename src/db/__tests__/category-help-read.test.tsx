@@ -4,6 +4,7 @@ import { waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { testAccount, accountStatement } from '../testing/account-fixture';
+import { categorySeed, testCategory } from '../testing/catalog-fixtures';
 import { testTransfer } from '../testing/entry-fixture';
 import { entrySeed } from '../testing/seeds';
 import {
@@ -33,9 +34,25 @@ describe('how often each Category was used in the last 12 months', () => {
     expect(seen(app.read()).recent).toEqual({ 'cat-groceries': 3 });
   });
 
-  it('leaves out Scheduled Entries, one still to come and one never recorded (R13)', async () => {
+  it('counts an Entry with a Subcategory for its main Category (R13)', async () => {
+    const dentist = testCategory({
+      id: cid('cat-health-dentist'),
+      name: 'Dentist',
+      parentId: cid('cat-health'),
+    });
+    const visit = used('visit', 'cat-health', '2026-12-01', { subcategoryId: dentist.id });
+    const app = mount(await openStored([], [...categorySeed([dentist]), ...entrySeed([visit])]));
+    await app.settled();
+
+    const { recent, everUsed } = app.read().help;
+    expect(recent.get(cid('cat-health'))).toBe(1);
+    expect(everUsed?.has(cid('cat-health'))).toBe(true);
+  });
+
+  it('leaves out Scheduled Entries still to come or never recorded, and skipped ones (R13)', async () => {
     const database = await openStored([
       used('recorded', 'cat-groceries', '2026-12-01'),
+      used('skipped', 'cat-transport', '2026-12-01', { status: 'skipped' }),
       used('to-come', 'cat-health', '2027-01-10', { status: 'scheduled' }),
       used('to-come-today', 'cat-housing', '2027-01-02', { status: 'scheduled' }),
       used('overdue', 'cat-shopping', '2026-12-01', { status: 'scheduled' }),
@@ -89,6 +106,24 @@ describe('whether a Category was ever used', () => {
     expect(everUsed?.has(cid('cat-health'))).toBe(true);
     expect(everUsed?.has(cid('cat-shopping'))).toBe(false);
     expect(recent.get(cid('cat-health')) ?? 0).toBe(0);
+  });
+
+  it('knows Business Costs when an Entry used only a Subcategory of it (R22)', async () => {
+    const costs = testCategory({ id: cid('cat-business-costs'), name: 'Business Costs' });
+    const advertising = testCategory({
+      id: cid('cat-business-costs-advertising'),
+      name: 'Advertising',
+      parentId: costs.id,
+    });
+    const flyers = used('flyers', 'cat-business-costs', '2024-05-05', {
+      subcategoryId: advertising.id,
+    });
+    const app = mount(
+      await openStored([], [...categorySeed([costs, advertising]), ...entrySeed([flyers])]),
+    );
+    await app.settled();
+
+    expect(app.read().help.everUsed?.has(costs.id)).toBe(true);
   });
 });
 
