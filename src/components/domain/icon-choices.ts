@@ -1,3 +1,5 @@
+import { ICON_NAMES } from '@/domain';
+
 export interface CategoryIconChoice {
   /** The lucide icon name, stored in `categories.icon`. */
   readonly name: string;
@@ -8,17 +10,17 @@ export interface CategoryIconChoice {
 /** The icons a Category can wear, each with the plain name it suggests. */
 export const CATEGORY_ICONS: readonly CategoryIconChoice[] = [
   { name: 'ShoppingCart', suggestion: 'Groceries' },
-  { name: 'Utensils', suggestion: 'Dining Out' },
+  { name: ICON_NAMES.utensils, suggestion: 'Dining Out' },
   { name: 'Coffee', suggestion: 'Coffee' },
   { name: 'Car', suggestion: 'Transport' },
   { name: 'Fuel', suggestion: 'Fuel' },
-  { name: 'House', suggestion: 'Housing' },
-  { name: 'Zap', suggestion: 'Utilities' },
+  { name: ICON_NAMES.house, suggestion: 'Housing' },
+  { name: ICON_NAMES.zap, suggestion: 'Utilities' },
   { name: 'Smartphone', suggestion: 'Mobile & Internet' },
   { name: 'HeartPulse', suggestion: 'Health' },
   { name: 'ShoppingBag', suggestion: 'Shopping' },
   { name: 'Shirt', suggestion: 'Clothing' },
-  { name: 'Film', suggestion: 'Entertainment' },
+  { name: ICON_NAMES.film, suggestion: 'Entertainment' },
   { name: 'Plane', suggestion: 'Travel' },
   { name: 'GraduationCap', suggestion: 'Education' },
   { name: 'Gift', suggestion: 'Gifts' },
@@ -28,9 +30,9 @@ export const CATEGORY_ICONS: readonly CategoryIconChoice[] = [
   { name: 'Receipt', suggestion: 'Bills' },
   { name: 'Landmark', suggestion: 'Taxes' },
   { name: 'PiggyBank', suggestion: 'Savings' },
-  { name: 'Wallet', suggestion: 'Salary' },
+  { name: ICON_NAMES.wallet, suggestion: 'Salary' },
   { name: 'Briefcase', suggestion: 'Office' },
-  { name: 'Tag', suggestion: 'Other' },
+  { name: ICON_NAMES.tag, suggestion: 'Other' },
 ];
 
 /** The name an icon suggests, or null for an unknown icon. */
