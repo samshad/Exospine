@@ -1,6 +1,7 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { SYNCED_BACKUP_TABLES } from '@/domain';
+import { dbSourcePath } from '@/test/db-source-path';
 import { SET_STAMP, upsertStamp } from '../repositories/sql-fragment';
 
 /**
@@ -22,7 +23,7 @@ function offenders(): string[] {
   return Object.entries(sources).flatMap(([path, text]) =>
     [...text.matchAll(ASSIGNMENT)].map((match) => {
       const line = text.slice(0, match.index).split('\n').length;
-      return `${path.replace('../', 'src/db/')}:${String(line)}`;
+      return `${dbSourcePath(path)}:${String(line)}`;
     }),
   );
 }
@@ -134,7 +135,7 @@ function declarations(source: ts.SourceFile): (readonly [string, ts.Node])[] {
 function unstamped(files: Readonly<Record<string, string>>): Unstamped[] {
   return Object.entries(files).flatMap(([path, text]) => {
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-    const file = path.replace('../', 'src/db/');
+    const file = dbSourcePath(path);
     return declarations(source).flatMap(([declarationName, declaration]) => {
       const found: Unstamped[] = [];
       const visit = (node: ts.Node): void => {
