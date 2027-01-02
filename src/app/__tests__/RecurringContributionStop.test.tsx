@@ -55,7 +55,7 @@ describe('Recurring contribution that reaches the Goal at save (story 42)', () =
 
     await user.click(await screen.findByRole('button', { name: 'Recurring contribution' }));
     const d = await screen.findByRole('dialog', { name: 'Recurring contribution' });
-    await user.click(await within(d).findByRole('combobox', { name: 'To' }));
+    await user.click(within(d).getByRole('combobox', { name: 'To' }));
     await user.click(await screen.findByRole('option', { name: /Savings/ }));
     await user.type(within(d).getByLabelText('Amount per contribution'), '100');
     await user.click(within(d).getByRole('button', { name: /^Save$/ }));
