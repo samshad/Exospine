@@ -53,6 +53,7 @@ describe('Saved Title editor: a pick in the category search', () => {
     expect(await listRow(/Corner Cafe/)).toHaveTextContent('Health › Dentist');
     await reopen(editor, 'Corner Cafe');
     expect(editor.pair()).toEqual(['Health', 'Dentist']);
+    expect(within(editor.dialog()).getByRole('radio', { name: 'Exact' })).toBeChecked();
   });
 
   it('a main Category found takes itself and drops the Subcategory chosen before (R6)', async () => {

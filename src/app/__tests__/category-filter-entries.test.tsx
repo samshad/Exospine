@@ -147,9 +147,10 @@ describe('Searching in the Entries filters', () => {
     await panel.type('pets');
     await panel.flip('Not these categories');
     await panel.type('gift');
-    expect(panel.ticked()).toContain('Not these categories');
+    expect(panel.ticked().sort()).toEqual(['Dentist', 'Health', 'Not these categories']);
     await panel.apply();
 
+    // "Not these categories" matches only rows outside the chosen ones (m4.3a plan): all of Health goes.
     await listIs(['Kibble', 'Petrol', 'Milk', 'Present', 'Cheque']);
     await totals('Income $128.00 CAD · Expense $120.00 CAD');
     expect(app.params('category')).toEqual(['cat-health']);
@@ -173,6 +174,7 @@ describe('Searching in the Entries filters', () => {
     await app.user.keyboard('{Escape}');
     await panelGone();
     await listIs(TITLES);
+    expect(app.address()).toBe('');
   });
 
   it('is the same after Reload and after Back from an Entry (R19)', async () => {

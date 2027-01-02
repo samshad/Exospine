@@ -130,6 +130,13 @@ describe('Which Category chips the Summary report shows', () => {
     await chipsAre(['All categories', ...BEFORE_BUSINESS, 'Business Costs', ...AFTER_BUSINESS]);
   });
 
+  it('shows a chosen Business Costs, pressed and counted, without a business Book or an Entry (R21, R22)', async () => {
+    openSummary('/reports/summary?categories=cat-business-costs', [...FULL_PERSON, ...USED_THREE]);
+    await chipsAre(['All categories', 'Health', 'Pets', 'Business Costs', 'Salary']);
+    await pressedAre(['Business Costs']);
+    await showAll(30);
+  });
+
   it('shows the used ones of the period on screen and keeps a chosen one without Entries there, pressed (R21)', async () => {
     const { router } = openSummary('/reports/summary?categories=cat-groceries', [
       ...FULL_PERSON,
