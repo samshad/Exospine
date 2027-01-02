@@ -1,19 +1,22 @@
 /** The loan note in the Entry form (R34, #996). Today is 2 January 2027. */
 import type { Statement } from '@/db';
-import {
-  categorySeed,
-  entrySeed,
-  loanRow,
-  loanStatement,
-  testCategory,
-  testEntry,
-  testLoan,
-} from '@/db/testing';
-import type { CategoryId, CivilDate, CurrencyCode, EntryId, LoanId } from '@/domain';
+import { categorySeed, entrySeed, loanRow, testCategory, testEntry, testLoan } from '@/db/testing';
+import type { CategoryId, CivilDate, CurrencyCode, EntryId } from '@/domain';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { choice, entryForm, FULL_PERSON, onToday, openApp } from './helpers/category-picker';
+import { choice, entryForm, onToday, openApp } from './helpers/category-picker';
+import {
+  CAR_LOAN,
+  CHOOSE_BUTTON,
+  LOAN_ID,
+  loanSeed,
+  NOTE_CHOOSE,
+  NOTE_SCHEDULED,
+  person,
+  PRINCIPAL,
+  WITH_LOAN,
+} from './helpers/loan-note';
 import { pickFound } from './helpers/main-category-only';
 import { chooseSchedule, setDate } from './helpers/schedule-app';
 
@@ -22,29 +25,7 @@ vi.mock('@/shared/lib/device-clock', async () =>
 );
 onToday();
 
-const NOTE_CHOOSE = 'Is this a payment on a loan? Link it, so that it is not entered twice.';
-const CHOOSE_BUTTON = 'Choose the loan';
-const NOTE_SCHEDULED =
-  "If this pays one of your loans, add it on the loan's page instead, so that it is not entered twice.";
-
-const LOAN_ID = 'l-car' as LoanId;
-const CAR_LOAN = testLoan({
-  id: LOAN_ID,
-  name: 'Car loan',
-  direction: 'borrowed',
-  currency: 'CAD' as CurrencyCode,
-  countedCategoryId: 'cat-car' as CategoryId,
-});
-const PRINCIPAL = loanRow('p1', LOAN_ID, 'loan-principal', 100000);
 const PAID = loanRow('pay', LOAN_ID, 'loan-payment', 100000);
-const person = (...more: readonly Statement[][]): Statement[] => [...FULL_PERSON, ...more.flat()];
-const loanSeed = (
-  loan: typeof CAR_LOAN = CAR_LOAN,
-  rows: readonly ReturnType<typeof loanRow>[] = [PRINCIPAL],
-): Statement[] => [loanStatement(loan), ...entrySeed(rows)];
-
-/** A person with the full list and one open Car loan they pay back in CAD. */
-const WITH_LOAN = person(loanSeed());
 
 const SUBCATEGORIES = [
   ['Mortgage payment', 'Mortgage payment, in Housing'],
@@ -126,10 +107,12 @@ describe('R34: the loan note in the Entry form', () => {
     });
     expect(
       await app.query(
-        "SELECT amount, occurred_on, account_id, currency, loan_id FROM entries WHERE id <> 'p1'",
+        "SELECT kind, category_id, amount, occurred_on, account_id, currency, loan_id FROM entries WHERE id <> 'p1'",
       ),
     ).toEqual([
       {
+        kind: 'loan-payment',
+        category_id: 'cat-car',
         amount: 4000,
         occurred_on: '2027-01-02',
         account_id: 'default',
