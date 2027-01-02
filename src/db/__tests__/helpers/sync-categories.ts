@@ -110,13 +110,18 @@ export async function addSuggested(
   return result;
 }
 
-/** A Device that joins: Sync starts, and a question Combine or Replace is answered with Combine. */
-export async function joinWith(world: World, options?: DeviceOptions) {
-  const device = await world.device(options);
+/** Answers "Combine" when the joining Device is asked. */
+export async function combineIfAsked(device: Device) {
   if (noticeKinds(device).includes('join-choice')) {
     expect(await device.database.sync.combine()).toEqual({ kind: 'done' });
     await device.quiet();
   }
+}
+
+/** A Device that joins: Sync starts, and a question Combine or Replace is answered with Combine. */
+export async function joinWith(world: World, options?: DeviceOptions) {
+  const device = await world.device(options);
+  await combineIfAsked(device);
   return device;
 }
 
