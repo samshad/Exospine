@@ -64,7 +64,11 @@ export function useAutoPayRun(): UseMutationResult<
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: AutoPayInput) => {
-      const { paid, goalStops, loans } = await plans.mutateAsync(input);
+      const { paid, goalStops, loans } = await plans.mutateAsync(input).catch((error: unknown) => {
+        // The first try may be stored although the second one failed. Not waited for.
+        void refreshLedger(queryClient);
+        throw error;
+      });
       const done = await installments(loans);
       if (done.undos.length > 0 || done.unchecked) await refreshLedger(queryClient);
       if (done.stopped !== undefined) throw done.stopped.error;
