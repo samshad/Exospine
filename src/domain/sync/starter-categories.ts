@@ -44,7 +44,7 @@ export function namedCategories(
 /** What a Category's deleted copy names, without what is inside it: that is no use of those ids. */
 function namedOutsideCopy(item: BackupData['recently_deleted'][number]): readonly string[] {
   const listed = parsedJson(item.category_ids);
-  const inside = new Set<unknown>([item.item_id, ...(Array.isArray(listed) ? listed : [])]);
+  const inside = new Set<unknown>(Array.isArray(listed) ? listed : []).add(item.item_id);
   const named = namedCategories({ categories: [], recently_deleted: [item] });
   return [...named].filter((id) => !inside.has(id));
 }
