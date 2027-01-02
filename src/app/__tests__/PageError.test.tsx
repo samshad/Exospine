@@ -24,7 +24,9 @@ describe('page error', () => {
       await screen.findByRole('heading', { name: 'Something went wrong on this page.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Your saved data is safe.')).toBeInTheDocument();
-    expect(screen.getByText(`Exospine ${VERSION_AND_BUILD}`)).toBeInTheDocument();
+    expect(
+      screen.getByText(`Exospine ${VERSION_AND_BUILD}`, { selector: 'p' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Technical details')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy details' })).toBeInTheDocument();

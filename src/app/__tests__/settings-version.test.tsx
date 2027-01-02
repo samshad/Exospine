@@ -25,10 +25,12 @@ describe('Settings version line', () => {
     expect(line.textContent).toBe(`Exospine ${VERSION_AND_BUILD}`);
     const clear = screen.getByRole('button', { name: 'Clear This Device' });
     expect(clear.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const settingsText = screen.getByRole('main').textContent;
+    expect(settingsText.endsWith(`Exospine ${VERSION_AND_BUILD}`)).toBe(true);
 
     await user.click(line);
 
-    expect(writeText).toHaveBeenCalledWith(VERSION_AND_BUILD);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(VERSION_AND_BUILD);
     expect(
       (await screen.findAllByText(`Copied ${VERSION_AND_BUILD}`)).length,
     ).toBeGreaterThanOrEqual(1);
