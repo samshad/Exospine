@@ -3,6 +3,7 @@ import {
   applyImportEdits,
   buildImportPlan,
   type CurrencyCode,
+  detectCsvFormat,
   type Entry,
   type EntryId,
   type GoalId,
@@ -89,10 +90,26 @@ export async function openApp(seed: readonly Statement[] = []) {
       generateId: () => crypto.randomUUID(),
     });
   };
+  const planAuto = (csv: string): ImportPlan => {
+    const table = parseCsvText(csv);
+    const context = result.current.ctx.data;
+    if (!table.ok || context === undefined) throw new Error('nothing to plan');
+    const detected = detectCsvFormat(table.value);
+    return buildImportPlan({
+      ...context,
+      mainCurrency: 'CAD' as CurrencyCode,
+      table: table.value,
+      format: detected.format,
+      ...(detected.format === 'bank' ? { bankMap: detected.bankMap } : {}),
+      now: 1 as UtcMillis,
+      generateId: () => crypto.randomUUID(),
+    });
+  };
   return {
     client,
     plan: (...rows: string[]) => planOf([HEADER, ...rows].join('\n')),
     planOf,
+    planAuto,
     save: (plan: ImportPlan) => act(() => result.current.csvImport.mutateAsync(plan)),
     /** Waits until the screen knows `count` saved Entries. */
     knows: (count: number) =>
