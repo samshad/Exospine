@@ -1,6 +1,6 @@
 import type { CategoryKind } from '../../entries/entry-facts';
 import type { Category, CategoryId } from '../category';
-import { type SearchRow, searchRows } from './search-rows';
+import { isKnownWord, type SearchRow, searchRows } from './search-rows';
 import { beginsWord, nearWord, plainText, sameWord, splitWords, type Word } from './words';
 
 export interface CategoryMatch {
@@ -22,7 +22,8 @@ interface Step {
 function grade(word: Word, set: readonly Word[], mayBegin: boolean, slips: boolean): number {
   if (set.some((other) => sameWord(word, other))) return 3;
   if (mayBegin && set.some((other) => beginsWord(word, other))) return 2;
-  return slips && set.some((other) => nearWord(word, other)) ? 1 : 0;
+  // A real word is not a typing mistake.
+  return slips && !isKnownWord(word) && set.some((other) => nearWord(word, other)) ? 1 : 0;
 }
 
 /** The row's score, or null when it does not count in this step. */

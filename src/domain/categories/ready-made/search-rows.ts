@@ -35,6 +35,18 @@ function readyMadeWords(): ReadonlyMap<CategoryId, SplitText> {
   return splitReadyMade;
 }
 
+let knownSingulars: ReadonlySet<string> | null = null;
+
+/** Whether the word stands in `READY_MADE`, in a name or as a search word, singular or plural. */
+export function isKnownWord(word: Word): boolean {
+  knownSingulars ??= new Set(
+    [...readyMadeWords().values()].flatMap(({ name, words }) =>
+      [...name, ...words].map((known) => known.single),
+    ),
+  );
+  return knownSingulars.has(word.single);
+}
+
 type WordsById = Map<CategoryId, Word[]>;
 
 function add(to: WordsById, id: CategoryId, words: readonly Word[]): void {

@@ -92,7 +92,7 @@
     "name": "Bills and Utilities",
     "kind": "expense",
     "icon": "Zap",
-    "words": "bill utility utilities",
+    "words": "bill utility utilities utils",
     "subs": [
       {
         "id": "cat-utilities-electricity",
@@ -195,12 +195,12 @@
       {
         "id": "cat-health-doctor",
         "name": "Doctor",
-        "words": "clinic copay visit checkup physical specialist"
+        "words": "clinic copay visit checkup physical specialist doc docs"
       },
       {
         "id": "cat-health-prescriptions",
         "name": "Prescriptions",
-        "words": "charge medication medicine pharmacy drugs prescription"
+        "words": "charge medication medicine pharmacy drugs prescription meds"
       },
       {
         "id": "cat-health-non-prescription-medicine",
@@ -1048,7 +1048,7 @@
       {
         "id": "cat-business-costs-advertising",
         "name": "Advertising",
-        "words": "marketing website flyers"
+        "words": "marketing website flyers ad ads"
       },
       {
         "id": "cat-business-costs-supplies-and-materials",
