@@ -7,6 +7,7 @@ import {
   currencyInfoFor,
   DEFAULT_FORMATTING_SETTINGS,
   DEFAULT_MARKS,
+  NO_CATEGORY_HELP,
   type Category,
   type CategoryId,
   type CurrencyCode,
@@ -97,6 +98,7 @@ function Host({
         text={text}
         currency={USD}
         categories={categories}
+        help={NO_CATEGORY_HELP}
         onTextChange={change}
         onCategoryChange={setChosenId}
         {...(onTouch ? { onTouch } : {})}
@@ -107,6 +109,8 @@ function Host({
 
 const field = () => screen.getByRole('textbox', { name: FIELD });
 const picker = () => screen.queryByRole('group', { name: PICKER });
+/** The line under the field. The Category picker has status lines of its own (spec R8, R18). */
+const lineWith = (text: string) => screen.getByText(text, { selector: '[role="status"]' });
 /** What every amount field says about itself, before its error. */
 const HINT = 'Use . for decimals';
 const follows = (a: Element, b: Element) =>
@@ -123,14 +127,14 @@ describe('LoanInterestFields', () => {
 
     await user.type(field(), '46.67');
 
-    expect(screen.getByRole('status')).toBe(line);
+    expect(lineWith('$833.33 USD goes to the loan.')).toBe(line);
     expect(line).toHaveTextContent('$833.33 USD goes to the loan.');
   });
 
   it('draws the field, the line and then the Category picker, with its name and error', () => {
     render(<Host text="46.67" />);
     const group = screen.getByRole('group', { name: PICKER });
-    const line = screen.getByRole('status');
+    const line = lineWith('$833.33 USD goes to the loan.');
 
     expect(follows(field(), line)).toBe(true);
     expect(follows(line, group)).toBe(true);
