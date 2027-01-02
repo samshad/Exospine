@@ -2,6 +2,7 @@ import {
   useAccounts,
   useBooks,
   useCategories,
+  useCategoryHelp,
   useCsvExport,
   useFilteredEntries,
   useFilteredTotals,
@@ -92,6 +93,8 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
   );
   const booksQuery = useBooks();
   const today = useDeviceToday();
+  // Only while the panel asks for it: a mounted read holds up every save on this page.
+  const helpRead = useCategoryHelp(today, panelOpen);
   const csvExport = useCsvExport();
   const downloadCsv = useCallback(() => {
     void downloadCsvFrom(
@@ -183,11 +186,16 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
     bulk,
     accountLabels: labels,
     categories: categories.data ?? [],
+    help: helpRead.help,
     budgets: budgets.data ?? [],
     goals: links.goals ?? [],
     loans: links.loans ?? [],
     // The panel copies the filter when it opens, so it opens only once the setting is known.
-    panel: { open: panelOpen && taxRead, setOpen: setPanelOpen, showTaxedOnly: taxOn },
+    panel: {
+      open: panelOpen && taxRead && helpRead.ready,
+      setOpen: setPanelOpen,
+      showTaxedOnly: taxOn,
+    },
     csvShut: !taxRead,
     books: booksQuery.data ?? [],
     rowsAreOld: searchWords !== shown.search,
