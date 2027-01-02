@@ -13,7 +13,7 @@ This file says what a person sees. Each rule has a number, so that a blind teste
 5. In a business Book, Business Costs comes first and all others are behind "More".
 6. Two parts. Part 1: easier search and choice with the Categories people have today. Part 2: the full list for new people, and "Suggested categories" for everyone else.
 
-A **business Book** is any Book that is not archived and is not Home.
+A **business Book** is any Book that is not archived and is not Home. A Book whose kind cannot be read does not count as one.
 
 ## Part 1: search and choice
 
@@ -28,7 +28,7 @@ A **business Book** is any Book that is not archived and is not Home.
   4. At least half of the typed words match: "haircut downtown" finds "Haircut and salon".
   5. At least half of them match with one slip each: "haircutt downtown" finds it too.
 
-  "No categories found" (R8) shows only when all five find nothing, as for "downtown" alone.
+  "No categories found" (R8) shows only when all five find nothing, as for "downtown" alone. A single typed letter finds only names that begin with it. So "H&M" finds nothing, unless the person has a Category with that in its name.
 
 - **R4** A word with two meanings shows both: "gas" shows car fuel and heating.
 - **R5** A match reads "Haircut and salon" with "in Personal Care" beside it, and is read out as "Haircut and salon, in Personal Care". A main Category reads as its name alone.
@@ -38,7 +38,7 @@ A **business Book** is any Book that is not archived and is not Home.
 - **R9** When only the other Kind has matches, the line reads "No categories found under Expense. There are matches under Income." (**new**), or the other way round. Nothing switches by itself.
 - **R10** Enter in the field does not save the form. Escape empties a field with text and leaves the form open; the next Escape does what it does today.
 - **R11** A person who has only the old 12 still gets an answer. "dentist" finds Health, "haircut" finds nothing and offers "Not sure". Words of a ready-made Category they lack lead to these: Car to Transport, House and Garden to Housing, Clothing to Shopping, Hobbies and Sports to Entertainment. A word that stands in the ready-made list, in a name or as a search word, singular or plural, is never taken for a slip of another word of that list. A word of the person's own, such as a Category named "Kidz", is still found by "kids". With the old 12, "pets" finds nothing and offers "Not sure"; under Income, "bills" finds nothing and R9 says where it does. In a text of several words, the other words keep their slip.
-- **R12** "Not sure" is the last row of every result and of "More". It picks the Subcategory "Not sure". Where the person lacks that, or the place keeps only main Categories, the row reads "Not sure, use Other Expense" or "Not sure, use Other Income" (**new**) and picks that. When that is deleted or archived, there is no such row.
+- **R12** "Not sure" is the last row of every result and of "More". It picks the Subcategory "Not sure". Where the person lacks that, or the place keeps only main Categories, the row reads "Not sure, use Other Expense" or "Not sure, use Other Income" (**new**) and picks that. When that is deleted, archived, or was changed to the other Kind, there is no such row.
 
 **First choices**
 
@@ -60,7 +60,7 @@ A **business Book** is any Book that is not archived and is not Home.
 
 **Business Costs**
 
-- **R22** Without a business Book, Business Costs and its Subcategories are in no first choices, no "More" and no search. A stored or picked one always shows. When the Books cannot be read, nothing is hidden. Place by place, without a business Book:
+- **R22** Without a business Book, Business Costs and its Subcategories are in no first choices, no "More" and no search. A stored or picked one always shows. When the Books cannot be read and were never read before, nothing is hidden; after an earlier good read, that answer stays. Business Costs that the person moved under another Category is not hidden. Place by place, without a business Book:
 
   | Place | Business Costs |
   | --- | --- |
@@ -68,7 +68,7 @@ A **business Book** is any Book that is not archived and is not Home.
   | Filters, reports' filters, the Categories of a Budget, Category Limits, the watch list | Hidden, unless it is picked, has a limit, or an Entry has used it |
   | The Categories page, Reorder, Merge, and the choice of a parent Category | Always shown, so that it can be tidied away |
 
-- **R23** In the Entry form, for an Expense in a business Book: Business Costs, the chosen one if different, and "More". When Business Costs is missing or archived, R13 holds.
+- **R23** In the Entry form, for an Expense in a business Book: Business Costs, the chosen one if different, and "More". When Business Costs is missing or archived, R13 holds. An old Entry in an archived business Book gets the same, if Business Costs is on offer.
 
 ## Part 2: the list
 
