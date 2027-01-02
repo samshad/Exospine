@@ -20,6 +20,8 @@ export interface UploadItem {
   claims: number;
   leases: number;
   lapse: ReturnType<typeof setTimeout> | undefined;
+  /** When a save refused it whose form may be gone; unset once the person has had that form. */
+  refusedAt: number | undefined;
 }
 
 export interface Sending {

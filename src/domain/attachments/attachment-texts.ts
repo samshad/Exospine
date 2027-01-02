@@ -41,4 +41,6 @@ export const LATE_LINK_ENTRY_DELETED_TEXT =
   'The attachment was not added, because the entry was deleted.';
 export const LATE_LINK_ACCOUNT_CLOSED_TEXT =
   'The attachment was not added, because its account is closed.';
+export const ATTACHMENT_CHANGE_NOT_SAVED_TEXT =
+  'The attachment was not added, because your change to the entry was not saved.';
 export const ATTACHMENT_FAILED_TEXT = 'Saved. The attachment could not be added.';

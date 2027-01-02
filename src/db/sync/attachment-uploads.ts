@@ -4,7 +4,6 @@
  */
 import type { Upload, UploadFault } from '@/domain/attachments/upload';
 import { utcMillis } from '@/domain/dates/instant';
-import type { EntryId } from '@/domain/entries/entry';
 import { deviceNow } from '@/shared/lib/device-clock';
 import { createEmitter } from '@/shared/lib/emitter';
 import { newId } from '@/shared/lib/new-id';
@@ -12,7 +11,7 @@ import { newId } from '@/shared/lib/new-id';
 import { signedInAccount } from '../session/session-state';
 import { type DataWatcher, watchData } from '../snapshot/data-watch';
 import type { Database } from '../startup/start-database';
-import { createOwnership, type UploadClaim } from './attachment-ownership';
+import { createOwnership, type Ownership, type UploadClaim } from './attachment-ownership';
 import { type Sending, sendUpload, trashUpload, type UploadItem } from './attachment-sending';
 
 const SENDING_AT_ONCE = 2;
@@ -25,7 +24,7 @@ export interface PickedFile {
   readonly blob: Blob;
 }
 
-export interface AttachmentUploads {
+export interface AttachmentUploads extends Ownership {
   /** The same array until something changes. */
   getUploads(): readonly Upload[];
   subscribe(listener: () => void): () => void;
@@ -34,9 +33,6 @@ export interface AttachmentUploads {
   retry(id: string): void;
   /** Only a file that no save names. */
   discard(id: string): void;
-  /** A lease: while one is out, the uploads are kept. Returns the way to give it back. */
-  hold(ids: readonly string[]): () => void;
-  claim(ids: readonly string[], entryId: EntryId): UploadClaim;
   /** True while a save that names it has not ended. */
   isClaimed(id: string): boolean;
   /** For a stored Entry's upload: the caller has read what became of it. Nothing while claimed. */
@@ -234,10 +230,11 @@ function createUploads(database: Database): AttachmentUploads {
       claims: 0,
       leases: 0,
       lapse: undefined,
+      refusedAt: undefined,
     };
   }
 
-  const { arm, hold, claim } = createOwnership({ items, change, commit, discard });
+  const { arm, ...ownership } = createOwnership({ items, change, commit, discard });
 
   return {
     getUploads() {
@@ -266,8 +263,7 @@ function createUploads(database: Database): AttachmentUploads {
       commit();
     },
     discard,
-    hold,
-    claim,
+    ...ownership,
     isClaimed: (id) => (items.get(id)?.claims ?? 0) > 0,
     finish(id, file) {
       const item = items.get(id);
