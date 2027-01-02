@@ -94,6 +94,16 @@ describe('attachment-drive: a 404 where it is not about a file of ours', () => {
   });
 });
 
+describe('attachment-drive: a PUT that Drive has not finished', () => {
+  it('answered 308 is not "ok": the file is not stored', async () => {
+    const google = googleFor('put');
+    google.react.put = () => ({ status: 308 });
+
+    expect((await upload(google)).ok).toBe(false);
+    expect(google.of('put').length).toBeGreaterThan(0);
+  });
+});
+
 describe.each([
   ['another account', 'account-2'],
   ['signed out', undefined],

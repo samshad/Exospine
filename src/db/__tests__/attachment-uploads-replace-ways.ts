@@ -6,7 +6,7 @@ import type { MinorUnits } from '@/domain';
 
 import { useBackupRestore } from '../hooks/use-backup-restore';
 import { wrapperFor } from '../testing/query-wrapper';
-import { MINE, money, OLD, RECEIPT, RENT, SEED } from './attachment-uploads-replace-setup';
+import { KEPT, MINE, money, OLD, RECEIPT, RENT, SEED } from './attachment-uploads-replace-setup';
 import { clearHere } from './helpers/sync-clear';
 import type { Device, World } from './helpers/sync-devices';
 import { entryStatement } from './helpers/sync-data';
@@ -21,6 +21,8 @@ export interface Way {
   /** The Entries on the Device before, and after the way lands. */
   before: string[];
   after: string[];
+  /** The receipt rows before, and after the way lands. */
+  receipts: { before: string[]; after: string[] };
 }
 
 type Press = () => Promise<unknown>;
@@ -56,6 +58,7 @@ export const WAYS: Way[] = [
     },
     before: [MINE, OLD],
     after: [],
+    receipts: { before: [KEPT], after: [] },
   },
   {
     name: 'Erase All Data pressed here',
@@ -65,6 +68,7 @@ export const WAYS: Way[] = [
     },
     before: [MINE, OLD],
     after: [],
+    receipts: { before: [KEPT], after: [] },
   },
   {
     name: 'a waiting Erase',
@@ -79,18 +83,21 @@ export const WAYS: Way[] = [
     },
     before: [MINE, OLD],
     after: [],
+    receipts: { before: [KEPT], after: [] },
   },
   {
     name: 'Restore with a Drive tie',
     setUp: (world) => restoring(world, true),
     before: [MINE, OLD],
     after: [OLD],
+    receipts: { before: [KEPT], after: [KEPT] },
   },
   {
     name: 'Restore without a Drive tie',
     setUp: (world) => restoring(world, false),
     before: [MINE, OLD],
     after: [OLD],
+    receipts: { before: [KEPT], after: [KEPT] },
   },
   {
     // Nothing a person made is here, so it takes what Drive has without a question.
@@ -102,6 +109,7 @@ export const WAYS: Way[] = [
     },
     before: [],
     after: [RENT],
+    receipts: { before: [], after: [] },
   },
   {
     name: 'Replace with my Drive data',
@@ -113,6 +121,7 @@ export const WAYS: Way[] = [
     },
     before: [MINE, OLD],
     after: [RENT],
+    receipts: { before: [KEPT], after: [] },
   },
   {
     name: 'taking over another Device’s Restore',
@@ -129,5 +138,6 @@ export const WAYS: Way[] = [
     },
     before: [MINE, OLD],
     after: [OLD],
+    receipts: { before: [KEPT], after: [] },
   },
 ];

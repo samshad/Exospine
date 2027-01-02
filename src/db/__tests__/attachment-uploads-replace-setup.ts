@@ -17,6 +17,9 @@ export const OLD = 'old 1200 default 2026-12-12';
 export const MINE = 'mine 725 default 2026-12-12';
 export const RENT = 'rent 1100 default 2026-12-12';
 
+/** RECEIPT as id, Entry, Drive file and size. */
+export const KEPT = 'at1 old drive-file-0001 2048';
+
 export const MONEY_SQL = 'SELECT id, amount, account_id, occurred_on FROM entries ORDER BY id';
 
 export const moneyLines = (rows: readonly Record<string, unknown>[]) =>
@@ -26,6 +29,9 @@ export const money = async (device: Device) => moneyLines(await device.query(MON
 
 export const receiptRows = (device: Device) =>
   device.query('SELECT * FROM entry_attachments ORDER BY id');
+
+export const receiptLines = (rows: readonly Record<string, unknown>[]) =>
+  rows.map((row) => [row.id, row.entry_id, row.drive_file_id, row.size].join(' '));
 
 /** Real time, past the 2 s after which an upload that no editor holds is discarded. */
 export const PAST_THE_LEASE = 2600;
