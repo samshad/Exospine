@@ -25,8 +25,11 @@ function insertSuggestedStatement(
 ): Statement {
   const order = endOfGroup(category.parentId, category.kind, null);
   return {
+    // A kept save is sent again later, so its parent and a same-name row are checked then.
     sql: `INSERT INTO categories (${CATEGORY_COLUMNS.join(', ')})
-      VALUES (?, ?, ?, ?, ?, ?, ?, ${order.sql}, 0, ?, ?)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ${order.sql}, 0, ?, ?
+      WHERE (? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id = ? AND parent_id IS NULL AND kind = ?))
+        AND NOT EXISTS (SELECT 1 FROM categories WHERE parent_id IS ? AND name = ? COLLATE NOCASE)
       ON CONFLICT(id) DO NOTHING`,
     params: [
       category.id,
@@ -39,6 +42,11 @@ function insertSuggestedStatement(
       ...order.params,
       createdAt,
       updatedAt,
+      category.parentId,
+      category.parentId,
+      category.kind,
+      category.parentId,
+      category.name,
     ],
   };
 }

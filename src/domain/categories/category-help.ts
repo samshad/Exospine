@@ -31,7 +31,7 @@ export function recentUseRange(today: CivilDate): {
 
 export const FIRST_CHOICES_LIMIT = 8;
 
-const BUSINESS_COSTS = 'cat-business-costs' as CategoryId;
+export const BUSINESS_COSTS = 'cat-business-costs' as CategoryId;
 
 /**
  * The Categories shown before "More", in the order of `pickable` (the main Categories on offer,

@@ -1,10 +1,9 @@
 import type { CategoryKind } from '../../entries/entry-facts';
 import { nameKey } from '../../name-key';
 import type { Category, CategoryId } from '../category';
+import { BUSINESS_COSTS } from '../category-help';
 import { findCategoryNameClash } from '../category-names';
 import { READY_MADE, type ReadyMadeCategory, type ReadyMadeSubcategory } from './list';
-
-const BUSINESS_COSTS_ID = 'cat-business-costs' as CategoryId;
 
 /** One ready-made Category's standing against the person's live and archived Categories (R27–R30). */
 export type SuggestedCategory =
@@ -36,7 +35,7 @@ export interface SuggestionsOptions {
 export interface SuggestedCategoriesPick extends SuggestionsOptions {
   readonly categoryIds: readonly CategoryId[];
   readonly subcategoryIds: readonly CategoryId[];
-  /** Pre-generated random ids keyed by ready-made Subcategory id, for Subcategories under a person's own Category. */
+  /** One random id for every ticked Subcategory, because its Category can turn out to be the person's own by the time of the write. */
   readonly customSubIds: Readonly<Record<string, CategoryId>>;
 }
 
@@ -87,7 +86,7 @@ export function suggestions(
 
   const result: SuggestedCategory[] = [];
   for (const readyMade of READY_MADE) {
-    if (!options.hasBusinessBook && readyMade.id === BUSINESS_COSTS_ID) continue;
+    if (!options.hasBusinessBook && readyMade.id === BUSINESS_COSTS) continue;
 
     const matched = findExistingCategory(readyMade, byId, mainByNameAndKind);
     if (matched !== undefined) {
