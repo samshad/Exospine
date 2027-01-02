@@ -92,7 +92,8 @@ async function pressed(app: App, storage: (typeof STORAGE)[number], press: () =>
 /** Category in the Selection bar, changed to Housing, unless no dialog opens. */
 async function changeToHousing(app: App) {
   await app.user.click(await screen.findByRole('button', { name: 'Category' }));
-  const open = screen.queryByRole('dialog');
+  // It opens once the use of the Categories is counted (#979).
+  const open = await screen.findByRole('dialog').catch(() => null);
   if (open === null) return;
   const dialog = within(open);
   await app.user.click(dialog.getByRole('button', { name: 'Housing' }));

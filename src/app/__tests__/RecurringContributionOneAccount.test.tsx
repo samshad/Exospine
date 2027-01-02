@@ -34,6 +34,7 @@ async function openDialog(extra: readonly Statement[]) {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   await user.click(await screen.findByRole('button', { name: 'Recurring contribution' }));
   const dialog = await screen.findByRole('dialog', { name: 'Recurring contribution' });
+  await within(dialog).findByLabelText('Amount per contribution');
   return { user, dialog };
 }
 const save = (d: HTMLElement) => within(d).getByRole('button', { name: /^Save$/ });
