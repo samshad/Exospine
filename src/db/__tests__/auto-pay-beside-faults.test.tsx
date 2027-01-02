@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { line, withNeighbour } from './helpers/auto-pay-beside';
 import { type Faulty, openFaulty } from './helpers/auto-pay-beside-faults';
+import { goalSetUp, inflow, savedLine } from './helpers/auto-pay-beside-goal';
 import { createWorld } from './helpers/sync-devices';
 import { amountOf, bill } from './schedule-fixtures';
 
@@ -39,8 +40,8 @@ function expectBetween(app: Faulty, before: string[]) {
 }
 
 /** The next run pays `paid` bills, and one more pays nothing: everything is stored once. */
-async function expectNextRun(app: Faulty, paid: number, stored: string[]) {
-  expect((await app.run()).answer).toEqual({ paid, goalStops: 0 });
+async function expectNextRun(app: Faulty, paid: number, stored: string[], goalStops = 0) {
+  expect((await app.run()).answer).toEqual({ paid, goalStops });
   expect(await app.money()).toEqual(stored);
   expect((await app.run()).answer).toEqual({ paid: 0, goalStops: 0 });
   expect(await app.money()).toEqual(stored);
@@ -71,6 +72,23 @@ describe('a bill made newer again before the second write', () => {
     expect(ended).toMatchObject({ answer: { paid: 1, goalStops: 0 }, writes: 2 });
     expect(await app.money()).toEqual(withNeighbour(RENT_WAITS, ...GYM_PAID));
     await expectNextRun(app, 1, withNeighbour(...RENT_PAID, ...GYM_PAID));
+  });
+
+  it('a Contribution that reaches its Goal: the stop is counted only once it is stored', async () => {
+    const { rows, more } = goalSetUp();
+    const app = await openFaulty(world, rows, { more });
+    const read = line('Save', 'scheduled', 50000, '2026-12-05', inflow);
+    const stillWaits = line('Rent', 'scheduled', 50000, '2026-12-05', inflow);
+    app.newer(2);
+    const ended = await app.run();
+
+    expectBetween(app, withNeighbour(savedLine, read));
+    expect(app.moments[1]?.money).toEqual(withNeighbour(savedLine, stillWaits));
+    expect(ended.answer).toEqual({ paid: 0, goalStops: 0 });
+    expect(ended.writes).toBe(2);
+    expect(await app.money()).toEqual(withNeighbour(savedLine, stillWaits));
+    const paid = line('Rent', 'posted', 50000, '2026-12-05', inflow);
+    await expectNextRun(app, 1, withNeighbour(savedLine, paid), 1);
   });
 });
 

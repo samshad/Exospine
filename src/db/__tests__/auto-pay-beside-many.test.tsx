@@ -2,19 +2,11 @@
  * Auto-pay with more than one thing to pay while one bill is made newer under it (QA facts R2-1, 2,
  * 3 and 7): every due one is paid once and counted as stored. Today is 10 Dec 2026.
  */
-import {
-  type AccountId,
-  DEFAULT_ACCOUNT_ID,
-  type Entry,
-  type EntryId,
-  type GoalId,
-  utcMillis,
-} from '@/domain';
+import { type AccountId, DEFAULT_ACCOUNT_ID, type Entry, type EntryId, utcMillis } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { testTransfer } from '../testing/entry-fixture';
-import { goalStatement, testGoal } from '../testing/goal-fixture';
 import { testLoan } from '../testing/loan-fixture';
 import {
   type Beside,
@@ -23,6 +15,7 @@ import {
   openBeside,
   withNeighbour,
 } from './helpers/auto-pay-beside';
+import { goalSetUp, inflow, savedLine } from './helpers/auto-pay-beside-goal';
 import { date, INSTALLMENTS } from './loan-action-setup';
 import { amountOf, bill } from './schedule-fixtures';
 
@@ -148,33 +141,10 @@ describe('a run with one bill held back', () => {
   });
 });
 
-const goal = testGoal({ id: 'g1' as GoalId });
-const inflow = { direction: 'inflow' };
-
-/** 600.00 of the 1000.00 Goal is saved; a Contribution of 500.00 is due 5 Dec. */
 const openGoal = () => {
-  const row = rent('2026-12-05', {
-    title: 'Save',
-    amount: amountOf(50000),
-    goalId: goal.id,
-    direction: 'inflow',
-  });
-  const before = bill('done', '2026-06-01', {
-    title: 'Saved',
-    goalId: goal.id,
-    direction: 'inflow',
-    amount: amountOf(60000),
-    status: 'posted',
-    scheduleKind: null,
-    dueOn: null,
-    repeatEvery: null,
-    repeatUnit: null,
-    seriesId: null,
-    seriesDay: null,
-  });
-  return openBeside([before, row], [goalStatement(goal)]);
+  const { rows, more } = goalSetUp();
+  return openBeside(rows, more);
 };
-const done = line('Saved', 'posted', 60000, '2026-06-01', { direction: 'inflow', due: null });
 
 describe('a Goal stop on the held-back Contribution', () => {
   it('is counted once: paid, and no next one', async () => {
@@ -185,7 +155,7 @@ describe('a Goal stop on the held-back Contribution', () => {
     expect(answer).toEqual({ paid: 1, goalStops: 1 });
     await expectPaidOnce(
       app,
-      withNeighbour(done, line('Put by', 'posted', 50000, '2026-12-05', inflow)),
+      withNeighbour(savedLine, line('Put by', 'posted', 50000, '2026-12-05', inflow)),
     );
   });
 
@@ -198,7 +168,7 @@ describe('a Goal stop on the held-back Contribution', () => {
     await expectPaidOnce(
       app,
       withNeighbour(
-        done,
+        savedLine,
         line('Save', 'posted', 30000, '2026-12-05', inflow),
         line('Save', 'scheduled', 30000, '2027-01-05', inflow),
       ),
