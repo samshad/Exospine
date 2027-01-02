@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { READY_MADE } from '../list';
-import { searchCategories } from '../search';
-import { BUSINESS_COSTS_HIDDEN, FULL_LIST, labels, NOTHING_HIDDEN, OLD_TWELVE } from './people';
+import {
+  BUSINESS_COSTS_HIDDEN,
+  findOld as old,
+  FULL_LIST,
+  labels,
+  NOTHING_HIDDEN,
+  search,
+} from './people';
 
 const find = (text: string, hidden = BUSINESS_COSTS_HIDDEN) =>
-  labels(searchCategories(FULL_LIST, text, { kind: 'expense', hidden }));
-
-const old = (text: string) =>
-  labels(searchCategories(OLD_TWELVE, text, { kind: 'expense', hidden: NOTHING_HIDDEN }));
+  labels(search(FULL_LIST, text, { hidden }));
 
 describe('the new search words (R2)', () => {
   it.each([

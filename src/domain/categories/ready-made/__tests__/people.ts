@@ -2,7 +2,7 @@ import { hiddenCategories, type Category, type CategoryId, type CategoryKind } f
 
 import { category } from '../../../__tests__/standard-entry-fixtures';
 import { READY_MADE } from '../list';
-import type { CategoryMatch } from '../search';
+import { searchCategories, type CategoryMatch } from '../search';
 
 export const id = (text: string): CategoryId => text as CategoryId;
 
@@ -55,3 +55,23 @@ export const labels = (matches: readonly CategoryMatch[]): string[] =>
   matches.map((match) =>
     match.parent === null ? match.category.name : `${match.category.name} in ${match.parent.name}`,
   );
+
+type SearchOptions = Parameters<typeof searchCategories>[2];
+
+/** A search; unless said otherwise, for an Expense and without a business Book. */
+export const search = (
+  people: readonly Category[],
+  text: string,
+  options: Partial<SearchOptions> = {},
+): CategoryMatch[] =>
+  searchCategories(people, text, { kind: 'expense', hidden: BUSINESS_COSTS_HIDDEN, ...options });
+
+/** What a new person with the full list reads. */
+export const findFull = (text: string, people: readonly Category[] = FULL_LIST): string[] =>
+  labels(search(people, text));
+
+/** What a person with the old 12 reads. They have no Business Costs to hide. */
+export const findOld = (text: string, people: readonly Category[] = OLD_TWELVE): string[] =>
+  labels(search(people, text, { hidden: NOTHING_HIDDEN }));
+
+export const HAIRCUT = 'Haircut and salon in Personal Care';

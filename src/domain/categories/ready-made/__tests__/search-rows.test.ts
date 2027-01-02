@@ -2,7 +2,6 @@ import type { Category, CategoryKind } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import { category } from '../../../__tests__/standard-entry-fixtures';
-import { searchCategories } from '../search';
 import {
   BUSINESS_COSTS_HIDDEN,
   FULL_LIST,
@@ -10,15 +9,17 @@ import {
   labels,
   NOTHING_HIDDEN,
   OLD_TWELVE,
+  search as searchWith,
   withChanged,
 } from './people';
 
+/** These tests name the Kind each time, and hide nothing unless they say so. */
 const search = (
   rows: readonly Category[],
   text: string,
   kind: CategoryKind | null,
   more: { hidden?: ReadonlySet<Category['id']>; archived?: boolean } = {},
-) => searchCategories(rows, text, { kind, hidden: NOTHING_HIDDEN, ...more });
+) => searchWith(rows, text, { kind, hidden: NOTHING_HIDDEN, ...more });
 
 const ids = (...args: Parameters<typeof search>): string[] =>
   search(...args).map((match) => match.category.id);

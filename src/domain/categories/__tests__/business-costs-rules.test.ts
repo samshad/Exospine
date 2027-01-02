@@ -9,6 +9,7 @@ import {
   type Category,
   type CategoryId,
 } from '@/domain';
+import { category } from '../../__tests__/standard-entry-fixtures';
 import { FULL_LIST, id, OLD_TWELVE, withChanged } from '../ready-made/__tests__/people';
 
 const SUB = id('cat-business-costs-advertising');
@@ -103,6 +104,13 @@ describe('Business Costs without a business Book', () => {
     const left = offered('without it');
     expect(left).toEqual(OTHER_ROWS);
     expect(left).toHaveLength(251);
+  });
+
+  it("treats the person's own Subcategory of it like the ready-made ones (R22)", () => {
+    const own = category('own-1', { name: 'Shop rent', parentId: id('cat-business-costs') });
+    const people = [...FULL_LIST, own];
+    expect(withoutHidden(people, hidden('without it', { people }))).toEqual(OTHER_ROWS);
+    expect(hidden('without it', { people, keep: [own.id] })).toEqual(NONE);
   });
 
   it('hides nothing from a person who does not have it (R22)', () => {

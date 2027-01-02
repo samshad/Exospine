@@ -1,14 +1,12 @@
 import type { CategoryKind } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
-import { searchCategories } from '../search';
-import { BUSINESS_COSTS_HIDDEN, FULL_LIST, labels } from './people';
+import { category } from '../../../__tests__/standard-entry-fixtures';
+import { findFull, FULL_LIST, HAIRCUT, labels, search } from './people';
 
 /** What a person without a business Book sees, sorted where the spec fixes no order. */
 const find = (text: string, kind: CategoryKind = 'expense') =>
-  labels(searchCategories(FULL_LIST, text, { kind, hidden: BUSINESS_COSTS_HIDDEN })).sort();
-
-const HAIRCUT = 'Haircut and salon in Personal Care';
+  labels(search(FULL_LIST, text, { kind })).sort();
 
 describe('what a Category is found by (R2, R4)', () => {
   it.each([
@@ -49,8 +47,14 @@ describe('what a Category is found by (R2, R4)', () => {
     ['cabs', 'Taxi and ride share in Transport'],
     ['tire', 'Tires in Car'],
     ['haircuts', HAIRCUT],
+    ['battery', 'Hearing aids in Health'],
   ])('"%s" is found in the singular and the plural (R2)', (text, expected) => {
     expect(find(text)).toEqual([expected]);
+  });
+
+  it('finds a name with accents by the text without them: "eleve" (R2)', () => {
+    const own = category('own-eleve', { name: 'Élève', sortOrder: 99 });
+    expect(findFull('eleve', [...FULL_LIST, own])).toEqual(['Élève']);
   });
 });
 
@@ -103,7 +107,8 @@ describe('the steps of a search: only the first that finds anything shows (R3)',
   });
 
   it('shows no slip while a begun word matches: "shov" (R3.1 over R3.3)', () => {
-    expect(find('shoq')).toContain('Shoes in Clothing');
+    // One letter changed from "shop", a search word of Shopping.
+    expect(find('shoq')).toContain('Shopping');
     expect(find('shov')).toEqual(['Snow removal in House and Garden']);
   });
 
@@ -144,6 +149,10 @@ describe('the steps of a search: only the first that finds anything shows (R3)',
     expect(find('haircut zzzz qqqq xxxx')).toEqual([]);
   });
 
+  it('needs two words of three: one is less than half (R3.4)', () => {
+    expect(find('haircut zzzz qqqq')).toEqual([]);
+  });
+
   it('finds nothing for "downtown" alone (R3)', () => {
     expect(find('downtown')).toEqual([]);
   });
@@ -151,10 +160,7 @@ describe('the steps of a search: only the first that finds anything shows (R3)',
 
 describe('short and odd texts (R3)', () => {
   it.each(['h', 'H'])('"%s" finds names that begin with the letter', (text) => {
-    const found = searchCategories(FULL_LIST, text, {
-      kind: 'expense',
-      hidden: BUSINESS_COSTS_HIDDEN,
-    });
+    const found = search(FULL_LIST, text);
     expect(labels(found)).toEqual(
       expect.arrayContaining(['Housing', 'Health', HAIRCUT, 'Home insurance in Housing']),
     );
