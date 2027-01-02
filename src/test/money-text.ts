@@ -1,3 +1,5 @@
+import { escapePattern } from './escape-pattern';
+
 /** What the app puts between a sign and the currency symbol after it. */
 const AFTER_SIGN = '\u2060';
 
@@ -11,5 +13,5 @@ export function moneyText(readable: string): string {
 
 /** Matches any text that holds this money text. */
 export function moneyMatch(readable: string): RegExp {
-  return new RegExp(moneyText(readable).replace(/[$+.()|*?^[\]{}\\]/g, '\\$&'), 'u');
+  return new RegExp(escapePattern(moneyText(readable)), 'u');
 }

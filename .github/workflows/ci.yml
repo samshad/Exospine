@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 jobs:
-  # Picks the runner for `light`, `tests` and `browser`, never for `deploy`: the self-hosted
+  # Picks the runner for the jobs that test, never for `deploy`: the self-hosted
   # macbook-docker when it is online, else GitHub's ubuntu-latest. Repo variable CI_RUNNER (a JSON
   # value, e.g. "ubuntu-latest") forces one. Secret RUNNER_STATUS_TOKEN is a fine-grained PAT with
   # Administration: read.
@@ -38,6 +38,7 @@ jobs:
     outputs:
       labels: ${{ steps.pick.outputs.labels }}
       parts: ${{ steps.pick.outputs.parts }}
+      browser_parts: ${{ steps.pick.outputs.browser_parts }}
       stress_parts: ${{ steps.pick.outputs.stress_parts }}
       docs_only: ${{ steps.sort.outputs.docs_only }}
       # 'true' only on a push to master with the proof; anything else means the full run.
@@ -112,12 +113,15 @@ jobs:
           echo "labels=${labels}" >> "$GITHUB_OUTPUT"
           # The test parts. macbook-docker runs one job at a time, so it gets them all in one.
           parts='[1,2,3,4,5,6,7,8,9,10]'
+          browser_parts='[1,2]'
           stress_parts='["1/3","2/3","3/3","browser"]'
           if [[ "${labels}" == *self-hosted* || "${labels}" == *macbook-docker* ]]; then
             parts='[1]'
+            browser_parts='[1]'
             stress_parts='["1/1","browser"]'
           fi
           echo "parts=${parts}" >> "$GITHUB_OUTPUT"
+          echo "browser_parts=${browser_parts}" >> "$GITHUB_OUTPUT"
           echo "stress_parts=${stress_parts}" >> "$GITHUB_OUTPUT"
 
       # The next three steps only look for a reason to run less, so when one fails, everything runs.
@@ -345,7 +349,7 @@ jobs:
         if: steps.pick.outputs.count != '0'
         run: npm ci
 
-      # As in `browser`, which has the reason for --with-deps.
+      # As in `browser-parts`, which has the reason for --with-deps.
       - name: Install Chromium and build
         if: steps.pick.outputs.count != '0' && matrix.part == 'browser'
         run: |
@@ -356,23 +360,22 @@ jobs:
         if: steps.pick.outputs.count != '0'
         run: node scripts/stress-tests.mjs HEAD^1 --part=${{ matrix.part }}
 
-  browser:
-    name: Real-browser test
-    if: github.event_name == 'pull_request'
+  browser-parts:
+    name: Browser tests (${{ matrix.part }}/${{ strategy.job-total }})
+    if: github.event_name == 'pull_request' && needs.runner.outputs.docs_only != 'true'
     needs: runner
     runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
     timeout-minutes: 15
+    strategy:
+      # Every part ends, so one run shows all the red tests.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.runner.outputs.browser_parts) }}
     steps:
-      # A skipped job is not SUCCESS, and the merge waits for SUCCESS, so the job still runs.
-      - name: Nothing to test
-        if: needs.runner.outputs.docs_only == 'true'
-        run: echo "Docs only, so the app did not change."
-
       # actions/checkout cannot fetch SHA-256 repositories (actions/checkout#1843),
       # and this repository uses the SHA-256 object format, so check out by hand.
       # A self-hosted runner keeps its workspace between jobs, so start empty.
       - name: Check out
-        if: needs.runner.outputs.docs_only != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -385,7 +388,6 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
-        if: needs.runner.outputs.docs_only != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -394,17 +396,41 @@ jobs:
           package-manager-cache: ${{ runner.environment == 'github-hosted' }}
 
       - name: Install dependencies
-        if: needs.runner.outputs.docs_only != 'true'
         run: npm ci
 
       # The self-hosted image has Chromium's system libraries baked in and the browser on a volume, so only GitHub-hosted runners need --with-deps.
       - name: Install Chromium
-        if: needs.runner.outputs.docs_only != 'true'
         run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps ' || '' }}chromium
 
       - name: Real-browser test
-        if: needs.runner.outputs.docs_only != 'true'
-        run: npm run test:browser
+        env:
+          SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
+        # Playwright passes a part that got no test, so look at the list first.
+        run: |
+          list="$(npx playwright test --list --shard="${SHARD}")"
+          echo "${list}"
+          grep -qE '^Total: [1-9]' <<< "${list}"
+          npm run test:browser -- --shard="${SHARD}"
+
+  # All parts as one job, under the name that scripts/tested-before.mjs looks for.
+  browser:
+    name: Real-browser test
+    # always(): a red or cancelled part must turn it red, not skip it.
+    if: always() && github.event_name == 'pull_request'
+    needs: [runner, browser-parts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.browser-parts.result }}
+          DOCS_ONLY: ${{ needs.runner.outputs.docs_only }}
+        run: |
+          set -euo pipefail
+          wanted=success
+          if [ "${DOCS_ONLY}" = true ]; then wanted=skipped; fi
+          echo "parts: ${PARTS}, wanted ${wanted}; docs only: ${DOCS_ONLY}"
+          [ "${PARTS}" = "${wanted}" ]
 
   deploy:
     name: Check, build and deploy to Cloudflare

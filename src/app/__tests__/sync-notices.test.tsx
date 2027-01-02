@@ -2,6 +2,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { escapePattern } from '@/test/escape-pattern';
 import { createWorld, type Device, type World } from '../../db/__tests__/helpers/sync-devices';
 import { syncSection } from './helpers/sign-in-screen';
 import * as state from './helpers/sync-notice-states';
@@ -94,7 +95,7 @@ const CASES: readonly Case[] = [
 
 /** The plan gives no mark between two texts of one notice: a full stop or none. */
 const whole = (texts: readonly string[]) =>
-  new RegExp(`^${texts.map((one) => one.replace(/[.?()]/g, '\\$&')).join('\\.?\\s*')}$`);
+  new RegExp(`^${texts.map(escapePattern).join('\\.?\\s*')}$`);
 
 async function seeBanner(entry: Case) {
   const line = await screen.findByText(whole(entry.texts), {}, SLOW);
