@@ -39,7 +39,10 @@ function scoreRow(row: SearchRow, typed: readonly Word[], step: Step): number | 
     // A single letter alone is looked for only at the start of the name.
     const alone = letter && typed.length === 1;
     const name = grade(word, alone ? row.name.slice(0, 1) : row.name, last, step.slips);
-    const words = alone ? 0 : grade(word, row.words, last && !letter, step.slips);
+    // The words of the extra row are a name, so a last single letter may begin one.
+    const words = alone
+      ? 0
+      : grade(word, row.words, last && (!letter || row.lastRowOnly), step.slips);
     const up = alone ? 0 : grade(word, row.up, last && !letter, step.slips);
     const bonus = name > 0 && row.parent === null ? 1 : 0;
     const best = Math.max(name * 12 + bonus, words * 8, up * 2);
@@ -68,13 +71,14 @@ const oneSpaced = (text: string): string => plainText(text).trim().replace(/\s+/
 function containing(rows: readonly SearchRow[], text: string): Found[] {
   const part = oneSpaced(text);
   return rows
-    .filter((row) => oneSpaced(row.category.name).includes(part))
+    .filter((row) => !row.lastRowOnly && oneSpaced(row.category.name).includes(part))
     .map((row) => ({ row, score: 0 }));
 }
 
 /** Highest score first, then main Categories, then Expense, then the order of the list. */
 const ranked = (found: readonly Found[]): CategoryMatch[] =>
   found
+    .filter(({ row }) => !row.lastRowOnly)
     .toSorted(
       (a, b) =>
         b.score - a.score ||
@@ -87,7 +91,8 @@ const ranked = (found: readonly Found[]): CategoryMatch[] =>
  * The Categories and Subcategories of `kind` that `text` finds, best first; a null `kind` searches
  * Expense and Income together. The `hidden` main Categories with their Subcategories are never
  * found. Archived ones, and the Subcategories of an archived Category, are found only with
- * `archived`, for a list that shows them: by name, never by ready-made words.
+ * `archived`, for a list that shows them: by name, never by ready-made words. The result is empty
+ * also where `text` leads only to the last row "Not sure".
  */
 export function searchCategories(
   categories: readonly Category[],

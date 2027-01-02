@@ -4,7 +4,7 @@ import { type Category, type CategoryId, subcategoriesOf } from '../category';
 import { withoutHidden } from '../category-help';
 import { READY_MADE } from './list';
 import { liveCategories, matchReadyMade, type ReadyMadeMatches } from './match-ready-made';
-import { STAND_INS } from './stand-ins';
+import { NOT_SURE, STAND_INS } from './stand-ins';
 import { splitWords, type Word } from './words';
 
 /** One findable Category or Subcategory with the words that find it. */
@@ -15,6 +15,8 @@ export interface SearchRow {
   readonly words: readonly Word[];
   /** For a Subcategory: its Category's name and ready-made words. */
   readonly up: readonly Word[];
+  /** Leads only to the screen's last row "Not sure": takes part in a search, is never a match. */
+  readonly lastRowOnly: boolean;
 }
 
 interface SplitText {
@@ -55,11 +57,21 @@ function add(to: WordsById, id: CategoryId, words: readonly Word[]): void {
   else to.set(id, [...words]);
 }
 
+const NOT_SURE_IDS: ReadonlySet<CategoryId> = new Set(Object.values(NOT_SURE));
+
+interface SearchWords {
+  readonly matched: WordsById;
+  readonly taken: WordsById;
+  /** By the heir of a lacking "Not sure": the words of that name, which it does not take over. */
+  readonly lastRow: WordsById;
+}
+
 /** Per person's Category: the words of its match, and those it takes over for ones they lack. */
-function searchWords(matches: ReadyMadeMatches): { matched: WordsById; taken: WordsById } {
+function searchWords(matches: ReadyMadeMatches): SearchWords {
   const split = readyMadeWords();
   const matched: WordsById = new Map();
   const taken: WordsById = new Map();
+  const lastRow: WordsById = new Map();
   for (const ready of READY_MADE) {
     const main = matches.get(ready.id);
     const standIn = STAND_INS.get(ready.id);
@@ -69,10 +81,13 @@ function searchWords(matches: ReadyMadeMatches): { matched: WordsById; taken: Wo
       const text = split.get(row.id);
       if (!text) continue;
       if (own) add(matched, own.id, text.words);
-      else if (heir) add(taken, heir.id, [...text.name, ...text.words]);
+      else if (heir && NOT_SURE_IDS.has(row.id)) {
+        add(taken, heir.id, text.words);
+        add(lastRow, heir.id, text.name);
+      } else if (heir) add(taken, heir.id, [...text.name, ...text.words]);
     }
   }
-  return { matched, taken };
+  return { matched, taken, lastRow };
 }
 
 /** The rows that can be found, in the order of the person's list; a null `kind` takes both Kinds. */
@@ -82,7 +97,7 @@ export function searchRows(
   hidden: ReadonlySet<CategoryId>,
   archived: boolean,
 ): SearchRow[] {
-  const { matched, taken } = searchWords(matchReadyMade(categories));
+  const { matched, taken, lastRow } = searchWords(matchReadyMade(categories));
   const live = liveCategories(categories);
   // A row outside `open` is archived: no match gives it words, and it takes none from above.
   const open = new Set(live.map((c) => c.id));
@@ -94,7 +109,15 @@ export function searchRows(
     name: splitWords(category.name),
     words: [...(matched.get(category.id) ?? []), ...(taken.get(category.id) ?? [])],
     up,
+    lastRowOnly: false,
   });
+  // "Not sure" typed by a person who lacks it must find nothing, so that only the last row answers.
+  // Without a row that holds these words, the looser steps would find unrelated rows.
+  const lastRowFor = (main: Category): SearchRow[] => {
+    const words = lastRow.get(main.id);
+    if (!words || !wanted(main)) return [];
+    return [{ category: main, parent: main, name: [], words, up: [], lastRowOnly: true }];
+  };
 
   return withoutHidden(offered, hidden)
     .filter((main) => main.parentId === null)
@@ -107,6 +130,6 @@ export function searchRows(
         .filter(wanted)
         .toSorted(bySortOrder)
         .map((sub) => row(sub, main, open.has(sub.id) ? up : name));
-      return [...own, ...subs];
+      return [...own, ...subs, ...lastRowFor(main)];
     });
 }
