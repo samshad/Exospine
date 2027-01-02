@@ -102,6 +102,7 @@ describe('Scheduled page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
     expect(screen.getByRole('button', { name: /Rent/, hidden: true })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tax/, hidden: true })).toBeNull();
+    await within(dialog).findByLabelText('Amount');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();

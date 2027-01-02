@@ -29,6 +29,7 @@ const SEED = [
 async function moveCount(app: CountedApp, day: string) {
   await app.user.click(await screen.findByRole('button', { name: /chq-fix/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Edit entry' });
+  await within(dialog).findByLabelText('Amount');
   setDate(dialog, day);
   await app.user.click(within(dialog).getByRole('button', { name: 'Save' }));
   await closed('Edit entry');

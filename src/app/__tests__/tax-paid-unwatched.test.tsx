@@ -6,7 +6,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { startClock } from './helpers/schedule-app';
-import { ID, openPayment, payment } from './helpers/tax-payment-editor';
+import { amount, ID, openPayment, payment } from './helpers/tax-payment-editor';
 
 vi.mock('@/db/repositories/tax-settlement-repository', { spy: true });
 
@@ -30,7 +30,8 @@ it.each([
   stop = app.stop;
   const count = async () =>
     (await app.query<{ id: string }>('SELECT id FROM entries WHERE id = ?', [id])).length;
-  await app.user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await amount();
+  await app.user.click(screen.getByRole('button', { name: 'Delete' }));
   await app.settle();
   expect(await count()).toBe(0);
   await app.user.click(await screen.findByRole('button', { name: 'Undo' }));

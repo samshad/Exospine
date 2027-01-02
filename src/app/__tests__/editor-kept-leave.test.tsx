@@ -160,6 +160,7 @@ it('Working storage: one Save reads and writes as often as before #663', async (
   // the Main Currency, to put it first in its day headings and summary (#700).
   // Two more are the counted-balance strip's (#702): the stored watch and the figures.
   // One more is the Entry editor's: the financed starts, read again after a save (#710).
-  expect(calls()).toEqual({ reads: 25, writes: 1 });
+  // And one is the use of the Categories, counted again after a save (#978).
+  expect(calls()).toEqual({ reads: 26, writes: 1 });
   expect(within(document.body).queryByText(KEPT_LINE)).toBeNull();
 });

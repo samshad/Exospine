@@ -58,7 +58,8 @@ describe('Overview stays current', () => {
 
     await user.click(await screen.findByRole('button', { name: /Lunch/ }));
     const open = await screen.findByRole('dialog');
-    await user.click(await within(open).findByRole('button', { name: 'Delete' }));
+    await within(open).findByLabelText('Amount');
+    await user.click(within(open).getByRole('button', { name: 'Delete' }));
     await screen.findByText('Entry deleted');
     await waitFor(() => {
       expect(cashFlow()).toHaveTextContent(moneyText('−$8.00 CAD'));
