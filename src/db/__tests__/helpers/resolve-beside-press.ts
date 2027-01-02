@@ -2,7 +2,15 @@
  * Mark paid or Skip whose write is held in storage while something else makes the bill newer
  * (M5.5 QA3 R11). The bill is 45.00 monthly, due 5 Dec 2026; today is 10 Dec.
  */
-import { type Entry, planResolution, RESOLUTION_FIELDS, utcMillis } from '@/domain';
+import {
+  type CategoryId,
+  type Entry,
+  type EntryId,
+  type MinorUnits,
+  planResolution,
+  RESOLUTION_FIELDS,
+  utcMillis,
+} from '@/domain';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 
@@ -11,6 +19,9 @@ import type { ResolveInput, ResolveResult } from '../../hooks/resolve-input';
 import { useDeleteEntry } from '../../hooks/use-delete-writes';
 import { useResolve } from '../../hooks/use-resolution-writes';
 import { createEntryStatement, getEntry } from '../../repositories/entries-repository';
+import { createLoanStatements } from '../../repositories/loan-writes-repository';
+import { categorySeed, testCategory } from '../../testing/catalog-fixtures';
+import { testLoan } from '../../testing/loan-fixture';
 import { wrapperFor } from '../../testing/query-wrapper';
 import { amountOf, bill, day, eid } from '../schedule-fixtures';
 import { openSaves, type Saves } from './attachment-saves';
@@ -146,3 +157,33 @@ export async function pressHeld(
   await act(() => press);
   return Object.assign(outcome, { writes: () => sent });
 }
+
+/** A borrowed 800.00 Loan of four monthly Installments of 200.00 from 5 Dec, started 1 Dec. */
+let ids = 0;
+export const LOAN_SEED = [
+  ...categorySeed([testCategory({ id: 'counted' as CategoryId, name: 'Car costs' })]),
+  ...createLoanStatements(
+    testLoan({
+      direction: 'borrowed',
+      principal: 80000 as MinorUnits,
+      planKind: 'installments',
+      installmentCount: 4,
+      intervalCount: 1,
+      intervalUnit: 'monthly',
+      firstDueDate: day('2026-12-05'),
+      countedCategoryId: 'counted' as CategoryId,
+    }),
+    day('2026-12-01'),
+    () => `r${String((ids += 1))}` as EntryId,
+    utcMillis(1),
+  ),
+];
+
+/** "status date amount" of the Loan's rows, by date. */
+export const loanRows = async (app: Saves) =>
+  (
+    await app.device.database.client.query<Record<string, string | number>>(
+      `SELECT status, occurred_on, amount FROM entries WHERE loan_id IS NOT NULL
+       ORDER BY occurred_on`,
+    )
+  ).map((row) => `${String(row.status)} ${String(row.occurred_on)} ${String(row.amount)}`);
