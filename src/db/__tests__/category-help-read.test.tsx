@@ -152,6 +152,14 @@ describe('whether there is a business Book', () => {
     expect(app.read().help.hasBusinessBook).toBe(false);
   });
 
+  it('does not count a Book whose kind this version cannot read (R22)', async () => {
+    const kind = { sql: "UPDATE books SET kind = 'charity' WHERE id = ?", params: [studio.id] };
+    const app = mount(await openStored([], [...storedBooks(studio), kind]));
+    await app.settled();
+
+    expect(app.read().help.hasBusinessBook).toBe(false);
+  });
+
   it('follows a Book made while the choice is open (R22)', async () => {
     const app = mount(await openStored());
     await app.settled();
