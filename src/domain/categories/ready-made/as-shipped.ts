@@ -26,8 +26,10 @@ function shippedForms(): ReadonlyMap<string, readonly Form[]> {
 
 const FORMS = shippedForms();
 
-/** True when the row is a ready-made Category exactly as one shipped form of it. */
+/** True when the row is a ready-made Category exactly as one shipped form of it, never stamped since. */
 export function isAsShipped(row: BackupCategoryRow): boolean {
+  // One added from Suggested Categories can stand in its shipped place; only its later stamp shows a person added it.
+  if (row.updated_at !== row.created_at) return false;
   if (row.colour !== null || row.emoji !== null || row.is_archived !== 0) return false;
   return (FORMS.get(row.id) ?? []).some(
     (form) =>

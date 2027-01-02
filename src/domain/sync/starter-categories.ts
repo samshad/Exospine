@@ -42,7 +42,7 @@ export function namedCategories(
 }
 
 /**
- * The local ready-made Categories, still as shipped, that nothing in any source names: the
+ * The local ready-made Categories, as shipped in every source, that nothing in any source names: the
  * Large-deletion Brake leaves them out. Sources are this Device, every file and the merge result.
  */
 export function unusedAsShipped(
@@ -55,6 +55,7 @@ export function unusedAsShipped(
   };
   // All but Categories and their copies is read once; those two can free each other.
   for (const source of sources) {
+    for (const row of source.categories) if (!isAsShipped(row)) unused.delete(row.id);
     const recently_deleted = source.recently_deleted.filter(
       (item) => item.item_type !== 'category',
     );
@@ -69,7 +70,7 @@ export function unusedAsShipped(
     before = unused.size;
     for (const { categories, copies } of repeated) {
       unname({
-        categories: categories.filter((row) => !(unused.has(row.id) && isAsShipped(row))),
+        categories: categories.filter((row) => !unused.has(row.id)),
         recently_deleted: copies.filter((item) => !unused.has(item.item_id)),
       });
     }
