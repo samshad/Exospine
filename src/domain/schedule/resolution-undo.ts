@@ -34,7 +34,8 @@ const REFUSAL_ORDER: readonly UndoRefusal[] = ['changed', 'account-closed', 'nex
  * Why a resolution cannot be undone now, or null (02 §4.10.5). `current` holds the stored row of
  * each `written` entry, then of each `next` id, in that order. Checked in order: a row or next row
  * missing or at another stamp is `changed`; an Account now closed is `account-closed`;
- * `nextHasLinks` (attachments or Needs Attention on the next one) is `next-has-links`.
+ * `nextHasLinks` (attachments or Needs Attention on the next one) is `next-has-links`. A link
+ * stamps its Entry, so with `nextHasLinks` a stored next row at another stamp is not `changed`.
  */
 export function checkUndo(
   undo: ResolutionUndo,
@@ -46,7 +47,9 @@ export function checkUndo(
     current.length === wanted.length &&
     wanted.every((row, index) => {
       const stored = current[index];
-      return stored?.id === row.id && stored.updatedAt === row.updatedAt;
+      if (stored?.id !== row.id) return false;
+      const isLinkedNext = ctx.nextHasLinks && index >= undo.written.length;
+      return isLinkedNext || stored.updatedAt === row.updatedAt;
     });
   if (!unchanged) return 'changed';
   if (undo.before.some((row) => isOnClosedAccount(row, ctx.accounts))) return 'account-closed';
