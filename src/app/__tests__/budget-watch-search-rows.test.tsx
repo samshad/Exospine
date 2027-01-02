@@ -9,6 +9,7 @@ import {
   FOOD,
   openHistory,
   openWatch,
+  picked,
   stored,
   watchButton,
   watching,
@@ -104,6 +105,8 @@ describe('Watch categories: Business Costs (R22)', () => {
     ['an old Entry used it', oldUse(null)],
     ['an old Entry used a Subcategory of it', oldUse('cat-business-costs-advertising')],
     ['it has a limit in this Budget', [LIMIT]],
+    ['it is picked in this Budget', [picked('cat-business-costs')]],
+    ['a Subcategory of it is picked', [picked('cat-business-costs-advertising')]],
     ['there is a business Book', WITH_STUDIO],
   ])('has a row that the search finds when %s (R22)', async (_, more) => {
     const app = openHistory(FULL_PERSON, ...more);
