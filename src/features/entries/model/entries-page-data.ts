@@ -7,6 +7,7 @@ import type {
   Budget,
   BudgetId,
   Category,
+  CategoryHelp,
   CategoryId,
   CivilDate,
   CurrencyCode,
@@ -61,6 +62,7 @@ export interface EntriesPageData {
   /** "[name] ••[last4]" per Account. */
   accountLabels: ReadonlyMap<AccountId, string>;
   categories: readonly Category[];
+  help: CategoryHelp;
   budgets: readonly Budget[];
   /** The Goals and Loans to filter by (archived ones while picked); empty until needed. */
   goals: readonly Goal[];

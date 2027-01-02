@@ -9,7 +9,16 @@ import {
 } from '@/components/ui/sheet';
 import { startOnDialog } from '@/components/ui/start-on-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { Account, Budget, Category, CurrencyCode, EntryFilter, Goal, Loan } from '@/domain';
+import type {
+  Account,
+  Budget,
+  Category,
+  CategoryHelp,
+  CurrencyCode,
+  EntryFilter,
+  Goal,
+  Loan,
+} from '@/domain';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { SIDE_PANEL_QUERY } from '@/shared/lib/layout-queries';
 import { XIcon } from 'lucide-react';
@@ -30,6 +39,7 @@ interface FiltersPanelProps {
   filter: EntryFilter;
   /** Every Category and Subcategory. */
   categories: readonly Category[];
+  help: CategoryHelp;
   accounts: readonly Account[];
   budgets: readonly Budget[];
   /** The Goals and Loans to pick from (archived ones show while picked); empty until they load. */
@@ -54,6 +64,7 @@ interface FiltersPanelProps {
 function PanelBody({
   filter,
   categories,
+  help,
   accounts,
   budgets,
   goals,
@@ -92,7 +103,7 @@ function PanelBody({
         </Tooltip>
       </SheetHeader>
       <div className="grid flex-1 content-start gap-4 overflow-y-auto px-4">
-        <CategoriesSection draft={draft} onDraft={setDraft} categories={categories} />
+        <CategoriesSection draft={draft} onDraft={setDraft} categories={categories} help={help} />
         <AmountSection draft={draft} onDraft={setDraft} marks={marks} />
         {!hideAccounts && <AccountsSection draft={draft} onDraft={setDraft} accounts={accounts} />}
         <BudgetsSection
