@@ -1,10 +1,14 @@
 /** Issue #1035 + R35: in a bank file without a Kind column, money coming in under the name of a
  * bill is a refund of that bill, in the preview (`buildImportPlan`) and the save alike. */
-import { type CurrencyCode, utcMillis } from '@/domain';
+import { type CategoryId, type CurrencyCode, utcMillis } from '@/domain';
 import { describe, expect, it } from 'vitest';
 
 import type { Statement } from '../client/db-client';
-import { createCategoryStatement, listCategories } from '../repositories/categories-repository';
+import {
+  createCategoryStatement,
+  listCategories,
+  reorderCategoriesStatements,
+} from '../repositories/categories-repository';
 import { openApp } from './csv-import-setup';
 import {
   BUILT_IN,
@@ -21,24 +25,29 @@ const refundRow = (name: string) => `2026-03-03,Utility refund,40.00,${name}`;
 const BILL_ROW = '2026-03-03,Electric bill,-62.30,Utilities';
 const LATER_REFUND_ROW = '2026-03-04,Utility refund,40.00,Utilities';
 
-const refund = { direction: 'inflow', amount: 4000 };
-const inBuiltIn = { id: BUILT_IN, name: 'Bills and Utilities', kind: 'expense' };
+const refund = { sub: null, direction: 'inflow', amount: 4000 };
+const inBuiltIn = { id: BUILT_IN, name: 'Bills and Utilities', kind: 'expense', sub: null };
 
-const own = (kind: 'expense' | 'income', sortOrder = 90) => ({
-  ...makeCategory(`own-util-${kind}`, 'Utilities', kind),
-  sortOrder,
-});
+const own = (kind: 'expense' | 'income') => makeCategory(`own-util-${kind}`, 'Utilities', kind);
+/** A new Category goes last in its own Kind, so only this puts the own Expense before the Income. */
+const expenseToTop = reorderCategoriesStatements(
+  [],
+  [['own-util-expense' as CategoryId]],
+  utcMillis(3),
+);
 
 interface Expected {
   readonly id: string;
   readonly name: string;
   readonly kind: string;
+  readonly sub: null;
   readonly direction: string;
   readonly amount: number;
   readonly date: string;
 }
 
-/** Holds the preview and then the saved Entries against the same expected Category ids. */
+/** Holds the preview and then the saved Entries against the same expected Category ids. Gives the
+ * list of Categories, which the import leaves as it was. */
 async function importAndCheck(
   seed: readonly Statement[],
   rows: readonly string[],
@@ -59,6 +68,7 @@ async function importAndCheck(
     expect(after.entries.filter((e) => e.direction === entry.direction)).toMatchObject([entry]);
   }
   expect(await listCategories(app.client)).toEqual(before);
+  return before;
 }
 
 describe('Issue #1035: a refund in a bank file without a Kind column', () => {
@@ -85,16 +95,17 @@ describe('Issue #1035: a refund in a bank file without a Kind column', () => {
   );
 
   it.each([
-    { first: 'expense', second: 'income' },
-    { first: 'income', second: 'expense' },
+    { first: 'expense', second: 'income', moves: expenseToTop },
+    { first: 'income', second: 'expense', moves: [] },
   ] as const)(
     'lands in the own Income "Utilities" when the own $first one comes before the $second one',
-    async ({ first, second }) => {
-      await importAndCheck(
+    async ({ first, second, moves }) => {
+      const categories = await importAndCheck(
         [
           ...FULL.seed(CAD),
-          createCategoryStatement(own(first, 90), utcMillis(1)),
-          createCategoryStatement(own(second, 91), utcMillis(2)),
+          createCategoryStatement(own(first), utcMillis(1)),
+          createCategoryStatement(own(second), utcMillis(2)),
+          ...moves,
         ],
         [refundRow('Utilities')],
         [
@@ -107,6 +118,8 @@ describe('Issue #1035: a refund in a bank file without a Kind column', () => {
           },
         ],
       );
+      const named = categories.filter((c) => c.parentId === null && c.name === 'Utilities');
+      expect(named.map((c) => c.kind)).toEqual([first, second]);
     },
   );
 
