@@ -141,6 +141,7 @@ export function EditorFrame({
     if (off || !ready) return;
     if (focusRequest && requested !== undefined && focusRequest.tick !== focusedFor.current) {
       focusedFor.current = focusRequest.tick;
+      spendHeldKeys();
       formRef.current?.querySelector<HTMLElement>(requested)?.focus();
     }
   }, [focusRequest, requested, off, ready]);
