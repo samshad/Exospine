@@ -37,7 +37,7 @@ A **business Book** is any Book that is not archived and is not Home.
 - **R8** The number is said aloud: "1 category found", "3 categories found" (**new**), or "No categories found". "Not sure" (R12) is not counted.
 - **R9** When only the other Kind has matches, the line reads "No categories found under Expense. There are matches under Income." (**new**), or the other way round. Nothing switches by itself.
 - **R10** Enter in the field does not save the form. Escape empties a field with text and leaves the form open; the next Escape does what it does today.
-- **R11** A person who has only the old 12 still gets an answer. "dentist" finds Health, "haircut" finds nothing and offers "Not sure". Words of a ready-made Category they lack lead to these: Car to Transport, House and Garden to Housing, Clothing to Shopping, Hobbies and Sports to Entertainment.
+- **R11** A person who has only the old 12 still gets an answer. "dentist" finds Health, "haircut" finds nothing and offers "Not sure". Words of a ready-made Category they lack lead to these: Car to Transport, House and Garden to Housing, Clothing to Shopping, Hobbies and Sports to Entertainment. A word that exactly names something this person lacks, with no such place, is never taken for a slip of another word: with the old 12, "pets" finds nothing and offers "Not sure"; it does not lead to Housing by way of "pest control".
 - **R12** "Not sure" is the last row of every result and of "More". It picks the Subcategory "Not sure". Where the person lacks that, or the place keeps only main Categories, the row reads "Not sure, use Other Expense" or "Not sure, use Other Income" (**new**) and picks that. When that is deleted or archived, there is no such row.
 
 **First choices**
