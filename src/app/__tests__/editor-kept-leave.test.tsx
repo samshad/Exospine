@@ -134,13 +134,15 @@ describe('The focus', () => {
   ])('stays in the editor, on the line that says why, after %s', async (_name, save) => {
     const app = await newEntry();
     opened = app;
-    const line = inEditor()
+    const emptyBefore = inEditor()
       .getAllByRole('status', { hidden: true })
-      .find((status) => status.textContent === '');
+      .filter((status) => status.textContent === '');
     app.refuse();
     await save(app);
     await app.settle();
-    // The line stood there empty before, so a screen reader reads out its text.
+    // The line stood there empty before, so a screen reader reads out its text. The search of the
+    // Category picker has an empty line of its own (#967, R8).
+    const line = emptyBefore.find((status) => status.textContent !== '');
     expect(line).toHaveTextContent(KEPT_LINE);
     expect(line).toHaveFocus();
     await app.user.tab();
