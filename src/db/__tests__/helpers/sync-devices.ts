@@ -14,6 +14,7 @@ import type { SyncStatus } from '@/domain/sync/status';
 import type { Statement } from '../../client/db-client';
 import { newQueryClient } from '../../hooks/query-client';
 import type { SaveKey } from '../../save/save-keys';
+import type { AttachmentDrive } from '../../sync/attachment-drive';
 import type { DriveToken } from '../../sync/drive-port';
 import { type Database, type StartupDeps, startDatabase } from '../../startup/start-database';
 import { createFakeDrive, type FakeDrive } from '../../testing/fake-drive';
@@ -39,6 +40,8 @@ export interface DeviceOptions {
   firstRun?: boolean;
   /** False: started and signed in, but `connect` is not yet called. */
   connect?: boolean;
+  /** The way to Attachment files; two Devices may share one. None: every upload fails. */
+  attachmentDrive?: AttachmentDrive;
   /** The way to Drive in place of the fake port, with the account's first access token. */
   wire?: {
     readonly drive: StartupDeps['drive'];
@@ -50,6 +53,7 @@ export interface DeviceOptions {
 
 export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}) {
   const account = options.account ?? PERSON;
+  const { attachmentDrive } = options;
   const storage = createMemoryStorage();
   const login = createFakeLoginPort();
   const accessToken = options.wire?.token ?? FAKE_REFRESH_ANSWER.accessToken;
@@ -100,6 +104,7 @@ export async function createDevice(drive: FakeDrive, options: DeviceOptions = {}
           driveToken = token;
           return Promise.resolve(net);
         }),
+      ...(attachmentDrive && { attachmentDrive: () => Promise.resolve(attachmentDrive) }),
     });
     if (result.kind !== 'ready') throw new Error(`database did not start: ${result.kind}`);
     started = database = result.database;
