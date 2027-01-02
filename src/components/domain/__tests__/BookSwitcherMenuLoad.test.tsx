@@ -2,7 +2,6 @@ import { ALL_BOOKS_SCOPE, type Book, type BookId, type BookScope, HOME_BOOK_ID }
 import { act, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The file with the menu, which the browser fetches at the first use. */
@@ -56,12 +55,12 @@ function holdMenuFile() {
 }
 
 /** A page with the switcher and a field beside it, freshly loaded: no menu file yet. */
-async function openPage() {
+async function openPage(start: BookScope = ALL_BOOKS_SCOPE) {
   const { BookSwitcher } = await import('../BookSwitcher');
   const { Toaster } = await import('@/components/ui/sonner');
   const onChange = vi.fn<(scope: BookScope) => void>();
   function Page() {
-    const [scope, setScope] = useState<BookScope>(ALL_BOOKS_SCOPE);
+    const [scope, setScope] = useState<BookScope>(start);
     return (
       <>
         <BookSwitcher
@@ -102,7 +101,6 @@ beforeEach(() => {
   vi.resetModules();
 });
 afterEach(() => {
-  toast.dismiss();
   vi.doUnmock(MENU_FILE);
 });
 
@@ -116,6 +114,11 @@ describe('the first opening of the Business menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     await file.arrives();
     expect(screen.getAllByRole('menu')).toHaveLength(1);
+    // An open menu hides the page behind it from assistive technology.
+    expect(screen.getByRole('radio', { name: 'Business', hidden: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(choices().map((item) => item.textContent)).toEqual([
       'All business Books',
       'Acme',
@@ -159,6 +162,22 @@ describe('the first opening of the Business menu', () => {
     expect(part('Beta')).toHaveFocus();
   });
 
+  it('is named after the viewed Book before its file is there, and after', async () => {
+    const file = holdMenuFile();
+    const { user } = await openPage({ kind: 'one', bookId: 'beta' as BookId });
+    const expectClosedBeta = () => {
+      expect(part('Beta')).toBeChecked();
+      expect(part('Beta')).toHaveAttribute('aria-haspopup', 'menu');
+      expect(part('Beta')).toHaveAttribute('aria-expanded', 'false');
+    };
+    expectClosedBeta();
+    await user.click(part('Beta'));
+    await file.arrives();
+    expect(screen.getByRole('menuitemradio', { name: 'Beta' })).toBeChecked();
+    await user.keyboard('{Escape}');
+    expectClosedBeta();
+  });
+
   it('does not open when the focus has moved on, and opens at the next press', async () => {
     const file = holdMenuFile();
     const { user, onChange } = await openPage();
@@ -179,8 +198,7 @@ describe('a Business menu that cannot load', () => {
   it.each(PRESSES)('says so, changes nothing and tries again at %s', async (_name, press) => {
     const lost = holdMenuFile();
     const { user, onChange } = await openPage();
-    const field = screen.getByRole('textbox', { name: 'Title' });
-    await user.type(field, 'Rent');
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Rent');
     await press(user);
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
     await lost.fails();
@@ -188,7 +206,7 @@ describe('a Business menu that cannot load', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(part()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('radio', { name: 'All Books' })).toBeChecked();
-    expect(field).toHaveValue('Rent');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Rent');
     expect(onChange).not.toHaveBeenCalled();
 
     const back = holdMenuFile();
