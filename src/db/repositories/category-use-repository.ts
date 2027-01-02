@@ -1,6 +1,7 @@
 import type { CategoryHelp, CategoryId, CivilDate } from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
+import { POSTED } from './sql-fragment';
 
 /**
  * Which main Categories Entries name, and how often within `range`. It reads all Books: the first
@@ -11,7 +12,7 @@ export async function readCategoryUse(
   range: { readonly from: CivilDate; readonly to: CivilDate },
 ): Promise<Pick<CategoryHelp, 'recent' | 'everUsed'>> {
   const rows = await client.query<{ category_id: CategoryId; recent: number }>(
-    `SELECT category_id, SUM(status = 'posted' AND occurred_on BETWEEN ? AND ?) AS recent
+    `SELECT category_id, SUM(${POSTED} AND occurred_on BETWEEN ? AND ?) AS recent
        FROM entries WHERE category_id IS NOT NULL GROUP BY category_id`,
     [range.from, range.to],
   );
