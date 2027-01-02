@@ -19,7 +19,8 @@ export interface AddSuggestedCategoriesInput {
 
 /**
  * Adds picked ready-made Categories and Subcategories in one transaction. Loads the repository on
- * demand so the ready-made list stays out of the main bundle.
+ * demand so the ready-made list stays out of the main bundle. The check after the save counts only
+ * the ids that were stored.
  */
 export function useAddSuggestedCategories(): UseMutationResult<
   AddSuggestedCategoriesResult,
@@ -38,5 +39,10 @@ export function useAddSuggestedCategories(): UseMutationResult<
       };
     },
     [queryKeys.categories, queryKeys.entries, queryKeys.savedTitles],
+    async (client, _input, result, { again }) => {
+      const { checkSuggestedCategoriesAdded } =
+        await import('../repositories/suggested-categories-repository');
+      return again(() => checkSuggestedCategoriesAdded(client, result));
+    },
   );
 }

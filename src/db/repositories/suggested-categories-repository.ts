@@ -1,4 +1,4 @@
-import { type Category, utcMillis, type UtcMillis } from '@/domain';
+import { type Category, type CategoryId, utcMillis, type UtcMillis } from '@/domain';
 import {
   planSuggestedCategories,
   type SuggestedCategoriesPick,
@@ -9,8 +9,8 @@ import { endOfGroup, listCategories } from './categories-repository';
 import { CATEGORY_COLUMNS } from './table-columns';
 
 export interface AddSuggestedCategoriesResult {
-  readonly categoriesAdded: number;
-  readonly subcategoriesAdded: number;
+  readonly categoryIds: readonly CategoryId[];
+  readonly subcategoryIds: readonly CategoryId[];
 }
 
 interface MarkerRow extends Record<string, string | number | null> {
@@ -96,8 +96,23 @@ export async function planAddSuggestedCategories(
   return {
     statements,
     result: {
-      categoriesAdded: planned.categories.length,
-      subcategoriesAdded: planned.subcategories.length,
+      categoryIds: planned.categories.map((category) => category.id),
+      subcategoryIds: planned.subcategories.map((subcategory) => subcategory.id),
     },
+  };
+}
+
+/**
+ * The plan's result narrowed to the ids stored now: the insert guard can hold a row back when a
+ * same-name row or the parent was gone by the time of the write.
+ */
+export async function checkSuggestedCategoriesAdded(
+  client: ReadClient,
+  { categoryIds, subcategoryIds }: AddSuggestedCategoriesResult,
+): Promise<AddSuggestedCategoriesResult> {
+  const stored = new Set((await listCategories(client)).map((category) => category.id));
+  return {
+    categoryIds: categoryIds.filter((id) => stored.has(id)),
+    subcategoryIds: subcategoryIds.filter((id) => stored.has(id)),
   };
 }
