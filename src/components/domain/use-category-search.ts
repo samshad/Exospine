@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   categoriesFoundText,
   NO_CATEGORIES_FOUND_TEXT,
+  NOT_SURE_TEXT,
   otherKindMatchesText,
 } from './category-search-texts';
 
@@ -25,6 +26,8 @@ export interface CategorySearchOptions {
   hidden: ReadonlySet<CategoryId>;
   /** The Kind "Not sure" belongs to; null: no such row. */
   notSureKind: CategoryKind | null;
+  /** The place has "Not sure" as its last row, so no "Not sure" Subcategory is a match. */
+  hasNotSureRow: boolean;
   archived?: boolean;
 }
 
@@ -107,7 +110,15 @@ function matchNames(
 
 export function useCategorySearch(
   text: string,
-  { categories, kind, level, hidden, notSureKind, archived = false }: CategorySearchOptions,
+  {
+    categories,
+    kind,
+    level,
+    hidden,
+    notSureKind,
+    hasNotSureRow,
+    archived = false,
+  }: CategorySearchOptions,
 ): CategorySearchResult {
   const { modules, failed } = useSearchModules(text);
 
@@ -125,18 +136,21 @@ export function useCategorySearch(
         ? modules.searchCategories(categories, query, { kind: of, hidden, archived })
         : matchNames(categories, foldText(query).trim(), { kind: of, hidden, archived });
     // The "Not sure" Subcategory has its own row; a main "Other" Category stays a normal match.
-    const withoutNotSure = (found: CategoryMatch[], of: CategoryKind | null): CategoryMatch[] => {
-      if (!of || !modules) return found;
-      const own = [level, 'both' as const].map((at) => modules.notSure(categories, of, at));
-      return found.filter(
-        ({ category, parent }) => !parent || !own.some((m) => m?.category.id === category.id),
-      );
-    };
-    const first = withoutNotSure(search(kind), notSureKind);
+    const isNotSure = (category: Category): boolean =>
+      modules
+        ? (['expense', 'income'] as const).some(
+            (of) => modules.notSure(categories, of, 'both')?.category.id === category.id,
+          )
+        : foldText(category.name) === foldText(NOT_SURE_TEXT);
+    const withoutNotSure = (found: CategoryMatch[]): CategoryMatch[] =>
+      hasNotSureRow
+        ? found.filter(({ category, parent }) => !parent || !isNotSure(category))
+        : found;
+    const first = withoutNotSure(search(kind));
     if (first.length > 0 || !kind) return { matches: first, otherKindFound: false };
     const other = kind === 'expense' ? 'income' : 'expense';
-    return { matches: first, otherKindFound: withoutNotSure(search(other), other).length > 0 };
-  }, [modules, text, categories, kind, level, hidden, notSureKind, archived]);
+    return { matches: first, otherKindFound: withoutNotSure(search(other)).length > 0 };
+  }, [modules, text, categories, kind, hidden, hasNotSureRow, archived]);
 
   let status = '';
   if (text.trim() !== '') {

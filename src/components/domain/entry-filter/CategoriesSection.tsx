@@ -70,6 +70,7 @@ export function CategoriesSection<D extends CategoryFields>({
     level: 'main',
     hidden,
     notSureKind: null,
+    hasNotSureRow: false,
     archived: archivedGroup,
   });
   const searching = query.trim() !== '';
