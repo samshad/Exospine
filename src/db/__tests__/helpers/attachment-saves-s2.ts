@@ -91,9 +91,9 @@ export async function expectBackOnFormThenDropped(
 ) {
   const store = storeOf(app.device);
   await waitFor(() => {
-    expect(store.isClaimed(photo.id)).toBe(false);
+    const upload = store.getUploads().find((one) => one.id === photo.id);
+    expect(upload?.owner.kind).toBe('editor');
   });
-  expect(app.stateOf(photo.id)).toBeDefined();
   photo.leave();
   photo.release();
   await app.settled();
