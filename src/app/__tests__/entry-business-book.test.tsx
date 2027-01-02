@@ -22,6 +22,7 @@ import {
   choice,
   entryForm,
   FULL_PERSON,
+  OLD_PERSON,
   onToday,
   openApp,
   STUDIO,
@@ -154,6 +155,28 @@ describe('an Expense in the Book Studio', () => {
     const again = await reopen(app);
     expect(again.chosen()).toEqual(['Business Costs']);
     expect(again.chosenSubcategory()).toEqual(['Advertising']);
+  });
+});
+
+describe('a person with the old 12 and a business Book', () => {
+  it('keeps the first choices of Home in Studio, and a pick is stored there (R23, R13)', async () => {
+    const { app, form, category } = await newEntry([...OLD_PERSON, ...WITH_STUDIO]);
+    const atHome = category.shown();
+    expect(atHome).toContain('Groceries');
+
+    await chooseBook(app, form, 'Studio');
+    await waitFor(() => {
+      expect(within(form).getByRole('combobox', { name: 'Book' })).toHaveTextContent('Studio');
+    });
+    expect(category.shown()).toEqual(atHome);
+
+    await app.user.click(category.button('Groceries'));
+    await app.user.type(within(form).getByLabelText('Amount'), '12');
+    await save(app, form);
+    expect(await stored(app)).toEqual([
+      { category_id: 'cat-groceries', subcategory_id: null, book_id: 'studio' },
+    ]);
+    expect((await reopen(app)).chosen()).toEqual(['Groceries']);
   });
 });
 

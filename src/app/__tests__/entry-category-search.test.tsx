@@ -67,8 +67,8 @@ describe('Searching a Category in the Entry form', () => {
 
     await app.user.clear(category.field());
     await app.user.type(category.field(), 'insurance');
-    expect(category.button('Insurance').textContent).toBe('Insurance');
-    expect(category.button('Insurance')).not.toHaveAttribute('aria-label');
+    expect(category.button('Insurance')).toHaveAccessibleName('Insurance');
+    expect(category.button('Insurance')).not.toHaveTextContent(/\bin /);
   });
 
   it('shows 8 of 10 matches, then all of them after "Show all 10 matches" (R7, R8)', async () => {
