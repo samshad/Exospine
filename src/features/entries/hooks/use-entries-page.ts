@@ -114,12 +114,14 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
   const selection = useSelection(rows, shown, scope, flushSearch);
   // One for the whole bar: one press waits at a time.
   const press = useTickedPress(selection, useReadSelectionRows());
-  const deleting = useBulkDeleteAction(selection, press);
   const categorising = useBulkCategoryAction(selection, press);
+  // While Category waits for its dialog, no other button of the bar starts anything.
+  const otherPress: typeof press = categorising.waiting ? () => undefined : press;
+  const deleting = useBulkDeleteAction(selection, otherPress);
   const viewedBookId = viewedBookOf(scope, booksQuery.data ?? [])?.id ?? null;
-  const moving = useBulkMoveAction(selection, press, viewedBookId);
-  const copying = useBulkCopyAction(selection, press, viewedBookId);
-  const unbudgeting = useBulkRemoveBudgetAction(selection, press, filteredBudgetId(shown));
+  const moving = useBulkMoveAction(selection, otherPress, viewedBookId);
+  const copying = useBulkCopyAction(selection, otherPress, viewedBookId);
+  const unbudgeting = useBulkRemoveBudgetAction(selection, otherPress, filteredBudgetId(shown));
   const bulk = {
     actions: {
       ...deleting.actions,
