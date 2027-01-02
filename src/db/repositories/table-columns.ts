@@ -196,6 +196,17 @@ export const SAVED_REPORT_COLUMNS = [
   'updated_at',
 ] as const;
 
+export const ATTACHMENT_COLUMNS = [
+  'id',
+  'entry_id',
+  'drive_file_id',
+  'file_name',
+  'media_type',
+  'size',
+  'created_at',
+  'updated_at',
+] as const;
+
 /** A read's column list: the stored columns without the row stamps, joined for a SELECT. */
 export function readColumns(columns: readonly string[]): string {
   return columns.filter((column) => column !== 'created_at' && column !== 'updated_at').join(', ');
