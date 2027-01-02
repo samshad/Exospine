@@ -1,0 +1,1482 @@
+[
+  {
+    "id": "cat-groceries",
+    "name": "Groceries",
+    "kind": "expense",
+    "icon": "ShoppingCart",
+    "words": "food supermarket grocery",
+    "subs": [
+      {
+        "id": "cat-groceries-supermarket",
+        "name": "Supermarket",
+        "words": "food shop weekly shop"
+      },
+      {
+        "id": "cat-groceries-bakery",
+        "name": "Bakery",
+        "words": "bread cake"
+      },
+      {
+        "id": "cat-groceries-meat-and-fish",
+        "name": "Meat and fish",
+        "words": "butcher seafood"
+      },
+      {
+        "id": "cat-groceries-fruit-and-vegetables",
+        "name": "Fruit and vegetables",
+        "words": "market produce farmers"
+      },
+      {
+        "id": "cat-groceries-convenience-store",
+        "name": "Convenience store",
+        "words": "purchase corner shop snacks"
+      },
+      {
+        "id": "cat-groceries-beer-wine-and-spirits",
+        "name": "Beer, wine and spirits",
+        "words": "alcohol liquor drinks"
+      },
+      {
+        "id": "cat-groceries-cleaning-and-paper-goods",
+        "name": "Cleaning and paper goods",
+        "words": "household supplies detergent toilet paper cleaning products"
+      }
+    ]
+  },
+  {
+    "id": "cat-dining-out",
+    "name": "Dining Out",
+    "kind": "expense",
+    "icon": "Utensils",
+    "words": "food eating out meal",
+    "subs": [
+      {
+        "id": "cat-dining-out-restaurant",
+        "name": "Restaurant",
+        "words": "dinner eating out date night"
+      },
+      {
+        "id": "cat-dining-out-takeout-and-delivery",
+        "name": "Takeout and delivery",
+        "words": "takeaway pizza order in"
+      },
+      {
+        "id": "cat-dining-out-coffee-and-tea",
+        "name": "Coffee and tea",
+        "words": "cafe coffee shop"
+      },
+      {
+        "id": "cat-dining-out-fast-food",
+        "name": "Fast food",
+        "words": "burger drive-through"
+      },
+      {
+        "id": "cat-dining-out-bar-or-pub",
+        "name": "Bar or pub",
+        "words": "drinks alcohol"
+      },
+      {
+        "id": "cat-dining-out-work-or-school-lunch",
+        "name": "Work or school lunch",
+        "words": "cafeteria canteen lunches"
+      },
+      {
+        "id": "cat-dining-out-snacks",
+        "name": "Snacks",
+        "words": "vending machine ice cream"
+      }
+    ]
+  },
+  {
+    "id": "cat-utilities",
+    "name": "Bills and Utilities",
+    "kind": "expense",
+    "icon": "Zap",
+    "words": "bill utility utilities",
+    "subs": [
+      {
+        "id": "cat-utilities-electricity",
+        "name": "Electricity",
+        "words": "hydro power electric energy light bill"
+      },
+      {
+        "id": "cat-utilities-heating-and-gas",
+        "name": "Heating and gas",
+        "words": "natural gas heating oil propane furnace energy"
+      },
+      {
+        "id": "cat-utilities-water-and-sewer",
+        "name": "Water and sewer",
+        "words": "sewerage water bill"
+      },
+      {
+        "id": "cat-utilities-garbage-and-recycling",
+        "name": "Garbage and recycling",
+        "words": "trash waste rubbish bins"
+      },
+      {
+        "id": "cat-utilities-mobile-phone",
+        "name": "Mobile phone",
+        "words": "cell phone plan mobile plan cellular"
+      },
+      {
+        "id": "cat-utilities-home-phone",
+        "name": "Home phone",
+        "words": "landline telephone"
+      },
+      {
+        "id": "cat-utilities-internet",
+        "name": "Internet",
+        "words": "wifi broadband"
+      },
+      {
+        "id": "cat-utilities-tv-and-cable",
+        "name": "TV and cable",
+        "words": "satellite television licence"
+      }
+    ]
+  },
+  {
+    "id": "cat-housing",
+    "name": "Housing",
+    "kind": "expense",
+    "icon": "House",
+    "words": "home house",
+    "subs": [
+      {
+        "id": "cat-housing-rent",
+        "name": "Rent",
+        "words": "apartment lease"
+      },
+      {
+        "id": "cat-housing-mortgage-payment",
+        "name": "Mortgage payment",
+        "words": "home loan"
+      },
+      {
+        "id": "cat-housing-property-tax",
+        "name": "Property tax",
+        "words": "council tax municipal tax house tax"
+      },
+      {
+        "id": "cat-housing-home-insurance",
+        "name": "Home insurance",
+        "words": "homeowner renter tenant contents buildings house insurance"
+      },
+      {
+        "id": "cat-housing-condo-or-strata-fees",
+        "name": "Condo or strata fees",
+        "words": "dues hoa maintenance fee service charge grounds fee"
+      },
+      {
+        "id": "cat-housing-retirement-or-care-home",
+        "name": "Retirement or care home",
+        "words": "assisted living nursing home seniors residence long-term care"
+      },
+      {
+        "id": "cat-housing-moving",
+        "name": "Moving",
+        "words": "movers van"
+      },
+      {
+        "id": "cat-housing-storage",
+        "name": "Storage",
+        "words": "locker unit"
+      }
+    ]
+  },
+  {
+    "id": "cat-health",
+    "name": "Health",
+    "kind": "expense",
+    "icon": "HeartPulse",
+    "words": "medical",
+    "subs": [
+      {
+        "id": "cat-health-doctor",
+        "name": "Doctor",
+        "words": "clinic copay visit checkup physical specialist"
+      },
+      {
+        "id": "cat-health-prescriptions",
+        "name": "Prescriptions",
+        "words": "charge medication medicine pharmacy drugs prescription"
+      },
+      {
+        "id": "cat-health-non-prescription-medicine",
+        "name": "Non-prescription medicine",
+        "words": "pharmacy drugstore cold pain over the counter first aid"
+      },
+      {
+        "id": "cat-health-medical-tests",
+        "name": "Medical tests",
+        "words": "lab blood test x-ray scan ultrasound labs"
+      },
+      {
+        "id": "cat-health-dentist",
+        "name": "Dentist",
+        "words": "dental teeth dentures hygienist braces"
+      },
+      {
+        "id": "cat-health-eye-care-and-glasses",
+        "name": "Eye care and glasses",
+        "words": "check test optician vision contact lenses eyeglasses eye exam"
+      },
+      {
+        "id": "cat-health-hearing-aids",
+        "name": "Hearing aids",
+        "words": "ear hearing test batteries"
+      },
+      {
+        "id": "cat-health-physio-and-massage",
+        "name": "Physio and massage",
+        "words": "physiotherapy chiropractor massage therapy"
+      },
+      {
+        "id": "cat-health-counselling",
+        "name": "Counselling",
+        "words": "therapy counseling mental health psychologist"
+      },
+      {
+        "id": "cat-health-hospital-and-ambulance",
+        "name": "Hospital and ambulance",
+        "words": "surgery emergency private health care"
+      },
+      {
+        "id": "cat-health-medical-equipment",
+        "name": "Medical equipment",
+        "words": "walker wheelchair cane brace medical alert blood pressure supplies mobility"
+      },
+      {
+        "id": "cat-health-home-care",
+        "name": "Home care",
+        "words": "nurse caregiver personal support attendant care"
+      },
+      {
+        "id": "cat-health-vitamins-and-supplements",
+        "name": "Vitamins and supplements",
+        "words": "wellness"
+      },
+      {
+        "id": "cat-health-health-insurance",
+        "name": "Health insurance",
+        "words": "medicare dental insurance vision insurance premium dental plan"
+      },
+      {
+        "id": "cat-health-travel-for-treatment",
+        "name": "Travel for treatment",
+        "words": "medical travel parking hospital"
+      }
+    ]
+  },
+  {
+    "id": "cat-car",
+    "name": "Car",
+    "kind": "expense",
+    "icon": "Car",
+    "words": "auto vehicle automobile",
+    "subs": [
+      {
+        "id": "cat-car-gas-or-fuel",
+        "name": "Gas or fuel",
+        "words": "petrol diesel gasoline"
+      },
+      {
+        "id": "cat-car-electric-charging",
+        "name": "Electric charging",
+        "words": "ev charger"
+      },
+      {
+        "id": "cat-car-car-payment",
+        "name": "Car payment",
+        "words": "auto loan lease vehicle payment"
+      },
+      {
+        "id": "cat-car-car-insurance",
+        "name": "Car insurance",
+        "words": "auto insurance"
+      },
+      {
+        "id": "cat-car-car-repairs-and-service",
+        "name": "Car repairs and service",
+        "words": "maintenance car service oil change mechanic servicing inspection mot restoration"
+      },
+      {
+        "id": "cat-car-tires",
+        "name": "Tires",
+        "words": "tyres winter tires"
+      },
+      {
+        "id": "cat-car-parking",
+        "name": "Parking",
+        "words": "meter"
+      },
+      {
+        "id": "cat-car-tolls",
+        "name": "Tolls",
+        "words": "bridge highway"
+      },
+      {
+        "id": "cat-car-registration-and-licence",
+        "name": "Registration and licence",
+        "words": "car registration road tax plates driver licence license"
+      },
+      {
+        "id": "cat-car-car-wash",
+        "name": "Car wash",
+        "words": "cleaning detailing"
+      },
+      {
+        "id": "cat-car-roadside-assistance",
+        "name": "Roadside assistance",
+        "words": "caa aaa towing"
+      },
+      {
+        "id": "cat-car-traffic-fines",
+        "name": "Traffic fines",
+        "words": "ticket speeding parking ticket"
+      },
+      {
+        "id": "cat-car-buying-a-car",
+        "name": "Buying a car",
+        "words": "car purchase vehicle replacement"
+      }
+    ]
+  },
+  {
+    "id": "cat-shopping",
+    "name": "Shopping",
+    "kind": "expense",
+    "icon": "ShoppingBag",
+    "words": "shop store",
+    "subs": [
+      {
+        "id": "cat-shopping-phones-and-computers",
+        "name": "Phones and computers",
+        "words": "electronics laptop tablet technology computer replacement"
+      },
+      {
+        "id": "cat-shopping-tv-and-electronics",
+        "name": "TV and electronics",
+        "words": "headphones camera gadgets"
+      },
+      {
+        "id": "cat-shopping-online-shopping",
+        "name": "Online shopping",
+        "words": "prime membership amazon marketplace internet order"
+      },
+      {
+        "id": "cat-shopping-department-store",
+        "name": "Department store",
+        "words": "costco walmart warehouse general shopping"
+      },
+      {
+        "id": "cat-shopping-tobacco-and-vaping",
+        "name": "Tobacco and vaping",
+        "words": "cigarettes smoking"
+      },
+      {
+        "id": "cat-shopping-stationery-and-postage",
+        "name": "Stationery and postage",
+        "words": "stamps mail shipping cards office supplies post"
+      }
+    ]
+  },
+  {
+    "id": "cat-other-expense",
+    "name": "Other Expense",
+    "kind": "expense",
+    "icon": "Tag",
+    "words": "misc miscellaneous other",
+    "subs": [
+      {
+        "id": "cat-other-expense-cash-spent",
+        "name": "Cash spent",
+        "words": "atm withdrawal cash misc cash"
+      },
+      {
+        "id": "cat-other-expense-union-and-professional-dues",
+        "name": "Union and professional dues",
+        "words": "membership fees"
+      },
+      {
+        "id": "cat-other-expense-fines",
+        "name": "Fines",
+        "words": "penalty"
+      },
+      {
+        "id": "cat-other-expense-lost-or-stolen",
+        "name": "Lost or stolen",
+        "words": "fraud theft"
+      },
+      {
+        "id": "cat-other-expense-not-sure",
+        "name": "Not sure",
+        "words": "unknown uncategorized"
+      }
+    ]
+  },
+  {
+    "id": "cat-house-and-garden",
+    "name": "House and Garden",
+    "kind": "expense",
+    "icon": "Hammer",
+    "words": "home house household",
+    "subs": [
+      {
+        "id": "cat-house-and-garden-home-repairs",
+        "name": "Home repairs",
+        "words": "appliance repair home maintenance handyman plumber electrician roof boiler furnace service"
+      },
+      {
+        "id": "cat-house-and-garden-renovations",
+        "name": "Renovations",
+        "words": "home improvement contractor kitchen bathroom"
+      },
+      {
+        "id": "cat-house-and-garden-cleaning-help",
+        "name": "Cleaning help",
+        "words": "cleaner maid house cleaning window cleaner"
+      },
+      {
+        "id": "cat-house-and-garden-lawn-and-garden",
+        "name": "Lawn and garden",
+        "words": "yard gardening plants landscaping lawn care"
+      },
+      {
+        "id": "cat-house-and-garden-snow-removal",
+        "name": "Snow removal",
+        "words": "plow shovel"
+      },
+      {
+        "id": "cat-house-and-garden-furniture",
+        "name": "Furniture",
+        "words": "sofa bed mattress furnishings"
+      },
+      {
+        "id": "cat-house-and-garden-appliances",
+        "name": "Appliances",
+        "words": "fridge washer stove white goods"
+      },
+      {
+        "id": "cat-house-and-garden-kitchen-bedding-and-decor",
+        "name": "Kitchen, bedding and decor",
+        "words": "soft furnishings dishes sheets towels curtains decorating"
+      },
+      {
+        "id": "cat-house-and-garden-tools-and-hardware",
+        "name": "Tools and hardware",
+        "words": "paint hardware store"
+      },
+      {
+        "id": "cat-house-and-garden-home-security",
+        "name": "Home security",
+        "words": "alarm locks camera"
+      },
+      {
+        "id": "cat-house-and-garden-pest-control",
+        "name": "Pest control",
+        "words": "exterminator"
+      }
+    ]
+  },
+  {
+    "id": "cat-personal-care",
+    "name": "Personal Care",
+    "kind": "expense",
+    "icon": "Scissors",
+    "words": "personal",
+    "subs": [
+      {
+        "id": "cat-personal-care-haircut-and-salon",
+        "name": "Haircut and salon",
+        "words": "barber hair hairdresser stylist"
+      },
+      {
+        "id": "cat-personal-care-toiletries",
+        "name": "Toiletries",
+        "words": "products hygiene soap shampoo toothpaste"
+      },
+      {
+        "id": "cat-personal-care-makeup-and-skin-care",
+        "name": "Makeup and skin care",
+        "words": "beauty cosmetics perfume skincare"
+      },
+      {
+        "id": "cat-personal-care-nails-and-spa",
+        "name": "Nails and spa",
+        "words": "manicure facial self-care grooming"
+      },
+      {
+        "id": "cat-personal-care-laundry-and-dry-cleaning",
+        "name": "Laundry and dry cleaning",
+        "words": "laundromat cleaners"
+      }
+    ]
+  },
+  {
+    "id": "cat-clothing",
+    "name": "Clothing",
+    "kind": "expense",
+    "icon": "Shirt",
+    "words": "clothes apparel",
+    "subs": [
+      {
+        "id": "cat-clothing-clothes",
+        "name": "Clothes",
+        "words": "clothing shirt coat my clothes"
+      },
+      {
+        "id": "cat-clothing-shoes",
+        "name": "Shoes",
+        "words": "footwear boots"
+      },
+      {
+        "id": "cat-clothing-work-clothes",
+        "name": "Work clothes",
+        "words": "uniform suit"
+      },
+      {
+        "id": "cat-clothing-jewellery-and-watches",
+        "name": "Jewellery and watches",
+        "words": "jewelry ring"
+      },
+      {
+        "id": "cat-clothing-bags-and-accessories",
+        "name": "Bags and accessories",
+        "words": "purse hat belt"
+      },
+      {
+        "id": "cat-clothing-alterations-and-repairs",
+        "name": "Alterations and repairs",
+        "words": "tailor shoe repair sewing"
+      }
+    ]
+  },
+  {
+    "id": "cat-transport",
+    "name": "Transport",
+    "kind": "expense",
+    "icon": "Bus",
+    "words": "transportation getting around",
+    "subs": [
+      {
+        "id": "cat-transport-bus-subway-and-train",
+        "name": "Bus, subway and train",
+        "words": "transit public transport pass metro commute"
+      },
+      {
+        "id": "cat-transport-taxi-and-ride-share",
+        "name": "Taxi and ride share",
+        "words": "uber lyft cab rideshare"
+      },
+      {
+        "id": "cat-transport-bicycle-and-scooter",
+        "name": "Bicycle and scooter",
+        "words": "bike repair"
+      },
+      {
+        "id": "cat-transport-ferry",
+        "name": "Ferry",
+        "words": "boat"
+      },
+      {
+        "id": "cat-transport-accessible-transport",
+        "name": "Accessible transport",
+        "words": "paratransit senior ride mobility"
+      }
+    ]
+  },
+  {
+    "id": "cat-travel",
+    "name": "Travel",
+    "kind": "expense",
+    "icon": "Plane",
+    "words": "trip vacation holiday holidays",
+    "subs": [
+      {
+        "id": "cat-travel-flights",
+        "name": "Flights",
+        "words": "airfare plane airline"
+      },
+      {
+        "id": "cat-travel-hotel-or-rental-stay",
+        "name": "Hotel or rental stay",
+        "words": "accommodation airbnb motel lodging"
+      },
+      {
+        "id": "cat-travel-package-trip-or-cruise",
+        "name": "Package trip or cruise",
+        "words": "tour all-inclusive vacation"
+      },
+      {
+        "id": "cat-travel-train-or-bus-trip",
+        "name": "Train or bus trip",
+        "words": "rail coach"
+      },
+      {
+        "id": "cat-travel-car-rental",
+        "name": "Car rental",
+        "words": "rental car hire"
+      },
+      {
+        "id": "cat-travel-food-on-a-trip",
+        "name": "Food on a trip",
+        "words": "travel meals"
+      },
+      {
+        "id": "cat-travel-tours-and-activities",
+        "name": "Tours and activities",
+        "words": "sightseeing excursions attractions"
+      },
+      {
+        "id": "cat-travel-travel-insurance",
+        "name": "Travel insurance",
+        "words": "trip insurance"
+      },
+      {
+        "id": "cat-travel-passport-and-visa",
+        "name": "Passport and visa",
+        "words": "passport renewal"
+      }
+    ]
+  },
+  {
+    "id": "cat-entertainment",
+    "name": "Entertainment",
+    "kind": "expense",
+    "icon": "Film",
+    "words": "fun leisure",
+    "subs": [
+      {
+        "id": "cat-entertainment-tv-and-movie-streaming",
+        "name": "TV and movie streaming",
+        "words": "netflix disney hulu subscription subscriptions streaming services"
+      },
+      {
+        "id": "cat-entertainment-music-and-audio",
+        "name": "Music and audio",
+        "words": "spotify apple music podcasts"
+      },
+      {
+        "id": "cat-entertainment-movies",
+        "name": "Movies",
+        "words": "cinema theatre theater"
+      },
+      {
+        "id": "cat-entertainment-concerts-and-shows",
+        "name": "Concerts and shows",
+        "words": "event tickets theatre live"
+      },
+      {
+        "id": "cat-entertainment-sports-events",
+        "name": "Sports events",
+        "words": "sports tickets game"
+      },
+      {
+        "id": "cat-entertainment-museums-and-days-out",
+        "name": "Museums and days out",
+        "words": "membership zoo park amusement heritage"
+      },
+      {
+        "id": "cat-entertainment-books-news-and-magazines",
+        "name": "Books, news and magazines",
+        "words": "bookstore audiobooks newspaper magazine subscriptions papers"
+      },
+      {
+        "id": "cat-entertainment-video-games",
+        "name": "Video games",
+        "words": "gaming"
+      },
+      {
+        "id": "cat-entertainment-apps-and-software",
+        "name": "Apps and software",
+        "words": "subscription software cloud storage digital purchases"
+      },
+      {
+        "id": "cat-entertainment-lottery-and-gambling",
+        "name": "Lottery and gambling",
+        "words": "casino bingo"
+      },
+      {
+        "id": "cat-entertainment-parties-and-hosting",
+        "name": "Parties and hosting",
+        "words": "guests birthday parties party supplies"
+      }
+    ]
+  },
+  {
+    "id": "cat-hobbies-and-sports",
+    "name": "Hobbies and Sports",
+    "kind": "expense",
+    "icon": "Dumbbell",
+    "words": "hobby sport",
+    "subs": [
+      {
+        "id": "cat-hobbies-and-sports-gym-and-fitness",
+        "name": "Gym and fitness",
+        "words": "app fitness classes yoga gym membership exercise"
+      },
+      {
+        "id": "cat-hobbies-and-sports-sports-and-equipment",
+        "name": "Sports and equipment",
+        "words": "golf hockey swimming sporting goods"
+      },
+      {
+        "id": "cat-hobbies-and-sports-arts-and-crafts",
+        "name": "Arts and crafts",
+        "words": "knitting sewing painting workshop"
+      },
+      {
+        "id": "cat-hobbies-and-sports-camping-and-outdoors",
+        "name": "Camping and outdoors",
+        "words": "fishing hiking outdoor gear boat"
+      },
+      {
+        "id": "cat-hobbies-and-sports-clubs-and-memberships",
+        "name": "Clubs and memberships",
+        "words": "club annual membership association seniors centre"
+      },
+      {
+        "id": "cat-hobbies-and-sports-music-and-instruments",
+        "name": "Music and instruments",
+        "words": "piano guitar"
+      },
+      {
+        "id": "cat-hobbies-and-sports-hobby-supplies",
+        "name": "Hobby supplies",
+        "words": "collecting photography models"
+      }
+    ]
+  },
+  {
+    "id": "cat-children",
+    "name": "Children",
+    "kind": "expense",
+    "icon": "Baby",
+    "words": "kids child baby grandchildren",
+    "subs": [
+      {
+        "id": "cat-children-child-care",
+        "name": "Child care",
+        "words": "daycare childcare nursery after school"
+      },
+      {
+        "id": "cat-children-babysitter",
+        "name": "Babysitter",
+        "words": "nanny sitter"
+      },
+      {
+        "id": "cat-children-baby-needs",
+        "name": "Baby needs",
+        "words": "diapers formula stroller"
+      },
+      {
+        "id": "cat-children-childrens-clothes",
+        "name": "Children's clothes",
+        "words": "kids clothes school uniform"
+      },
+      {
+        "id": "cat-children-school-costs",
+        "name": "School costs",
+        "words": "school supplies school trips school fees tuition"
+      },
+      {
+        "id": "cat-children-activities-and-camps",
+        "name": "Activities and camps",
+        "words": "kids activities lessons sports scouts"
+      },
+      {
+        "id": "cat-children-toys-and-games",
+        "name": "Toys and games",
+        "words": "presents"
+      },
+      {
+        "id": "cat-children-pocket-money",
+        "name": "Pocket money",
+        "words": "allowance"
+      },
+      {
+        "id": "cat-children-child-support-paid",
+        "name": "Child support paid",
+        "words": "maintenance"
+      }
+    ]
+  },
+  {
+    "id": "cat-pets",
+    "name": "Pets",
+    "kind": "expense",
+    "icon": "PawPrint",
+    "words": "pet dog cat animal",
+    "subs": [
+      {
+        "id": "cat-pets-pet-food",
+        "name": "Pet food",
+        "words": "dog food cat food"
+      },
+      {
+        "id": "cat-pets-vet",
+        "name": "Vet",
+        "words": "veterinary veterinarian vaccinations checkups pet emergencies"
+      },
+      {
+        "id": "cat-pets-pet-medicine",
+        "name": "Pet medicine",
+        "words": "flea tablets"
+      },
+      {
+        "id": "cat-pets-pet-insurance",
+        "name": "Pet insurance",
+        "words": "vet insurance"
+      },
+      {
+        "id": "cat-pets-grooming",
+        "name": "Grooming",
+        "words": "dog wash"
+      },
+      {
+        "id": "cat-pets-boarding-and-sitting",
+        "name": "Boarding and sitting",
+        "words": "kennel dog walking pet sitter walker training"
+      },
+      {
+        "id": "cat-pets-pet-supplies",
+        "name": "Pet supplies",
+        "words": "litter toys leash"
+      }
+    ]
+  },
+  {
+    "id": "cat-education",
+    "name": "Education",
+    "kind": "expense",
+    "icon": "GraduationCap",
+    "words": "school college university learning",
+    "subs": [
+      {
+        "id": "cat-education-tuition",
+        "name": "Tuition",
+        "words": "college university fees"
+      },
+      {
+        "id": "cat-education-books-and-supplies",
+        "name": "Books and supplies",
+        "words": "textbooks"
+      },
+      {
+        "id": "cat-education-courses-and-lessons",
+        "name": "Courses and lessons",
+        "words": "classes professional development language"
+      },
+      {
+        "id": "cat-education-exam-and-application-fees",
+        "name": "Exam and application fees",
+        "words": "test"
+      },
+      {
+        "id": "cat-education-student-housing",
+        "name": "Student housing",
+        "words": "residence dorm"
+      },
+      {
+        "id": "cat-education-student-loan-payment",
+        "name": "Student loan payment",
+        "words": "student debt"
+      }
+    ]
+  },
+  {
+    "id": "cat-gifts-and-giving",
+    "name": "Gifts and Giving",
+    "kind": "expense",
+    "icon": "Gift",
+    "words": "gift present",
+    "subs": [
+      {
+        "id": "cat-gifts-and-giving-birthday-gifts",
+        "name": "Birthday gifts",
+        "words": "kid child birthdays present"
+      },
+      {
+        "id": "cat-gifts-and-giving-holiday-gifts",
+        "name": "Holiday gifts",
+        "words": "christmas xmas eid hanukkah diwali new year holiday shopping"
+      },
+      {
+        "id": "cat-gifts-and-giving-wedding-and-baby-gifts",
+        "name": "Wedding and baby gifts",
+        "words": "graduation anniversary shower"
+      },
+      {
+        "id": "cat-gifts-and-giving-flowers-and-cards",
+        "name": "Flowers and cards",
+        "words": "greeting card"
+      },
+      {
+        "id": "cat-gifts-and-giving-help-for-family",
+        "name": "Help for family",
+        "words": "adult children grandchildren parents support friends family"
+      },
+      {
+        "id": "cat-gifts-and-giving-money-sent-abroad",
+        "name": "Money sent abroad",
+        "words": "remittance western union overseas"
+      },
+      {
+        "id": "cat-gifts-and-giving-charity",
+        "name": "Charity",
+        "words": "donation donations charitable"
+      },
+      {
+        "id": "cat-gifts-and-giving-religious-giving",
+        "name": "Religious giving",
+        "words": "church tithe mosque temple synagogue zakat"
+      },
+      {
+        "id": "cat-gifts-and-giving-funeral-and-memorial",
+        "name": "Funeral and memorial",
+        "words": "burial cremation prepaid funeral"
+      }
+    ]
+  },
+  {
+    "id": "cat-insurance",
+    "name": "Insurance",
+    "kind": "expense",
+    "icon": "Umbrella",
+    "words": "premium cover policy",
+    "subs": [
+      {
+        "id": "cat-insurance-life-insurance",
+        "name": "Life insurance",
+        "words": "term whole life"
+      },
+      {
+        "id": "cat-insurance-disability-or-illness-insurance",
+        "name": "Disability or illness insurance",
+        "words": "critical illness accident"
+      },
+      {
+        "id": "cat-insurance-long-term-care-insurance",
+        "name": "Long-term care insurance",
+        "words": "nursing care"
+      },
+      {
+        "id": "cat-insurance-other-insurance",
+        "name": "Other insurance",
+        "words": "umbrella earthquake liability"
+      }
+    ]
+  },
+  {
+    "id": "cat-bank-tax-and-legal",
+    "name": "Bank, Tax and Legal",
+    "kind": "expense",
+    "icon": "Landmark",
+    "words": "money finance financial",
+    "subs": [
+      {
+        "id": "cat-bank-tax-and-legal-bank-fees",
+        "name": "Bank fees",
+        "words": "account fee atm overdraft service charge"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-card-annual-fee",
+        "name": "Card annual fee",
+        "words": "credit card fee membership amex"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-card-and-loan-interest",
+        "name": "Card and loan interest",
+        "words": "credit card interest finance charge"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-late-fees",
+        "name": "Late fees",
+        "words": "penalty missed payment"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-loan-payment",
+        "name": "Loan payment",
+        "words": "personal loan debt medical debt line of credit installment"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-currency-exchange",
+        "name": "Currency exchange",
+        "words": "foreign transaction fee"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-income-tax",
+        "name": "Income tax",
+        "words": "federal state provincial taxes tax owing installment self-employment tax"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-tax-preparation",
+        "name": "Tax preparation",
+        "words": "accountant tax return"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-lawyer-and-will",
+        "name": "Lawyer and will",
+        "words": "legal notary estate services"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-financial-adviser",
+        "name": "Financial adviser",
+        "words": "advisor investment fee planning services"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-government-fees",
+        "name": "Government fees",
+        "words": "permit licence certificate"
+      },
+      {
+        "id": "cat-bank-tax-and-legal-spousal-support-paid",
+        "name": "Spousal support paid",
+        "words": "alimony maintenance"
+      }
+    ]
+  },
+  {
+    "id": "cat-business-costs",
+    "name": "Business Costs",
+    "kind": "expense",
+    "icon": "Briefcase",
+    "words": "business work",
+    "subs": [
+      {
+        "id": "cat-business-costs-advertising",
+        "name": "Advertising",
+        "words": "marketing website flyers"
+      },
+      {
+        "id": "cat-business-costs-supplies-and-materials",
+        "name": "Supplies and materials",
+        "words": "business supplies parts"
+      },
+      {
+        "id": "cat-business-costs-stock-to-sell",
+        "name": "Stock to sell",
+        "words": "inventory goods resale"
+      },
+      {
+        "id": "cat-business-costs-office-costs",
+        "name": "Office costs",
+        "words": "printer paper ink home office"
+      },
+      {
+        "id": "cat-business-costs-software-and-online-services",
+        "name": "Software and online services",
+        "words": "software subscriptions hosting domain"
+      },
+      {
+        "id": "cat-business-costs-phone-and-internet",
+        "name": "Phone and internet",
+        "words": "business mobile"
+      },
+      {
+        "id": "cat-business-costs-business-meals",
+        "name": "Business meals",
+        "words": "client lunch entertainment"
+      },
+      {
+        "id": "cat-business-costs-business-travel",
+        "name": "Business travel",
+        "words": "client trip hotel flight"
+      },
+      {
+        "id": "cat-business-costs-vehicle-costs",
+        "name": "Vehicle costs",
+        "words": "fuel mileage van truck"
+      },
+      {
+        "id": "cat-business-costs-rent-and-workspace",
+        "name": "Rent and workspace",
+        "words": "shop office studio"
+      },
+      {
+        "id": "cat-business-costs-business-utilities",
+        "name": "Business utilities",
+        "words": "electricity heat water"
+      },
+      {
+        "id": "cat-business-costs-business-insurance",
+        "name": "Business insurance",
+        "words": "liability"
+      },
+      {
+        "id": "cat-business-costs-wages-and-helpers",
+        "name": "Wages and helpers",
+        "words": "payroll staff employee subcontractor salaries benefits"
+      },
+      {
+        "id": "cat-business-costs-accounting-and-legal",
+        "name": "Accounting and legal",
+        "words": "bookkeeper professional fees lawyer management administration"
+      },
+      {
+        "id": "cat-business-costs-licences-and-dues",
+        "name": "Licences and dues",
+        "words": "permit membership professional union business tax property tax"
+      },
+      {
+        "id": "cat-business-costs-delivery-and-shipping",
+        "name": "Delivery and shipping",
+        "words": "courier freight postage"
+      },
+      {
+        "id": "cat-business-costs-payment-and-bank-fees",
+        "name": "Payment and bank fees",
+        "words": "card processing platform fee interest charges"
+      },
+      {
+        "id": "cat-business-costs-equipment",
+        "name": "Equipment",
+        "words": "tools computer machine"
+      },
+      {
+        "id": "cat-business-costs-equipment-repairs",
+        "name": "Equipment repairs",
+        "words": "maintenance repairs"
+      },
+      {
+        "id": "cat-business-costs-training",
+        "name": "Training",
+        "words": "course conference"
+      }
+    ]
+  },
+  {
+    "id": "cat-salary",
+    "name": "Salary",
+    "kind": "income",
+    "icon": "Wallet",
+    "words": "pay paycheck wages job work",
+    "subs": [
+      {
+        "id": "cat-salary-regular-pay",
+        "name": "Regular pay",
+        "words": "paycheck payroll wages"
+      },
+      {
+        "id": "cat-salary-overtime",
+        "name": "Overtime",
+        "words": "extra hours"
+      },
+      {
+        "id": "cat-salary-bonus",
+        "name": "Bonus",
+        "words": "performance"
+      },
+      {
+        "id": "cat-salary-commission",
+        "name": "Commission",
+        "words": "sales"
+      },
+      {
+        "id": "cat-salary-tips",
+        "name": "Tips",
+        "words": "gratuities"
+      },
+      {
+        "id": "cat-salary-second-job",
+        "name": "Second job",
+        "words": "part-time side job"
+      },
+      {
+        "id": "cat-salary-vacation-pay",
+        "name": "Vacation pay",
+        "words": "holiday pay"
+      },
+      {
+        "id": "cat-salary-severance",
+        "name": "Severance",
+        "words": "layoff"
+      },
+      {
+        "id": "cat-salary-sick-or-disability-pay",
+        "name": "Sick or disability pay",
+        "words": "long-term disability"
+      }
+    ]
+  },
+  {
+    "id": "cat-pension-and-retirement",
+    "name": "Pension and Retirement",
+    "kind": "income",
+    "icon": "Armchair",
+    "words": "retired retirement",
+    "subs": [
+      {
+        "id": "cat-pension-and-retirement-government-pension",
+        "name": "Government pension",
+        "words": "cpp oas qpp social security state pension old age"
+      },
+      {
+        "id": "cat-pension-and-retirement-workplace-pension",
+        "name": "Workplace pension",
+        "words": "company pension employer"
+      },
+      {
+        "id": "cat-pension-and-retirement-retirement-savings",
+        "name": "Retirement savings",
+        "words": "rrsp rrif 401k 403b ira withdrawal"
+      },
+      {
+        "id": "cat-pension-and-retirement-annuity",
+        "name": "Annuity",
+        "words": "insurance income"
+      },
+      {
+        "id": "cat-pension-and-retirement-survivor-pension",
+        "name": "Survivor pension",
+        "words": "widow widower spouse"
+      },
+      {
+        "id": "cat-pension-and-retirement-foreign-pension",
+        "name": "Foreign pension",
+        "words": "overseas pension"
+      },
+      {
+        "id": "cat-pension-and-retirement-veterans-pension",
+        "name": "Veterans pension",
+        "words": "military"
+      }
+    ]
+  },
+  {
+    "id": "cat-government-benefits",
+    "name": "Government Benefits",
+    "kind": "income",
+    "icon": "HandCoins",
+    "words": "benefit benefits government",
+    "subs": [
+      {
+        "id": "cat-government-benefits-child-benefit",
+        "name": "Child benefit",
+        "words": "ccb family allowance"
+      },
+      {
+        "id": "cat-government-benefits-unemployment",
+        "name": "Unemployment",
+        "words": "ei employment insurance jobless"
+      },
+      {
+        "id": "cat-government-benefits-parental-leave",
+        "name": "Parental leave",
+        "words": "maternity"
+      },
+      {
+        "id": "cat-government-benefits-disability-benefit",
+        "name": "Disability benefit",
+        "words": "odsp ssi"
+      },
+      {
+        "id": "cat-government-benefits-low-income-supplement",
+        "name": "Low-income supplement",
+        "words": "gis social assistance welfare"
+      },
+      {
+        "id": "cat-government-benefits-tax-credits",
+        "name": "Tax credits",
+        "words": "gst hst credit rebate carbon"
+      },
+      {
+        "id": "cat-government-benefits-workers-compensation",
+        "name": "Workers' compensation",
+        "words": "wsib injury"
+      },
+      {
+        "id": "cat-government-benefits-housing-help",
+        "name": "Housing help",
+        "words": "rent subsidy"
+      }
+    ]
+  },
+  {
+    "id": "cat-business-income",
+    "name": "Business Income",
+    "kind": "income",
+    "icon": "Store",
+    "words": "self-employed business",
+    "subs": [
+      {
+        "id": "cat-business-income-product-sales",
+        "name": "Product sales",
+        "words": "store shop sold"
+      },
+      {
+        "id": "cat-business-income-services",
+        "name": "Services",
+        "words": "client consulting"
+      },
+      {
+        "id": "cat-business-income-freelance-and-contract",
+        "name": "Freelance and contract",
+        "words": "contractor side hustle"
+      },
+      {
+        "id": "cat-business-income-driving-and-delivery",
+        "name": "Driving and delivery",
+        "words": "work uber gig rideshare"
+      },
+      {
+        "id": "cat-business-income-online-sales",
+        "name": "Online sales",
+        "words": "etsy ebay marketplace"
+      },
+      {
+        "id": "cat-business-income-commission-and-royalties",
+        "name": "Commission and royalties",
+        "words": "affiliate book music"
+      },
+      {
+        "id": "cat-business-income-business-grants",
+        "name": "Business grants",
+        "words": "subsidy funding"
+      }
+    ]
+  },
+  {
+    "id": "cat-savings-and-investments",
+    "name": "Savings and Investments",
+    "kind": "income",
+    "icon": "PiggyBank",
+    "words": "investment",
+    "subs": [
+      {
+        "id": "cat-savings-and-investments-bank-interest",
+        "name": "Bank interest",
+        "words": "savings interest gic earned"
+      },
+      {
+        "id": "cat-savings-and-investments-dividends",
+        "name": "Dividends",
+        "words": "shares stocks"
+      },
+      {
+        "id": "cat-savings-and-investments-profit-from-selling",
+        "name": "Profit from selling",
+        "words": "capital gain shares property"
+      },
+      {
+        "id": "cat-savings-and-investments-other-investment-income",
+        "name": "Other investment income",
+        "words": "fund trust passive"
+      }
+    ]
+  },
+  {
+    "id": "cat-rental-income",
+    "name": "Rental Income",
+    "kind": "income",
+    "icon": "KeyRound",
+    "words": "rent landlord",
+    "subs": [
+      {
+        "id": "cat-rental-income-house-or-apartment-rent",
+        "name": "House or apartment rent",
+        "words": "tenant property"
+      },
+      {
+        "id": "cat-rental-income-room-rent",
+        "name": "Room rent",
+        "words": "boarder roommate lodger"
+      },
+      {
+        "id": "cat-rental-income-short-stays",
+        "name": "Short stays",
+        "words": "airbnb guests"
+      },
+      {
+        "id": "cat-rental-income-parking-or-storage-rent",
+        "name": "Parking or storage rent",
+        "words": "garage"
+      }
+    ]
+  },
+  {
+    "id": "cat-family-and-gifts",
+    "name": "Family and Gifts",
+    "kind": "income",
+    "icon": "Users",
+    "words": "family gift",
+    "subs": [
+      {
+        "id": "cat-family-and-gifts-money-as-a-gift",
+        "name": "Money as a gift",
+        "words": "birthday christmas wedding"
+      },
+      {
+        "id": "cat-family-and-gifts-help-from-family",
+        "name": "Help from family",
+        "words": "parents children"
+      },
+      {
+        "id": "cat-family-and-gifts-child-support-received",
+        "name": "Child support received",
+        "words": "maintenance"
+      },
+      {
+        "id": "cat-family-and-gifts-spousal-support-received",
+        "name": "Spousal support received",
+        "words": "alimony"
+      },
+      {
+        "id": "cat-family-and-gifts-inheritance",
+        "name": "Inheritance",
+        "words": "estate will windfall"
+      }
+    ]
+  },
+  {
+    "id": "cat-other-income",
+    "name": "Other Income",
+    "kind": "income",
+    "icon": "CirclePlus",
+    "words": "other misc",
+    "subs": [
+      {
+        "id": "cat-other-income-tax-refund",
+        "name": "Tax refund",
+        "words": "cra irs return"
+      },
+      {
+        "id": "cat-other-income-cash-back-and-rewards",
+        "name": "Cash back and rewards",
+        "words": "cashback points rebates"
+      },
+      {
+        "id": "cat-other-income-selling-used-things",
+        "name": "Selling used things",
+        "words": "garage sale second hand"
+      },
+      {
+        "id": "cat-other-income-insurance-payout",
+        "name": "Insurance payout",
+        "words": "claim settlement"
+      },
+      {
+        "id": "cat-other-income-work-expenses-paid-back",
+        "name": "Work expenses paid back",
+        "words": "reimbursement employer"
+      },
+      {
+        "id": "cat-other-income-scholarship-or-grant",
+        "name": "Scholarship or grant",
+        "words": "bursary student"
+      },
+      {
+        "id": "cat-other-income-lottery-or-prize",
+        "name": "Lottery or prize",
+        "words": "winnings casino"
+      },
+      {
+        "id": "cat-other-income-not-sure",
+        "name": "Not sure",
+        "words": "unknown"
+      }
+    ]
+  }
+]
