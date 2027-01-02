@@ -23,6 +23,7 @@ import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/r
 
 import type { DbError, ReadClient, Statement } from '../client/db-client';
 import { listAccounts } from '../repositories/accounts-repository';
+import { entriesWithAttachments } from '../repositories/attachments-repository';
 import { listBooks } from '../repositories/books-repository';
 import { listCategories } from '../repositories/categories-repository';
 import { getEntry } from '../repositories/entries-repository';
@@ -277,7 +278,11 @@ export function useUndoResolution(): UseMutationResult<
         ...undo.written.map((row) => row.id),
         ...undo.next.map((row) => row.id),
       ]);
-      const refusal = checkUndo(undo, current, { accounts, nextHasLinks: false });
+      const linked = await entriesWithAttachments(
+        client,
+        undo.next.map((row) => row.id),
+      );
+      const refusal = checkUndo(undo, current, { accounts, nextHasLinks: linked.size > 0 });
       refusals.push(refusal);
       if (refusal === null) statements.push(...undoResolutionStatements(undo, now));
     }
