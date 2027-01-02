@@ -6,7 +6,7 @@ import { ALL_BOOKS_SCOPE } from '@/domain/books/book-scope';
 import { type Entry, utcMillis } from '@/domain';
 import { act, renderHook } from '@testing-library/react';
 
-import type { DbClient } from '../../client/db-client';
+import type { DbClient, Statement } from '../../client/db-client';
 import { useAutoPayRun } from '../../hooks/use-auto-pay-run';
 import { useRecentEntries } from '../../hooks/use-recent-entries';
 import { createEntryStatement } from '../../repositories/entries-repository';
@@ -26,11 +26,14 @@ export interface Moment {
   money: string[];
 }
 
-/** `list`: an open list of the Entries of all Books is on the screen too. */
+/**
+ * `list`: an open list of the Entries of all Books is on the screen too. `more` is stored ahead
+ * of the rows.
+ */
 export async function openFaulty(
   world: World,
   rows: readonly Entry[],
-  options: { list?: boolean } = {},
+  options: { list?: boolean; more?: readonly Statement[] } = {},
 ) {
   const at = utcMillis(50_000);
   const other = binEntry('other', {
@@ -42,6 +45,7 @@ export async function openFaulty(
   const device = await world.device({
     connect: false,
     seed: [
+      ...(options.more ?? []),
       ...[other, ...rows].map(createEntryStatement),
       setAutoPaySettingStatement('repeating', true, at),
       setAutoPaySettingStatement('upcoming', true, at),
