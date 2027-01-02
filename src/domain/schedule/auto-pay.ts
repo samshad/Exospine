@@ -56,12 +56,16 @@ export function autoPaySwitchedOn(settings: AutoPaySettings, kind: ScheduleKind 
  *
  * `goalStops` counts the series `stopAtGoal` ended in this run (owner text 25): each payment is
  * planned without the Goal check, then `stopAtGoal` applies it once, so the count is the stop
- * decision itself.
+ * decision itself. `onGoalStop` hears each such plan, so a caller can count only those stored.
  */
 export function planAutoPay(
   waiting: readonly Entry[],
   ctx: PayContext &
-    Required<Pick<PayContext, 'states'>> & { settings: AutoPaySettings; today: CivilDate },
+    Required<Pick<PayContext, 'states'>> & {
+      settings: AutoPaySettings;
+      today: CivilDate;
+      onGoalStop?: (plan: ResolutionPlan) => void;
+    },
 ): { plans: ResolutionPlan[]; loans: LoanStep[]; paid: number; goalStops: number } {
   const plans: ResolutionPlan[] = [];
   let goalStops = 0;
@@ -71,7 +75,10 @@ export function planAutoPay(
     // Before the Goal is asked: it counts every payment it hears of.
     if (nextRefused(given, ctx.accounts)) return null;
     const plan = stopAtGoal(given, ctx.goalReached);
-    if (goalStopDropped(given, plan)) goalStops += 1;
+    if (goalStopDropped(given, plan)) {
+      goalStops += 1;
+      ctx.onGoalStop?.(plan);
+    }
     return plan;
   };
   const stillDue = (rows: readonly Entry[]) => isDueBy(rows, ctx.today);
