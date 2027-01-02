@@ -167,29 +167,48 @@ describe('plan §10: a built-in Category the person changed is not found by its 
 });
 
 describe('R35: the same file imported twice', () => {
-  it.each([FULL, OLD])(
-    'with $list, "$otherName" makes no second Category the second time',
-    async ({ seed, size, otherName }) => {
-      const file = [
-        'account,amount,currency,date,kind,category name,category_kind',
-        `Cash,-45.10,CAD,2026-02-03,standard,${otherName},expense`,
-        `Cash,120.00,CAD,2026-02-04,standard,${otherName},income`,
-      ].join('\n');
+  const twice = [FULL, OLD].flatMap(({ list, seed, name, size, otherName }) => [
+    {
+      list,
+      seed,
+      otherName,
+      row: 'Expense',
+      line: `Cash,-45.10,CAD,2026-02-03,standard,${otherName},expense`,
+      entry: builtIn(name),
+      count: size,
+    },
+    {
+      list,
+      seed,
+      otherName,
+      row: 'Income',
+      line: `Cash,120.00,CAD,2026-02-04,standard,${otherName},income`,
+      entry: newIncome(otherName),
+      count: size + 1,
+    },
+  ]);
+
+  it.each(twice)(
+    'with $list, the $row row "$otherName" lands in the same Category both times',
+    async ({ seed, line, entry, count }) => {
+      const header = 'account,amount,currency,date,kind,category name,category_kind';
+      const file = [header, line].join('\n');
       const app = await openApp(seed(CAD));
       await app.save(app.planOf(file));
-      await app.knows(2);
+      await app.knows(1);
       const first = await listCategories(app.client);
-      expect(first).toHaveLength(size + 1);
+      expect(first).toHaveLength(count);
 
       const again = app.planOf(file);
       await app.save(again);
 
       expect(again.categoriesToCreate).toEqual([]);
       expect(await listCategories(app.client)).toEqual(first);
-      const ids = (await app.stored()).map((row) => row.id);
-      const used = await Promise.all(ids.map(async (id) => (await app.entry(id)).categoryId));
-      const newIncomeId = first.find((c) => c.name === otherName && c.kind === 'income')?.id;
-      expect(new Set(used)).toEqual(new Set([BUILT_IN, newIncomeId]));
+      const ids = (await app.stored()).map((stored) => stored.id);
+      const after = await landed(app, ids);
+      expect(after).toMatchObject({ entries: [entry, entry], count });
+      expect(after.entries[1]?.id).toBe(after.entries[0]?.id);
+      expect(after.entries[0]?.id === BUILT_IN).toBe(entry.kind === 'expense');
     },
   );
 });
