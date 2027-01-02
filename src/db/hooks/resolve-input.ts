@@ -27,6 +27,10 @@ export interface ResolveResult {
   readonly undo: ResolutionUndo[];
   /** The status of each plan found already settled and left unwritten. */
   readonly settled: readonly ('posted' | 'skipped')[];
+  /** Plans the write guard held back while others were stored or settled; their rows still wait. */
+  readonly heldBack?: number;
+  /** The write was sent and what was stored could not be read: the rest says what was planned. */
+  readonly unchecked?: true;
   /** With `loans` only: one Undo record per Installment payment written, in pay order (undo them in reverse). */
   readonly loanUndos?: readonly LoanUndo[];
   /** With `loans` only: Installments the loan rule refused (overpay, closed Account, before the Loan's start); still waiting. */
