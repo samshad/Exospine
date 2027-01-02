@@ -64,9 +64,11 @@ export function ForgiveDialog({ data }: { data: ForgiveData }) {
           {form.counting === 'count' &&
             (view.noCategory === null ? (
               <CategoryPicker
-                categories={view.categories}
+                categories={data.categories}
                 kind={view.kind}
                 value={view.categoryId}
+                help={data.help}
+                level="main"
                 onChange={(categoryId) => {
                   data.change({ categoryId });
                 }}

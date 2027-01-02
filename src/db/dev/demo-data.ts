@@ -72,12 +72,9 @@ const category = (id: string, name: string, kind: Category['kind'], parent?: str
   isArchived: false,
 });
 
-/** Custom Categories; the Starter Categories come from first run. Mains first, then their Subcategories. */
+/** Custom Categories; the ready-made ones come from first run. Mains first, then their Subcategories. */
 export const DEMO_CATEGORIES: readonly Category[] = [
-  category('demo-cat-pets', 'Pets', 'expense'),
   category('demo-cat-freelance', 'Freelance', 'income'),
-  category('demo-sub-vet', 'Vet', 'expense', 'demo-cat-pets'),
-  category('demo-sub-food', 'Pet food', 'expense', 'demo-cat-pets'),
   category('demo-sub-coffee', 'Coffee', 'expense', 'cat-dining-out'),
   category('demo-sub-takeout', 'Takeout', 'expense', 'cat-dining-out'),
 ];

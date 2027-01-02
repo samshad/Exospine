@@ -20,7 +20,7 @@ export function useMainCurrency(): UseQueryResult<CurrencyCode | null> {
 // Loaded on demand, to keep the first-run statements out of the main chunk.
 const loadFirstRun = () => import('../repositories/first-run-repository');
 
-/** Saves the Main Currency and creates the "Cash" Account and Starter Categories in one step. */
+/** Saves the Main Currency and creates the "Cash" Account and Categories in one step. */
 export function useConfirmMainCurrency(): UseMutationResult<void, DbError, CurrencyCode> {
   // Loaded ahead of the press, so a device that goes offline on this page can still confirm.
   // A failure here is silent: the press loads again and reports its own.

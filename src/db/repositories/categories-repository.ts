@@ -8,7 +8,6 @@ import {
   type KindSwitchEntry,
   oneOf,
   parseCategoryId,
-  STARTER_CATEGORIES,
   type UtcMillis,
 } from '@/domain';
 
@@ -55,16 +54,6 @@ export async function listCategories(client: ReadClient): Promise<Category[]> {
       FROM categories`,
   );
   return rows.flatMap((row) => rowToCategory(row) ?? []).sort(bySortOrder);
-}
-
-/** One insert per Starter Category (ADR 0010); a second run changes nothing. */
-export function starterCategoriesStatements(now: UtcMillis): Statement[] {
-  return STARTER_CATEGORIES.map((starter) => ({
-    sql: `INSERT OR IGNORE INTO categories
-        (id, name, kind, sort_order, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)`,
-    params: [starter.id, starter.name, starter.kind, starter.sortOrder, now, now],
-  }));
 }
 
 /** The next sort order at the end of the group a Category lives in (`excludeId` stays out of it). */

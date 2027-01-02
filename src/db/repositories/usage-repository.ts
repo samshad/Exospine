@@ -142,7 +142,10 @@ function refUsage(ref: UsageRef): RefUsage {
     },
     loans: { sql: '(l.counted_category_id = ? OR l.interest_category_id = ?)', params: [id, id] },
     taxFilings: { sql: '0', params: [] },
-    bin: binListHas('category_ids', id),
+    bin: {
+      sql: `r.item_type <> 'category' AND ${listHas('r', 'category_ids')}`,
+      params: [id],
+    },
   };
 }
 

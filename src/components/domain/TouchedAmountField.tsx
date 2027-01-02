@@ -16,6 +16,7 @@ interface TouchedAmountFieldProps {
   /** Called when focus leaves the field, so the editor can start showing its error. */
   onTouch?: () => void;
   inputRef?: Ref<HTMLInputElement>;
+  autoFocus?: boolean;
 }
 
 /**
@@ -32,6 +33,7 @@ export function TouchedAmountField({
   onChange,
   onTouch,
   inputRef,
+  autoFocus = false,
 }: TouchedAmountFieldProps) {
   const { marks } = useFormatting();
   const [wasLeft, setWasLeft] = useState(false);
@@ -56,6 +58,7 @@ export function TouchedAmountField({
         {...(shown === undefined ? {} : { error: shown })}
         onChange={onChange}
         {...(inputRef === undefined ? {} : { inputRef })}
+        autoFocus={autoFocus}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import type {
   BookKind,
   Budget,
   Category,
+  CategoryHelp,
   CategoryKind,
   CivilDate,
   CurrencyCode,
@@ -105,6 +106,8 @@ export interface SectionContext {
   scheduled?: boolean;
   /** Every Category, archived ones included; absent until they have loaded. */
   categories?: readonly Category[];
+  /** What a Category choice knows of this person's use. */
+  help?: CategoryHelp;
   /** The Kind of an Entry's Category (null when it has none); absent until the Categories have loaded. */
   categoryKind?: (entry: Pick<Entry, 'categoryId'>) => CategoryKind | null;
   /** Every Tax Rate, archived ones included; absent until they have loaded. */

@@ -3,6 +3,7 @@ import { type BoundFunctions, type queries, screen, within } from '@testing-libr
 
 import { openKeptApp } from './kept-app';
 import { carLoan, START_GONE_TEXT } from './loan-start-gone';
+import { pressDelete } from './press-delete';
 
 type Queries = BoundFunctions<typeof queries>;
 
@@ -33,7 +34,7 @@ export async function formWithoutStart() {
   const app = await openKeptApp('/entries/start', carLoan());
   const { user, settle } = app;
   const editor = await screen.findByRole('dialog', { name: 'Edit entry' });
-  await user.click(await within(editor).findByRole('button', { name: 'Delete' }));
+  await pressDelete(user, editor);
   await settle();
   await app.go('/plan/loans/l1/edit');
   const form = await screen.findByRole('dialog', { name: 'Edit loan' });

@@ -9,13 +9,10 @@ import {
   type PeriodRow,
   type TotalAmount,
 } from '@/domain';
-import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
 
 /** The Watch categories texts (plan §6, §10 items 7, 11). */
 export const WATCH_TITLE = 'Watch categories';
 export const WATCHED_CARD_TITLE = 'Watched categories';
-export const WATCH_SEARCH_LABEL = SEARCH_CATEGORIES_TEXT;
-export const WATCH_NONE_FOUND_TEXT = 'No categories found';
 export const WATCH_CLEAR_TEXT = 'Clear';
 export const WATCH_DONE_TEXT = 'Done';
 export const WATCH_CLOSE_TEXT = 'Close';
@@ -47,6 +44,8 @@ export interface WatchData {
   readonly cardRows: readonly WatchedRow[];
   /** The Categories the dialog offers and the ones ticked now. */
   readonly options: readonly Category[];
+  /** What the dialog's search looks through: the options and their open Subcategories. */
+  readonly searchList: readonly Category[];
   readonly watched: readonly CategoryId[];
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
@@ -70,10 +69,19 @@ export function watchOptions(
     .toSorted(bySortOrder);
 }
 
-/** The options whose name holds the text, ignoring case. */
-export function searchOptions(options: readonly Category[], text: string): Category[] {
-  const needle = text.trim().toLowerCase();
-  return options.filter((category) => category.name.toLowerCase().includes(needle));
+/** The options and their Subcategories that are not archived, so the search finds nothing else. */
+export function watchSearchList(
+  options: readonly Category[],
+  categories: readonly Category[],
+): Category[] {
+  const listed = new Set(options.map((category) => category.id));
+  return [
+    ...options,
+    ...categories.filter(
+      (category) =>
+        category.parentId !== null && listed.has(category.parentId) && !category.isArchived,
+    ),
+  ];
 }
 
 /** "avg spent $12.00" or "avg earned $12.00"; the dash when no period has finished (§10 item 11). */

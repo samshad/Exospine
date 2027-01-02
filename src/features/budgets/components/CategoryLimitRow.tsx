@@ -1,6 +1,8 @@
+import { ShowSubcategoriesButton } from '@/components/domain/SearchableList';
 import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 import { ChevronDownIcon, TriangleAlertIcon } from 'lucide-react';
+import { useRef } from 'react';
 
 import {
   COLLAPSE_SUBCATEGORIES_TEXT,
@@ -21,6 +23,7 @@ function LimitButton({
   return (
     <button
       type="button"
+      data-limit-row={row.id}
       onClick={() => {
         onEdit(row.id);
       }}
@@ -34,28 +37,37 @@ function LimitButton({
   );
 }
 
-/** A main Category's card: its limit row, the collapse arrow and, when open, its Subcategory rows. */
+/**
+ * A main Category's card: its limit row and its Subcategory rows. On a short list an arrow opens
+ * them all; on a long one `card.subs` holds those that show and `closed` counts the others.
+ */
 export function CategoryLimitRow({
   card,
   open,
+  closed,
   onToggle,
   onEdit,
 }: {
   card: LimitCardModel;
   open: boolean;
+  /** Set on a long list only. */
+  closed?:
+    { readonly count: number; readonly firstId: LimitRowModel['id'] | undefined } | undefined;
   onToggle: (id: LimitRowModel['id']) => void;
   onEdit: (id: LimitRowModel['id']) => void;
 }) {
   const { main, subs } = card;
   const label = open ? COLLAPSE_SUBCATEGORIES_TEXT : EXPAND_SUBCATEGORIES_TEXT;
+  const item = useRef<HTMLLIElement>(null);
+  const long = closed !== undefined;
   return (
-    <li className="rounded-lg border bg-card p-2">
+    <li ref={item} className="rounded-lg border bg-card p-2">
       <div className="flex items-center gap-1">
         <LimitButton row={main} onEdit={onEdit} />
-        {subs.length === 0 && (
+        {!long && subs.length === 0 && (
           <span aria-hidden="true" className="hidden size-9 shrink-0 sm:block" />
         )}
-        {subs.length > 0 && (
+        {!long && subs.length > 0 && (
           <Button
             type="button"
             variant="ghost"
@@ -80,7 +92,7 @@ export function CategoryLimitRow({
           {OVER_PARENT_TEXT}
         </p>
       )}
-      {open && subs.length > 0 && (
+      {(long || open) && subs.length > 0 && (
         <div className="mt-1 flex flex-col gap-0.5 border-t pt-2">
           <h3
             className={cn(
@@ -101,6 +113,17 @@ export function CategoryLimitRow({
             ))}
           </ul>
         </div>
+      )}
+      {closed !== undefined && closed.count > 0 && (
+        <ShowSubcategoriesButton
+          count={closed.count}
+          onOpen={() => {
+            onToggle(main.id);
+          }}
+          firstNew={() =>
+            item.current?.querySelector<HTMLElement>(`[data-limit-row="${closed.firstId ?? ''}"]`)
+          }
+        />
       )}
     </li>
   );

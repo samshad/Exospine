@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { INSTALLMENTS } from './helpers/loan-archive-setup';
 import { dialog, openLoanEditor, paymentSeed, savedLoan } from './helpers/loan-editor-setup';
+import { takesPresses } from './helpers/press-delete';
 
 vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
@@ -43,7 +44,7 @@ describe('Delete from the Loan editor opened over the Loan page', () => {
     const { user, router } = openLoanEditor('/plan/loans/loan-1', savedLoan(INSTALLMENTS));
     await user.click(await screen.findByRole('link', { name: 'Edit' }));
     const editor = await dialog('Edit loan');
-    await user.type(within(editor).getByLabelText('Loan name'), ' extra');
+    await user.type(await within(editor).findByLabelText('Loan name'), ' extra');
     await user.click(within(editor).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(TOAST)).toBeVisible();
     await waitFor(() => {
@@ -59,9 +60,10 @@ describe('Delete from the Loan editor opened over the Loan page', () => {
     ]);
     await user.click(await screen.findByRole('link', { name: 'Edit' }));
     const editor = await dialog('Edit loan');
-    await user.type(within(editor).getByLabelText('Loan name'), ' extra');
+    await user.type(await within(editor).findByLabelText('Loan name'), ' extra');
     await user.click(within(editor).getByRole('button', { name: 'Delete' }));
     const refused = await screen.findByRole('dialog', { name: /Can't delete/ });
+    await takesPresses(refused);
     await user.click(within(refused).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /Can't delete/ })).toBeNull();

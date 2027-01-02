@@ -4,6 +4,8 @@ import { CATEGORIES_TEXT } from '@/shared/lib/common-texts';
 export const SUMMARY_SUBTITLE_TEXT = 'Every currency on its own, never added together.';
 export const ALL_ACCOUNTS_TEXT = 'All accounts';
 export const CLOSED_TAG_TEXT = 'Closed';
+export const showAllCategoriesText = (count: number): string =>
+  `Show all ${String(count)} categories`;
 export const INCOME_EXPENSES_MODE_TEXT = 'Income & expenses';
 export const NET_TOTAL_TEXT = 'Net total';
 export const TOTAL_SPENDING_TEXT = 'Total spending';

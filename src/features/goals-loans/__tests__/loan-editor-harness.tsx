@@ -7,6 +7,7 @@ import {
   type Loan,
   type LoanId,
   type LoanSums,
+  NO_CATEGORY_HELP,
   type TouchedField,
 } from '@/domain';
 import { useMemo, useState } from 'react';
@@ -15,7 +16,13 @@ import { book, BOOK, FORMATTING, TODAY, usd } from './loan-fixtures';
 
 import { LoanEditorFields } from '../components/LoanEditorFields';
 import { buildLoan, type LoanEditorData, loanFormErrors, loanLocks } from '../model/loan-editor';
-import { countedChoice, isLoanFormDirty, type LoanForm, newLoanForm } from '../model/loan-form';
+import {
+  countedChoice,
+  isLoanFormDirty,
+  type LoanForm,
+  newLoanForm,
+  openedCategoryIds,
+} from '../model/loan-form';
 
 export interface HarnessOptions {
   accounts?: Account[];
@@ -77,6 +84,9 @@ export function LoanEditorHarness(options: HarnessOptions) {
     accounts: options.accounts ?? [],
     books: [],
     categories: options.categories ?? [],
+    offered: options.categories ?? [],
+    openedCategoryIds: openedCategoryIds(start),
+    help: NO_CATEGORY_HELP,
     counted: countedChoice(built.form, options.categories ?? []),
     suggestions: options.suggestions ?? { source: [], product: [] },
     today: TODAY,

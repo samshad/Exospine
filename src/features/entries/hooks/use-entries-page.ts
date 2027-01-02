@@ -2,6 +2,7 @@ import {
   useAccounts,
   useBooks,
   useCategories,
+  useCategoryHelp,
   useCsvExport,
   useFilteredEntries,
   useFilteredTotals,
@@ -92,6 +93,8 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
   );
   const booksQuery = useBooks();
   const today = useDeviceToday();
+  // Only while the panel asks for it: a mounted read holds up every save on this page.
+  const helpRead = useCategoryHelp(today, panelOpen);
   const csvExport = useCsvExport();
   const downloadCsv = useCallback(() => {
     void downloadCsvFrom(
@@ -114,12 +117,14 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
   const selection = useSelection(rows, shown, scope, flushSearch);
   // One for the whole bar: one press waits at a time.
   const press = useTickedPress(selection, useReadSelectionRows());
-  const deleting = useBulkDeleteAction(selection, press);
   const categorising = useBulkCategoryAction(selection, press);
+  // While Category waits for its dialog, no other button of the bar starts anything.
+  const otherPress: typeof press = categorising.waiting ? () => undefined : press;
+  const deleting = useBulkDeleteAction(selection, otherPress);
   const viewedBookId = viewedBookOf(scope, booksQuery.data ?? [])?.id ?? null;
-  const moving = useBulkMoveAction(selection, press, viewedBookId);
-  const copying = useBulkCopyAction(selection, press, viewedBookId);
-  const unbudgeting = useBulkRemoveBudgetAction(selection, press, filteredBudgetId(shown));
+  const moving = useBulkMoveAction(selection, otherPress, viewedBookId);
+  const copying = useBulkCopyAction(selection, otherPress, viewedBookId);
+  const unbudgeting = useBulkRemoveBudgetAction(selection, otherPress, filteredBudgetId(shown));
   const bulk = {
     actions: {
       ...deleting.actions,
@@ -181,11 +186,16 @@ export function useEntriesPage(scope: BookScope, address?: ListAddress): Entries
     bulk,
     accountLabels: labels,
     categories: categories.data ?? [],
+    help: helpRead.help,
     budgets: budgets.data ?? [],
     goals: links.goals ?? [],
     loans: links.loans ?? [],
     // The panel copies the filter when it opens, so it opens only once the setting is known.
-    panel: { open: panelOpen && taxRead, setOpen: setPanelOpen, showTaxedOnly: taxOn },
+    panel: {
+      open: panelOpen && taxRead && helpRead.ready,
+      setOpen: setPanelOpen,
+      showTaxedOnly: taxOn,
+    },
     csvShut: !taxRead,
     books: booksQuery.data ?? [],
     rowsAreOld: searchWords !== shown.search,

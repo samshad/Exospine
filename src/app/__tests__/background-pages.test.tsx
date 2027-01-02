@@ -47,6 +47,7 @@ const EXCEPTIONS: readonly string[] = [
   // None of these links to an editor dialog.
   '/settings/data-backup',
   '/settings/data-backup/import',
+  '/settings/categories/suggested',
   '/settings/formatting',
   '/settings/recently-deleted',
   // First run and the app's "not found".

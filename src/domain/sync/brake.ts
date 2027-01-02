@@ -8,6 +8,7 @@ import { derivedInstallmentId } from './derived-ids';
 import { collectMarkers, type Markers } from './markers';
 import { changesFrom, type MergeResult } from './merge';
 import { rowKey } from './merge-row';
+import { unusedAsShipped } from './starter-categories';
 
 /** The 11 kinds the brake counts (02 §5.3.10); a Transfer counts as its two Entry rows. */
 const BRAKE_TABLES = [
@@ -66,7 +67,10 @@ export interface Brake {
   readonly device: string;
 }
 
-/** Stops a merge that removes more than 20 items, or 5 or more that are over 10% of them. */
+/**
+ * Stops a merge that removes more than 20 items, or 5 or more that are over 10% of them. Unused
+ * ready-made Categories as shipped count on neither side (ready-made Categories, R37).
+ */
 export function checkBrake(
   local: BackupData,
   plan: MergeResult,
@@ -75,8 +79,15 @@ export function checkBrake(
   const going = new Map<string, ReadonlySet<string>>(
     BRAKE_TABLES.map((table) => [table, goingKeys(table, plan)]),
   );
-  const count = BRAKE_TABLES.reduce((sum, table) => sum + (going.get(table)?.size ?? 0), 0);
-  const live = BRAKE_TABLES.reduce((sum, table) => sum + local[table].length, 0);
+  const total = BRAKE_TABLES.reduce((sum, table) => sum + (going.get(table)?.size ?? 0), 0);
+  // Leaving out only makes the count smaller, so a normal Sync reads nothing more.
+  if (total < 5) return null;
+  const unused = unusedAsShipped([local, ...files.map((file) => file.data), plan.data], local);
+  const categories = [...(going.get('categories') ?? [])];
+  const counted = new Set(categories.filter((id) => !unused.has(id)));
+  going.set('categories', counted);
+  const count = total - (categories.length - counted.size);
+  const live = BRAKE_TABLES.reduce((sum, table) => sum + local[table].length, 0) - unused.size;
   if (count <= 20 && !(count >= 5 && count * 10 > live)) return null;
   const marked = files.map((file) => ({
     device: file.device,

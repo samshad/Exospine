@@ -11,6 +11,7 @@ import { PAYMENT_CHECK } from '../testing/fail-reads';
 import { goalStatement, testGoal } from '../testing/goal-fixture';
 import { createMemoryClient, type MemoryClient } from '../testing/memory-client';
 import { wrapperFor } from '../testing/query-wrapper';
+import { holdReads } from './helpers/hold-reads';
 import { payer, setUp } from './installment-race-setup';
 
 /** SQL only the check after a guarded delete sends. */
@@ -90,23 +91,6 @@ function restore(app: App & { rawText: string }) {
   return { files, sent, run };
 }
 
-/** Holds every read holding `match` until `open`, or for good. */
-function holdReads(app: App, match: string) {
-  const { client } = app.database;
-  const query = client.query.bind(client);
-  let open: () => void = () => undefined;
-  const gate = new Promise<void>((go) => (open = go));
-  const held = { count: 0 };
-  client.query = async (sql, params) => {
-    if (sql.includes(match)) {
-      held.count += 1;
-      await gate;
-    }
-    return query(sql, params);
-  };
-  return { held, open };
-}
-
 /** The reads answer late, but well within the limit of the Restore. */
 const soon = (open: () => void) => {
   setTimeout(open, 50);
@@ -158,7 +142,7 @@ describe('a Restore with changes that are planned again (#688)', () => {
 
   it('B: a check held past the limit refuses the Restore, and both payments are saved', async () => {
     const app = await kept();
-    const checks = holdReads(app, PAYMENT_CHECK);
+    const checks = holdReads(app.database.client, PAYMENT_CHECK);
     const { files, sent, run } = restore(app);
     vi.useFakeTimers();
     await act(async () => {
@@ -176,7 +160,7 @@ describe('a Restore with changes that are planned again (#688)', () => {
     'C and D (%s): checks that answer late are waited for, so nothing is written on the restored data',
     async (file) => {
       const app = await kept(file);
-      const checks = holdReads(app, PAYMENT_CHECK);
+      const checks = holdReads(app.database.client, PAYMENT_CHECK);
       const { files, sent, run } = restore(app);
       await act(async () => {
         soon(checks.open);
@@ -192,7 +176,7 @@ describe('a Restore with changes that are planned again (#688)', () => {
 
   it('a check that never answers reads as unsaved: no download, no write, no timer left', async () => {
     const app = await kept();
-    holdReads(app, PAYMENT_CHECK);
+    holdReads(app.database.client, PAYMENT_CHECK);
     const { files, sent, run } = restore(app);
     vi.useFakeTimers();
     await act(async () => {
@@ -205,7 +189,7 @@ describe('a Restore with changes that are planned again (#688)', () => {
 
   it('a tab stopped during the wait reads as another tab, with no download', async () => {
     const app = await kept();
-    holdReads(app, PAYMENT_CHECK);
+    holdReads(app.database.client, PAYMENT_CHECK);
     const { files, sent, run } = restore(app);
     vi.useFakeTimers();
     await act(async () => {
@@ -263,7 +247,7 @@ describe('a Restore with changes that are planned again (#688)', () => {
       );
     });
     app.disk.failing = false;
-    const checks = holdReads(app, DELETE_CHECK);
+    const checks = holdReads(app.database.client, DELETE_CHECK);
     const { files, sent, run } = restore(app);
     await act(async () => {
       soon(checks.open);

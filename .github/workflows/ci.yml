@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, pre-release]
   # A push to master runs `light` and `tests` again, then `deploy` builds the same commit afresh on
   # GitHub and publishes it: master can move without a PR, and a PR's run may have seen an older
   # master. Only when GitHub proves that the PR's run tested exactly these files, all green, does
@@ -524,8 +524,9 @@ jobs:
           git init --quiet --object-format=sha256 .
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          # The whole history: the build code is the newest commit that touched a shipped file.
           git -c "http.extraheader=Authorization: Basic ${auth}" \
-            fetch --quiet --no-tags --depth=1 origin "${GITHUB_SHA}"
+            fetch --quiet --no-tags origin "${GITHUB_SHA}"
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Set up Node
@@ -540,6 +541,8 @@ jobs:
 
       # The full gate already passed on these files. This is the only step that writes dist/.
       - name: Build
+        env:
+          EXOSPINE_BUILD_CODE: commit
         run: npm run build:strict
 
       # Starts, saves, reloads and opens offline in a real Chromium, against the dist/ just built.

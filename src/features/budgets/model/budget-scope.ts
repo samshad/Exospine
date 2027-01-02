@@ -85,6 +85,16 @@ export function categoryRows(
   ]);
 }
 
+/** The rows as groups: each main Category with the Subcategories that follow it. */
+export function categoryGroups(rows: readonly CategoryRow[]) {
+  const groups: { main: Category; subs: Category[] }[] = [];
+  for (const { category, depth } of rows) {
+    if (depth === 0) groups.push({ main: category, subs: [] });
+    else groups.at(-1)?.subs.push(category);
+  }
+  return groups;
+}
+
 /** Open Accounts of the currency, and a closed one only while it is chosen. */
 export function accountChoices(
   accounts: readonly Account[],

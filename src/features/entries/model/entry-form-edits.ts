@@ -5,7 +5,6 @@ import {
   type BookId,
   type Category,
   type CategoryKind,
-  type CategoryPair,
   type Entry,
   newEntryBook,
   type OriginalDateFields,
@@ -28,17 +27,6 @@ export function withMode(
     categoryId: keep ? form.categoryId : null,
     subcategoryId: keep ? form.subcategoryId : null,
     categoryWasAutoFilled: keep ? form.categoryWasAutoFilled : false,
-  };
-}
-
-/** Sets the Category; a changed Category drops the old Subcategory. */
-export function withCategory(form: EntryForm, pair: CategoryPair | null): EntryForm {
-  const categoryId = pair?.categoryId ?? null;
-  const changed = categoryId !== form.categoryId;
-  return {
-    ...form,
-    categoryId,
-    subcategoryId: changed ? (pair?.subcategoryId ?? null) : form.subcategoryId,
   };
 }
 

@@ -71,6 +71,7 @@ export {
   useUpdateBook,
 } from './hooks/use-book-writes';
 export { useBooks } from './hooks/use-books';
+export * from './hooks/use-add-suggested-categories';
 export {
   type ArchiveCategoryInput,
   type DeleteCategoryInput,
@@ -87,6 +88,7 @@ export {
 export * from './hooks/use-save-category';
 export { useCategories } from './hooks/use-categories';
 export { useCategoryEntryFacts } from './hooks/use-category-entry-facts';
+export { useCategoryHelp } from './hooks/use-category-help';
 export {
   type MergeCategoryInput,
   type MergeCategoryResult,

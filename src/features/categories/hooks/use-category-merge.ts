@@ -13,7 +13,11 @@ import { mergeConfirmTitle, mergedToastText, mergePickerTitle } from '@/shared/l
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { categoryMergeTargets, mergeCategoryLabel } from '../model/category-merge';
+import {
+  categoryMergeSearchIn,
+  categoryMergeTargets,
+  mergeCategoryLabel,
+} from '../model/category-merge';
 import type { CategoryMergeData } from '../model/category-merge-data';
 import {
   MERGE_FAILED_TEXT,
@@ -57,6 +61,7 @@ export function useCategoryMerge(all: readonly Category[]): {
 
   const source = pending?.source ?? null;
   const target = pending?.target ?? null;
+  const targets = source === null ? [] : categoryMergeTargets(source, all);
   const sourceLabel = source === null ? '' : mergeCategoryLabel(source, all);
   const targetLabel = target === null ? '' : mergeCategoryLabel(target, all);
   const entryFacts = facts.data;
@@ -109,7 +114,8 @@ export function useCategoryMerge(all: readonly Category[]): {
         open: source !== null && target === null,
         title: mergePickerTitle(sourceLabel),
         emptyText: source === null ? '' : mergeEmptyText(source),
-        options: source === null ? [] : categoryMergeTargets(source, all),
+        options: targets,
+        searchIn: source === null ? [] : categoryMergeSearchIn(source, targets, all),
       },
       confirm: {
         open: target !== null,

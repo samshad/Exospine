@@ -1,10 +1,10 @@
+import { CheckRow } from '@/components/domain/CheckRow';
 import { CURRENCY_TEXT } from '@/shared/lib/common-texts';
 import { toggled } from '@/shared/lib/list-sets';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
 import type { BudgetEditorData } from '../model/budget-editor-data';
 import { accountChoices, allAccountsText, CURRENCY_NOTE_TEXT } from '../model/budget-scope';
-import { CheckRow } from './BudgetScopeFields';
 
 /** The currency pills and the Accounts the Budget counts (none picked means all of that currency). */
 export function BudgetAccountsField({ data }: { data: BudgetEditorData }) {

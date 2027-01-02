@@ -4,6 +4,7 @@ import {
   useAccounts,
   useBooks,
   useCategories,
+  useCategoryHelp,
   useCurrenciesInUse,
   useCycleStartDay,
   useFilteredCount,
@@ -85,6 +86,9 @@ export function useCustomReport(
   const books = useBooks();
   const accounts = useAccounts();
   const categories = useCategories();
+  // Behind an Entry editor nothing is read: a mounted read would hold up its save. The page does not
+  // wait for it either, or it would go blank on every return; until it is there, nothing is hidden.
+  const helpRead = useCategoryHelp(today, address === undefined);
   const currencies = useCurrenciesInUse();
   const periodCtx = {
     weekStart: weekStartFor(formatting.data?.firstDayOfWeek ?? -1),
@@ -167,6 +171,7 @@ export function useCustomReport(
       panel: {
         accounts: accounts.data ?? [],
         categories: categories.data ?? [],
+        help: helpRead.help,
         books: books.data ?? [],
         currencies: currencies.data ?? [],
         taxOn,

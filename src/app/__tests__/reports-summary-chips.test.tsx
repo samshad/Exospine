@@ -61,10 +61,13 @@ describe('Summary chips', () => {
   });
 
   it('lists main Categories only, and an archived one only when it has Entries', async () => {
-    openSummary('/reports/summary', SEED);
+    const { user } = openSummary('/reports/summary', SEED);
     const categories = within(await group('Categories'));
-    expect(categories.getByRole('button', { name: 'Groceries' })).toBeInTheDocument();
+    expect(await categories.findByRole('button', { name: 'Groceries' })).toBeInTheDocument();
     expect(categories.getByRole('button', { name: 'Old Habit' })).toBeInTheDocument();
+    // The closed row leaves out every unused Category, so open it before looking for what is absent.
+    await user.click(categories.getByRole('button', { name: 'Show all 13 categories' }));
+    expect(await categories.findByRole('button', { name: 'Housing' })).toBeInTheDocument();
     expect(categories.queryByRole('button', { name: 'Ancient' })).toBeNull();
     expect(categories.queryByRole('button', { name: 'Cafes' })).toBeNull();
   });
