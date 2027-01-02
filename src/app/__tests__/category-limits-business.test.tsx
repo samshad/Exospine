@@ -1,5 +1,6 @@
 /** Business Costs on a long Category Limits page (#988, R22). */
-import { screen } from '@testing-library/react';
+import type { Statement } from '@/db';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FOOD } from './helpers/budget-watch';
@@ -8,9 +9,11 @@ import {
   loaded,
   openLimits,
   search,
+  setLimit,
   shown,
   spent,
   status,
+  waitStored,
 } from './helpers/category-limits-search';
 import { FULL_PERSON, onToday, used, WITH_STUDIO } from './helpers/category-picker';
 import { pressWhenReadsFail } from './helpers/press-when-reads-fail';
@@ -19,6 +22,12 @@ vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
 onToday();
+
+/** The Budget counts only these Categories. */
+const picked = (...ids: readonly string[]): Statement => ({
+  sql: "UPDATE budgets SET included_category_ids = ? WHERE id = 'food'",
+  params: [JSON.stringify(ids)],
+});
 
 describe('Category limits: Business Costs (R22)', () => {
   it('has no row and is not found without a business Book, while a neighbour is (R22)', async () => {
@@ -58,5 +67,26 @@ describe('Category limits: Business Costs (R22)', () => {
     await search(app, 'marketing');
     expect(shown()).toEqual([`Business Costs: ${limit}`, '> Advertising: No limit']);
     expect(status()).toBe('1 category found');
+  });
+
+  it.each([
+    ['it is picked alone', ['cat-business-costs'], []],
+    ['only a Subcategory of it is picked', ['cat-business-costs-advertising'], []],
+    [
+      'it is picked with Groceries',
+      ['cat-groceries', 'cat-business-costs'],
+      ['Groceries: No limit'],
+    ],
+  ])('has a row that takes a limit when %s in the Budget (R22)', async (_, ids, others) => {
+    const app = openLimits(FULL_PERSON, picked(...ids));
+    await waitFor(() => {
+      // A short list has an arrow on each card, which is no row.
+      const rows = shown().filter((text) => text.endsWith('No limit'));
+      expect(rows).toEqual([...others, 'Business Costs: No limit']);
+    });
+
+    await setLimit(app, 'Business Costs', '50');
+
+    await waitStored(app, { 'cat-business-costs': 5000 });
   });
 });
