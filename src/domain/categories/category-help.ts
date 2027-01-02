@@ -2,22 +2,22 @@ import { type BookId, bookOrHome, HOME_BOOK_ID } from '../books/book';
 import { addMonths } from '../dates/add-months';
 import { addDays, type CivilDate } from '../dates/civil-date';
 import type { CategoryKind } from '../entries/entry-facts';
-import type { Category, CategoryId } from './category';
+import { type Category, type CategoryId, subcategoriesOf } from './category';
 
 /** What the Category choice knows about this person's own use. */
 export interface CategoryHelp {
   /** How many recorded Entries name the main Category in the last 12 months. */
   readonly recent: ReadonlyMap<CategoryId, number>;
-  /** Every main Category that any Entry names, Scheduled and skipped ones too. */
-  readonly everUsed: ReadonlySet<CategoryId>;
+  /** Every main Category that any Entry names, Scheduled and skipped ones too; null while that is not known. */
+  readonly everUsed: ReadonlySet<CategoryId> | null;
   /** Whether an active business Book exists; true while that is not known. */
   readonly hasBusinessBook: boolean;
 }
 
-/** Nothing known yet: a business Book counts as there, so that nothing is hidden. */
+/** Nothing known yet: a business Book counts as there and the use as unknown, so nothing is hidden. */
 export const NO_CATEGORY_HELP: CategoryHelp = {
   recent: new Map(),
-  everUsed: new Set(),
+  everUsed: null,
   hasBusinessBook: true,
 };
 
@@ -36,6 +36,7 @@ const BUSINESS_COSTS = 'cat-business-costs' as CategoryId;
 /**
  * The Categories shown before "More", in the order of `pickable` (the main Categories on offer,
  * without hidden ones): the most used of the open ones, and the chosen one. A `lead` replaces them.
+ * `value` is a main Category; for a chosen Subcategory the caller passes its Category.
  */
 export function firstChoices(
   pickable: readonly Category[],
@@ -69,7 +70,9 @@ export function leadCategory(
 
 /**
  * What to leave out without a business Book: Business Costs, unless `keep` (stored, picked, limited
- * or watched) names it or a Subcategory of it, or `filter` is set and an Entry ever used it.
+ * or watched) names it or a Subcategory of it, or `filter` is set and an Entry ever used it or that
+ * is not known. `categories` holds every Category, archived ones too, or a kept archived Subcategory
+ * is not known as one of Business Costs.
  */
 export function hiddenCategories(
   categories: readonly Category[],
@@ -77,11 +80,12 @@ export function hiddenCategories(
   { keep, filter }: { readonly keep: Iterable<CategoryId>; readonly filter: boolean },
 ): ReadonlySet<CategoryId> {
   const nothing = new Set<CategoryId>();
-  if (help.hasBusinessBook || (filter && help.everUsed.has(BUSINESS_COSTS))) return nothing;
+  const usedOrUnknown = help.everUsed === null || help.everUsed.has(BUSINESS_COSTS);
+  if (help.hasBusinessBook || (filter && usedOrUnknown)) return nothing;
   if (!categories.some((c) => c.id === BUSINESS_COSTS && c.parentId === null)) return nothing;
-  const family = new Set(
-    categories.filter((c) => c.parentId === BUSINESS_COSTS).map((c) => c.id),
-  ).add(BUSINESS_COSTS);
+  const family = new Set(subcategoriesOf(BUSINESS_COSTS, categories).map((c) => c.id)).add(
+    BUSINESS_COSTS,
+  );
   for (const id of keep) if (family.has(id)) return nothing;
   return new Set([BUSINESS_COSTS]);
 }
