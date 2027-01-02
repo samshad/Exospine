@@ -20,7 +20,7 @@ function open(path: string, seed: readonly Statement[]) {
   return { user: userEvent.setup(), stop, control };
 }
 
-const button = (name: string) => screen.findByRole('button', { name });
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const dialog = (name: string) => screen.findByRole('dialog', { name });
 const inDialog = (box: HTMLElement, name: string) => within(box).getByRole('button', { name });
 
@@ -176,11 +176,28 @@ describe('A second press on the spot of a bulk change does nothing', () => {
   ])('after bulk $action', async ({ action, title, save, pick }) => {
     window.sessionStorage.clear();
     const { user } = open('/entries', SEED);
+    // The editor loads at its first opening, so open it once before the presses that time it.
+    await user.click(await button(/Acme lunch/));
+    await user.click(inDialog(await dialog('Edit entry'), 'Close editor'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
     await user.click(await screen.findByRole('checkbox', { name: `Select ${title}` }));
     await user.click(await button(action));
     const box = await screen.findByRole('dialog');
     await pick(user, box);
 
-    await saveThenPressBehind(inDialog(box, save), 'More filters', 'Filters');
+    // Behind the dialog: a row that opens its editor at once. "More filters" waits for a count.
+    await saveThenPress(
+      inDialog(box, save),
+      {
+        target: () => screen.getByRole('button', { name: /Acme lunch/ }),
+        acted: () => screen.queryByRole('dialog', { name: 'Edit entry' }) !== null,
+      },
+      // The selection has ended, so a press on the row opens it and ticks nothing.
+      () => {
+        expect(screen.queryByRole('checkbox', { checked: true })).toBeNull();
+      },
+    );
   });
 });

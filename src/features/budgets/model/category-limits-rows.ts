@@ -20,6 +20,7 @@ import {
   shareText,
   subcategoriesOf,
   type TotalAmount,
+  withoutHidden,
 } from '@/domain';
 
 import type { LimitEditing } from './category-limits-data';
@@ -143,10 +144,12 @@ export function limitsPage(
   limits: readonly BudgetLimit[],
   categories: readonly Category[],
   format: LimitsFormat,
+  // Leaves out cards only: the sums count every Category.
+  hidden: ReadonlySet<CategoryId> = new Set(),
 ): LimitsPageModel {
   const shown = (category: Category) =>
     !category.isArchived || limitOf(limits, category.id) !== undefined;
-  const inScope = categoriesInScope(budget, categories).filter(shown);
+  const inScope = withoutHidden(categoriesInScope(budget, categories), hidden).filter(shown);
   const cards = inScope
     .filter((category) => category.parentId === null)
     .toSorted(bySortOrder)

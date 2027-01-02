@@ -72,7 +72,7 @@ describe('Category limits page', () => {
     setup();
     expect(await screen.findByRole('heading', { name: 'Category limits' })).toBeVisible();
     expect(screen.getByText('Food')).toBeVisible();
-    expect(screen.getByText('Zed Food')).toBeVisible();
+    expect(await screen.findByText('Zed Food')).toBeVisible();
     expect(screen.getByText('Zed Pets')).toBeVisible();
     expect(screen.getAllByText('No limit')).toHaveLength(2);
     expect(screen.queryByText('Zed Pay')).toBeNull();

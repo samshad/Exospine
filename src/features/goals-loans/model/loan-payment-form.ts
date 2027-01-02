@@ -2,6 +2,7 @@ import {
   type Account,
   type AccountId,
   type Category,
+  type CategoryHelp,
   type CategoryId,
   type CivilDate,
   type CurrencyInfo,
@@ -61,7 +62,7 @@ export interface LoanActionContext {
   readonly started: TotalAmount;
   readonly remaining: TotalAmount;
   readonly accounts: readonly Account[];
-  /** Empty for Lend more and Borrow more, which ask for none. */
+  /** Those the form offers (`formCategories`). Empty for Lend more and Borrow more. */
   readonly categories: readonly Category[];
   readonly info: CurrencyInfo;
   readonly marks: NumberMarks;
@@ -199,6 +200,7 @@ export interface LoanActionData extends KeptState {
   readonly form: LoanActionForm;
   /** What the interest Category is chosen from; empty for Lend more and Borrow more. */
   readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   /** Null until everything it is worked out from has loaded. */
   readonly view: LoanActionView | null;
   readonly saving: boolean;

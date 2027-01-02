@@ -111,6 +111,7 @@ export function ReportFilterGroups({ data }: { data: CustomReportData }) {
           draft={filter}
           onDraft={onFilter}
           categories={panel.categories}
+          help={panel.help}
           archivedGroup
         />
         {panel.taxOn && <ReportTaxGroup filter={filter} onFilter={onFilter} marks={panel.marks} />}

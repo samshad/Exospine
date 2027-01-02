@@ -26,7 +26,6 @@ import {
   afterSaveAndAddAnother,
   withAccount,
   withBook,
-  withCategory,
   withEditTime,
   withMode,
   withOriginalDate,
@@ -106,14 +105,8 @@ describe('Subcategory', () => {
     expect(subcategoryChoices(all, groceries.id, old.id)).toContain(old);
     expect(subcategoryChoices(all, null, null)).toEqual([]);
   });
-  it('resets when the Category changes, not when it stays', () => {
+  it('resets when the Kind changes', () => {
     const form = { ...fresh(), categoryId: groceries.id, subcategoryId: snacks.id };
-    expect(
-      withCategory(form, { categoryId: groceries.id, subcategoryId: null }).subcategoryId,
-    ).toBe(snacks.id);
-    expect(
-      withCategory(form, { categoryId: salary.id, subcategoryId: null }).subcategoryId,
-    ).toBeNull();
     expect(withMode(form, 'income', [groceries, salary]).subcategoryId).toBeNull();
   });
   it('is saved on the Entry', () => {

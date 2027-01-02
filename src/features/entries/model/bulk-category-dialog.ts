@@ -1,4 +1,4 @@
-import type { Category, CategoryKind } from '@/domain';
+import type { Category, CategoryHelp, CategoryKind } from '@/domain';
 
 import type { CategoryPick } from './bulk-category';
 
@@ -11,6 +11,7 @@ export interface BulkCategoryDialogData {
   /** The Kind of the first eligible row (D5). */
   initialKind: CategoryKind;
   categories: readonly Category[];
+  help: CategoryHelp;
   /** How many eligible rows would become Refunds under this Kind. */
   refundsFor: (kind: CategoryKind) => number;
   saving: boolean;

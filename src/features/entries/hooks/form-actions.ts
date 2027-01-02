@@ -19,7 +19,6 @@ import type { SectionCore } from '../model/sections/section-model';
 import {
   withAccount,
   withBook,
-  withCategory,
   withEditTime,
   withMode,
   withOriginalDate,
@@ -124,9 +123,8 @@ export function createFormActions(input: FormActionsInput) {
     change({ accountId, bookId: next.bookId });
   };
 
-  const changeCategory = (categoryId: CategoryId) => {
-    const next = withCategory(form, { categoryId, subcategoryId: null });
-    change({ categoryId, subcategoryId: next.subcategoryId });
+  const changeCategory = (categoryId: CategoryId, subcategoryId: CategoryId | null) => {
+    change({ categoryId, subcategoryId });
   };
 
   const changeBook = (bookId: BookId) => {
