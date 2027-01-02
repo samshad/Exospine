@@ -1,9 +1,10 @@
 // The rules every tool obeys: the single home of each blocking rule.
 // A rule gets one tool call, in the shape `hook.mjs` makes of every tool's own payload:
-//   { kind: 'file' | 'shell' | 'prompt' | 'helper' | 'other', paths, command, folder, powershell, subagent,
-//     role(), isBossMan(), isBossManTranscript() }
+//   { kind: 'file' | 'read' | 'shell' | 'prompt' | 'helper' | 'other', paths, read, command, folder, powershell, subagent,
+//     role(), briefedAs(), isBossMan(), isBossManTranscript() }
 // and returns the reason for a refusal, or null. Adapters hold no rules; add a rule only here.
 import { fileURLToPath } from 'node:url';
+import { blindWall } from './blind.mjs';
 import { startRefusal } from './capacity.mjs';
 import { readConfig } from './config.mjs';
 import { liveAgents } from './live.mjs';
@@ -262,7 +263,7 @@ function stuckPrompts(call) {
   );
 }
 
-const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts, startCaps, testRuns };
+const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts, startCaps, testRuns, blindWall };
 
 /**
  * The one decision: the first refusal among the named rules, or null to allow the call.

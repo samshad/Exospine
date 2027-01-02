@@ -8,9 +8,9 @@ import { readFileSync } from 'node:fs';
 import { markStarted } from './orders.mjs';
 import { registerBossMan } from './register.mjs';
 import { decide } from './rules.mjs';
-import { sessionRole } from './session.mjs';
+import { briefedAs, sessionRole } from './session.mjs';
 import { subBossManStarts } from './starts.mjs';
-import { FILE_TOOL, pathsOf } from './tools.mjs';
+import { FILE_TOOL, GRAPH_TOOL, pathsOf, READ_TOOL, SEARCH_TOOL } from './tools.mjs';
 import { remember } from './watch.mjs';
 
 /** Tools that start a helper agent inside the session itself. */
@@ -20,6 +20,21 @@ const HELPER_TOOL = /^(Agent|Task|Workflow|invoke_subagent|define_subagent)$/;
 const TIMER_TOOL = /^(CronCreate|ScheduleWakeup)$/;
 
 const strings = (values) => values.filter((value) => typeof value === 'string' && value);
+
+/** What a reading tool is asked for, or null for another tool. Only the blind wall looks at it. */
+function readOf(name, args) {
+  if (GRAPH_TOOL.test(name)) return { isGraph: true };
+  if (READ_TOOL.test(name)) return { path: pathsOf(args)[0] ?? '' };
+  if (!SEARCH_TOOL.test(name)) return null;
+  return {
+    isSearch: true,
+    path: args.path ?? '',
+    pattern: String(args.pattern ?? ''),
+    glob: args.glob,
+    printsLines: args.output_mode === 'content',
+    printsMore: Boolean(args['-A'] || args['-B'] || args['-C'] || args.context || args.multiline),
+  };
+}
 
 function claudeCall(input) {
   const args = input.tool_input ?? {};
@@ -32,6 +47,8 @@ function claudeCall(input) {
     paths: [],
     command: '',
   };
+  const read = readOf(input.tool_name ?? '', args);
+  if (read) return { ...call, kind: 'read', read };
   if (FILE_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'file', paths: pathsOf(args) };
   if (HELPER_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'helper' };
   if (TIMER_TOOL.test(input.tool_name ?? '')) return { ...call, kind: 'prompt', command: String(args.prompt ?? '') };
@@ -55,8 +72,10 @@ function agyCall(input) {
   // `run_command`, typing into a running command (`manage_task`), and `run_workflow` scripts.
   const shell = strings([args.CommandLine, args.Input, args.Script]);
   if (shell.length) return { ...call, kind: 'shell', command: shell.join('\n') };
-  // Every tool with a path counts as a writer unless it is the reader, so a renamed tool stays shut.
-  const paths = name === 'read_file' ? [] : pathsOf(args);
+  const read = readOf(name === 'call_mcp_tool' ? String(args.ToolName ?? '') : name, args);
+  if (read) return { ...call, kind: 'read', read };
+  // Every other tool with a path counts as a writer, so a renamed tool stays shut.
+  const paths = pathsOf(args);
   return { ...call, kind: paths.length ? 'file' : 'other', paths };
 }
 
@@ -72,6 +91,7 @@ export function runHook(...rules) {
     call.isBossManTranscript = () => transcriptRole() === 'bossMan';
     call.role = () => (call.subagent ? 'worker' : transcriptRole());
     call.isBossMan = () => call.role() === 'bossMan';
+    call.briefedAs = () => briefedAs(call.transcript);
     reason = decide(call, rules);
     if (!reason && call.kind === 'shell' && !call.isBossMan()) remember(input.agent_id ?? call.session);
     // Before the command runs, so that a `git commit` in it already finds the session registered.

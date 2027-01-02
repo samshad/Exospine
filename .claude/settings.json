@@ -72,7 +72,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Agent|Task|Workflow|CronCreate|ScheduleWakeup",
+        "matcher": "Read|Grep|mcp__spannercg__spannercg_explore|Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Agent|Task|Workflow|CronCreate|ScheduleWakeup",
         "hooks": [
           {
             "type": "command",

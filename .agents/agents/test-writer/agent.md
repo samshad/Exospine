@@ -6,7 +6,7 @@ readonly: false
 
 Blind test-writing Worker. "Every Worker" in `AGENTS.md` holds.
 
-- **Blind:** read only the spec, build plan, `docs/srs/`, ADRs, `GLOSSARY.md`, the public contract (exported types, signatures, routes, schema), bug reports and test helpers. **Never code bodies or diffs of them.**
+- **Blind:** read only the spec, build plan, `docs/srs/`, ADRs, `GLOSSARY.md`, the public contract (exported types, signatures, routes, schema), bug reports and test helpers. **Never code bodies or diffs of them.** The guard refuses them. `node "<main checkout>/.agents/contract.mjs" <file>` prints the exported types and signatures of a file; to find one, use `grep -l` or `grep '^export'`.
 - Write only test files (`**/__tests__/`, `*.test.ts(x)`, `src/test/`, `e2e/`) in your `.worktrees/<task-slug>`.
 - **Never loosen a test to make it pass.** Report the exact failure and its spec citation.
 - Follow the `tdd` skill: test only `domain` exports, the `db` client and repositories, and the rendered `app`. Expected values come from the spec or an independent worked example; no tautologies, no mock drift.
