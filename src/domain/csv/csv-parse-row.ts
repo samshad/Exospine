@@ -9,6 +9,7 @@ import { type CurrencyRegistry, ISO_REGISTRY } from '../money/currency-registry'
 import type { MinorUnits } from '../money/money';
 import { err, ok, type Result } from '../result';
 import type { TaxRate } from '../tax/tax-rate';
+import { readAttachmentsCell, type ReadAttachmentsCell } from './csv-attachments';
 import { parseCsvDate, parseCsvTime } from './csv-date';
 import type { BankColumnMap, CsvFormat } from './csv-detect';
 import {
@@ -34,7 +35,7 @@ import {
 } from './csv-parse-tax';
 import type { ParsedCsvRow } from './csv-rfc4180';
 
-export interface ParsedImportRow {
+export interface ParsedImportRow extends ReadAttachmentsCell {
   readonly rowNumber: number;
   readonly id: EntryId | null;
   readonly accountName: string;
@@ -73,7 +74,6 @@ export interface ParsedImportRow {
   /** The row's `goal_id` (blank is null); kept or dropped when the plan is built. */
   readonly goalId: string | null;
   readonly schedule: ParsedScheduleFields;
-  readonly hasAttachments: boolean;
 }
 
 export interface ParseCsvRowOptions {
@@ -255,6 +255,6 @@ export function parseCsvRow(
     excludedBudgetIds: format === 'bank' ? [] : excludedIds,
     goalId: rawGoalId === '' ? null : rawGoalId,
     schedule: schedRes.value,
-    hasAttachments: format !== 'bank' && reader.getAlias('attachments') !== '',
+    ...readAttachmentsCell(format === 'bank' ? '' : reader.getAlias('attachments')),
   });
 }

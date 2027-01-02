@@ -56,6 +56,22 @@ export async function listAttachments(
   return rows.flatMap((row) => rowToAttachment(row) ?? []);
 }
 
+/** Every stored row, by the Entry it is on. */
+export async function attachmentsByEntry(client: ReadClient): Promise<Map<EntryId, Attachment[]>> {
+  const rows = await client.query<AttachmentRow>(
+    `SELECT ${ATTACHMENT_COLUMNS.join(', ')} FROM entry_attachments`,
+  );
+  const byEntry = new Map<EntryId, Attachment[]>();
+  for (const row of rows) {
+    const attachment = rowToAttachment(row);
+    if (attachment === null) continue;
+    const list = byEntry.get(attachment.entryId);
+    if (list) list.push(attachment);
+    else byEntry.set(attachment.entryId, [attachment]);
+  }
+  return byEntry;
+}
+
 /** Which of `ids` have at least one Attachment row of their own. */
 export async function entriesWithAttachments(
   client: ReadClient,
@@ -85,19 +101,21 @@ const noHalfOnClosedAccount = (of: SqlFragment): SqlFragment => ({
   params: of.params,
 });
 
-const roomForOneMore = (of: SqlFragment): SqlFragment => ({
-  sql: `(SELECT COUNT(*) FROM entry_attachments
-    WHERE entry_id IN (SELECT h.id ${halvesWhere(of.sql)})) < ?`,
+/** `of` is what follows `entry_id`: the Entries whose rows count towards the limit. */
+const fewerThanLimit = (of: SqlFragment): SqlFragment => ({
+  sql: `(SELECT COUNT(*) FROM entry_attachments WHERE entry_id ${of.sql}) < ?`,
   params: [...of.params, ATTACHMENT_LIMITS.perEntryMax],
 });
 
+const roomForOneMore = (of: SqlFragment): SqlFragment =>
+  fewerThanLimit({ sql: `IN (SELECT h.id ${halvesWhere(of.sql)})`, params: of.params });
+
 /**
- * Adds the row of a file that is in Drive. It adds nothing when the id is stored or has a Delete
- * Marker, so a second send does nothing and a removed Attachment does not come back.
+ * The row, when its Entry is stored, its id is neither stored nor has a Delete Marker, and `rules`
+ * hold.
  */
-export function linkAttachmentStatement(attachment: Attachment): Statement {
+function insertAttachmentStatement(attachment: Attachment, ...rules: SqlFragment[]): Statement {
   const { id, entryId } = attachment;
-  const entry: SqlFragment = { sql: '?', params: [entryId] };
   const where = wherePart(
     { sql: 'NOT EXISTS (SELECT 1 FROM entry_attachments WHERE id = ?)', params: [id] },
     {
@@ -105,9 +123,8 @@ export function linkAttachmentStatement(attachment: Attachment): Statement {
         WHERE table_name = 'entry_attachments' AND row_id = ?)`,
       params: [id],
     },
-    entryExistsFor(entry),
-    noHalfOnClosedAccount(entry),
-    roomForOneMore(entry),
+    entryExistsFor({ sql: '?', params: [entryId] }),
+    ...rules,
   );
   return {
     sql: `INSERT INTO entry_attachments (${ATTACHMENT_COLUMNS.join(', ')})
@@ -125,6 +142,32 @@ export function linkAttachmentStatement(attachment: Attachment): Statement {
       ...where.params,
     ],
   };
+}
+
+/**
+ * Adds the row of a file that is in Drive. It adds nothing when the id is stored or has a Delete
+ * Marker, so a second send does nothing and a removed Attachment does not come back.
+ */
+export function linkAttachmentStatement(attachment: Attachment): Statement {
+  const entry: SqlFragment = { sql: '?', params: [attachment.entryId] };
+  return insertAttachmentStatement(attachment, noHalfOnClosedAccount(entry), roomForOneMore(entry));
+}
+
+/**
+ * Adds the row of an imported Attachment: none for a file the Entry names already, and the limit
+ * counts this Entry's own rows. A Closed Account takes it, as it takes the imported Entry.
+ */
+export function importAttachmentStatement(attachment: Attachment): Statement {
+  const { entryId, driveFileId } = attachment;
+  return insertAttachmentStatement(
+    attachment,
+    {
+      sql: `NOT EXISTS (SELECT 1 FROM entry_attachments
+        WHERE entry_id = ? AND drive_file_id = ?)`,
+      params: [entryId, driveFileId],
+    },
+    fewerThanLimit({ sql: '= ?', params: [entryId] }),
+  );
 }
 
 /**

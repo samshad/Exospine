@@ -1,4 +1,5 @@
 import { parseEntryId, type EntryId } from '../entries/entry';
+import { type PlannedAttachment, withImportedAttachments } from './csv-attachments';
 import { buildAccountDrafts, materializePlan } from './csv-import-materialize';
 import { resolveBooksForRows, resolveCategoriesForRows } from './csv-import-match';
 import { importSchedule } from './csv-import-schedule';
@@ -44,10 +45,10 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
   const parsedRows: ParsedImportRow[] = [];
   const waitingRows = new Map<number, ParsedCsvRow>();
   const rowEntryIds = new Map<number, EntryId>();
+  const rowAttachments = new Map<number, readonly PlannedAttachment[]>();
   const seenFileIds = new Set<string>();
   const baseNotes: string[] = [];
   let alreadyPresent = 0;
-  let hasAttachmentsNote = false;
   const scheduleNotes = new Set<string>();
 
   for (const rawRow of table.rows) {
@@ -89,13 +90,15 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
       rowEntryIds.set(row.rowNumber, makeEntryId(generateId(), row.rowNumber));
     }
 
-    if (row.hasAttachments) hasAttachmentsNote = true;
+    rowAttachments.set(
+      row.rowNumber,
+      row.attachments.map((item) => ({ ...item, id: generateId() })),
+    );
     parsedRows.push(row);
   }
 
   const pairing = pairImportedTransfers(parsedRows, format, generateId);
   baseNotes.push(...pairing.notes);
-  if (hasAttachmentsNote) baseNotes.push('Attachments will be supported in a later update');
   baseNotes.push(...scheduleNotes);
 
   const { rowAccountKeys, drafts: accountDrafts } = buildAccountDrafts(
@@ -128,6 +131,7 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
       now,
       rows: parsedRows,
       rowEntryIds,
+      rowAttachments,
       rowAccountKeys,
       accountDrafts,
       pairing,
@@ -144,7 +148,7 @@ export function buildImportPlan(input: BuildImportPlanInput): ImportPlan {
     },
     {},
   );
-  return withTaxRowsChecked(planned);
+  return withImportedAttachments(withTaxRowsChecked(planned));
 }
 
 /** Merges user Account remappings and Category Kind overrides. */
@@ -170,7 +174,6 @@ export function mergeImportOverrides(
 
 /** Applies user Account remappings and Category Kind edits on top of an ImportPlan. */
 export function applyImportEdits(plan: ImportPlan, overrides: ImportOverrides): ImportPlan {
-  return withTaxRowsChecked(
-    materializePlan(plan._base, mergeImportOverrides(plan.overrides, overrides)),
-  );
+  const edited = materializePlan(plan._base, mergeImportOverrides(plan.overrides, overrides));
+  return withImportedAttachments(withTaxRowsChecked(edited));
 }

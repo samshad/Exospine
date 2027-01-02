@@ -1,7 +1,17 @@
-import type { Account, Book, Category, CsvExportRow, Entry, EntryFilter } from '@/domain';
+import type {
+  Account,
+  Attachment,
+  Book,
+  Category,
+  CsvExportRow,
+  Entry,
+  EntryFilter,
+  EntryId,
+} from '@/domain';
 
 import type { ReadClient } from '../client/db-client';
 import { listAccounts } from './accounts-repository';
+import { attachmentsByEntry } from './attachments-repository';
 import { listBooks } from './books-repository';
 import { listCategories } from './categories-repository';
 import { type FilterSqlContext, listedWhere } from './entry-filter-sql';
@@ -15,18 +25,21 @@ interface ExportCatalog {
   accounts: Map<string, Account>;
   categories: Map<string, Category>;
   books: Map<string, Book>;
+  attachments: Map<EntryId, Attachment[]>;
 }
 
 async function loadExportCatalog(client: ReadClient): Promise<ExportCatalog> {
-  const [accounts, categories, books] = await Promise.all([
+  const [accounts, categories, books, attachments] = await Promise.all([
     listAccounts(client),
     listCategories(client),
     listBooks(client),
+    attachmentsByEntry(client),
   ]);
   return {
     accounts: new Map(accounts.map((a) => [a.id, a])),
     categories: new Map(categories.map((c) => [c.id, c])),
     books: new Map(books.map((b) => [b.id, b])),
+    attachments,
   };
 }
 
@@ -43,6 +56,7 @@ function hydrateRows(rows: readonly EntryRow[], catalog: ExportCatalog): CsvExpo
         ? (catalog.categories.get(entry.subcategoryId) ?? null)
         : null,
       book: catalog.books.get(entry.bookId) ?? null,
+      attachments: catalog.attachments.get(entry.id) ?? [],
     });
   }
   return out;
