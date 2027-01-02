@@ -30,6 +30,7 @@ Split a brief before you start the Worker if it breaks one of these:
 4. **Tokens:** fits `contextLimits.worker.targetBudgetK`.
 5. **Tests:** one group of behaviour per `test-writer`. Shared test setup is its own task, merged first.
 
+- **Reviews are split before they start, like any other brief.** List what the reviewer must read: changed files, the callers to check, the spec sections. If that is more than `taskSizing.maxReadFiles` files, or by file size (about 3 characters per token) would not fit `contextLimits.worker.targetBudgetK` with room to think, split it by area or by question, one reviewer each, and give one of them the joints between the parts. Never one reviewer for a whole branch or contract. A reviewer who sees that the rest will not fit stops, reports what is checked and names what is left.
 - **Explorer:** one for one large list, within `taskSizing.explorerMaxReadFiles` and `contextLimits.explorer`. It brings facts; the Lead judges.
 - **Fix rounds:** a Worker past `targetBudgetK` gets no more work; a fresh one fixes from the review report.
 - **Silent Worker:** look into it after `watchdog.workerStallTimeoutMinutes`; replace a dead one.
