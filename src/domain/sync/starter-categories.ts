@@ -41,9 +41,18 @@ export function namedCategories(
   return named;
 }
 
+/** What a Category's deleted copy names, without what is inside it: that is no use of those ids. */
+function namedOutsideCopy(item: BackupData['recently_deleted'][number]): readonly string[] {
+  const listed = parsedJson(item.category_ids);
+  const inside = new Set<unknown>([item.item_id, ...(Array.isArray(listed) ? listed : [])]);
+  const named = namedCategories({ categories: [], recently_deleted: [item] });
+  return [...named].filter((id) => !inside.has(id));
+}
+
 /**
  * The local ready-made Categories, as shipped in every source, that nothing in any source names: the
  * Large-deletion Brake leaves them out. Sources are this Device, every file and the merge result.
+ * A Category's deleted copy names only what is outside it.
  */
 export function unusedAsShipped(
   sources: readonly BackupData[],
@@ -65,18 +74,19 @@ export function unusedAsShipped(
     );
     unname({ ...source, categories: [], recently_deleted });
   }
-  const repeated = sources.map((source) => ({
-    categories: source.categories,
-    copies: source.recently_deleted.filter((item) => item.item_type === 'category'),
-  }));
+  const copies = sources.flatMap((source) =>
+    source.recently_deleted
+      .filter((item) => item.item_type === 'category')
+      .map((item) => ({ itemId: item.item_id, names: namedOutsideCopy(item) })),
+  );
   let before: number;
   do {
     before = unused.size;
-    for (const { categories, copies } of repeated) {
-      unname({
-        categories: categories.filter((row) => !unused.has(row.id)),
-        recently_deleted: copies.filter((item) => !unused.has(item.item_id)),
-      });
+    for (const { categories } of sources) {
+      unname({ categories: categories.filter((row) => !unused.has(row.id)) });
+    }
+    for (const { itemId, names } of copies) {
+      if (!unused.has(itemId)) for (const id of names) unused.delete(id);
     }
   } while (unused.size < before);
   return unused;
