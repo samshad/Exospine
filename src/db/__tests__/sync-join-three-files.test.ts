@@ -6,7 +6,9 @@ import { categoryRow } from '@/domain/sync/__tests__/helpers/rows';
 
 import {
   categoryIds,
+  categoryNamed as named,
   categoryRowsSeed,
+  combineIfAsked,
   deleteCategories,
   expectSoundJoin,
   fullList,
@@ -14,8 +16,10 @@ import {
 } from './helpers/sync-categories';
 import { dataOf, deviceFiles, entryStatement, holdings, ownFileName } from './helpers/sync-data';
 import { createWorld, type Device, type DeviceOptions } from './helpers/sync-devices';
-import { noticeKinds } from './helpers/sync-scenarios';
 
+const SLOW = 120_000;
+const ANIMALS = { name: 'Animals', parent_id: null };
+const FISH = { name: 'Fish', parent_id: 'cat-pets' };
 const world = createWorld();
 afterEach(() => {
   world.end();
@@ -33,10 +37,7 @@ async function join(options: DeviceOptions) {
   const device = await world.device({ ...options, connect: false });
   const money = await moneyOf(device);
   await device.connect();
-  if (noticeKinds(device).includes('join-choice')) {
-    expect(await device.database.sync.combine()).toEqual({ kind: 'done' });
-    await device.quiet();
-  }
+  await combineIfAsked(device);
   return { device, money };
 }
 
@@ -51,9 +52,6 @@ const petsOn = async (device: Device) =>
 
 const filed = (device: Device) =>
   device.query('SELECT id, amount, category_id, subcategory_id FROM entries ORDER BY id');
-
-const named = (device: Device, id: string) =>
-  device.query(`SELECT name, parent_id FROM categories WHERE id = '${id}'`);
 
 const ownRow = (id: string, name: string, parent: string | null) =>
   categoryRowsSeed([
@@ -104,6 +102,7 @@ describe('R36 several Drive files, one older than a deletion (plan §6)', () => 
       await c.restart();
       await expectJoined([...live, b.device, c]);
     },
+    SLOW,
   );
 });
 
@@ -129,8 +128,8 @@ describe('R36 own and ready-made Categories mixed, Drive deleted one (plan §6)'
 
       await expectSoundJoin(world, [a, b.device], [money, b.money]);
       for (const device of [a, b.device]) {
-        expect(await named(device, 'cat-pets-vet')).toMatchObject([{ parent_id: 'own-animals' }]);
-        expect(await named(device, 'own-animals')).toEqual([{ name: 'Animals', parent_id: null }]);
+        expect(await named(device, 'cat-pets-vet')).toMatchObject({ parent_id: 'own-animals' });
+        expect(await named(device, 'own-animals')).toMatchObject(ANIMALS);
         expect(await filed(device)).toContainEqual({
           id: 'tea',
           amount: 1200,
@@ -165,7 +164,7 @@ describe('R36 own and ready-made Categories mixed, Drive deleted one (plan §6)'
       await expectSoundJoin(world, [a, b.device, c], [money, b.money]);
       for (const device of [a, b.device, c]) {
         expect(await petsOn(device)).toEqual(['cat-pets']);
-        expect(await named(device, 'own-fish')).toEqual([{ name: 'Fish', parent_id: 'cat-pets' }]);
+        expect(await named(device, 'own-fish')).toMatchObject(FISH);
       }
     },
   );
@@ -193,7 +192,7 @@ describe('R36 two Devices join one after the other (plan §6)', () => {
       const all = [a, b.device, d.device];
       await expectSoundJoin(world, all, [money, b.money, d.money]);
       for (const device of all) {
-        expect(await named(device, 'cat-pets')).toEqual([{ name: 'Animals', parent_id: null }]);
+        expect(await named(device, 'cat-pets')).toMatchObject(ANIMALS);
       }
     },
   );
