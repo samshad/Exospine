@@ -11,11 +11,11 @@ import {
   type CategoryId,
   type CategoryKind,
 } from '@/domain';
-import { useState } from 'react';
 
 import { CategorySearchField } from '../CategorySearchField';
 import { categoriesFoundText } from '../category-search-texts';
 import { useCategorySearch } from '../use-category-search';
+import { useSearchText } from '../use-search-text';
 import { ChoiceList, PanelSection } from './ChoiceList';
 import {
   categoryOptions,
@@ -54,7 +54,7 @@ export function CategoriesSection<D extends CategoryFields>({
   help: CategoryHelp;
   archivedGroup?: boolean;
 }) {
-  const [text, setText] = useState('');
+  const { text, setText, keep, stays } = useSearchText(draft.categoryIds);
   const hidden = hiddenCategories(categories, help, {
     keep: [...draft.categoryIds, ...draft.subcategoryIds],
     filter: true,
@@ -73,7 +73,7 @@ export function CategoriesSection<D extends CategoryFields>({
     archived: archivedGroup,
   });
   const searching = query.trim() !== '';
-  const { shown, found } = searchedMains(mains, search.matches, draft.categoryIds);
+  const { shown, found } = searchedMains(mains, search.matches, stays);
   const rows = searching ? shown : mains;
   const [only] = draft.categoryIds;
   const subs =
@@ -104,6 +104,7 @@ export function CategoriesSection<D extends CategoryFields>({
               options={categoryOptions(group, archivedGroup)}
               selected={draft.categoryIds}
               onToggle={(id) => {
+                keep(id);
                 onDraft(withCategories(draft, toggled(draft.categoryIds, id)));
               }}
             />
