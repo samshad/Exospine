@@ -50,9 +50,9 @@
   "throttleMode": "graceful-drain",
   "contextLimits": {
     "warningStepsK": [120, 150, 180, 200, 230, 250, 275, 300],
-    "bossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
-    "subBossMan": { "proactiveHandoffK": 250, "hardCapK": 300 },
-    "lead": { "proactiveHandoffK": 200, "hardCapK": 250 },
+    "bossMan": { "proactiveHandoffK": 150, "hardCapK": 200 },
+    "subBossMan": { "proactiveHandoffK": 150, "hardCapK": 200 },
+    "lead": { "proactiveHandoffK": 150, "hardCapK": 200 },
     "worker": { "targetBudgetK": 150, "hardCapK": 200 },
     "explorer": { "targetBudgetK": 300, "hardCapK": 350 }
   },

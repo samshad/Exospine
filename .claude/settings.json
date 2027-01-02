@@ -13,7 +13,10 @@
   "disableClaudeAiConnectors": true,
   "enabledPlugins": {
     "chrome-devtools-mcp@claude-plugins-official": false,
-    "browser-use@anthropic-plugin-directory": false
+    "browser-use@anthropic-plugin-directory": false,
+    "claude-md-management@synced": false,
+    "claude-security@synced": false,
+    "code-simplifier@synced": false
   },
   "deniedMcpServers": [
     {
