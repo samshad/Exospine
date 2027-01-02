@@ -1,6 +1,7 @@
 import type { CategoryId } from '@/domain';
 import type { CategoryMatch } from '@/domain/categories/ready-made/search';
 import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
+import { cn } from 'cn';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -29,7 +30,7 @@ export function CategoryMatchRow({ match, value, onPick, label }: CategoryMatchR
         type="button"
         aria-pressed={category.id === value}
         aria-label={label === undefined && where ? `${category.name}, ${where}` : undefined}
-        className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:font-semibold"
+        className="flex min-h-11 w-full items-center gap-[min(0.75rem,max(3vw,20vw_-_2.5rem))] rounded-md px-[min(0.75rem,max(3vw,20vw_-_2.5rem))] py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:font-semibold"
         onClick={() => {
           onPick(match);
         }}
@@ -52,10 +53,18 @@ interface CategorySearchProps extends CategorySearchOptions {
   onPick: (match: CategoryMatch) => void;
   /** What stands below the field while it is empty. */
   whenEmpty: (notSure: CategoryMatch | null) => ReactNode;
+  /** For the list of results, e.g. to let it scroll. */
+  listClassName?: string;
 }
 
 /** The "Search categories" field with its results; the typed text stays in here. */
-export function CategorySearch({ value, onPick, whenEmpty, ...options }: CategorySearchProps) {
+export function CategorySearch({
+  value,
+  onPick,
+  whenEmpty,
+  listClassName,
+  ...options
+}: CategorySearchProps) {
   const [text, setText] = useState('');
   const [showsAll, setShowsAll] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -115,7 +124,7 @@ export function CategorySearch({ value, onPick, whenEmpty, ...options }: Categor
       {empty
         ? whenEmpty(notSure)
         : (matches.length > 0 || notSure) && (
-            <ul ref={list} className="rounded-md border">
+            <ul ref={list} className={cn('rounded-md border', listClassName)}>
               {shown.map((match) => (
                 <CategoryMatchRow
                   key={match.category.id}

@@ -21,3 +21,7 @@ export const notSureRowText = (match: {
   readonly category: Category;
   readonly parent: Category | null;
 }): string => (match.parent ? NOT_SURE_TEXT : `Not sure, use ${match.category.name}`);
+
+/** Where only the main Category is kept, after a Subcategory was picked. */
+export const onlyMainKeptText = (main: string, sub: string): string =>
+  `${main} is chosen. Only the main category is kept here, not "${sub}".`;

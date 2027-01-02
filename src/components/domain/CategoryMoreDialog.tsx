@@ -1,46 +1,47 @@
 import type { Category, CategoryId } from '@/domain';
-import { SEARCH_CATEGORIES_TEXT } from '@/shared/lib/field-texts';
+import type { CategoryMatch } from '@/domain/categories/ready-made/search';
+import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
-import { useState } from 'react';
 
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Input } from '../ui/input';
 import { startOnDialog } from '../ui/start-on-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { notSureRowText } from './category-search-texts';
+import { CategoryMatchRow, CategorySearch } from './CategorySearch';
+import type { CategorySearchOptions } from './use-category-search';
 
 interface CategoryMoreDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  categories: readonly Category[];
+  search: CategorySearchOptions;
+  /** The main Categories on offer. */
+  pickable: readonly Category[];
   value: CategoryId | null;
-  onPick: (id: CategoryId) => void;
+  onPick: (match: CategoryMatch) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }
+
+const LIST = 'max-h-64 overflow-y-auto p-1';
 
 /** The full, searchable Category list behind the `More` chip. */
 export function CategoryMoreDialog({
   open,
   onOpenChange,
-  categories,
+  search,
+  pickable,
   value,
   onPick,
+  onCloseAutoFocus,
 }: CategoryMoreDialogProps) {
-  const [text, setText] = useState('');
-  const needle = text.trim().toLowerCase();
-  const shown = categories.filter((category) => category.name.toLowerCase().includes(needle));
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setText('');
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        className="px-[min(1.5rem,max(5vw,20vw_-_2.5rem))]"
         showCloseButton={false}
         aria-describedby={undefined}
         onOpenAutoFocus={startOnDialog}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         {/* No visible title in docs/srs 03; the name reuses the field label. */}
         <DialogHeader className="sr-only">
@@ -53,7 +54,7 @@ export function CategoryMoreDialog({
               variant="ghost"
               size="icon"
               aria-label="Close category picker"
-              className="absolute top-3 right-3"
+              className="absolute top-3 right-[min(0.75rem,max(3vw,20vw_-_2.5rem))]"
               onClick={() => {
                 onOpenChange(false);
               }}
@@ -63,33 +64,38 @@ export function CategoryMoreDialog({
           </TooltipTrigger>
           <TooltipContent>Close category picker</TooltipContent>
         </Tooltip>
-        <Input
-          type="search"
-          className="mr-10 w-auto"
-          aria-label={SEARCH_CATEGORIES_TEXT}
-          placeholder={SEARCH_CATEGORIES_TEXT}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-        />
-        <ul className="max-h-64 overflow-y-auto rounded-md border">
-          {shown.map((category) => (
-            <li key={category.id}>
-              <button
-                type="button"
-                aria-pressed={category.id === value}
-                className="w-full px-3 py-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
-                onClick={() => {
-                  onPick(category.id);
-                }}
-              >
-                {category.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {shown.length === 0 && <p className="text-sm text-muted-foreground">No categories found</p>}
+        {/* The field leaves room for the close button. */}
+        <div className="min-w-0 [&_input]:w-[calc(100%-min(2.5rem,22vw))] [&_input]:px-[min(0.75rem,max(3vw,20vw_-_2.5rem))]">
+          <CategorySearch
+            {...search}
+            value={value}
+            onPick={onPick}
+            listClassName={LIST}
+            whenEmpty={(notSure) =>
+              (pickable.length > 0 || notSure) && (
+                <ul className={cn('rounded-md border', LIST)}>
+                  {pickable.map((category) => (
+                    <CategoryMatchRow
+                      key={category.id}
+                      match={{ category, parent: null }}
+                      value={value}
+                      onPick={onPick}
+                    />
+                  ))}
+                  {notSure && (
+                    <CategoryMatchRow
+                      key="not-sure"
+                      match={notSure}
+                      value={value}
+                      onPick={onPick}
+                      label={notSureRowText(notSure)}
+                    />
+                  )}
+                </ul>
+              )
+            }
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );

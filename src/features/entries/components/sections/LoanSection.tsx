@@ -1,5 +1,5 @@
 import { LoanInterestFields, OverLeftButton } from '@/components/domain/LoanInterestFields';
-import type { Category, CategoryId, CurrencyInfo } from '@/domain';
+import { type Category, type CategoryId, type CurrencyInfo, NO_CATEGORY_HELP } from '@/domain';
 import type { LoanInterestView } from '@/domain/loans/loan-interest-form';
 import { NO_LOAN_TEXT } from '@/shared/lib/chip-text';
 import { useRef } from 'react';
@@ -60,7 +60,12 @@ export function LoanSection({
               onFill={interest.onTextChange}
             />
           )}
-          <LoanInterestFields id="entry-loan-interest" inputRef={interestRef} {...interest} />
+          <LoanInterestFields
+            id="entry-loan-interest"
+            inputRef={interestRef}
+            help={NO_CATEGORY_HELP}
+            {...interest}
+          />
         </>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { AccountPicker, BookPicker, CategoryPicker } from '@/components/domain';
-import type { Account } from '@/domain';
+import { type Account, NO_CATEGORY_HELP } from '@/domain';
 import { CHOOSE_CATEGORY_TEXT, NO_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { ACCOUNT_PLACEHOLDER } from '@/domain/loans/loan-pay-text';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -101,6 +101,8 @@ function LoanCountedFields({ data }: { data: LoanEditorData }) {
               kind={kind}
               {...errorProp(errors.category)}
               value={form.countedCategoryId}
+              help={NO_CATEGORY_HELP}
+              level="main"
               onChange={(countedCategoryId) => {
                 change({ countedCategoryId });
               }}

@@ -1,5 +1,5 @@
 import { CategoryPicker } from '@/components/domain';
-import { loanCategoryKind, mainCategoryChoices } from '@/domain';
+import { loanCategoryKind, mainCategoryChoices, NO_CATEGORY_HELP } from '@/domain';
 import { INTEREST_UNDER_LABEL, NO_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 
 import type { LoanEditorData } from '../model/loan-editor';
@@ -29,6 +29,8 @@ export function LoanInterestCategoryField({ data }: { data: LoanEditorData }) {
       categories={categories}
       kind={kind}
       value={form.interestCategoryId}
+      help={NO_CATEGORY_HELP}
+      level="main"
       {...(error === undefined ? {} : { error })}
       onChange={(interestCategoryId) => {
         change({ interestCategoryId });
