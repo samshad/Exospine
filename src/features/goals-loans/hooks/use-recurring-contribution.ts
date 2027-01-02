@@ -66,13 +66,7 @@ export function useRecurringContribution(goal: Goal, onClose: () => void): Contr
   const info = findCurrency(goal.currency);
   const remaining = totals.data === undefined ? null : goalRemaining(goal, totals.data.saved);
   const left = remaining === null || isTooLarge(remaining) ? null : clampedMinorUnits(remaining);
-  const base = foldQueryStatus([
-    accounts,
-    categories,
-    books,
-    totals,
-    { isError: false, isSuccess: helpRead.ready },
-  ]);
+  const base = foldQueryStatus([accounts, categories, books, totals]);
   // A Saved too large to show cannot be planned against.
   const status: LoadStatus =
     base === 'ready' && remaining !== null && left === null ? 'error' : base;
