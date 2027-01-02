@@ -108,11 +108,13 @@ describe('a copy to another Account', () => {
 
   it('stays with its receipt when Undo is pressed after one was added', async () => {
     const app = await copied();
+    const before = await moneyOf(app.client, app.id);
     await addReceipt(app.tracker, app.id);
 
     expect(await app.undo()).toEqual({ removed: 0, left: 1 });
 
-    expect((await moneyOf(app.client, app.id))?.[0]).toBe(1200);
+    expect([before?.[0], before?.[2]]).toEqual([1200, 'to']);
+    expect(await moneyOf(app.client, app.id)).toEqual(before);
     expect(await namesOn(app.client, app.id)).toEqual(['new.jpg']);
     expect(await moneyOf(app.client, 'e1')).toEqual([1200, '2026-12-12', 'from']);
     expect(await namesOn(app.client, 'e1')).toEqual(['receipt.jpg']);

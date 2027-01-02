@@ -77,6 +77,7 @@ describe.each([
     expect(await app.status()).toBe('scheduled');
     expect(await moneyOf(app.client, 'e1')).toEqual([1200, '2026-12-05', DEFAULT_ACCOUNT_ID]);
     expect(await namesOn(app.client, 'e1')).toEqual(['receipt.jpg']);
+    expect(await moneyOf(app.client, 'e1_n1')).toBeNull();
     await app.unchanged();
   });
 });
