@@ -1,11 +1,13 @@
+import { CategorySearch } from '@/components/domain/CategorySearch';
 import { SelectField } from '@/components/domain/SelectField';
 import { Input } from '@/components/ui/input';
 import { SelectGroup, SelectItem, SelectLabel } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { type MatchMode, mainCategoryChoices, subcategoryChoices } from '@/domain';
+import { type MatchMode, mainCategoryChoices, subcategoryChoices, withoutHidden } from '@/domain';
 import { CHOOSE_CATEGORY_TEXT } from '@/domain/loans/loan-interest-text';
 import { CATEGORY_TEXT, SUBCATEGORY_TEXT } from '@/shared/lib/common-texts';
 import { backgroundOf } from '@/shared/lib/modal-route';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import type { SavedTitleEditorData } from '../model/saved-title-editor-data';
@@ -20,12 +22,22 @@ const MODES = [
 
 /** The fields of the Saved Title editor: Title, Match, Category, Subcategory. */
 export function SavedTitleEditorFields({ data }: { data: SavedTitleEditorData }) {
-  const { form, change, errors, categories } = data;
+  const { form, change, errors, categories, hidden } = data;
   const background = backgroundOf(useLocation().state);
+  const categoryField = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  // After the commit, so that the dropdown is read out with the picked Category.
+  useEffect(() => {
+    if (focusRequest > 0) {
+      categoryField.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    }
+  }, [focusRequest]);
+  const shown = withoutHidden(categories, hidden);
+  const chosenKind = categories.find((category) => category.id === form.categoryId)?.kind ?? null;
   const subs = subcategoryChoices(categories, form.categoryId, form.subcategoryId);
   const groups = [
-    { label: 'Expense', items: mainCategoryChoices(categories, 'expense', form.categoryId) },
-    { label: 'Income', items: mainCategoryChoices(categories, 'income', form.categoryId) },
+    { label: 'Expense', items: mainCategoryChoices(shown, 'expense', form.categoryId) },
+    { label: 'Income', items: mainCategoryChoices(shown, 'income', form.categoryId) },
   ].filter((group) => group.items.length > 0);
   const patternError = errors.duplicate === null ? errors.pattern : null;
   return (
@@ -76,27 +88,45 @@ export function SavedTitleEditorFields({ data }: { data: SavedTitleEditorData })
           />
         </div>
       </div>
-      <SelectField
-        label={CATEGORY_TEXT}
-        placeholder={CHOOSE_CATEGORY_TEXT}
-        value={form.categoryId ?? ''}
-        error={errors.category ?? undefined}
-        onValueChange={(id) => {
-          const chosen = categories.find((category) => category.id === id);
-          if (chosen) change({ categoryId: chosen.id, subcategoryId: null });
+      <CategorySearch
+        categories={categories}
+        kind={null}
+        level="both"
+        hidden={hidden}
+        notSureKind={chosenKind}
+        value={form.subcategoryId ?? form.categoryId}
+        onPick={({ category, parent }) => {
+          change({
+            categoryId: parent?.id ?? category.id,
+            subcategoryId: parent ? category.id : null,
+          });
+          setFocusRequest((count) => count + 1);
         }}
-      >
-        {groups.map((group) => (
-          <SelectGroup key={group.label}>
-            <SelectLabel>{group.label}</SelectLabel>
-            {group.items.map((category) => (
-              <SelectItem key={category.id} value={category.id}>
-                {category.name}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        ))}
-      </SelectField>
+        whenEmpty={() => null}
+      />
+      <div ref={categoryField}>
+        <SelectField
+          label={CATEGORY_TEXT}
+          placeholder={CHOOSE_CATEGORY_TEXT}
+          value={form.categoryId ?? ''}
+          error={errors.category ?? undefined}
+          onValueChange={(id) => {
+            const chosen = categories.find((category) => category.id === id);
+            if (chosen) change({ categoryId: chosen.id, subcategoryId: null });
+          }}
+        >
+          {groups.map((group) => (
+            <SelectGroup key={group.label}>
+              <SelectLabel>{group.label}</SelectLabel>
+              {group.items.map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectField>
+      </div>
       <SelectField
         label={SUBCATEGORY_TEXT}
         placeholder={NO_SUBCATEGORY_TEXT}
