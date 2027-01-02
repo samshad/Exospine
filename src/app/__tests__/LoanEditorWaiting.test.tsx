@@ -74,3 +74,28 @@ it('Loan B: the uneven rows that wait', async () => {
   );
   expect((await payment()).value).toBe('200.00');
 });
+
+it('opens and saves a long plan whose last row took the shortfalls (#966, gap 3)', async () => {
+  // 365.00 over 365 days; the first four were paid with 0.50 each, so the last one grew to 3.00.
+  const { user, rows } = openLoanEditor('/plan/loans/loan-1/edit', [
+    ...savedLoan({ ...plan(36500, 365), intervalUnit: 'daily' }),
+    {
+      sql: `DELETE FROM entries WHERE status = 'scheduled' AND occurred_on < '2027-01-14'`,
+      params: [],
+    },
+    { sql: `UPDATE entries SET amount = 300 WHERE occurred_on = '2028-01-09'`, params: [] },
+    ...['p1', 'p2', 'p3', 'p4'].flatMap((id) => paymentSeed(50, id)),
+  ]);
+  await dialog('Edit loan');
+  expect((await screen.findByTestId('installment-preview')).textContent).toContain(
+    '361 installments of $1.00 CAD (last $3.00 CAD)',
+  );
+  const before = await rows();
+  const field = await payment();
+  await user.type(field, '2', { initialSelectionStart: 0, initialSelectionEnd: 99 });
+  expect(field.value).toBe('2');
+  expect(screen.queryByText(/each installment is/i)).toBeNull();
+  await user.click(screen.getByRole('button', { name: /^Save$/ }));
+  await screen.findByText('Saved.');
+  expect(await rows()).toEqual(before);
+});

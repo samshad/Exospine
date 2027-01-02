@@ -1,100 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { forAll, type Random } from '../../../test/property';
-import type { InstallmentChange, WaitingInstallment } from '../installment-changes';
-import { splitInstallments } from '../installment-split';
+import type { WaitingInstallment } from '../installment-changes';
 import { extraPaid, loanPartOf, moneyOf } from '../loan-part';
 import { installmentPaid, planPayment } from '../pay-plan';
-import { day, loan, m, waiting } from './loan-fixtures';
-
-const lent = (principal: number, payEach: number | null) =>
-  loan({
-    principal: m(principal),
-    planKind: 'installments',
-    startMode: 'account',
-    interestCategoryId: 'interest' as never,
-    installmentPaymentAmount: payEach === null ? null : m(payEach),
-  });
-
-const newPlan = (principal: number, count: number, payEach: number | null) => {
-  const split = splitInstallments({
-    remaining: m(principal),
-    count,
-    every: 1,
-    unit: 'monthly',
-    firstOn: day('2026-01-31'),
-    payEach: payEach === null ? null : m(payEach),
-  });
-  if (!split.ok) return null;
-  return split.value.map((one, i) => ({
-    ...waiting(`i${String(i + 1)}`, one.dueOn, one.amount),
-    interest: one.interest,
-  }));
-};
-
-const apply = (
-  rows: readonly WaitingInstallment[],
-  changes: readonly InstallmentChange[],
-): WaitingInstallment[] => {
-  const byId = new Map(changes.map((one) => [one.id, one]));
-  return rows.flatMap((row) => {
-    const change = byId.get(row.id);
-    if (change === undefined) return [row];
-    if (change.amount === null) return [];
-    return [{ ...row, amount: change.amount, interest: change.interest }];
-  });
-};
-
-const loanParts = (rows: readonly WaitingInstallment[]) =>
-  rows.reduce((total, row) => total + loanPartOf(moneyOf(row)), 0);
-
-const shown = (row: WaitingInstallment | undefined) =>
-  row === undefined ? null : [row.amount, row.interest, loanPartOf(moneyOf(row))];
-
-interface Situation {
-  readonly rows: WaitingInstallment[];
-  readonly remaining: number;
-}
-
-/** Pays the soonest waiting Installment: what waits and what is left after. */
-function pay(
-  of: ReturnType<typeof lent>,
-  { rows, remaining }: Situation,
-  amount: number,
-  interest: number,
-) {
-  const paying = installmentPaid(rows);
-  const paid = rows.find((row) => row.id === paying);
-  const plan = planPayment({
-    loan: of,
-    remaining,
-    amount,
-    interest,
-    date: day('2026-02-01'),
-    today: day('2026-02-01'),
-    accountId: null,
-    waiting: rows,
-    paying,
-  });
-  if (!plan.ok) throw new Error(plan.error);
-  const planned = paid === undefined ? null : moneyOf(paid);
-  return {
-    rows: apply(
-      rows.filter((row) => row !== paid),
-      plan.value.changes,
-    ),
-    remaining: plan.value.remainingAfter,
-    settles: plan.value.settles,
-    delta:
-      (planned === null ? 0 : loanPartOf(planned)) -
-      loanPartOf({ amount: m(amount), loanInterestAmount: m(interest) }),
-    extra: extraPaid({ amount: m(amount), loanInterestAmount: m(interest) }, planned),
-  };
-}
-
-/** $10,000.00 over 12 at $880.00. */
-const DOLLARS = lent(1000000, 88000);
-const start = (): Situation => ({ rows: newPlan(1000000, 12, 88000) ?? [], remaining: 1000000 });
+import {
+  apply,
+  DOLLARS,
+  lent,
+  loanParts,
+  newPlan,
+  pay,
+  shown,
+  type Situation,
+  start,
+} from './installment-shift-fixtures';
+import { day, m } from './loan-fixtures';
 
 describe('the plan after a payment (plan 3.3)', () => {
   it('starts with $880.00 rows, $833.33 of Loan part each but the last', () => {
@@ -137,6 +58,22 @@ describe('the plan after a payment (plan 3.3)', () => {
     expect(shown(after.rows.at(-1))).toEqual([71337, 4667, 66670]);
     expect(after.remaining).toBe(816667);
     expect(loanParts(after.rows)).toBe(816667);
+  });
+
+  it('keeps the amount before a last row that takes all the extra money (#966, gap 2)', () => {
+    const { rows, remaining } = start();
+    // Installment 12 is in Recently Deleted while the first one is paid with 1,500.00.
+    const first = pay(DOLLARS, { rows: rows.slice(0, -1), remaining }, 150000, 4667);
+    expect(shown(first.rows.at(-1))).toEqual([26000, 4667, 21333]);
+    // It is back. Its Loan part, 833.37, is above the 800.00 extra and below the 846.67 to take.
+    const back = { rows: [...first.rows, ...rows.slice(-1)], remaining: first.remaining };
+    expect(loanParts(back.rows)).toBe(back.remaining);
+    const after = pay(DOLLARS, back, 168000, 0);
+    expect([after.delta, after.extra]).toEqual([-84667, 80000]);
+    expect(after.rows.map((row) => row.id)).toEqual(rows.slice(2, -1).map((row) => row.id));
+    expect(shown(after.rows.at(-1))).toEqual([26000, 5997, 20003]);
+    expect(after.remaining).toBe(686667);
+    expect(loanParts(after.rows)).toBe(686667);
   });
 
   it('gives a row that grew its interest again when a later payment leaves room', () => {

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type Book,
+  HOME_BOOK_ID,
   isEvenSplit,
   largestShare,
-  SERIES_PERIOD_CAP,
   splitInstallments,
   type SplitInput,
+  validateLoan,
 } from '../..';
-import { day, m } from './loan-fixtures';
+import { category } from '../../__tests__/standard-entry-fixtures';
+import { day, loan, m } from './loan-fixtures';
 
 const base: SplitInput = {
   remaining: m(10000),
@@ -46,6 +49,11 @@ describe('isEvenSplit', () => {
 
   it('refuses no rows, another last row and a difference before the last', () => {
     expect([even(), even(20000, 10000), even(3334, 3333, 3333)]).toEqual([false, false, false]);
+  });
+
+  it('is no for a long plan whose last row took the shortfalls (#966, gap 3)', () => {
+    // 365.00 over 365 days, the first four paid with 0.50 each: 360 of 1.00 and one of 3.00 wait.
+    expect(even(...Array<number>(360).fill(100), 300)).toBe(false);
   });
 });
 
@@ -103,10 +111,39 @@ describe('splitInstallments (stories 75, 76)', () => {
       return r.ok ? null : r.error;
     };
     expect(problem({ remaining: m(0) })).toBe('amount');
-    for (const count of [0, -1, 1.5, SERIES_PERIOD_CAP + 1])
-      expect(problem({ count })).toBe('count');
+    for (const count of [0, -1, 1.5]) expect(problem({ count })).toBe('count');
     expect(problem({ remaining: m(2), count: 4 })).toBe('count');
     expect(problem({ remaining: m(15), count: 10 })).toBe('count');
+  });
+
+  /** One payment of 1.00 a day. */
+  const daily = (count: number): SplitInput => ({
+    ...base,
+    remaining: m(count * 100),
+    count,
+    unit: 'daily',
+  });
+
+  it('takes 3,660 payments, the most a plan can have (#966, gap 4)', () => {
+    const rows = split(daily(3660));
+    expect(rows).toHaveLength(3660);
+    expect(new Set(rows.map((r) => r.amount))).toEqual(new Set([100]));
+    const saved = loan({
+      principal: m(366000),
+      countedCategoryId: category('transport').id,
+      planKind: 'installments',
+      installmentCount: 3660,
+      intervalCount: 1,
+      intervalUnit: 'daily',
+      firstDueDate: base.firstOn,
+    });
+    const books = [{ id: HOME_BOOK_ID, isArchived: false } as Book];
+    const ctx = { startDate: base.firstOn, floor: 0n, termMonths: null, accounts: [], books };
+    expect(validateLoan(saved, ctx)).toEqual([]);
+  });
+
+  it('refuses 3,661 payments though each would be 1.00 (#966, gap 5)', () => {
+    expect(splitInstallments(daily(3661))).toEqual({ ok: false, error: 'count' });
   });
 
   it('refuses a repeat that is not at least 1, and dates past year 9999', () => {
