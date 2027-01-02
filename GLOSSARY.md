@@ -96,8 +96,12 @@ The top-level label for what an **Entry** is for. A **Subcategory** sits one lev
 _Avoid_: Group, tag
 
 **Starter Categories**:
-The small set of **Categories** added when the **Main Currency** is first chosen. They are ordinary Categories the user may change or remove.
-_Avoid_: Default categories, built-in categories
+The ready-made **Categories** and **Subcategories** that a new person has right after choosing the **Main Currency**: 30 and 242. Each has a fixed id, so that **Devices** join them into one. Devices set up before have the first twelve. They are ordinary Categories the person may change or remove.
+_Avoid_: Default categories, built-in categories, presets
+
+**Suggested Categories**:
+The **Starter Categories** that a person does not have yet, offered on a page of their own, opened from the Categories page. Nothing is added until they pick it.
+_Avoid_: Recommended categories, templates
 
 **Search Words**:
 Everyday words the app knows for common **Categories** and **Subcategories**, so that a search finds the user's own, such as "hydro" for Utilities. They are never shown as a name and never stored with the Category.
@@ -329,7 +333,7 @@ The choice at the **First Join** that drops what is on this **Device** and takes
 _Avoid_: Overwrite, reset
 
 **Large-deletion Brake**:
-The pause before many deletions from another **Device** are applied here, until the person applies them or keeps the items.
+The pause before many deletions from another **Device** are applied here, until the person applies them or keeps the items. **Starter Categories** that nothing uses and nobody changed are not counted.
 _Avoid_: Delete guard, safety stop
 
 **Restore Epoch**:

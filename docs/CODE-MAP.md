@@ -51,12 +51,12 @@ Where things are and what to reuse. **Not for blind QA** (`lead-qa-verification`
 
 ### Categories and Saved Titles
 
-`/settings/categories`, `/settings/saved-titles`
+`/settings/categories`, `/settings/categories/suggested`, `/settings/saved-titles`
 
-- Screen `src/features/categories/`: **`ManageCategoriesPage.tsx`**, `CategoryEditor`, `SavedTitleEditor`, `SavedTitlesPage`
+- Screen `src/features/categories/`: **`ManageCategoriesPage.tsx`**, `CategoryEditor`, `SavedTitleEditor`, `SavedTitlesPage`, `SuggestedCategoriesPage`
 - Edit and save: `CategoryEditor.tsx` → `hooks/use-category-editor.ts` → `hooks/use-category-save.ts` → `useSaveCategory`; also `hooks/use-saved-title-editor.ts`, `useUpdateSavedTitle` (`use-saved-titles`)
 - Rules `src/domain/categories/`: `category`, `category-choices`, `category-help`, `category-merge`
-- Database: `categories`, `saved-titles`, `categor*`; hooks `useCategories`, `useCategoryHelp`, `useMergeCategory` (`use-category-merge`), `useSavedTitles`
+- Database: `categories`, `saved-titles`, `suggested-categories`, `categor*`; hooks `useCategories`, `useCategoryHelp`, `useMergeCategory` (`use-category-merge`), `useAddSuggestedCategories`, `useSavedTitles`
 - Search: `CategorySearch`, `CategorySearchField`, `useCategorySearch` (`components/domain/use-category-search`), `searchCategories` (`domain/categories/ready-made/search`)
 - Reuse: `CategoryPicker`, `CategoryPictureMark` (`components/domain/CategoryIcon`), `categoryPathLabel` (`category-label`), `subcategoriesOf` (`category`)
 
@@ -187,7 +187,8 @@ Where things are and what to reuse. **Not for blind QA** (`lead-qa-verification`
 - Editors: `EditorDialog`, `useEditorSession` (`shared/hooks/use-editor-session`), `runSave` (`components/domain/save-run`), `DiscardDialog`
 - Form fields: `TextField`, `SelectField`, `NoteField`, `MoreOptions`
 - Press only once: `useWriteOnce` (`shared/hooks/use-write-once`), `guardSecondPress` (`shared/lib/second-press`), `OwnPressButton` (`components/domain/SteadyButton`)
-- Lists: `ReorderList`, `useHeldOrder` (`components/domain/use-held-order`)
+- Lists: `ReorderList`, `useHeldOrder` (`components/domain/use-held-order`), `CheckRow`
+- Long Category lists: `SearchableList`, `ShowSubcategoriesButton` (`components/domain/SearchableList`), `isLongList` + `longList` (`components/domain/long-category-list`)
 - Save failures: `toastIfNotKept` + `isRetryingSave` (`shared/lib/retrying-save`), `KeptLine`
 - Database writes: `useReadThenWrite` (`db/hooks/read-then-write`), `usePlannedWrite` (`db/hooks/planned-write`), `saveThroughTracker` (`db/save/save-write`), `saveKeys` (`db/save/save-keys`)
 - Refresh after a write: `LEDGER_REFRESH` (`db/hooks/ledger-refresh`), `BIN_REFRESH` (`db/hooks/bin-refresh`), `queryKeys`
