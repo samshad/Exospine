@@ -121,8 +121,10 @@ describe('Category delete hooks', () => {
     await waitFor(() => {
       expect(result.current.titles.data).toEqual([]);
     });
+    // Its own copy in Recently Deleted is no use of it (ready-made Categories, plan §8).
+    expect(await listAllBinItems(database.client)).toHaveLength(1);
     expect(await getCategoryUsage(database.client, cid('snacks'))).toMatchObject({
-      deletedItems: 1,
+      deletedItems: 0,
     });
 
     if (res.kind !== 'deleted') throw new Error('not deleted');
