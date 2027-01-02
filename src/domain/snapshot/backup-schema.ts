@@ -26,6 +26,7 @@ export type {
   BackupSyncedSettingRow,
   BackupTaxRateRow,
 } from './backup-row-schemas';
+export type { BackupEntryAttachmentRow } from './entry-attachment-row-spec';
 export type { BackupSavedReportRow } from './saved-report-row-spec';
 export type { BackupTaxFilingRow } from './tax-filing-row-spec';
 
@@ -37,7 +38,7 @@ export const UNSUPPORTED_FILE_TEXT = 'Unsupported file';
 /** 100 MiB cap for local Backup files (ADR 0023). */
 export const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
 
-/** The 16 synced tables in Backup snapshots; `device_preferences` is excluded. */
+/** The synced tables in Backup snapshots; `device_preferences` is excluded. */
 export const SYNCED_BACKUP_TABLES = [
   'books',
   'accounts',
@@ -55,6 +56,7 @@ export const SYNCED_BACKUP_TABLES = [
   'tax_rates',
   'saved_reports',
   'tax_filings',
+  'entry_attachments',
 ] as const;
 
 export type BackupTableName = (typeof SYNCED_BACKUP_TABLES)[number];

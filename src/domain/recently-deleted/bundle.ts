@@ -48,6 +48,7 @@ export type MarkerTable =
   | 'tax_rates'
   | 'saved_reports'
   | 'tax_filings'
+  | 'entry_attachments'
   | 'budget_category_limits'
   | 'saved_titles'
   | 'custom_currencies'

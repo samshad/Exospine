@@ -1,5 +1,6 @@
 import type { RowSpec } from './backup-row-fields';
 import type { BackupData } from './backup-row-schemas';
+import { ENTRY_ATTACHMENT_ROW_SPEC } from './entry-attachment-row-spec';
 import { SAVED_REPORT_ROW_SPEC } from './saved-report-row-spec';
 import { TAX_FILING_ROW_SPEC } from './tax-filing-row-spec';
 import { TAX_RATE_ROW_SPEC } from './tax-rate-row-spec';
@@ -219,4 +220,5 @@ export const BACKUP_TABLE_SPECS: Readonly<Record<keyof BackupData, RowSpec>> = {
   tax_rates: TAX_RATE_ROW_SPEC,
   saved_reports: SAVED_REPORT_ROW_SPEC,
   tax_filings: TAX_FILING_ROW_SPEC,
+  entry_attachments: ENTRY_ATTACHMENT_ROW_SPEC,
 };
