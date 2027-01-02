@@ -13,8 +13,6 @@ import {
 } from '@/domain';
 import { sameMembers } from '@/shared/lib/list-sets';
 
-import type { CategoryGroup } from './long-category-list';
-
 /** Which Categories count: every one, only the picked ones, or every one but the picked ones. */
 export type ScopeMode = 'all' | 'only' | 'except';
 
@@ -88,7 +86,7 @@ export function categoryRows(
 }
 
 /** The rows as groups: each main Category with the Subcategories that follow it. */
-export function categoryGroups(rows: readonly CategoryRow[]): CategoryGroup<Category>[] {
+export function categoryGroups(rows: readonly CategoryRow[]) {
   const groups: { main: Category; subs: Category[] }[] = [];
   for (const { category, depth } of rows) {
     if (depth === 0) groups.push({ main: category, subs: [] });
