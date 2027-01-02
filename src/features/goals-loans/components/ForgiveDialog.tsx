@@ -1,7 +1,7 @@
 import { CategoryPicker, EditorDialog } from '@/components/domain';
 import { KeptLine } from '@/components/domain/KeptLine';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { LOAN_SETTLED_TEXT, NO_CATEGORY_HELP } from '@/domain';
+import { LOAN_SETTLED_TEXT } from '@/domain';
 import { LOAN_LOAD_FAILED_TEXT } from '@/domain/loans/loan-pay-text';
 import { useRef } from 'react';
 
@@ -64,10 +64,10 @@ export function ForgiveDialog({ data }: { data: ForgiveData }) {
           {form.counting === 'count' &&
             (view.noCategory === null ? (
               <CategoryPicker
-                categories={view.categories}
+                categories={data.categories}
                 kind={view.kind}
                 value={view.categoryId}
-                help={NO_CATEGORY_HELP}
+                help={data.help}
                 level="main"
                 onChange={(categoryId) => {
                   data.change({ categoryId });

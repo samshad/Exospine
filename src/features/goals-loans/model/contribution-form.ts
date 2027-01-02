@@ -3,6 +3,7 @@ import {
   type AccountId,
   type Book,
   type Category,
+  type CategoryHelp,
   type CategoryId,
   type CivilDate,
   type ContributionPlan,
@@ -91,7 +92,8 @@ export interface ContributionView {
   readonly from: Account | null;
   readonly targets: readonly Account[];
   readonly to: Account | null;
-  readonly incomeCategories: readonly Category[];
+  /** False when there is no main Income Category to offer. */
+  readonly hasIncomeCategory: boolean;
   readonly categoryId: CategoryId | null;
   readonly plan: Result<ContributionPlan, ContributionProblem>;
   readonly canSave: boolean;
@@ -130,7 +132,7 @@ export function contributionView(
     from,
     targets,
     to,
-    incomeCategories,
+    hasIncomeCategory: incomeCategories.length > 0,
     categoryId,
     plan,
     canSave: plan.ok && placed,
@@ -147,6 +149,9 @@ export interface ContributionData extends KeptState {
   readonly form: ContributionForm;
   /** Null until everything it is worked out from has loaded. */
   readonly view: ContributionView | null;
+  /** All of them, as read, for the picker. */
+  readonly categories: readonly Category[];
+  readonly help: CategoryHelp;
   /** "<goal name> · <amount> left", once Saved has loaded. */
   readonly note: string | null;
   readonly reached: boolean;

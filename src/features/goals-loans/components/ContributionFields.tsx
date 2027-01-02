@@ -11,7 +11,6 @@ import { SelectItem } from '@/components/ui/select';
 import {
   type CurrencyCode,
   INCOME_TEXT,
-  NO_CATEGORY_HELP,
   TRANSFER_FROM_TEXT,
   TRANSFER_TEXT,
   TRANSFER_TO_TEXT,
@@ -101,19 +100,19 @@ export function ContributionFields({
           </div>
         )}
         {!transfer &&
-          (view.incomeCategories.length === 0 ? (
-            <p className={NOTE}>{NO_INCOME_CATEGORY_TEXT}</p>
-          ) : (
+          (view.hasIncomeCategory ? (
             <CategoryPicker
-              categories={view.incomeCategories}
+              categories={data.categories}
               kind="income"
               value={view.categoryId}
-              help={NO_CATEGORY_HELP}
+              help={data.help}
               level="main"
               onChange={(categoryId) => {
                 change({ categoryId });
               }}
             />
+          ) : (
+            <p className={NOTE}>{NO_INCOME_CATEGORY_TEXT}</p>
           ))}
       </fieldset>
       {none && <p className={NOTE}>{noOpenAccountText(currency)}</p>}

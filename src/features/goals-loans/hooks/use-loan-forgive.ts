@@ -1,5 +1,5 @@
 import { totalAmountText, useDeviceToday, useFormatting } from '@/components/domain';
-import { useCategories, useSaveState } from '@/db';
+import { useCategories, useCategoryHelp, useSaveState } from '@/db';
 import { useForgiveLoan, useLoan } from '@/db/loans';
 import { type LoanId, paymentSide } from '@/domain';
 import { LOAN_UNCHECKED_TEXT } from '@/domain/loans/loan-pay-text';
@@ -35,6 +35,7 @@ export function useLoanForgive(loanId: LoanId, onClose: () => void): ForgiveData
   const announce = useLoanUndoToast();
   const { findCurrency, settings } = useFormatting();
   const today = useDeviceToday();
+  const helpRead = useCategoryHelp(today);
   const session = useEditorSession(onClose, false);
   const [form, setForm] = useState<ForgiveForm>(newForgiveForm);
   const { kept, keep } = useKeptSave();
@@ -42,7 +43,7 @@ export function useLoanForgive(loanId: LoanId, onClose: () => void): ForgiveData
   const [error, setError] = useState<string | null>(null);
 
   const stored = loan.data ?? null;
-  const base = foldQueryStatus([loan, categories]);
+  const base = foldQueryStatus([loan, categories, { isError: false, isSuccess: helpRead.ready }]);
   const missing = base === 'ready' && stored === null;
   const status: LoadStatus = missing ? 'error' : base;
   const view =
@@ -106,6 +107,8 @@ export function useLoanForgive(loanId: LoanId, onClose: () => void): ForgiveData
     loadFailed: status === 'error',
     form,
     view,
+    categories: categories.data ?? [],
+    help: helpRead.help,
     saving: session.controls.saving,
     kept,
     unsavedCount,
