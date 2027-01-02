@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { APP_VERSION } from '@/shared/lib/app-version';
+import { VERSION_AND_BUILD } from '@/shared/lib/app-version';
 import { COPY_FAILED_TEXT } from '@/shared/lib/copy-text';
 
 import { copyDetails, errorText } from './error-details';
@@ -75,7 +75,7 @@ interface ErrorViewProps {
   frame: 'page' | 'app';
 }
 
-/** An error page: title, "Your saved data is safe.", the version, Technical details, Reload and Copy details. */
+/** An error page: title, "Your saved data is safe.", the version and build code, Technical details, Reload and Copy details. */
 export function ErrorView({ error, title, frame }: ErrorViewProps) {
   return (
     <FailureLayout
@@ -85,7 +85,9 @@ export function ErrorView({ error, title, frame }: ErrorViewProps) {
       lines={
         <>
           <p className="text-sm">Your saved data is safe.</p>
-          <p className="text-sm text-muted-foreground">Exospine {APP_VERSION}</p>
+          <p className="text-sm wrap-anywhere text-muted-foreground">
+            Exospine {VERSION_AND_BUILD}
+          </p>
         </>
       }
       actions={<ErrorActions error={error} />}
