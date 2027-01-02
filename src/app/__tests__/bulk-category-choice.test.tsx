@@ -10,6 +10,7 @@ import {
   FULL_PERSON,
   onToday,
   openApp,
+  openBulkCategory,
   openMore,
   used,
 } from './helpers/category-picker';
@@ -63,16 +64,7 @@ function open(seed = THREE, from?: string) {
   const stored = () =>
     app.query(`SELECT id, category_id AS category, subcategory_id AS sub FROM entries
       WHERE id IN ('a', 'b', 'c') ORDER BY id`);
-  /** Ticks these rows, presses "Category" and waits for the dialog and its choices. */
-  const change = async (...titles: string[]) => {
-    for (const title of titles) {
-      await user.click(await screen.findByRole('checkbox', { name: `Select ${title}` }));
-    }
-    await user.click(screen.getByRole('button', { name: 'Category' }));
-    const dialog = await screen.findByRole('dialog', { name: /^Change category/ });
-    await within(dialog).findByRole('searchbox', { name: 'Search categories' });
-    return dialog;
-  };
+  const change = (...titles: string[]) => openBulkCategory(user, ...titles);
   const press = async (place: HTMLElement, name: string) => {
     await user.click(within(place).getByRole('button', { name }));
   };

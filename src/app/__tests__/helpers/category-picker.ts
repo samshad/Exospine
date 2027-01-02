@@ -110,6 +110,17 @@ export async function entryForm(name: 'New entry' | 'Edit entry' = 'New entry') 
   return form;
 }
 
+/** On the Entries page: ticks these rows, presses "Category" and waits for the bulk dialog. */
+export async function openBulkCategory(user: App['user'], ...titles: readonly string[]) {
+  for (const title of titles) {
+    await user.click(await screen.findByRole('checkbox', { name: `Select ${title}` }));
+  }
+  await user.click(screen.getByRole('button', { name: 'Category' }));
+  const dialog = await screen.findByRole('dialog', { name: /^Change category/ });
+  await within(dialog).findByRole('searchbox', { name: 'Search categories' });
+  return dialog;
+}
+
 export const openMore = async (user: App['user'], place: HTMLElement) => {
   await user.click(within(place).getByRole('button', { name: 'More' }));
   return screen.findByRole('dialog', { name: 'Category' });
