@@ -26,6 +26,7 @@ export const EMPTY_DATA: BackupData = {
   tax_rates: [],
   saved_reports: [],
   tax_filings: [],
+  entry_attachments: [],
 };
 
 export const sampleEntryRow = (id: string, over?: Partial<BackupEntryRow>): BackupEntryRow => ({

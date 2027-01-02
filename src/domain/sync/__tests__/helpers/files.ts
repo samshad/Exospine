@@ -22,6 +22,7 @@ export function emptyData(): BackupData {
     tax_rates: [],
     saved_reports: [],
     tax_filings: [],
+    entry_attachments: [],
   };
 }
 

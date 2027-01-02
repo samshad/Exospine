@@ -50,7 +50,7 @@ async function damage(a: Device, how: Damage) {
   await world.drive.update(file.id, { deviceName: 'Study laptop' }, text);
 }
 
-const NEWER = { kind: 'newer-version', found: 999, supported: 520, device: 'Study laptop' };
+const NEWER = { kind: 'newer-version', found: 999, supported: 550, device: 'Study laptop' };
 
 /** What the status says, per fault: the damaged file named, `missing`, or the newer notice. */
 function expectSaid(b: Device, how: Damage, trouble: boolean) {

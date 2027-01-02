@@ -7,6 +7,7 @@ import { ENTRY_COLUMNS } from '../repositories/entry-columns';
 import { BIN_COLUMNS } from '../repositories/recently-deleted-row';
 import {
   ACCOUNT_COLUMNS,
+  ATTACHMENT_COLUMNS,
   BOOK_COLUMNS,
   BUDGET_COLUMNS,
   BUDGET_LIMIT_COLUMNS,
@@ -48,6 +49,7 @@ const WRITE_COLUMNS: Readonly<Record<BackupTableName, readonly string[]>> = {
   tax_rates: TAX_RATE_COLUMNS,
   saved_reports: SAVED_REPORT_COLUMNS,
   tax_filings: TAX_FILING_COLUMNS,
+  entry_attachments: ATTACHMENT_COLUMNS,
 };
 
 async function storedColumns(table: BackupTableName): Promise<string[]> {

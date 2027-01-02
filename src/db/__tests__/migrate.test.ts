@@ -44,6 +44,7 @@ describe('migrate with the real migration list', () => {
         '0441-tax-filing-figures',
         '0442-entry-tax-filing',
         '0520-sync-state',
+        '0550-entry-attachments',
       ],
     });
     expect(await tableNames()).toEqual([
@@ -56,6 +57,7 @@ describe('migrate with the real migration list', () => {
       'delete_markers',
       'device_preferences',
       'entries',
+      'entry_attachments',
       'goals',
       'loans',
       'recently_deleted',
@@ -129,6 +131,7 @@ describe('migrate with the real migration list', () => {
       { id: '0441-tax-filing-figures' },
       { id: '0442-entry-tax-filing' },
       { id: '0520-sync-state' },
+      { id: '0550-entry-attachments' },
     ]);
   });
 
