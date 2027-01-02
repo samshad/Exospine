@@ -15,6 +15,7 @@ import { saveKeys } from '../save/save-keys';
 import type { Database } from '../startup/start-database';
 import { landedPayments, planIfNotLanded } from './plan-if-not-landed';
 import { landOrPlanAgain, planLoanAction } from './use-loan-actions';
+import type { DidLand } from './with-attachments';
 import { whyNotRecorded, writeUntilChecked } from './write-until-checked';
 
 /** What is saved: a new Entry, or a stored one that is changed or gets its link. */
@@ -23,6 +24,8 @@ export type LinkedSave = Omit<LinkedEntry, 'pay'> & {
   /** More requests than the one: the editor never asks for them, and they are refused. */
   readonly others: readonly LoanWriteRequest[];
   readonly edit: Omit<SentEdit, 'request'> | null;
+  /** Takes the way to ask whether an edit landed; only an edit gives one. */
+  readonly checkedWith?: ((didLand: DidLand) => void) | undefined;
 };
 
 /** One save on its way. */
@@ -41,10 +44,10 @@ const NEW_ENTRY = { plan: planNew, check: landOrPlanAgain(planNew, planIfNotLand
 
 /** An edit has steps of its own: they remember on which row it was planned. */
 function stepsOf({ request, edit }: LinkedSave) {
-  if (edit === null) return NEW_ENTRY;
-  const { save, ifNotLanded } = linkedEditSteps({ ...edit, request });
+  if (edit === null) return { ...NEW_ENTRY, landed: undefined };
+  const { save, ifNotLanded, landed } = linkedEditSteps({ ...edit, request });
   const plan = planLoanAction<Sent>(save, keyOf);
-  return { plan, check: landOrPlanAgain(plan, ifNotLanded) };
+  return { plan, check: landOrPlanAgain(plan, ifNotLanded), landed };
 }
 
 /** Why a kept one was not written, as the person reads it later. */
@@ -67,7 +70,8 @@ export async function saveLinkedEntry(
   const { client } = database;
   if (linked.others.length > 0) throw new LoanWriteRefused('not-recorded', linked.edit !== null);
   const { loanId } = linked.request;
-  const { plan, check } = stepsOf(linked);
+  const { plan, check, landed } = stepsOf(linked);
+  if (landed) linked.checkedWith?.(() => landed(client));
   const sent: Sent = { ...linked, loanId };
   const landedBefore = landedPayments(client, loanId);
   const first = await plan(client, sent, utcMillis(deviceNow()));

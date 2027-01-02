@@ -92,7 +92,15 @@ export interface LinkedEntry {
   readonly next: readonly Entry[];
   /** What it teaches the Saved Titles; each ends in a WHERE clause. */
   readonly learned: readonly Statement[];
+  /** Attachment links and removals, written only with the action; each ends in a WHERE clause. */
+  readonly attached?: readonly Statement[] | undefined;
 }
+
+/** `given` of `withFirstCategory`, with `attached` written last. */
+const withLast = (
+  given: ReturnType<typeof withFirstCategory>,
+  attached: readonly Statement[] = [],
+) => ({ ...given, after: [...(given.after ?? []), ...attached] });
 
 /**
  * The whole save of a new Entry linked to a Loan, all of it or nothing, guarded as every Loan
@@ -101,7 +109,7 @@ export interface LinkedEntry {
  * again), it writes nothing: a new plan would pay one more Installment with the same money.
  */
 export const saveLinked: LoanAction<LinkedEntry> = async (client, linked, env) => {
-  const { pay, entry, next, learned } = linked;
+  const { pay, entry, next, learned, attached } = linked;
   const chosen = await stillThere(client, pay.interestCategoryId);
   const outcome = await runAction(
     client,
@@ -114,7 +122,8 @@ export const saveLinked: LoanAction<LinkedEntry> = async (client, linked, env) =
       const created = withCategory([entry, ...next], pay.loanId, row);
       const { loan } = context.current;
       const given = withFirstCategory(loan, row, accountUsable(pay, entry), entry.updatedAt);
-      return ok({ created, changes, settles, paying, ...given, beside: learned });
+      const last = withLast(given, attached);
+      return ok({ created, changes, settles, paying, ...last, beside: learned });
     },
   );
   // Asked after the reads of the plan, so one that landed during them counts too.
@@ -213,7 +222,7 @@ function planChange(
  * this Loan already it is a change, with no link a new payment, with another one it is refused.
  */
 export const saveLinkedEdit: LoanAction<LinkedEdit> = async (client, linked, env) => {
-  const { request, entry, next, learned, fields, restsOn } = linked;
+  const { request, entry, next, learned, attached, fields, restsOn } = linked;
   const { loanId } = request;
   const stored = await getEntry(client, entry.id);
   if (stored === null) return err('gone');
@@ -246,7 +255,7 @@ export const saveLinkedEdit: LoanAction<LinkedEdit> = async (client, linked, env
         changes,
         settles,
         paying,
-        ...withFirstCategory(loan, row, usable, entry.updatedAt),
+        ...withLast(withFirstCategory(loan, row, usable, entry.updatedAt), attached),
         edit,
         beside: learned,
       });

@@ -190,10 +190,20 @@ const TABLE_MUTATIONS: Readonly<
     `UPDATE tax_filings SET note='Done',updated_at=20 WHERE id='tf1'`,
     `DELETE FROM tax_filings WHERE id='tf1'`,
   ),
+  entry_attachments: mut(
+    'at1',
+    [
+      sql(
+        `INSERT INTO entry_attachments (id,entry_id,drive_file_id,file_name,media_type,size,created_at,updated_at) VALUES ('at1','e1','drive-file-0001','receipt.jpg','image/jpeg',2048,10,10)`,
+      ),
+    ],
+    `UPDATE entry_attachments SET file_name='slip.jpg',updated_at=20 WHERE id='at1'`,
+    `DELETE FROM entry_attachments WHERE id='at1'`,
+  ),
 };
 
-describe('0520-sync-state triggers on all 16 synced tables', () => {
-  it('records nothing without recording, and records insert/update/delete on all 16 tables when recording is set', async () => {
+describe('0520-sync-state triggers on all 17 synced tables', () => {
+  it('records nothing without recording, and records insert/update/delete on all 17 tables when recording is set', async () => {
     client = await createMemoryClient();
     expect((await migrate(client)).ok).toBe(true);
 
@@ -224,14 +234,14 @@ describe('0520-sync-state triggers on all 16 synced tables', () => {
     const changes = await client.query<SyncChangeRow>(
       'SELECT table_name, item_key, seq, auto FROM sync_changes ORDER BY table_name, item_key',
     );
-    expect(changes).toHaveLength(16);
+    expect(changes).toHaveLength(17);
     for (const table of SYNCED_BACKUP_TABLES) {
       expect(changes.find((c) => c.table_name === table)).toMatchObject({
         item_key: TABLE_MUTATIONS[table].key,
         auto: 0,
       });
     }
-    // countWaiting excludes delete_markers and recently_deleted -> 16 - 2 = 14
+    // The count leaves out delete_markers, recently_deleted and entry_attachments: 17 - 3 = 14
     expect(await countWaiting(client)).toBe(14);
   });
 });

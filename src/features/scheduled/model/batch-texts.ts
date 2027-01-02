@@ -59,8 +59,10 @@ export interface BatchUndone extends UndoneCount {
   readonly kept: number;
   /** Failed for good, so still paid. */
   readonly failed: number;
-  /** One was sent but could not be checked; it is in no count. */
-  readonly unchecked: boolean;
+  /** A loan Undo was sent but could not be checked; it is in no count. */
+  readonly loanUnchecked: boolean;
+  /** The bills Undo was sent but could not be checked; its rows are out of `undone`. */
+  readonly billsUnchecked: boolean;
 }
 
 /** "Undid 4. 1 is still being saved. 1 stays paid. 1 changed since." (F4, O7). */

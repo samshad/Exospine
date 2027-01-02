@@ -1,4 +1,5 @@
 export * from './csv-amount';
+export * from './csv-attachments';
 export * from './csv-columns';
 export * from './csv-date';
 export * from './csv-detect';

@@ -12,7 +12,7 @@ import { deviceNow } from '@/shared/lib/device-clock';
 
 import type { ReadClient, SqlValue } from '../client/db-client';
 
-/** The column list of each of the 16 synced tables, from its row spec (excludes `device_preferences`). */
+/** The column list of each synced table, from its row spec (excludes `device_preferences`). */
 export const SYNCED_TABLE_COLUMNS = Object.fromEntries(
   SYNCED_BACKUP_TABLES.map((table) => [table, Object.keys(BACKUP_TABLE_SPECS[table])]),
 ) as unknown as Readonly<Record<BackupTableName, readonly string[]>>;
@@ -31,7 +31,7 @@ export async function computeBackupChecksum(
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** The rows of the 16 synced tables, as a Backup holds them. */
+/** The rows of the synced tables, as a Backup holds them. */
 export async function readSyncedData(client: ReadClient): Promise<BackupData> {
   const tableEntries = await Promise.all(
     SYNCED_BACKUP_TABLES.map(async (table) => {
@@ -46,7 +46,7 @@ export async function readSyncedData(client: ReadClient): Promise<BackupData> {
   return Object.fromEntries(tableEntries) as unknown as BackupData;
 }
 
-/** Exports all 16 synced tables and sorted `schema_migrations.id[]` as an ADR 0023 v1 snapshot. */
+/** Exports all synced tables and sorted `schema_migrations.id[]` as an ADR 0023 v1 snapshot. */
 export async function buildBackupSnapshot(
   client: ReadClient,
   options?: BuildBackupSnapshotOptions,

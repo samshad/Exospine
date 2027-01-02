@@ -54,7 +54,7 @@ const CASES: readonly Case[] = [
     notice: 'newer-version',
     setUp: state.newerVersion,
     texts: [
-      'Newer schema version 999 detected in Phone (supported: 520)',
+      'Newer schema version 999 detected in Phone (supported: 550)',
       'Reload to update Exospine.',
     ],
     button: ['Reload'],

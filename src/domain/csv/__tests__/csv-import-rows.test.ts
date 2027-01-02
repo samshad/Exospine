@@ -144,7 +144,7 @@ describe('parseCsvRow', () => {
     return { table };
   }
 
-  it('accepts other spellings of kind, account type and schedule, and flags attachments', () => {
+  it('accepts other spellings of kind, account type and schedule, and counts an attachments cell it cannot read', () => {
     const { table } = aliasTable();
 
     const r1 = mustOk(parseCsvRow(atRow(table.rows, 0), { headers: table.headers, format: 'v1' }));
@@ -153,7 +153,8 @@ describe('parseCsvRow', () => {
     expect(r1.categoryName).toBe('Food');
     expect(r1.subcategoryName).toBe('Coffee');
     expect(r1.schedule.scheduleKind).toBe('repeating');
-    expect(r1.hasAttachments).toBe(true);
+    expect(r1.attachments).toEqual([]);
+    expect(r1.attachmentsLeftOut).toBe(1);
     expect(r1.droppedLinks).not.toContain('goal_id');
     expect(r1.goalId).toBe('g-1');
     expect(r1.amount).toBe(2000);

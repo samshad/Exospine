@@ -23,6 +23,7 @@ import {
 } from '../repositories/sync-state-repository';
 import { saveKeys } from '../save/save-keys';
 import { saveThroughTracker } from '../save/save-write';
+import { replacingData } from '../snapshot/data-watch';
 import { buildRestoreStatements } from '../snapshot/restore-statements';
 import { keepLastReportMarks } from '../snapshot/restore-write';
 import { placeStatements } from './first-upload';
@@ -77,7 +78,9 @@ export async function replaceData(
   // Looked at last: a sign-out, another account or a lost tab since the files were read.
   if (run.stopped()) return 'failed';
   try {
-    await saveThroughTracker(run.tracker, saveKeys.syncMerge, statements);
+    await replacingData(run.tracker, () =>
+      saveThroughTracker(run.tracker, saveKeys.syncMerge, statements),
+    );
     return 'written';
   } catch (error) {
     return isChangedSinceError(error) ? 'stale' : 'failed';

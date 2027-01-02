@@ -1,4 +1,5 @@
 import type { Account, AccountId, AccountType } from '../accounts/account';
+import type { Attachment } from '../attachments';
 import type { Book } from '../books/book';
 import type { BudgetKind } from '../budgets/budget';
 import type { Category, CategoryId } from '../categories/category';
@@ -7,6 +8,7 @@ import type { Entry, EntryId } from '../entries/entry';
 import type { CategoryKind } from '../entries/entry-facts';
 import type { CurrencyCode } from '../money/currency-code';
 import type { CurrencyRegistry } from '../money/currency-registry';
+import type { PlannedAttachment } from './csv-attachments';
 import type { BankColumnMap, CsvFormat } from './csv-detect';
 import type { DuplicateChoice, PossibleDuplicate, SavedEntryFact } from './csv-duplicates';
 import type { AccountTargetDraft } from './csv-import-match';
@@ -113,6 +115,8 @@ export interface PlanBase {
   readonly now: UtcMillis;
   readonly rows: readonly ParsedImportRow[];
   readonly rowEntryIds: ReadonlyMap<number, EntryId>;
+  /** By row number; the ids are made once, so every plan has the same. */
+  readonly rowAttachments: ReadonlyMap<number, readonly PlannedAttachment[]>;
   readonly rowAccountKeys: ReadonlyMap<number, string>;
   readonly accountDrafts: readonly AccountTargetDraft[];
   readonly pairing: TransferPairingResult;
@@ -135,6 +139,8 @@ export interface ImportPlan {
   readonly accountsToCreate: readonly Account[];
   readonly categoriesToCreate: readonly Category[];
   readonly entriesToSave: readonly Entry[];
+  /** Only of Entries in `entriesToSave`. */
+  readonly attachmentsToSave: readonly Attachment[];
   readonly accountMappings: readonly AccountMappingItem[];
   readonly newCategories: readonly Category[];
   readonly newBooks: readonly Book[];

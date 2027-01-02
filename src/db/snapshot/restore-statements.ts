@@ -10,26 +10,37 @@ import { HOME_BOOK_SQL } from '../schema/home-book';
 import { clearTableStatement } from './clear-device';
 import { SYNCED_TABLE_COLUMNS } from './export-snapshot';
 
-export const DELETE_ORDER: readonly BackupTableName[] = [
-  'tax_filings',
-  'saved_reports',
-  'budget_category_limits',
-  'budgets',
-  'entries',
-  'tax_rates',
-  'goals',
-  'loans',
-  'saved_titles',
-  'recently_deleted',
-  'delete_markers',
-  'categories',
-  'accounts',
-  'books',
-  'synced_settings',
-  'custom_currencies',
-];
+/** The list as given; the compiler refuses one without every synced table. */
+function everyTable<const T extends readonly BackupTableName[]>(
+  tables: T &
+    ([Exclude<BackupTableName, T[number]>] extends [never]
+      ? unknown
+      : { missing: Exclude<BackupTableName, T[number]> }),
+): readonly BackupTableName[] {
+  return tables;
+}
 
-export const INSERT_ORDER: readonly BackupTableName[] = [
+export const DELETE_ORDER = everyTable([
+  'tax_filings',
+  'saved_reports',
+  'budget_category_limits',
+  'budgets',
+  'entry_attachments',
+  'entries',
+  'tax_rates',
+  'goals',
+  'loans',
+  'saved_titles',
+  'recently_deleted',
+  'delete_markers',
+  'categories',
+  'accounts',
+  'books',
+  'synced_settings',
+  'custom_currencies',
+]);
+
+export const INSERT_ORDER = everyTable([
   'books',
   'accounts',
   'synced_settings',
@@ -44,9 +55,10 @@ export const INSERT_ORDER: readonly BackupTableName[] = [
   'saved_reports',
   'tax_filings',
   'entries',
+  'entry_attachments',
   'recently_deleted',
   'delete_markers',
-];
+]);
 
 /** One whole row of a synced table, column by column. */
 export function insertRowStatement(

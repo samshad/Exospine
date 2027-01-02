@@ -21,6 +21,7 @@ import {
 import { demoSeedStatements } from '../dev/demo-seed';
 import { ACC } from '../dev/demo-data';
 import { BUDGET_LIMIT_INSERT_SELECT, limitInsertParams } from '../repositories/budget-row';
+import { linkAttachmentStatement } from '../repositories/attachments-repository';
 import { createEntryStatement } from '../repositories/entries-repository';
 import { deleteBundleStatements } from '../repositories/recently-deleted-repository';
 import { createSavedReportStatements } from '../repositories/saved-reports-repository';
@@ -41,7 +42,7 @@ const SAMPLE_AT = utcMillis(1_765_100_000_000);
 
 /**
  * Made-up data in every table a Backup holds, plus `device_preferences`: the demo Ledger, a
- * binned Entry and its marker, a Saved Title, a Custom Currency, a Budget and one Category Limit, a Goal, a Loan, a Tax Rate, a Saved Report and a Tax Filing. Used to freeze one release's
+ * binned Entry and its marker, a Saved Title, a Custom Currency, a Budget and one Category Limit, a Goal, a Loan, a Tax Rate, a Saved Report, a Tax Filing and an Attachment. Used to freeze one release's
  * stored format as a fixture (SRS 02 §5.7).
  */
 export async function buildFormatSample(): Promise<{ database: Uint8Array; backup: string }> {
@@ -139,6 +140,16 @@ export async function buildFormatSample(): Promise<{ database: Uint8Array; backu
           updatedAt: SAMPLE_AT,
         }),
       ),
+      linkAttachmentStatement({
+        id: 'sample-attachment',
+        entryId: 'demo-e04' as EntryId,
+        driveFileId: 'sample-drive-file-0001',
+        fileName: 'Weekly shop receipt.jpg',
+        mediaType: 'image/jpeg',
+        size: 184_320,
+        createdAt: SAMPLE_AT,
+        updatedAt: SAMPLE_AT,
+      }),
       { sql: "INSERT INTO device_preferences (key, value) VALUES ('onboardingDone', 'true')" },
     ]);
     const envelope = await buildBackupSnapshot(client, { exportedAt: SAMPLE_AT });

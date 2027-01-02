@@ -4,6 +4,7 @@
  * the app's "server state" equivalent; see docs/ARCHITECTURE.md.
  */
 export type { DbError, SqlValue, Statement } from './client/db-client';
+export * from './attachments';
 export * from './budgets';
 export * from './goals';
 export * from './loans';
@@ -222,9 +223,6 @@ export type { FilteredPage } from './repositories/filtered-entries';
 export { LoanRowUndoError } from './repositories/recently-deleted-undo-loans';
 export type { WaitingQuery } from './repositories/schedule-queries';
 export type { SelectionRow } from './repositories/selection-rows';
-export { type SyncActions, useSyncActions, useSyncStatus } from './hooks/use-sync';
-export type { DrivePort, DriveToken } from './sync/drive-port';
-export type { SyncService } from './sync/sync-service';
 export { browserKeyValueStore, type KeyValueStore } from './save/ports';
 export { type SaveKey, saveKeys } from './save/save-keys';
 export type { SaveState } from './save/save-state';

@@ -45,6 +45,12 @@ export function resolvedText(action: ResolveAction, direction: Direction): strin
 /** What a Skip that was not saved says; the reason follows it. */
 export const SKIP_FAILED_TEXT = "Couldn't skip.";
 
+/** Said when a Mark paid, Skip or Undo was sent but could not be checked; the second for several bills. */
+export const RESOLUTION_UNCHECKED_TEXT =
+  "Couldn't check if this was saved. Look at this entry before you do it again.";
+export const BATCH_UNCHECKED_TEXT =
+  "Couldn't check if this was saved. Look at your bills before you do it again.";
+
 /** "Couldn't pay. Its book is archived." */
 export function refusedText(action: ResolveAction, block: ShownBlock): string {
   const lead = action === 'pay' ? "Couldn't pay." : SKIP_FAILED_TEXT;

@@ -80,7 +80,7 @@ describe('§9 a file from a newer version', () => {
     await a.check();
 
     expect(a.status().notices).toEqual([
-      { kind: 'newer-version', found: 999, supported: 520, device: 'Phone' },
+      { kind: 'newer-version', found: 999, supported: 550, device: 'Phone' },
     ]);
     expect(writes(a, before)).toEqual([]);
     expect(await entryIds(a)).toEqual(['coffee', 'rent']);

@@ -83,7 +83,8 @@ export type SaveKey =
   | 'device:clear'
   | 'sync:merge'
   | 'sync:state'
-  | 'csv:import';
+  | 'csv:import'
+  | `attachment:${string}`;
 
 export const saveKeys = {
   preference: (key: string): SaveKey => `preference:${key}`,
@@ -179,6 +180,8 @@ export const saveKeys = {
   /** What Sync notes about its own files. */
   syncState: 'sync:state',
   csvImport: 'csv:import',
+  /** The link of one upload made after its Entry's save. */
+  attachment: (id: string): SaveKey => `attachment:${id}`,
 } as const satisfies Record<string, SaveKey | ((key: never) => SaveKey)>;
 
 /**

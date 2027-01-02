@@ -1,3 +1,4 @@
+import { ATTACHMENT_LIMITS } from '../attachments/attachment';
 import { CATEGORY_EMOJI_MAX, CATEGORY_ICON_MAX } from '../categories/category';
 import { NOTE_MAX, TITLE_MAX } from '../entries/entry';
 import { EXCLUDED_BUDGETS_MAX } from '../entries/excluded-budgets-cap';
@@ -67,5 +68,5 @@ export const CSV_LIMITS = {
   repeatEveryMax: 1000,
   seriesDayMin: 1,
   seriesDayMax: 31,
-  attachmentsMax: 50,
+  attachmentsMax: ATTACHMENT_LIMITS.perEntryMax,
 } as const;

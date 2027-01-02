@@ -75,6 +75,7 @@ const imported = {
   accountsToCreate: [],
   categoriesToCreate: [],
   entriesToSave: [row()],
+  attachmentsToSave: [],
 } as unknown as ImportPlan;
 
 /** Each way a filed Entry comes to "Food": what stands before, and the press. */
