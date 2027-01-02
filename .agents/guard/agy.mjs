@@ -2,4 +2,4 @@
 // Left out: `stuckPrompts`, which is about the approval prompts of Claude Code alone.
 import { runHook } from './hook.mjs';
 
-runHook('workflowFiles', 'gitCheck', 'mergeLock', 'bossmanStart', 'capLift', 'chainOfCommand', 'startFolder', 'gitStash', 'tscBuildMode');
+runHook('workflowFiles', 'gitCheck', 'mergeLock', 'bossmanStart', 'capLift', 'chainOfCommand', 'startFolder', 'gitStash', 'tscBuildMode', 'subBossManLeads');

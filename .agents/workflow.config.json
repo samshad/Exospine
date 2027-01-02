@@ -15,24 +15,11 @@
         "releaseSecurity": 3
       }
     },
-    "full-pc": {
-      "maxSubBossMen": 2,
-      "maxConcurrentLeads": null,
-      "maxTotalWorkers": null,
-      "maxLeadsPerSubBossman": 2,
-      "maxWorkersPerLead": {
-        "architect": null,
-        "coreData": null,
-        "frontendUx": null,
-        "qaVerification": null,
-        "releaseSecurity": null
-      }
-    },
     "low-cpu": {
       "maxSubBossMen": 0,
       "maxConcurrentLeads": 1,
       "maxTotalWorkers": 3,
-      "maxLeadsPerSubBossman": 1,
+      "maxLeadsPerSubBossman": 0,
       "maxWorkersPerLead": {
         "architect": 2,
         "coreData": 2,
@@ -45,7 +32,7 @@
       "maxSubBossMen": 0,
       "maxConcurrentLeads": 1,
       "maxTotalWorkers": 1,
-      "maxLeadsPerSubBossman": 1,
+      "maxLeadsPerSubBossman": 0,
       "maxWorkersPerLead": {
         "architect": 1,
         "coreData": 1,

@@ -82,6 +82,13 @@ export function subBossManRefusal(start, config, known = subBossMen()) {
   );
 }
 
+/** This tab and, from the line `Tabs: term_1, term_2` of its `state.md`, those it took over from. */
+export function tabsOf(tab, folder = FOLDER) {
+  if (!tab) return [];
+  const lists = subBossMen(folder).map(({ slug }) => read(folder, slug, 'state.md')?.match(/^Tabs:[ \t]*(.+)/m)?.[1].match(/[\w-]+/g) ?? []);
+  return [...new Set([tab, ...lists.filter((tabs) => tabs.includes(tab)).flat()])];
+}
+
 /** So that two quick starts count before either wrote its state. */
 export function markStarted(issue) {
   const order = subBossMen().find((each) => each.issue === issue && !isDone(each));

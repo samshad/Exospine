@@ -3,8 +3,10 @@
 //   { kind: 'file' | 'shell' | 'prompt' | 'helper' | 'other', paths, command, folder, powershell, subagent,
 //     role(), isBossMan(), isBossManTranscript() }
 // and returns the reason for a refusal, or null. Adapters hold no rules; add a rule only here.
+import { subBossManLeadsRefusal } from './capacity.mjs';
 import { readConfig } from './config.mjs';
-import { subBossManRefusal } from './orders.mjs';
+import { liveAgents } from './live.mjs';
+import { subBossManRefusal, tabsOf } from './orders.mjs';
 import { coversProtected, isProtectedPath } from './protected.mjs';
 import { CHANGES_FOLDER, commandsIn, gitCall } from './shell.mjs';
 import { liftsCap, startsIn, startsOrchestrator, subBossManStarts } from './starts.mjs';
@@ -94,6 +96,14 @@ function chainOfCommand(call) {
     );
   }
   return null;
+}
+
+/** The Owner's cap on the Leads of one Sub Boss Man. All it may start is a Lead: `chainOfCommand` has checked that. */
+function subBossManLeads(call) {
+  const starts = call.kind === 'shell' ? startsIn(call.command, call).filter(({ launches }) => launches) : [];
+  if (!starts.length || call.role() !== 'subBossMan') return null;
+  const reason = subBossManLeadsRefusal(tabsOf(process.env.ORCA_TERMINAL_HANDLE), starts.length, liveAgents, readConfig());
+  return reason ? `Lead Cap Lock: ${reason}` : null;
 }
 
 /** Worktrees hold no hooks, so an agent that starts inside one has no cap and no lock. */
@@ -236,7 +246,7 @@ function stuckPrompts(call) {
   );
 }
 
-const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts };
+const RULES = { workflowFiles, gitCheck, mergeLock, bossmanStart, capLift, chainOfCommand, startFolder, gitStash, tscBuildMode, stuckPrompts, subBossManLeads };
 
 /**
  * The one decision: the first refusal among the named rules, or null to allow the call.

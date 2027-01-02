@@ -12,7 +12,7 @@ Who starts whom, the role line and the Worker rules stand in `AGENTS.md`. Every 
 
 ## 2. Caps
 
-- Re-read the config before every start. Obey `maxConcurrentLeads`, `maxLeadsPerSubBossman`, `maxTotalWorkers`, `maxWorkersPerLead` and `throttleMode`. The guard only warns above a cap, so count yourself.
+- Re-read the config before every start. Obey `maxConcurrentLeads`, `maxLeadsPerSubBossman`, `maxTotalWorkers`, `maxWorkersPerLead` and `throttleMode`. The guard only warns above a cap, so count yourself. Only `maxLeadsPerSubBossman` is a hard stop.
 - `null` means no cap. A missing or misspelt setting goes to the Owner, never replaced by a guess.
 - `graceful-drain`: after a cap is lowered, running Workers finish and none start until the count is below it. `immediate-stop` only when the Owner asks for it.
 

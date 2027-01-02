@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { capacityWarning } from './capacity.mjs';
+import { capacityWarning, subBossManLeadsRefusal } from './capacity.mjs';
 import { startsIn, subBossManStarts } from './starts.mjs';
 import { testCopy } from './test-copy.mjs';
 
 const copy = testCopy();
 copy.config((config) => {
   config.activeProfile = 'normal';
-  config.profiles.normal.maxConcurrentLeads = 3;
+  Object.assign(config.profiles.normal, { maxConcurrentLeads: 3, maxLeadsPerSubBossman: 2 });
 });
 copy.order('one', 1);
 copy.order('x', 2, 'HANDOFF READY');
@@ -247,14 +247,51 @@ describe('the room in a profile', () => {
     const open = { activeProfile: 'a', profiles: { a: { maxConcurrentLeads: null } } };
     assert.equal(capacityWarning({ role: 'bossMan' }, three, open), null);
   });
-  it('counts the Leads of one Sub Boss Man, not those of others', () => {
-    const two = { activeProfile: 'a', profiles: { a: { maxConcurrentLeads: 5, maxLeadsPerSubBossman: 2 } } };
-    const leads = (...tabs) => tabs.map((tab) => worker(tab, 'lead'));
-    const sub = { role: 'subBossMan', tab: 't1' };
-    assert.equal(capacityWarning(sub, leads('t1', 't1', 't2'), two), null);
-    assert.match(capacityWarning(sub, leads('t1', 't1', 't1'), two), /3 run now, but `maxLeadsPerSubBossman`.* is 2/);
-    assert.equal(capacityWarning({ role: 'bossMan', tab: 't1' }, leads('t1', 't1', 't1'), two), null);
+});
+
+describe('the Leads of one Sub Boss Man', () => {
+  const leads = (...tabs) => tabs.map((startedBy) => ({ role: 'lead', startedBy }));
+  const capped = (maxLeadsPerSubBossman) => ({ activeProfile: 'a', profiles: { a: { maxLeadsPerSubBossman } } });
+  const refusal = (tabs, count, live, max = 2) => subBossManLeadsRefusal(tabs, count, () => live, capped(max));
+  it('stops at the cap and leaves out those of others', () => {
+    assert.equal(refusal(['t1'], 1, leads('t1', 't2', 't2')), null);
+    assert.match(refusal(['t1'], 1, leads('t1', 't1')), /2 run now and this starts 1 more/);
+    assert.match(refusal(['t1'], 2, leads('t1')), /starts 2 more/);
+    assert.equal(refusal(['t1'], 1, [...leads('t1'), { role: 'worker', startedBy: 't1' }]), null);
+    assert.match(refusal(['new', 't1'], 1, leads('t1', 'new')), /2 run now/, 'also those it took over');
+    assert.match(refusal([], 1, leads('t2', 't3')), /2 run now/, 'all of them without a tab');
+    assert.match(refusal(['t1'], 1, [], 0), /may have 0 Leads/);
   });
+  it('refuses when it cannot count, and null is no cap', () => {
+    const silent = () => {
+      throw new Error('no answer');
+    };
+    assert.match(subBossManLeadsRefusal(['t1'], 1, silent, capped(2)), /does not say/);
+    assert.match(subBossManLeadsRefusal(['t1'], 1, silent, capped(undefined)), /cannot be read/);
+    assert.equal(subBossManLeadsRefusal(['t1'], 1, silent, capped(null)), null);
+  });
+  for (const [platform, as] of Object.entries(PLATFORMS)) {
+    it(`is refused before the start in ${platform}, for a Sub Boss Man only`, () => {
+      const env = { ...copy.env, ORCA_TERMINAL_HANDLE: 'term_new' };
+      const reason = (who, command) => {
+        const file = join(dir, `${platform}-${who}.jsonl`);
+        const run = spawnSync(process.execPath, [join(copy.guard, `${platform}.mjs`)], { env, input: JSON.stringify(as.shell(file, command)), encoding: 'utf8' });
+        return platform === 'claude' ? run.stderr : (JSON.parse(run.stdout).reason ?? '');
+      };
+      const start = `${START} --spec "ROLE: lead-architect"`;
+      copy.write('.tmp/sub-boss-man/x/state.md', 'Status: RUNNING\nTabs: term_old, term_new\n');
+      copy.live(leads('term_old', 'term_new'));
+      assert.match(reason('sub', start), /Lead Cap Lock/);
+      assert.match(reason('sub', `${START} --task task_1`), /Lead Cap Lock/);
+      assert.equal(reason('sub', 'orca orchestration task-create --spec-file=lead.md'), '');
+      assert.equal(reason('sub', 'git status'), '');
+      assert.equal(reason('boss', start), '');
+      copy.live(leads('term_old', 'term_other'));
+      assert.equal(reason('sub', start), '');
+      copy.live([]);
+      copy.order('x', 2, 'HANDOFF READY');
+    });
+  }
 });
 
 describe('the notice after a start', () => {
