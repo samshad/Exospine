@@ -25,7 +25,8 @@ const isSubmitButton = (element: Element): element is HTMLButtonElement | HTMLIn
 function sendForm(form: HTMLFormElement) {
   const button = Array.from(form.elements).find(isSubmitButton);
   if (button === undefined) form.requestSubmit();
-  else if (!button.disabled) button.click();
+  // A button inside a disabled fieldset is off too, which `disabled` alone does not say.
+  else if (!button.matches(':disabled')) button.click();
 }
 
 /**
