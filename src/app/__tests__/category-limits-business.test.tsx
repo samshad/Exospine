@@ -1,9 +1,8 @@
 /** Business Costs on the Category Limits page (#988, R22). */
-import type { Statement } from '@/db';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FOOD } from './helpers/budget-watch';
+import { FOOD, picked } from './helpers/budget-watch';
 import {
   limits,
   loaded,
@@ -22,12 +21,6 @@ vi.mock('@/shared/lib/device-clock', async () =>
   (await import('@/test/mock-device-clock')).deviceClockMock(),
 );
 onToday();
-
-/** The Budget counts only these Categories. */
-const picked = (...ids: readonly string[]): Statement => ({
-  sql: "UPDATE budgets SET included_category_ids = ? WHERE id = 'food'",
-  params: [JSON.stringify(ids)],
-});
 
 describe('Category limits: Business Costs (R22)', () => {
   it('has no row and is not found without a business Book, while a neighbour is (R22)', async () => {

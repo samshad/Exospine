@@ -16,6 +16,12 @@ export const FOOD: Statement = budgetStatement(
   }),
 );
 
+/** The Budget counts only these Categories. */
+export const picked = (...ids: readonly string[]): Statement => ({
+  sql: "UPDATE budgets SET included_category_ids = ? WHERE id = 'food'",
+  params: [JSON.stringify(ids)],
+});
+
 /** The Categories watched before the test begins. */
 export const watching = (...ids: readonly string[]): Statement => ({
   sql: 'INSERT INTO device_preferences (key, value) VALUES (?, ?)',
