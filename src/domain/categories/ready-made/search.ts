@@ -39,7 +39,10 @@ function scoreRow(row: SearchRow, typed: readonly Word[], step: Step): number | 
     // A single letter alone is looked for only at the start of the name.
     const alone = letter && typed.length === 1;
     const name = grade(word, alone ? row.name.slice(0, 1) : row.name, last, step.slips);
-    const words = alone ? 0 : grade(word, row.words, last && !letter, step.slips);
+    // The words of the extra row are a name, so a last single letter may begin one.
+    const words = alone
+      ? 0
+      : grade(word, row.words, last && (!letter || row.lastRowOnly), step.slips);
     const up = alone ? 0 : grade(word, row.up, last && !letter, step.slips);
     const bonus = name > 0 && row.parent === null ? 1 : 0;
     const best = Math.max(name * 12 + bonus, words * 8, up * 2);

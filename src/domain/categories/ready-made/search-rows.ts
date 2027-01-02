@@ -113,10 +113,10 @@ export function searchRows(
   });
   // "Not sure" typed by a person who lacks it must find nothing, so that only the last row answers.
   // Without a row that holds these words, the looser steps would find unrelated rows.
-  const lastRowFor = (main: Category, up: readonly Word[]): SearchRow[] => {
+  const lastRowFor = (main: Category): SearchRow[] => {
     const words = lastRow.get(main.id);
     if (!words || !wanted(main)) return [];
-    return [{ category: main, parent: main, name: [], words, up, lastRowOnly: true }];
+    return [{ category: main, parent: main, name: [], words, up: [], lastRowOnly: true }];
   };
 
   return withoutHidden(offered, hidden)
@@ -130,6 +130,6 @@ export function searchRows(
         .filter(wanted)
         .toSorted(bySortOrder)
         .map((sub) => row(sub, main, open.has(sub.id) ? up : name));
-      return [...own, ...subs, ...lastRowFor(main, up)];
+      return [...own, ...subs, ...lastRowFor(main)];
     });
 }
