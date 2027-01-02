@@ -5,8 +5,7 @@
     "sessionUrl": false
   },
   "env": {
-    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0",
-    "PONYTAIL_MAP": "0"
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
   },
   "includeGitInstructions": false,
   "enableArtifact": false,
@@ -17,8 +16,7 @@
     "browser-use@anthropic-plugin-directory": false,
     "claude-md-management@synced": false,
     "claude-security@synced": false,
-    "code-simplifier@synced": false,
-    "ponytail@ponytail": true
+    "code-simplifier@synced": false
   },
   "deniedMcpServers": [
     {
@@ -141,13 +139,5 @@
       "EnterWorktree",
       "ExitWorktree"
     ]
-  },
-  "extraKnownMarketplaces": {
-    "ponytail": {
-      "source": {
-        "source": "github",
-        "repo": "DietrichGebert/ponytail"
-      }
-    }
   }
 }
