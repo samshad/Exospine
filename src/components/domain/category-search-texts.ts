@@ -1,7 +1,7 @@
 import { type Category, type CategoryKind, KIND_WORD } from '@/domain';
 
 export const NO_CATEGORIES_FOUND_TEXT = 'No categories found';
-const NOT_SURE_TEXT = 'Not sure';
+export const NOT_SURE_TEXT = 'Not sure';
 
 export const categoriesFoundText = (count: number): string =>
   count === 1 ? '1 category found' : `${String(count)} categories found`;

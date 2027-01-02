@@ -8,13 +8,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { startOnDialog } from '../ui/start-on-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { notSureRowText } from './category-search-texts';
-import { CategoryMatchRow, CategorySearch } from './CategorySearch';
-import type { CategorySearchOptions } from './use-category-search';
+import { CategoryMatchRow, CategorySearch, type CategorySearchPlace } from './CategorySearch';
 
 interface CategoryMoreDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  search: CategorySearchOptions;
+  search: CategorySearchPlace;
   /** The main Categories on offer. */
   pickable: readonly Category[];
   value: CategoryId | null;

@@ -47,7 +47,10 @@ export function CategoryMatchRow({ match, value, onPick, label }: CategoryMatchR
   );
 }
 
-interface CategorySearchProps extends CategorySearchOptions {
+/** What a place tells the search; this field always ends its results with "Not sure". */
+export type CategorySearchPlace = Omit<CategorySearchOptions, 'hasNotSureRow'>;
+
+interface CategorySearchProps extends CategorySearchPlace {
   /** The chosen Subcategory, else the chosen Category. */
   value: CategoryId | null;
   onPick: (match: CategoryMatch) => void;
@@ -68,7 +71,7 @@ export function CategorySearch({
   const [text, setText] = useState('');
   const [showsAll, setShowsAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  const { matches, notSure, status } = useCategorySearch(text, options);
+  const { matches, notSure, status } = useCategorySearch(text, { ...options, hasNotSureRow: true });
   const empty = text.trim() === '';
   const shown = showsAll ? matches : matches.slice(0, FIRST_MATCHES);
 
