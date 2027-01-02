@@ -186,7 +186,7 @@ describe.each([
   ['Mark paid', 'pay'],
   ['Skip', 'skip'],
 ] as const)('%s of a bill that somebody else has meanwhile', (_, action) => {
-  // Skip over somebody else's skip: a skip has no day, and facts 4 and "not a fault" disagree.
+  // Not Skip over a skip: both store the same rows, so the answer cannot tell them apart.
   const theirCases = THEIRS.filter(({ what }) => action === 'pay' || what !== 'skipped');
 
   it.each(theirCases)(
