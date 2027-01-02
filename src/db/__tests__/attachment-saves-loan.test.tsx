@@ -9,7 +9,14 @@ import type { EntryEditFields } from '../repositories/entry-columns';
 import { createLoanStatements } from '../repositories/loan-writes-repository';
 import { loanRow, testLoan } from '../testing/loan-fixture';
 import { openSaves, type Saves } from './helpers/attachment-saves';
-import { links, NEIGHBOUR_LINK, removed, trashed } from './helpers/attachment-saves-rows';
+import {
+  links,
+  money,
+  NEIGHBOUR,
+  NEIGHBOUR_LINK,
+  removed,
+  trashed,
+} from './helpers/attachment-saves-rows';
 import { expectBackOnFormThenDropped, oldReceipt, pickPhoto } from './helpers/attachment-saves-s2';
 import { createWorld } from './helpers/sync-devices';
 import { date, INSTALLMENTS, loanRows, LOAN, waitingAmounts } from './loan-action-setup';
@@ -198,19 +205,43 @@ describe('a kept save of a linked Entry, and the Loan changes before it is sent'
     expect(await links(app.device)).toEqual(['e1 a.png', 'e1 old.pdf', NEIGHBOUR_LINK]);
   });
 
-  it.each(CHANGES)('%s: an edit links and removes only if it is stored', async (_, sql) => {
+  /** `e1` and the neighbour as `money` writes them, each as often as it is stored. */
+  const e1AndNeighbour = async (app: Saves) =>
+    (await money(app.device)).filter((line) => /^(e1|other) /.test(line));
+
+  it('Loan deleted: the edit is not stored, and the photo is on the form again', async () => {
     const { app, stored } = await opened();
     const photo = await pickPhoto(app, true);
 
-    await keptPast(app, sql, () => editLinked(app, stored, [photo.id]));
+    await keptPast(app, 'DELETE FROM loans', () => editLinked(app, stored, [photo.id]));
 
-    const after = await getEntry(client(app), 'e1' as EntryId);
-    const landed = after?.amount === 5000;
-    expect([4500, 5000]).toContain(after?.amount);
-    if (!landed) await expectBackOnFormThenDropped(app, photo);
-    else await app.settled();
-    expect([after?.accountId, after?.occurredOn]).toEqual([stored.accountId, DAY]);
-    expect(await links(app.device)).toEqual(landed ? REPLACED : OLD_ONLY);
-    expect(await removed(app.device)).toEqual(landed ? ['at-old'] : []);
+    await expectBackOnFormThenDropped(app, photo);
+    expect(await e1AndNeighbour(app)).toEqual([
+      'e1 posted 4500 inflow default 2026-12-05 -',
+      NEIGHBOUR,
+    ]);
+    expect(await links(app.device)).toEqual(OLD_ONLY);
+    expect(await removed(app.device)).toEqual([]);
+    expect(trashed(app.drive)).toEqual(['a.png']);
+  });
+
+  it('Loan archived: the edit is stored with its photo and its removal', async () => {
+    const { app, stored } = await opened();
+    const photo = await pickPhoto(app, true);
+
+    await keptPast(app, 'UPDATE loans SET is_archived = 1, updated_at = updated_at + 1', () =>
+      editLinked(app, stored, [photo.id]),
+    );
+
+    await app.settled();
+    expect(await e1AndNeighbour(app)).toEqual([
+      'e1 posted 5000 inflow default 2026-12-05 -',
+      NEIGHBOUR,
+    ]);
+    expect(await links(app.device)).toEqual(REPLACED);
+    expect(await removed(app.device)).toEqual(['at-old']);
+    expect(app.messages()).toEqual([]);
+    expect(trashed(app.drive)).toEqual([]);
+    expect(app.drive.calls).not.toContain('trash');
   });
 });

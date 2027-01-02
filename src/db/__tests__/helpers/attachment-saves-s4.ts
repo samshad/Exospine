@@ -49,6 +49,8 @@ export interface Fate {
   readonly stored: readonly string[];
   /** The upload fails: before Save, or after it. Its file is in Drive all the same. */
   readonly fails?: 'before' | 'after';
+  /** Drive refuses the failing upload instead, so that no file of it is stored. */
+  readonly refused?: boolean;
   /** What happens between Save and the end of the upload. */
   readonly meanwhile?: (app: Saves) => Promise<unknown>;
 }
@@ -108,6 +110,23 @@ export const FATES: readonly Fate[] = [
   },
 ];
 
+export const REFUSED_FATES: readonly Fate[] = [
+  {
+    fate: 'Drive refuses the upload after Save',
+    message: FAILED_TEXT,
+    stored: [GROCERIES],
+    fails: 'after',
+    refused: true,
+  },
+  {
+    fate: 'Drive had refused the upload before Save',
+    message: FAILED_TEXT,
+    stored: [GROCERIES],
+    fails: 'before',
+    refused: true,
+  },
+];
+
 /**
  * Saves the Entry with one photo per name, lets `fate` happen and lets the uploads end. Returns
  * the stored Entries as they were just before that end.
@@ -115,9 +134,13 @@ export const FATES: readonly Fate[] = [
 export async function meetFate(app: Saves, fate: Fate, names: readonly string[]) {
   let ids: string[] = [];
   let release: () => void = () => undefined;
+  const failUpload = () => {
+    if (fate.refused) app.drive.failNext('upload', 'full');
+    else app.drive.loseAnswer('upload');
+  };
   if (fate.fails === 'before') {
     for (const name of names) {
-      app.drive.loseAnswer('upload');
+      failUpload();
       const { id } = app.pick(name);
       ids.push(id);
       await waitFor(() => {
@@ -129,12 +152,13 @@ export async function meetFate(app: Saves, fate: Fate, names: readonly string[])
   }
   expect(await app.saveNew(groceries(fate.over), { add: ids })).toBeNull();
   await fate.meanwhile?.(app);
-  if (fate.fails === 'after') for (const _ of names) app.drive.loseAnswer('upload');
+  if (fate.fails === 'after') for (const _ of names) failUpload();
   const before = await entriesOn(app.device);
   release();
   await app.settled();
+  const inTrash = fate.refused ? [] : [...names].sort();
   await waitFor(() => {
-    expect(trashed(app.drive).sort()).toEqual([...names].sort());
+    expect(trashed(app.drive).sort()).toEqual(inTrash);
   });
   return before;
 }

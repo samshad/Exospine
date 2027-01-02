@@ -12,8 +12,16 @@ import {
   money,
   NEIGHBOUR,
   NEIGHBOUR_LINK,
+  removed,
+  trashed,
 } from './helpers/attachment-saves-rows';
-import { deleteSaved, FAILED_TEXT, FATES, meetFate } from './helpers/attachment-saves-s4';
+import {
+  deleteSaved,
+  FAILED_TEXT,
+  FATES,
+  meetFate,
+  REFUSED_FATES,
+} from './helpers/attachment-saves-s4';
 import { entriesOn } from './helpers/sync-attachments';
 import { createWorld, tick } from './helpers/sync-devices';
 
@@ -38,6 +46,25 @@ describe.each(FATES)('$45.00 saved, then $fate', (fate) => {
       expect(await entriesOn(app.device)).toEqual(before);
       expect(await money(app.device)).toEqual([...fate.stored, NEIGHBOUR]);
       expect(await ownLinks(app.device)).toEqual([NEIGHBOUR_LINK]);
+    },
+  );
+});
+
+describe.each(REFUSED_FATES)('$45.00 saved, and $fate', (fate) => {
+  it.each([{ files: ['a.png'] }, { files: ['a.png', 'b.png', 'c.png'] }])(
+    'one message for each of $files, no file in Drive, the Entry untouched',
+    async ({ files }) => {
+      const app = await openSaves(world);
+
+      const before = await meetFate(app, fate, files);
+
+      expect(app.messages()).toEqual(files.map(() => fate.message));
+      expect(await entriesOn(app.device)).toEqual(before);
+      expect(await money(app.device)).toEqual([GROCERIES, NEIGHBOUR]);
+      expect(await links(app.device)).toEqual([NEIGHBOUR_LINK]);
+      expect(await removed(app.device)).toEqual([]);
+      expect(app.drive.files()).toEqual([]);
+      expect(trashed(app.drive)).toEqual([]);
     },
   );
 });
