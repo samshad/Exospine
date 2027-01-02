@@ -78,12 +78,12 @@ describe('Picking a Category chip of the Summary report', () => {
     await waitFor(() => {
       expect(addressIds(search(app))).toEqual(['cat-travel']);
     });
-    await waitFor(() => {
+    await waitFor(async () => {
       const empty = screen.queryByText('Nothing to summarise') !== null;
-      const zero = screen.queryByRole('region', { name: 'CAD' })?.textContent.includes('$0.00 CAD');
-      expect(empty || zero).toBe(true);
+      const expense = empty ? null : await row('CAD', 'Expense');
+      expect([null, 'Expense$0.00 CAD']).toContain(expense);
+      expect(document.body.textContent).not.toMatch(OTHERS_MONEY);
     });
-    expect(document.body.textContent).not.toMatch(OTHERS_MONEY);
     await pressedAre(['Travel']);
   });
 

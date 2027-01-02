@@ -29,25 +29,27 @@ onReportDay();
 
 const PAGE = '/reports/tax?period=2026-Q3&book=all';
 
-/** A taxed Shop expense of Q3 2026; `tax` is in cents and gives the figures their sums. */
-const taxed = (title: string, category: string, tax: number) =>
+/** A Q3 2026 expense with a tax entered by hand; `tax` is in cents and gives the sums. */
+const taxed = (title: string, category: string, tax: number, place = {}) =>
   spent(title, category, tax * 10, {
     occurredOn: '2026-08-10' as CivilDate,
-    accountId: 'biz' as AccountId,
-    bookId: SHOP.id,
     taxRate: 13000 as TaxRate,
     taxAmount: tax as MinorUnits,
+    taxIsManual: true,
+    ...place,
   });
 
-// All four: 16.50 to get back. Groceries and Health alone: 9.90.
-const ENTRIES = [
-  ...taxed('Apples', 'cat-groceries', 110),
-  ...taxed('Supper', 'cat-dining-out', 220),
-  ...taxed('Rent', 'cat-housing', 440),
-  ...taxed('Checkup', 'cat-health', 880),
+// In the Shop all four are 16.50 to get back, Groceries and Health alone 9.90.
+const entries = (place = {}) => [
+  ...taxed('Apples', 'cat-groceries', 110, place),
+  ...taxed('Supper', 'cat-dining-out', 220, place),
+  ...taxed('Rent', 'cat-housing', 440, place),
+  ...taxed('Checkup', 'cat-health', 880, place),
 ];
+/** For the seeds that have the business Book of `BUSINESS_SEED`; the others stay in Home. */
+const IN_SHOP = { accountId: 'biz' as AccountId, bookId: SHOP.id };
 
-const open = (person: readonly Statement[], more: readonly Statement[] = ENTRIES) =>
+const open = (person: readonly Statement[], more: readonly Statement[] = entries()) =>
   openReport(PAGE, [...person, TAX_ON, ...more]);
 
 const region = () => screen.findByRole('region', { name: 'Tax Report' });
@@ -104,7 +106,7 @@ describe('the category search in the Filters of the Tax report', () => {
   });
 
   it('counts exactly the two picked through the search, also after Reload and Back (R19)', async () => {
-    const report = open([...FULL_PERSON, ...BUSINESS_SEED]);
+    const report = open([...FULL_PERSON, ...BUSINESS_SEED], entries(IN_SHOP));
     await expectFigures('$16.50', '4 entries', ['Apples', 'Supper', 'Rent', 'Checkup']);
     const dialog = await panel(report);
     await search(report, dialog, 'dentist');
@@ -143,7 +145,7 @@ describe('the category search in the Filters of the Tax report', () => {
     const old = spent('Flyers', 'cat-business-costs', 900, {
       occurredOn: '2020-03-01' as CivilDate,
     });
-    const report = open(FULL_PERSON, [...ENTRIES, ...old]);
+    const report = open(FULL_PERSON, [...entries(), ...old]);
     const dialog = await panel(report);
     expect(boxNames(dialog)).toContain('Business Costs');
   });

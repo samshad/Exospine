@@ -108,6 +108,8 @@ describe('Saved Title editor: around the category search', () => {
     await editor.user.keyboard('{Escape}');
     expect(editor.field()).toHaveValue('');
     expect(editor.dialog()).toBeVisible();
+    expect(editor.path()).toBe(NEW);
+    expect(editor.rows()).toEqual([]);
     await editor.user.keyboard('{Escape}');
     await closed();
     expect(editor.path()).toBe(LIST);
