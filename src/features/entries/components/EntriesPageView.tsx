@@ -98,13 +98,14 @@ export function EntriesPageView({ page }: { page: EntriesPageData }) {
         open={page.panel.open}
         filter={page.filter}
         categories={page.categories}
+        help={page.help}
+        showStatus
         budgets={page.budgets}
         goals={page.goals}
         loans={page.loans}
         accounts={page.accounts}
         currencies={page.currencies}
         showTaxedOnly={page.panel.showTaxedOnly}
-        showStatus
         onOpenChange={page.panel.setOpen}
         onApply={page.setFilter}
         onCloseAutoFocus={panelFocus.onCloseAutoFocus}
