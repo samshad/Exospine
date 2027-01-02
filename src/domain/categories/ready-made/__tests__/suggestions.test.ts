@@ -101,6 +101,29 @@ describe('what is offered (R28)', () => {
     });
   });
 
+  it.each(['cat-pets-vet', 'mine'])(
+    'an archived "Vet" (id %s) under Pets is there: only the other six are offered',
+    (key) => {
+      const rows = [
+        own('cat-pets', 'Pets'),
+        own(key, 'Vet', { ...under('cat-pets'), isArchived: true }),
+      ];
+
+      expect(shown(rows, 'cat-pets')).toEqual({
+        status: 'partly',
+        under: 'Pets',
+        subs: [
+          'Pet food',
+          'Pet medicine',
+          'Pet insurance',
+          'Grooming',
+          'Boarding and sitting',
+          'Pet supplies',
+        ],
+      });
+    },
+  );
+
   it.each(['Pets', 'PETS', 'pets'])(
     'an own Category "%s" of the same Kind counts as Pets and gets its Subcategories',
     (name) => {
