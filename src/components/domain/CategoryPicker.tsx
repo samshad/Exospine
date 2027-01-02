@@ -139,7 +139,7 @@ export function CategoryPicker({
                     onPick={() => {
                       setNote(null);
                       if (category.id === value && onClear !== undefined) onClear();
-                      else onChange(category.id, null);
+                      else onChange(category.id, category.id === value ? subcategoryId : null);
                     }}
                   >
                     <CategoryPictureMark

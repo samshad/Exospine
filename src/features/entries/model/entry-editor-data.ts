@@ -88,7 +88,7 @@ export interface EntryEditorData {
   /** Saved Titles that fit the title being typed. */
   titleSuggestions: readonly SavedTitle[];
   changeAccount: (accountId: AccountId) => void;
-  changeCategory: (categoryId: CategoryId, subcategoryId?: CategoryId | null) => void;
+  changeCategory: (categoryId: CategoryId, subcategoryId: CategoryId | null) => void;
   changeBook: (bookId: BookId) => void;
   /** Sets the time to the device's current time. */
   editTime: () => void;

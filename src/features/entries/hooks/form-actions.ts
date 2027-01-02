@@ -19,7 +19,6 @@ import type { SectionCore } from '../model/sections/section-model';
 import {
   withAccount,
   withBook,
-  withCategory,
   withEditTime,
   withMode,
   withOriginalDate,
@@ -124,10 +123,8 @@ export function createFormActions(input: FormActionsInput) {
     change({ accountId, bookId: next.bookId });
   };
 
-  // A picked Subcategory is set even under the chosen Category; without one, that keeps its own.
-  const changeCategory = (categoryId: CategoryId, subcategoryId: CategoryId | null = null) => {
-    const kept = withCategory(form, { categoryId, subcategoryId }).subcategoryId;
-    change({ categoryId, subcategoryId: subcategoryId ?? kept });
+  const changeCategory = (categoryId: CategoryId, subcategoryId: CategoryId | null) => {
+    change({ categoryId, subcategoryId });
   };
 
   const changeBook = (bookId: BookId) => {
