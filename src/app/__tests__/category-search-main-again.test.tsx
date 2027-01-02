@@ -15,7 +15,7 @@ import {
   openApp,
   openMore,
 } from './helpers/category-picker';
-import { reopened, saveOne } from './helpers/entry-category-save';
+import { reopened, rowsIn, saveOne } from './helpers/entry-category-save';
 import { EDIT, kept, openEditor, reopen, row } from './helpers/saved-title-search';
 
 vi.mock('@/shared/lib/device-clock', async () =>
@@ -82,7 +82,9 @@ describe('the Entry form: a main Category tapped in the search (R6)', () => {
     expect(category.chosen()).toEqual(['Other Expense']);
     expect(category.chosenSubcategory()).toEqual(['Stamps']);
 
-    await pick(app, form, 'downtown', 'Not sure, use Other Expense');
+    await app.user.type(category.field(), 'downtown');
+    expect(category.status()).toBe('No categories found');
+    await app.user.click(category.button('Not sure, use Other Expense'));
 
     await expectMainAlone(app, form, 'cat-other-expense', 'Other Expense');
   });
@@ -94,6 +96,7 @@ describe('the Entry form: a main Category tapped in the search (R6)', () => {
       within(more).getByRole('searchbox', { name: 'Search categories' }),
       'personal care',
     );
+    expect(rowsIn(more)).not.toContain('Groceries');
 
     await app.user.click(within(more).getByRole('button', { name: 'Personal Care' }));
 
@@ -146,6 +149,8 @@ describe('the bulk change dialog (R6)', () => {
     const dialog = await screen.findByRole('dialog', { name: /^Change category/ });
     await within(dialog).findByRole('searchbox', { name: 'Search categories' });
     await pick(app, dialog, 'haircut', HAIRCUT);
+    expect(choice(dialog).field()).toHaveValue('');
+    expect(choice(dialog).chosen()).toEqual(['Personal Care']);
 
     await pick(app, dialog, 'personal care', 'Personal Care');
     await app.user.click(within(dialog).getByRole('button', { name: 'Change' }));
