@@ -7,6 +7,7 @@ import { Link, useLocation } from 'react-router';
 
 import { LOAD_FAILED_LIST_TEXT } from '../model/category-messages';
 import type { ManageCategoriesData } from '../model/manage-categories-data';
+import { SUGGESTED_TEXT } from '../model/suggested-texts';
 import { CategoryRow } from './CategoryRow';
 import { CategoryReorderSection } from './CategoryReorderSection';
 import { CategorySection } from './CategorySection';
@@ -40,6 +41,9 @@ export function ManageCategoriesView({ page }: { page: ManageCategoriesData }) {
                 onClick={reorder.start}
               >
                 Reorder
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/settings/categories/suggested">{SUGGESTED_TEXT}</Link>
               </Button>
               <Button asChild>
                 <Link to="/settings/categories/new" state={modalState(location)}>
